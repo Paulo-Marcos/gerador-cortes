@@ -120,11 +120,11 @@ describe('MapaDaLive', () => {
   it('desenha as marcas de 30 em 30 min e os tempos de 0:00 ao fim', () => {
     const html = mapa();
     expect(html.match(/data-marca=/g)).toHaveLength(5);
-    expect(html).toContain('>0:00<');
-    expect(html).toContain('>0:30<');
-    expect(html).toContain('>2:00<');
-    // A marca de 2:30 cai colada no fim (93%): a linha fica, o rótulo sai para não bater em "2:41:00".
-    expect(html).not.toContain('>2:30<');
+    expect(html).toContain('>0:00:00<');
+    expect(html).toContain('>0:30:00<');
+    expect(html).toContain('>2:00:00<');
+    // A marca de 2:30:00 cai colada no fim (93%): a linha fica, o rótulo sai para não bater em "2:41:00".
+    expect(html).not.toContain('>2:30:00<');
     expect(html).toContain('>2:41:00<');
   });
 
