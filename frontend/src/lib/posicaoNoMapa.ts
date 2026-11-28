@@ -55,3 +55,43 @@ export function tempoDaLive(seg: number): string {
   const s = total % 60;
   return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
+
+/**
+ * D-1214 · O tempo como o EIXO do mapa o escreve. Um formato só do começo ao fim, escolhido
+ * pela duração da live: h:mm:ss com 1 h ou mais, m:ss abaixo disso. Misturar os dois fazia
+ * "2:30" (2 h 30) parecer 2 min 30 s.
+ */
+export function tempoDoEixo(seg: number, duracaoSeg: number): string {
+  const completo = tempoDaLive(seg);
+  if (duracaoSeg >= 3600) return completo;
+  const [, minutos, segundos] = completo.split(':');
+  return `${Number(minutos)}:${segundos}`;
+}
+
+/** Largura de um caractere do eixo (mono 12 px) e o respiro mínimo entre dois rótulos. */
+const PX_POR_CARACTERE = 7;
+const FOLGA_PX = 8;
+
+/**
+ * Quais marcas ganham rótulo numa pista de `larguraPx` (a mais estreita em que aquele
+ * tamanho de mapa aparece). Quando os rótulos não cabem de meia em meia hora, pula para
+ * horas cheias (salto par); e o rótulo que bateria no tempo do começo ou do fim sai.
+ * A linha da marca não depende disto.
+ */
+export function marcasComRotulo(
+  marcas: MarcaDoMapa[],
+  duracaoSeg: number,
+  larguraPx: number,
+): MarcaDoMapa[] {
+  if (marcas.length === 0) return [];
+  const rotulo = tempoDoEixo(duracaoSeg, duracaoSeg).length * PX_POR_CARACTERE;
+  const passoPx = (marcas[0].pct / 100) * larguraPx;
+  const cabem = Math.ceil((rotulo + FOLGA_PX) / passoPx);
+  const salto = cabem > 1 ? cabem + (cabem % 2) : 1;
+  // Do meio de um rótulo centrado até a ponta da pista: a metade dele, a folga e o da ponta.
+  const daPonta = rotulo * 1.5 + FOLGA_PX;
+  return marcas.filter((m, i) => {
+    const x = (m.pct / 100) * larguraPx;
+    return (i + 1) % salto === 0 && x >= daPonta && larguraPx - x >= daPonta;
+  });
+}

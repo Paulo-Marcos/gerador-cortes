@@ -1,9 +1,11 @@
 import * as React from 'react';
 import { Selo, type TomDoSelo } from '@/components/ui/selo';
 import {
+  marcasComRotulo,
   marcasDoMapa,
   posicaoNoMapa,
   tempoDaLive,
+  tempoDoEixo,
   type MarcaDoMapa,
   type PosicaoNoMapa,
 } from '@/lib/posicaoNoMapa';
@@ -118,8 +120,14 @@ const TAMANHO = {
     pista: 'h-[50px]',
     corte: 'inset-y-[5px] min-w-[22px] [--piso:22px]',
     marca: 'inset-y-2',
+    larguraMinimaPx: 600,
   },
-  mini: { pista: 'h-[30px]', corte: 'inset-y-[3px] min-w-4 [--piso:16px]', marca: 'inset-y-[5px]' },
+  mini: {
+    pista: 'h-[30px]',
+    corte: 'inset-y-[3px] min-w-4 [--piso:16px]',
+    marca: 'inset-y-[5px]',
+    larguraMinimaPx: 310,
+  },
 } as const;
 
 // No compacto (D-1153) o número só aparece se couber na FAIXA que o corte ocupa de verdade. A
@@ -132,16 +140,6 @@ const NUMERO_SE_COUBER = {
   umDigito: 'hidden [@container_(min-width:14px)]:inline',
   doisDigitos: 'hidden [@container_(min-width:20px)]:inline',
 };
-
-/** Marca com rótulo só até aqui: depois dela o texto bateria no tempo final ("2:30" + "2:41:00"). */
-const LIMITE_DO_ROTULO_PCT = 90;
-
-/** "0:30", "1:00": as marcas da pista são de meia em meia hora, então h:mm basta. */
-function horaMinuto(seg: number): string {
-  const h = Math.floor(seg / 3600);
-  const m = Math.floor((seg % 3600) / 60);
-  return `${h}:${String(m).padStart(2, '0')}`;
-}
 
 export interface MapaDaLiveProps extends Omit<
   React.HTMLAttributes<HTMLElement>,
@@ -223,8 +221,16 @@ function PilulaDoCorte({
   );
 }
 
-/** Os tempos de baixo: 0:00, uma marca a cada 30 min e o fim. Sem duração, o aviso. */
-function TemposDaPista({ duracaoSeg, marcas }: { duracaoSeg: number; marcas: MarcaDoMapa[] }) {
+/** Os tempos de baixo: o começo, as marcas que cabem e o fim. Sem duração, o aviso. */
+function TemposDaPista({
+  duracaoSeg,
+  marcas,
+  larguraPx,
+}: {
+  duracaoSeg: number;
+  marcas: MarcaDoMapa[];
+  larguraPx: number;
+}) {
   if (marcas.length === 0 && !(duracaoSeg > 0)) {
     return (
       <p data-parte="sem-duracao" className="mt-1.5 text-pequeno">
@@ -236,20 +242,17 @@ function TemposDaPista({ duracaoSeg, marcas }: { duracaoSeg: number; marcas: Mar
   }
   return (
     <div aria-hidden data-parte="tempos" className="relative mt-1.5 h-[18px] text-fg-3">
-      <span className="num absolute left-0 top-0">0:00</span>
-      {/* O tempo do fim ocupa a ponta direita: o rótulo da marca que cai colada nele sai (a linha fica). */}
-      {marcas
-        .filter((m) => m.pct <= LIMITE_DO_ROTULO_PCT)
-        .map((m) => (
-          <span
-            key={m.seg}
-            style={{ '--x': `${m.pct}%` } as React.CSSProperties}
-            className="num absolute left-[var(--x)] top-0 -translate-x-1/2"
-          >
-            {horaMinuto(m.seg)}
-          </span>
-        ))}
-      <span className="num absolute right-0 top-0">{tempoDaLive(duracaoSeg)}</span>
+      <span className="num absolute left-0 top-0">{tempoDoEixo(0, duracaoSeg)}</span>
+      {marcasComRotulo(marcas, duracaoSeg, larguraPx).map((m) => (
+        <span
+          key={m.seg}
+          style={{ '--x': `${m.pct}%` } as React.CSSProperties}
+          className="num absolute left-[var(--x)] top-0 -translate-x-1/2"
+        >
+          {tempoDoEixo(m.seg, duracaoSeg)}
+        </span>
+      ))}
+      <span className="num absolute right-0 top-0">{tempoDoEixo(duracaoSeg, duracaoSeg)}</span>
     </div>
   );
 }
@@ -335,7 +338,11 @@ export const MapaDaLive = React.forwardRef<HTMLElement, MapaDaLiveProps>(functio
           />
         ))}
       </div>
-      <TemposDaPista duracaoSeg={sabeDuracao ? duracaoSeg : 0} marcas={marcas} />
+      <TemposDaPista
+        duracaoSeg={sabeDuracao ? duracaoSeg : 0}
+        marcas={marcas}
+        larguraPx={t.larguraMinimaPx}
+      />
       {aberto && <ResumoDoAberto corte={aberto} />}
     </nav>
   );
