@@ -133,7 +133,7 @@ describe('D-1167 · o formulário e as capas (§7.5)', () => {
     expect(id).toBeTruthy();
     const campo = html.match(new RegExp(`<input[^>]*id="${id}"[^>]*>`))?.[0] ?? '';
     expect(campo).toMatch(/class="[^"]*\bh-10\b/);
-    expect(campo).toContain('focus-visible:');
+    expect(campo).toMatch(/focus-visible:(outline|ring)-foco/);
   });
 
   it('"Como aparece no YouTube" traz a capa, o título e o canal ativo', () => {

@@ -13,6 +13,6 @@ describe('AcaoDeIa da Sala sem o marcador (D-1193)', () => {
     );
     const botoes = html.match(/<button[^>]*>/g) ?? [];
     expect(botoes.length).toBeGreaterThanOrEqual(3);
-    for (const botao of botoes) expect(botao).toMatch(/focus-visible:(outline|ring)/);
+    for (const botao of botoes) expect(botao).toMatch(/focus-visible:(outline|ring)-foco/);
   });
 });
