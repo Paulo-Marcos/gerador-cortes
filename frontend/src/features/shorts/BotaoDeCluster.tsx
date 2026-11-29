@@ -1,12 +1,12 @@
-import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 
 /**
  * D-581: um botão dentro de um cluster do cabeçalho.
  *
- * Existe para que os controles do MESMO assunto pareçam um controle só. Como
- * `Button` variant/size, cada um trazia borda e fundo próprios — e seis caixas
- * iguais em fila são exatamente o que faz o olho parar de distinguir grupos.
- * Aqui a caixa é do cluster; os botões só se acendem.
+ * Existe para que os controles do MESMO assunto pareçam um controle só: seis
+ * caixas iguais em fila são exatamente o que faz o olho parar de distinguir
+ * grupos. Aqui a caixa é do cluster, e o botão é o `fantasma` da Sala, sem borda
+ * nem fundo, que só se acende (D-1216).
  */
 export function BotaoDeCluster({
   ativo,
@@ -26,22 +26,19 @@ export function BotaoDeCluster({
   children: React.ReactNode;
 }) {
   return (
-    <button
+    <Button
       type="button"
+      variant="fantasma"
+      size="pq"
       onClick={onClick}
       disabled={desabilitado}
       title={titulo}
       aria-label={rotulo}
       aria-pressed={ativo}
-      className={cn(
-        'inline-flex h-7 items-center gap-1.5 rounded-etiqueta px-2 text-pequeno font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-35',
-        ativo
-          ? 'bg-painel-solido text-fg shadow-topo'
-          : 'text-fg-2 hover:bg-painel-solido hover:text-fg',
-      )}
+      soIcone={soIcone}
     >
       {children}
       {!soIcone && rotulo}
-    </button>
+    </Button>
   );
 }

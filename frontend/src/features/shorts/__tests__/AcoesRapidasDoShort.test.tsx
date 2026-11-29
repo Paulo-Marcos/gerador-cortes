@@ -95,9 +95,11 @@ describe('modal da capa do short', () => {
     const html = renderizar(
       <CapaModal open onClose={() => undefined} short={{ id: 's1', titulo: 'T' }} />,
     );
-    const abas = [...html.matchAll(/aria-pressed="(true|false)"[^>]*>([^<]+)</g)].map(
-      ([, pressionada, rotulo]) => [rotulo, pressionada],
-    );
+    // D-1216: as abas são o Segmented da Sala (radio com `aria-checked`).
+    const abas = [...html.matchAll(/<button[^>]*role="radio"[^>]*>[\s\S]*?<\/button>/g)].map(([aba]) => [
+      aba.replace(/<[^>]+>/g, ''),
+      /aria-checked="(true|false)"/.exec(aba)?.[1],
+    ]);
     expect(abas.slice(0, 2)).toEqual([
       ['Arte desenhada', 'true'],
       ['Quadro do vídeo', 'false'],

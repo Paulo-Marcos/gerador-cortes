@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo, useRef } from 'react';
 import { AcaoDeIa } from '@/components/ui/acao-de-ia';
+import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { Tooltip } from '@/components/ui/tooltip';
 import type { ProviderIA } from '@/lib/providerIa';
@@ -101,26 +102,22 @@ function barraDosTrechos({ emVoo, adicionando, onGerarManual, onGerarTrechosIA, 
       />
       {onAdicionarNoCursor ? (
         <Tooltip label="Marca 5 s a partir do cursor do player" side="bottom">
-          <button
-            type="button"
-            onClick={onAdicionarNoCursor}
-            disabled={adicionando}
-            className="flex h-[30px] flex-none items-center gap-1 rounded-campo bg-iris-suave px-2.5 text-pequeno font-medium text-iris transition-colors hover:bg-vidro-2 hover:text-fg disabled:pointer-events-none disabled:opacity-40"
-          >
+          <Button type="button" variant="secundario" size="pq" onClick={onAdicionarNoCursor} disabled={adicionando}>
             <Icon name="plus" size={14} />
             Trecho no cursor
-          </button>
+          </Button>
         </Tooltip>
       ) : null}
       <Tooltip label="Importar trechos manualmente (cola JSON da IA)" side="bottom">
-        <button
-          type="button"
+        <IconButton
+          variant="vidro"
+          size="pq"
+          className="ml-auto"
           onClick={onGerarManual}
           aria-label="Importar trechos manualmente"
-          className="ml-auto flex h-[30px] w-[30px] flex-none items-center justify-center rounded-campo border border-fio-2 text-fg-2 transition-colors hover:bg-vidro-2 hover:text-fg"
         >
           <Icon name="wand-sparkles" size={16} />
-        </button>
+        </IconButton>
       </Tooltip>
     </div>
   );
@@ -143,15 +140,10 @@ function cabecalhoDaRodada({ desvios, trechos, pendente, onDesfazer }: Cabecalho
       <span className="text-micro font-semibold tracking-[0.04em] text-fg-3">
         rodada da IA{provedor ? ` · ${provedor}` : ''}
       </span>
-      <button
-        type="button"
-        onClick={onDesfazer}
-        disabled={pendente}
-        className="flex flex-none items-center gap-1.5 rounded-campo border border-fio-2 px-2 py-1 text-pequeno text-fg-2 transition-colors hover:bg-vidro-2 hover:text-fg disabled:opacity-40"
-      >
+      <Button type="button" variant="secundario" size="pq" onClick={onDesfazer} disabled={pendente}>
         <Icon name="undo-2" size={14} />
         Desfazer rodada · {trechos} {trechos === 1 ? 'trecho' : 'trechos'}
-      </button>
+      </Button>
     </div>
   );
 }
