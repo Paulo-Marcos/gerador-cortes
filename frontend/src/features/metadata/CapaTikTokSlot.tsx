@@ -5,6 +5,7 @@ import { Icon } from '@/components/ui/icon';
 import { Textarea } from '@/components/ui/textarea';
 import { ImagemAmpliavel } from '@/components/ui/imagem-ampliavel';
 import { resolveThumbUrl } from '@/lib/api';
+import { useHoraDaLeitura } from '@/hooks/useHoraDaLeitura';
 import { shortsApi } from '@/features/shorts/shortsApi';
 import { AcaoDeIa } from '@/components/ui/acao-de-ia';
 import { SeloDeProvider } from '@/components/ui/selo-provider';
@@ -89,7 +90,7 @@ export function CapaTikTokSlot({
   // mesma URL —, entao o navegador servia a imagem do cache e o preview ficava
   // na versao velha. D-968: a hora da leitura do metadado (só assina a do card,
   // sem buscar), e não um contador, que zerava ao reabrir o modal ou trocar de aba.
-  const versao = useQuery({ queryKey: metadataKey(corteId), enabled: false }).dataUpdatedAt;
+  const versao = useHoraDaLeitura(metadataKey(corteId));
   const base = resolveThumbUrl(projetoId, capaPath);
   const capaUrl = base ? `${base}${base.includes('?') ? '&' : '?'}v=${versao}` : base;
 
