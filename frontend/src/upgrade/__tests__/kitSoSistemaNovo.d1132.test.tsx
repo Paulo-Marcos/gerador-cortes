@@ -45,7 +45,7 @@ describe('página Kit', () => {
     const focaveis = ['input', 'select', 'textarea'].flatMap(tagsAbertas);
     expect(focaveis.length).toBeGreaterThan(10);
     // O <select> nativo escondido do Radix (aria-hidden) não é peça: é o espelho do formulário.
-    const antigos = focaveis.filter((t) => !t.includes('focus-visible:') && !t.includes('aria-hidden'));
+    const antigos = focaveis.filter((t) => !/focus-visible:(outline|ring)-foco/.test(t) && !t.includes('aria-hidden'));
     expect(antigos).toEqual([]);
   });
 

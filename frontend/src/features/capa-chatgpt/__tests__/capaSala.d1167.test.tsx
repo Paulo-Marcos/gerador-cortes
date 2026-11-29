@@ -71,7 +71,7 @@ describe('D-1167 · capa-chatgpt no desenho da Sala escura', () => {
     expect(html).toMatch(/<label for="[^"]+"[^>]*>Luz média mínima \(0–255\)<\/label>/);
     const numeros = html.match(/<input[^>]*type="number"[^>]*>/g) ?? [];
     expect(numeros).toHaveLength(2);
-    for (const campo of numeros) expect(campo).toContain('focus-visible:');
+    for (const campo of numeros) expect(campo).toMatch(/focus-visible:(outline|ring)-foco/);
   });
 
   it('botão de adicionar fotos trava com o banco cheio, pelo atributo (não pela classe)', () => {
