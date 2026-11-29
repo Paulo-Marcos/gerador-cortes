@@ -160,8 +160,6 @@ function EstadosDoKit() {
 }
 
 export function KitListas() {
-  // Sem chave de tema própria: a do `KitEstado` já troca o `data-theme` do documento, e duas
-  // chaves gravando no mesmo atributo se dessincronizam (e a limpeza deixaria "dark" para trás).
   return (
     <section
       aria-label="Listas e dados"
@@ -169,7 +167,6 @@ export function KitListas() {
     >
       <header>
         <h2 className="text-secao">Listas e dados · Sala escura</h2>
-        <p className="text-pequeno text-fg-3">O tema vem da chave da seção "Estado e navegação".</p>
       </header>
       <CartoesDoKit />
       <ListaDoKit />

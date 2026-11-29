@@ -1,3 +1,4 @@
+import type { Tema } from '@/lib/tema';
 import { KitAcao } from './kit/KitAcao';
 import { KitEntrada } from './kit/KitEntrada';
 import { KitEstado } from './kit/KitEstado';
@@ -11,7 +12,7 @@ import { KitTempo } from './kit/KitTempo';
 // próprios estados. As peças da casca antiga (botão `.btn`, chip `.chip`, `UpgradeModal`,
 // `UpgradeToast`) saíram: o que elas mostravam, a Sala escura mostra com o componente novo.
 
-export function KitScreen() {
+export function KitScreen({ tema }: { tema: Tema }) {
   return (
     <div data-screen-label="Componentes" className="flex max-w-[1080px] flex-col gap-6">
       <KitAcao />
@@ -28,7 +29,7 @@ export function KitScreen() {
       <KitTempo />
       <KitListas />
       <KitFlutua />
-      <KitLuz />
+      <KitLuz tema={tema} />
     </div>
   );
 }

@@ -22,9 +22,8 @@ describe('KitFlutua (D-1122)', () => {
     for (const tom of ['success', 'info', 'warning', 'error']) expect(html).toContain(`>${tom}<`);
   });
 
-  it('começa com tudo fechado e tem o seletor de tema', () => {
+  it('começa com tudo fechado', () => {
     expect(html).not.toContain('role="dialog"');
     expect(html).not.toContain('role="menu"');
-    expect(html).toContain('aria-label="Tema do kit"');
   });
 });
