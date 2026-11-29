@@ -56,7 +56,17 @@ jobs:
         run: |
           BASE="${{ steps.range.outputs.base }}"
           HEAD="${{ steps.range.outputs.head }}"
-          git diff --name-status --diff-filter=ACMRD "$BASE" "$HEAD" > .changed-files
+          # D-1220: no PR, BASE e a ponta atual da main. Com dois pontos, o teste
+          # que entrou na main depois que a branch nasceu aparecia como apagado;
+          # tres pontos comparam a partir do merge-base. No push ficam os dois:
+          # num force-push, o que vale e a diferenca entre as duas pontas.
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git diff --name-status --diff-filter=ACMRD "$BASE...$HEAD" > .changed-files
+          else
+            git diff --name-status --diff-filter=ACMRD "$BASE" "$HEAD" > .changed-files
+          fi
+          # Dois pontos de proposito: no git log, tres trariam tambem os commits
+          # so da main, e um [unlock:] escrito la liberaria o PR.
           git log "$BASE..$HEAD" --pretty=%B > .commit-messages || git log -1 --pretty=%B > .commit-messages
           echo "---- arquivos alterados ----"
           cat .changed-files
