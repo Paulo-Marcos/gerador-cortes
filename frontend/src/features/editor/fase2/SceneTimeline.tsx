@@ -431,13 +431,13 @@ export function SceneTimeline({
             {showAddButtons && (
               <div className="flex items-center gap-1">
                 <Tooltip label="Adicionar região Compartilhada no tempo atual" side="bottom">
-                  <button type="button" data-sala="" onClick={() => onAddRegion('compartilhada')} className={FERRAMENTA_TEXTO}>
+                  <button type="button" onClick={() => onAddRegion('compartilhada')} className={FERRAMENTA_TEXTO}>
                     <Icon name="plus" />
                     Comp.
                   </button>
                 </Tooltip>
                 <Tooltip label="Adicionar região Full no tempo atual" side="bottom">
-                  <button type="button" data-sala="" onClick={() => onAddRegion('full')} className={FERRAMENTA_TEXTO}>
+                  <button type="button" onClick={() => onAddRegion('full')} className={FERRAMENTA_TEXTO}>
                     <Icon name="plus" />
                     Full
                   </button>
@@ -449,7 +449,6 @@ export function SceneTimeline({
                 <Tooltip label="[: ajusta o INÍCIO da região travada para o tempo atual" side="bottom">
                   <button
                     type="button"
-                    data-sala=""
                     onClick={() => onAjustarInicioPinada?.()}
                     className={cn(FERRAMENTA_TEXTO, 'num')}
                     aria-label="Ajustar início da região travada"
@@ -460,7 +459,6 @@ export function SceneTimeline({
                 <Tooltip label="]: ajusta o FIM da região travada para o tempo atual" side="bottom">
                   <button
                     type="button"
-                    data-sala=""
                     onClick={() => onAjustarFimPinada?.()}
                     className={cn(FERRAMENTA_TEXTO, 'num')}
                     aria-label="Ajustar fim da região travada"
@@ -473,7 +471,6 @@ export function SceneTimeline({
             <Tooltip label="Diminuir zoom" side="bottom">
               <button
                 type="button"
-                data-sala=""
                 onClick={() => setZoom((z) => zoomOut(z))}
                 disabled={zoom <= ZOOM_MIN}
                 aria-label="Diminuir zoom"
@@ -485,7 +482,6 @@ export function SceneTimeline({
             <Tooltip label="Aumentar zoom (ou role o mouse sobre a timeline)" side="bottom">
               <button
                 type="button"
-                data-sala=""
                 onClick={() => setZoom((z) => zoomIn(z))}
                 disabled={zoom >= ZOOM_MAX}
                 aria-label="Aumentar zoom"

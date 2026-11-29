@@ -28,7 +28,6 @@ export function AgulhaDaPos({ fracao, tempoSeg, arrastando, onPointerDown }: Agu
     <div
       aria-hidden
       data-testid="agulha-da-pos"
-      data-sala=""
       onPointerDown={onPointerDown}
       style={{ '--x': fracao } as React.CSSProperties}
       className={cn(

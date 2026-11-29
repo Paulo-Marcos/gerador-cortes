@@ -618,14 +618,13 @@ const TransportGroup = memo(function TransportGroup({
   return (
     <div className="flex items-center gap-1">
       <Tooltip label="Início do corte" side="bottom">
-        <button type="button" data-sala="" onClick={onSkipStart} aria-label="Ir para o início do corte" className={FERRAMENTA_ICONE}>
+        <button type="button" onClick={onSkipStart} aria-label="Ir para o início do corte" className={FERRAMENTA_ICONE}>
           <Icon name="chevrons-left" />
         </button>
       </Tooltip>
       <Tooltip label="Tocar ou pausar" side="bottom">
         <button
           type="button"
-          data-sala=""
           onClick={onPlay}
           aria-label="Tocar ou pausar"
           className={`inline-grid size-8 place-items-center rounded-pilula bg-fg text-app shadow-topo transition-transform duration-[120ms] active:scale-[.97] motion-reduce:transition-none ${FOCO}`}
@@ -634,7 +633,7 @@ const TransportGroup = memo(function TransportGroup({
         </button>
       </Tooltip>
       <Tooltip label="Fim do corte" side="bottom">
-        <button type="button" data-sala="" onClick={onSkipEnd} aria-label="Ir para o fim do corte" className={FERRAMENTA_ICONE}>
+        <button type="button" onClick={onSkipEnd} aria-label="Ir para o fim do corte" className={FERRAMENTA_ICONE}>
           <Icon name="chevrons-right" />
         </button>
       </Tooltip>
@@ -682,7 +681,6 @@ function SpeedDisplay({
       <button
         type="button"
         onClick={onAlternar}
-        data-sala=""
         aria-label="Alternar velocidade"
         className={cn(classes, 'transition-colors duration-150 hover:border-campo motion-reduce:transition-none', FOCO)}
       >
@@ -855,7 +853,6 @@ function AdvancedMenu({
           onClick={() => setOpen((v) => !v)}
           aria-label="Ferramentas avançadas"
           aria-expanded={open}
-          data-sala=""
           className={cn(FERRAMENTA_ICONE, open && 'bg-vidro-3 text-fg')}
         >
           <Icon name="settings" />
@@ -866,7 +863,6 @@ function AdvancedMenu({
         createPortal(
           <div
             ref={menuRef}
-            data-sala=""
             style={posicaoDoMenu(pos)}
             className="fixed bottom-[var(--base)] right-[var(--direita)] top-[var(--topo)] z-[100] flex max-h-[var(--altura)] w-[240px] flex-col gap-0.5 overflow-y-auto rounded-bloco border border-fio-2 bg-pop p-2 text-fg shadow-pop-luz"
           >
@@ -886,7 +882,6 @@ function AdvancedMenu({
                           onChangeSpeed(speed - playbackRate);
                         }}
                         aria-pressed={active}
-                        data-sala=""
                         className={cn(
                           'rounded-pilula py-1 text-center font-mono text-micro transition-colors duration-150 motion-reduce:transition-none',
                           FOCO,
@@ -908,7 +903,7 @@ function AdvancedMenu({
                 close();
                 onZoomOut();
               }}
-              data-sala="" className={item}
+              className={item}
             >
               <Icon name="zoom-out" className="text-fg-2" />
               <span className="flex-1">Diminuir zoom</span>
@@ -920,7 +915,7 @@ function AdvancedMenu({
                 close();
                 onZoomIn();
               }}
-              data-sala="" className={item}
+              className={item}
             >
               <Icon name="zoom-in" className="text-fg-2" />
               <span className="flex-1">Aumentar zoom</span>
@@ -932,7 +927,7 @@ function AdvancedMenu({
                 close();
                 onToggleSmartPlay?.();
               }}
-              data-sala="" className={item}
+              className={item}
               aria-pressed={!!smartPlay}
             >
               <Icon name="scissors" className={smartPlay ? 'text-iris' : 'text-fg-2'} />
@@ -945,7 +940,7 @@ function AdvancedMenu({
                 close();
                 onTogglePointer?.();
               }}
-              data-sala="" className={item}
+              className={item}
               aria-pressed={!!pointer}
             >
               <Icon name="mouse-pointer-2" className={pointer ? 'text-iris' : 'text-fg-2'} />
@@ -958,7 +953,7 @@ function AdvancedMenu({
                 close();
                 onToggleLocked?.();
               }}
-              data-sala="" className={item}
+              className={item}
               aria-pressed={!!locked}
             >
               {locked ? (
@@ -976,7 +971,7 @@ function AdvancedMenu({
                   close();
                   onTogglePinned();
                 }}
-                data-sala="" className={item}
+                className={item}
                 aria-pressed={!!pinned}
               >
                 <Icon name="pin" className={pinned ? 'text-iris' : 'text-fg-2'} />
@@ -996,7 +991,7 @@ function AdvancedMenu({
                       onDividirAqui();
                     }}
                     disabled={dividindo}
-                    data-sala="" className={item}
+                    className={item}
                   >
                     <Icon name="split-square-horizontal" className="text-fg-2" />
                     <span className="flex-1">Dividir corte aqui</span>
@@ -1011,7 +1006,7 @@ function AdvancedMenu({
                       onJuntarProximo();
                     }}
                     disabled={juntando}
-                    data-sala="" className={item}
+                    className={item}
                   >
                     <Icon name="merge" className="text-fg-2" />
                     <span className="flex-1">Juntar com o proximo corte</span>
@@ -1025,7 +1020,7 @@ function AdvancedMenu({
                       close();
                       onAddSegment();
                     }}
-                    data-sala="" className={item}
+                    className={item}
                   >
                     <Icon name="plus" className="text-fg-2" />
                     <span className="flex-1">Trecho aqui</span>
@@ -1040,7 +1035,7 @@ function AdvancedMenu({
                       onRefreshAudio();
                     }}
                     disabled={refreshing}
-                    data-sala="" className={item}
+                    className={item}
                   >
                     <Icon name="rotate-cw" className={cn('text-fg-2', refreshing && 'animate-spin')} />
                     <span className="flex-1">
@@ -1181,7 +1176,6 @@ export function TimelinePanel({
             onClick={onSetInicioAqui}
             disabled={!onSetInicioAqui}
             aria-label="Marcar início aqui"
-            data-sala=""
             className={FERRAMENTA_TEXTO}
           >
             <span className="font-mono font-semibold">[</span>
@@ -1194,7 +1188,6 @@ export function TimelinePanel({
             onClick={onSetFimAqui}
             disabled={!onSetFimAqui}
             aria-label="Marcar fim aqui"
-            data-sala=""
             className={FERRAMENTA_TEXTO}
           >
             Fim aqui
@@ -1211,7 +1204,6 @@ export function TimelinePanel({
             onClick={toggleLocked}
             aria-pressed={locked}
             aria-label={locked ? 'Destravar trecho' : 'Travar trecho'}
-            data-sala=""
             className={cn(FERRAMENTA_ICONE, LIGADO)}
           >
             {locked ? <Icon name="lock" /> : <Icon name="unlock" />}

@@ -110,7 +110,7 @@ export function EscopoLadder({
         <div className="flex-1" />
         <Tooltip label={`Ver e definir os padrões de ${MODE_LABEL[outroModo]}`} side="left">
           <button
-            type="button" data-sala=""
+            type="button"
             onClick={() => onAlternarModo(outroModo)}
             className={`inline-flex items-center gap-1 rounded-etiqueta px-1.5 py-0.5 text-micro text-iris transition-colors duration-150 hover:bg-iris-suave motion-reduce:transition-none ${FOCO}`}
           >
@@ -271,7 +271,7 @@ function DefinirScopeRow({
       {onReset && (
         <Tooltip label="Remover este padrão (volta a herdar)" side="left">
           <button
-            type="button" data-sala=""
+            type="button"
             onClick={onReset}
             aria-label="Remover padrao"
             className={cn(FERRAMENTA_ICONE, 'hover:bg-erro/[.13] hover:text-erro')}
@@ -317,7 +317,7 @@ export function ModePills({
         return (
           <button
             key={m}
-            type="button" data-sala=""
+            type="button"
             onClick={() => onChange(m)}
             disabled={pending}
             aria-pressed={pressed}
@@ -438,7 +438,7 @@ function ModoRow({
       {onReset && resetLabel && (
         <Tooltip label={resetLabel} side="left">
           <button
-            type="button" data-sala=""
+            type="button"
             onClick={onReset}
             aria-label={resetLabel}
             className={FERRAMENTA_ICONE}
@@ -533,7 +533,7 @@ export function RegionItem({
     >
       <div className="flex items-center gap-2">
         <button
-          type="button" data-sala=""
+          type="button"
           onClick={onSeek}
           className={`flex flex-1 items-center gap-2 rounded-etiqueta text-left ${FOCO}`}
         >
@@ -547,7 +547,7 @@ export function RegionItem({
         </button>
         <Tooltip label="Remover intervalo" side="left">
           <button
-            type="button" data-sala=""
+            type="button"
             onClick={onRemove}
             aria-label="Remover intervalo"
             className={cn(FERRAMENTA_ICONE, 'hover:bg-erro/[.13] hover:text-erro')}
@@ -608,7 +608,6 @@ export function RegionItem({
         <label className="flex flex-col gap-0.5 text-micro text-fg-3">
           Modo
           <select name="modo"
-            data-sala=""
             value={region.modo}
             onChange={(e) => onChangeModo(e.target.value as YoutubeLayoutMode)}
             className={cn(CLASSES_DO_CAMPO, 'h-7 px-2 text-pequeno')}
@@ -637,7 +636,7 @@ export function RegionItem({
           {hasOverride && (
             <Tooltip label="Voltar ao posicionamento do corte" side="left">
               <button
-                type="button" data-sala=""
+                type="button"
                 onClick={onClearOverride}
                 className={`inline-flex items-center gap-1 rounded-pilula bg-transparent px-1.5 text-micro text-fg-2 transition-colors duration-150 hover:text-fg motion-reduce:transition-none ${FOCO}`}
               >
@@ -674,7 +673,7 @@ function FineStepButton({
   return (
     <Tooltip label={label} side="top">
       <button
-        type="button" data-sala=""
+        type="button"
         onClick={onClick}
         aria-label={label}
         className={`inline-flex h-7 w-5 flex-shrink-0 items-center justify-center rounded-etiqueta border border-fio-2 bg-vidro-2 text-fg-2 transition-colors duration-150 hover:bg-vidro-3 hover:text-fg motion-reduce:transition-none ${FOCO}`}

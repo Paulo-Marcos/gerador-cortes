@@ -20,7 +20,6 @@ export function BotaoModoFoco({ ativo, flutuante = false }: { ativo: boolean; fl
       aria-pressed={ativo}
       title={`${rotulo} (${atalhoDoFoco()})`}
       onClick={alternarModoFoco}
-      data-sala=""
       className={
         flutuante
           ? `absolute right-3 top-3 z-10 opacity-60 hover:opacity-100 focus-visible:opacity-100 ${FERRAMENTA_ICONE} bg-painel-solido`

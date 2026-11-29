@@ -50,7 +50,7 @@ describe('D-1167 · capa-chatgpt no desenho da Sala escura', () => {
     }
   });
 
-  it('a seção rende sem botão primário e com os botões na variante nova, com data-sala', () => {
+  it('a seção rende sem botão primário e com os botões na variante nova', () => {
     const html = secao(ESTILO);
     expect(html).not.toMatch(/data-variant="(?:primario|primary)"/);
     const botoes = html.match(/<button\b[^>]*data-variant="secundario"[^>]*>/g) ?? [];
@@ -61,7 +61,7 @@ describe('D-1167 · capa-chatgpt no desenho da Sala escura', () => {
     const html = secao(ESTILO);
     expect(html.match(/role="radio"/g)).toHaveLength(2);
     expect(html.match(/aria-checked="true"/g)).toHaveLength(1);
-    expect(html).toMatch(/role="radio" data-sala=""/);
+    for (const radio of html.match(/<button\b[^>]*role="radio"[^>]*>/g) ?? []) expect(radio).toContain('focus-visible:outline-foco');
     expect(html).toContain('border-iris-fio bg-iris-suave');
     expect(html).toContain('focus-visible:outline-foco');
   });
@@ -69,7 +69,9 @@ describe('D-1167 · capa-chatgpt no desenho da Sala escura', () => {
   it('os campos da meta de claridade são Field + Input da Sala, com rótulo ligado', () => {
     const html = secao(ESTILO);
     expect(html).toMatch(/<label for="[^"]+"[^>]*>Luz média mínima \(0–255\)<\/label>/);
-    expect(html.match(/<input[^>]*type="number"[^>]*data-sala=""|<input[^>]*data-sala=""[^>]*type="number"/g)).toHaveLength(2);
+    const numeros = html.match(/<input[^>]*type="number"[^>]*>/g) ?? [];
+    expect(numeros).toHaveLength(2);
+    for (const campo of numeros) expect(campo).toContain('focus-visible:');
   });
 
   it('botão de adicionar fotos trava com o banco cheio, pelo atributo (não pela classe)', () => {

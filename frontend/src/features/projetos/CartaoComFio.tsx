@@ -18,7 +18,6 @@ export function CartaoComFio({
   return (
     <section
       aria-label={rotulo}
-      data-sala=""
       data-fio-de-luz=""
       className={cn('cc-fio rounded-painel border bg-vidro p-5 shadow-topo', className)}
     >

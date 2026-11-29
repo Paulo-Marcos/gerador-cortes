@@ -110,7 +110,6 @@ export function ChannelCard({
   const nome = canal.nome || canal.id;
   return (
     <li
-      data-sala=""
       data-fio-de-luz={canal.ativo ? '' : undefined}
       className={cn(
         'grid gap-4 rounded-painel border bg-vidro p-5 shadow-topo',

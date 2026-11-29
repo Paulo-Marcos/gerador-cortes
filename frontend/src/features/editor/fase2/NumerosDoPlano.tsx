@@ -54,7 +54,6 @@ export function LegendaRecolhida() {
   return (
     <details className="group relative ml-auto font-sans" data-testid="legenda-do-plano">
       <summary
-        data-sala=""
         className={cn('inline-flex cursor-pointer list-none items-center gap-1 rounded-etiqueta px-1 text-micro text-fg-2 transition-colors hover:text-fg motion-reduce:transition-none [&::-webkit-details-marker]:hidden', FOCO)}
       >
         Legenda

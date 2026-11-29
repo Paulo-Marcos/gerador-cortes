@@ -131,7 +131,9 @@ describe('D-1167 · o formulário e as capas (§7.5)', () => {
     expect(html).not.toContain('aria-label="Metadados do corte 2"');
     const id = html.match(/<label for="([^"]+)"[^>]*>Título do YouTube<\/label>/)?.[1];
     expect(id).toBeTruthy();
-    expect(html).toMatch(new RegExp(`<input[^>]*id="${id}"[^>]*data-sala=""|<input[^>]*data-sala=""[^>]*id="${id}"`));
+    const campo = html.match(new RegExp(`<input[^>]*id="${id}"[^>]*>`))?.[0] ?? '';
+    expect(campo).toMatch(/class="[^"]*\bh-10\b/);
+    expect(campo).toContain('focus-visible:');
   });
 
   it('"Como aparece no YouTube" traz a capa, o título e o canal ativo', () => {

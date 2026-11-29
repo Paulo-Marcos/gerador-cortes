@@ -75,7 +75,6 @@ export function BarraDePresets({
             <button
               key={preset.id}
               type="button"
-              data-sala=""
               aria-pressed={selecionado === preset.id}
               onClick={() => onAplicar(preset.id)}
               className={cn(
@@ -115,7 +114,6 @@ export function PresetsNaFaixa({
         aria-label="Preset do estilo"
         value={selecionado}
         onChange={(e) => e.target.value && onAplicar(e.target.value)}
-        data-sala=""
         className={cn('h-7 max-w-[220px] rounded-campo border border-campo bg-poco px-2 text-pequeno text-fg', FOCO)}
       >
         <option value="">{presets.length === 0 ? 'Nenhum preset neste estilo' : 'Aplicar um preset…'}</option>

@@ -5,8 +5,7 @@ import { describe, expect, it } from 'vitest';
 import UpgradeKitPage from '../UpgradeKitPage';
 
 // D-1132 (E-069 H-12): a página /upgrade/kit é a vitrine do sistema novo e só dele.
-// "Antigo", aqui, é o critério da D-1124: peça focável sem `data-sala` (a casca antiga a
-// reconhece por esse atributo) ou classe da casca antiga (`.ap`, `.btn`, `.chip`, `.card`...).
+// "Antigo", aqui, é o critério da D-1124: peça focável sem foco desenhado ou classe da casca antiga (`.ap`, `.btn`, `.chip`, `.card`...).
 // O vitest roda em `node`, sem DOM: a prova é o HTML de `renderToStaticMarkup`.
 
 const html = renderToStaticMarkup(
@@ -42,11 +41,11 @@ describe('página Kit', () => {
     expect(html).not.toContain('role="dialog"');
   });
 
-  it('todo campo da página é da Sala (data-sala)', () => {
+  it('todo campo da página é da Sala (foco desenhado)', () => {
     const focaveis = ['input', 'select', 'textarea'].flatMap(tagsAbertas);
     expect(focaveis.length).toBeGreaterThan(10);
     // O <select> nativo escondido do Radix (aria-hidden) não é peça: é o espelho do formulário.
-    const antigos = focaveis.filter((t) => !t.includes('data-sala') && !t.includes('aria-hidden'));
+    const antigos = focaveis.filter((t) => !t.includes('focus-visible:') && !t.includes('aria-hidden'));
     expect(antigos).toEqual([]);
   });
 

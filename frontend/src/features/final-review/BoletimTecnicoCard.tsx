@@ -109,7 +109,6 @@ export function BoletimTecnicoCard({
                 type="button"
                 aria-selected={ativo}
                 onClick={() => onEscolher(o)}
-                data-sala=""
                 className={cn(
                   'h-[26px] rounded-pilula border px-3 text-pequeno transition-colors hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco motion-reduce:transition-none',
                   ativo ? 'border-iris-fio bg-iris-suave text-fg' : 'border-fio-2 text-fg-2',

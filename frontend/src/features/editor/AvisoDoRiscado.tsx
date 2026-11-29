@@ -43,7 +43,6 @@ export function AvisoDoRiscado({
                 key={motivo.slug}
                 type="button"
                 aria-pressed={ativo}
-                data-sala=""
                 onClick={() => alternar(motivo.slug)}
                 className={cn(
                   'rounded-pilula border px-2 py-[2px] text-micro transition-colors duration-150 motion-reduce:transition-none',
@@ -58,7 +57,7 @@ export function AvisoDoRiscado({
         </span>
       ) : null}
       {onDesfazer ? (
-        <button type="button" data-sala="" className={DESFAZER} onClick={onDesfazer}>
+        <button type="button" className={DESFAZER} onClick={onDesfazer}>
           Desfazer
         </button>
       ) : null}

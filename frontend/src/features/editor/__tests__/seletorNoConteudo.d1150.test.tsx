@@ -159,7 +159,6 @@ describe('o "Trazer de volta" continua acessível (D-1092)', () => {
     const html = renderToStaticMarkup(<SecaoDosRiscados riscados={[CORTES[1]]} onTrazerDeVolta={vi.fn()} />);
     const botao = html.match(/<button[^>]*>(?:(?!<\/button>).)*<\/button>/)![0];
     expect(botao).toContain(TRAZER_DE_VOLTA);
-    expect(botao).toContain('data-sala=""');
     expect(botao).toContain('focus-visible:outline-foco');
     expect(botao).not.toMatch(/\sdisabled=""/);
   });

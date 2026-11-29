@@ -44,7 +44,6 @@ export function MenuDoModal({
         <button
           key={grupo}
           type="button"
-          data-sala=""
           aria-current={ativo === grupo ? 'page' : undefined}
           onClick={() => onEscolher(grupo)}
           className={cn(

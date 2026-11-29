@@ -207,7 +207,7 @@ describe('a roupa da sala (§8.2)', () => {
     }
   });
 
-  it('todo botão da tela é da sala (data-sala) e tem foco de verdade', () => {
+  it('todo botão da tela tem foco de verdade', () => {
     for (const html of [telas[0], telas[2]]) {
       const proprios = [...html.matchAll(/<button[^>]*>/g)].map((m) => m[0]).filter((b) => !b.includes('aria-haspopup'));
       expect(proprios.length).toBeGreaterThan(0);

@@ -245,7 +245,7 @@ export const YoutubeLayoutPanel = forwardRef<YoutubeLayoutPanelHandle, Props>(
             dizendo "Sem intervalos manuais". Criar região segue na timeline. */}
           <div className="px-3 pb-3 pt-1">
             <button
-              type="button" data-sala=""
+              type="button"
               onClick={() => setRegioesOpen((v) => !v)}
               aria-expanded={regioesOpen}
               disabled={draft.regioes.length === 0}

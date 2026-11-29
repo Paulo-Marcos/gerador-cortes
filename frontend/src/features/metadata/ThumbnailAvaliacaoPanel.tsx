@@ -106,7 +106,6 @@ export function ThumbnailAvaliacaoPanel({ corteId }: { corteId: string }) {
         type="button"
         aria-expanded={detalhar}
         onClick={() => setDetalhar((current) => !current)}
-        data-sala=""
         className="flex items-center gap-1 self-start rounded-etiqueta text-pequeno text-fg-3 transition-colors hover:text-fg-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco motion-reduce:transition-none"
       >
         <Icon name="chevron-down" className={cn('transition-transform motion-reduce:transition-none', detalhar && 'rotate-180')} />

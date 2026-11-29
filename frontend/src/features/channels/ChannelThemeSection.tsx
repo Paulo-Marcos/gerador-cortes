@@ -72,7 +72,6 @@ export function ChannelThemeSection() {
   return (
     <section
       id="tema-do-render"
-      data-sala=""
       className="grid gap-3 rounded-painel border border-fio bg-vidro p-5 shadow-topo"
     >
       <div className="flex items-center gap-2">

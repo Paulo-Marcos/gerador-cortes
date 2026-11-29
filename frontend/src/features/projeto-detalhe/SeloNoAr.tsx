@@ -7,7 +7,6 @@ export function SeloNoAr({ total, onTirar }: { total: number; onTirar: () => voi
   return (
     <button
       type="button"
-      data-sala=""
       onClick={onTirar}
       aria-label={`Tirar o filtro: só os no ar (${total})`}
       title="Mostrar todos os cortes"

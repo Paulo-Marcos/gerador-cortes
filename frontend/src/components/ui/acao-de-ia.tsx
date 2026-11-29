@@ -199,7 +199,6 @@ export function AcaoDeIa({
         <button
           key={id}
           type="button"
-          data-sala={sala ? '' : undefined}
           onClick={() => onGerar(id)}
           disabled={travado}
           aria-label={`${descricao} com o ${nome}`}
@@ -262,7 +261,6 @@ function BotaoDasDuas({
   return (
     <button
       type="button"
-      data-sala={sala ? '' : undefined}
       onClick={onGerar}
       disabled={travado}
       aria-label={`${descricao} com o Claude e o Gemini`}

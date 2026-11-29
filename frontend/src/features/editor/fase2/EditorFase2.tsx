@@ -400,7 +400,6 @@ function FontePresetPanel({ value, pending, onChange }: FontePresetPanelProps) {
     <section className="shrink-0 border-b border-fio bg-painel-solido">
       <button
         type="button"
-        data-sala=""
         onClick={() => setExpanded((prev) => !prev)}
         className={cn('flex w-full items-center gap-2 px-3 py-2 text-left transition-colors duration-150 hover:bg-vidro-2 motion-reduce:transition-none', FOCO)}
         aria-expanded={expanded}
@@ -432,7 +431,6 @@ function FontePresetPanel({ value, pending, onChange }: FontePresetPanelProps) {
               <button
                 key={option.id}
                 type="button"
-                data-sala=""
                 disabled={pending}
                 onClick={() => onChange(option.id)}
                 className={cn(
@@ -470,7 +468,6 @@ function AbaButton({ ativo, onClick, icon, label }: AbaButtonProps) {
     <button
       type="button"
       role="tab"
-      data-sala=""
       aria-selected={ativo}
       onClick={onClick}
       className={cn(

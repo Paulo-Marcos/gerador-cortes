@@ -279,7 +279,6 @@ export function EditorFase1({
         <div className="flex flex-none flex-col items-center py-2 pl-2">
           <button
             type="button"
-            data-sala=""
             className={FERRAMENTA_ICONE}
             onClick={alternarTrechos}
             title={`Mostrar trechos, ordem e transcrição (${(corte.desvios ?? []).length} trechos)`}

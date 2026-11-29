@@ -440,7 +440,7 @@ export function PosicionamentoModal({
           </span>
           <div className="flex-1" />
           <button
-            type="button" data-sala=""
+            type="button"
             onClick={onClose}
             aria-label="Fechar modal"
             className={`inline-flex size-7 items-center justify-center rounded-pilula text-fg-2 transition-colors duration-150 hover:bg-vidro-2 hover:text-fg motion-reduce:transition-none ${FOCO}`}

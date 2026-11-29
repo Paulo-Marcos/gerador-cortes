@@ -44,7 +44,6 @@ export function PerguntaDoSom({ som }: { som: SomDoCorte }) {
             aria-pressed={som.certo}
             // A resposta já dada não se repete, como na pergunta 1.
             onClick={som.certo ? undefined : som.marcarCerto}
-            data-sala=""
             className={cn(
               'h-8 flex-[2_1_auto] rounded-pilula border px-3 text-pequeno transition-colors duration-150 motion-reduce:transition-none',
               FOCO,

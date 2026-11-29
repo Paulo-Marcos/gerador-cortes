@@ -88,7 +88,6 @@ export function EscolhaDoExemplo({
       Card de exemplo na prévia
       <select name="tipo"
         aria-label="Card de exemplo"
-        data-sala=""
         value={valor}
         onChange={(e) => onEscolher(e.target.value)}
         className={cn(CLASSES_DO_CAMPO, 'h-8 px-2')}

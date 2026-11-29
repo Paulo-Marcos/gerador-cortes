@@ -107,7 +107,6 @@ export function RenderStepsModal({ open, status, onClose, onConfirm }: RenderSte
               onClick={() => toggle(info.fase)}
               aria-pressed={marcada}
               disabled={obrigatoria}
-              data-sala=""
               className={cn(
                 'flex items-start gap-3 rounded-campo border p-3 text-left transition-colors motion-reduce:transition-none',
                 marcada ? 'border-iris-fio bg-iris-suave' : 'border-fio-2 bg-vidro hover:border-campo',
