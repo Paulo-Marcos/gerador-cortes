@@ -73,7 +73,6 @@ export function PlanoDaCena({
         <button
           type="button"
           onClick={() => onSeek(cena.inicio)}
-          data-sala=""
           className={cn('min-w-0 flex-1 rounded-ladrilho border-0 bg-transparent text-left', FOCO)}
           title="Ir para essa cena"
         >
@@ -194,7 +193,6 @@ export function OrigemDaCena({
         <button
           type="button"
           onClick={() => onChange({ ...cena, ancora_perdida: undefined, frase_ancora: undefined })}
-          data-sala=""
           className={cn('self-start rounded-etiqueta text-fg-2 underline', FOCO)}
         >
           Manter a cena aqui
@@ -213,7 +211,6 @@ export function OrigemDaCena({
             value={cena.fonte ?? ''}
             onChange={(e) => onChange({ ...cena, fonte: e.target.value || undefined })}
             placeholder="Só o que você conferiu"
-            data-sala=""
             className={cn('h-7 min-w-0 flex-1 rounded-ladrilho border border-campo bg-poco px-1.5 text-micro text-fg', FOCO)}
           />
         </label>

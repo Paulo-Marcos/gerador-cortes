@@ -28,7 +28,6 @@ export function EscolhaDoEstilo({ painel, rascunho, onMudar, semCorte = false }:
         {painel.estilos.map((opcao) => (
           <label
             key={opcao}
-            data-sala=""
             className="flex min-h-[30px] cursor-pointer items-center gap-1.5 rounded-pilula border border-fio-2 px-3 text-pequeno text-fg transition-colors duration-150 hover:bg-vidro-2 has-[:checked]:border-iris-fio has-[:checked]:bg-iris-suave has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-foco motion-reduce:transition-none"
           >
             <input

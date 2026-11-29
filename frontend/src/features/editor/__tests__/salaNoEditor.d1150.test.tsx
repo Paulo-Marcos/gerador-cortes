@@ -18,7 +18,7 @@ import { SecaoDosRiscados } from '../RiscadosDaLista';
 // - Uma primária só, "Ir para a Pós" (§5). A régua `umPrimarioPorTela` conta
 //   `data-variant="primary"`, que o botão novo não emite (D-1138); aqui se conta o que ele
 //   emite de fato, `data-variant="primario"`.
-// - Escala de fonte, sem `style` de aparência, `data-sala` e foco de verdade (§8.2).
+// - Escala de fonte, sem `style` de aparência, foco de verdade (§8.2).
 
 let publicado: Chrome | null = null;
 vi.mock('@/upgrade/UpgradeChrome', async (original) => ({
@@ -175,7 +175,7 @@ describe('uma primária só: "Ir para a Pós" (§5)', () => {
   });
 });
 
-describe('escala, estilo, data-sala e foco (§8.2)', () => {
+describe('escala, estilo e foco (§8.2)', () => {
   it.each(DA_TELA)('%s: sem style de aparência, sem px solto na fonte, sem caixa alta', (arquivo) => {
     const fonte = ler(arquivo);
     // Só variável de geometria entra por `style` (DIRECAO §9.3).

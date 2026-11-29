@@ -80,11 +80,11 @@ describe('D-1164 · a linha do tempo da Pós', () => {
     expect(html).toMatch(/<button[^>]*aria-label="Cena [^"]*"[^>]*data-atual=""|<button[^>]*data-atual=""[^>]*aria-label="Cena/);
   });
 
-  it('todo controle da linha do tempo leva `data-sala` (foco próprio) e nenhum blur', () => {
+  it('todo controle da linha do tempo tem foco próprio e nenhum blur', () => {
     const html = linha();
     const botoes = html.match(/<button[^>]*>/g) ?? [];
     expect(botoes.length).toBeGreaterThan(3);
-    for (const botao of botoes) expect(botao).toContain('data-sala=""');
+    for (const botao of botoes) expect(botao).toMatch(/focus-visible:outline-foco|focus-visible:ring/);
     expect(html).not.toMatch(/backdrop/);
   });
 });

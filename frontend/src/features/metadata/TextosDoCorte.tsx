@@ -150,7 +150,6 @@ function BlocoDeDescricao({ card }: { card: EstadoDoCard }) {
       <button
         type="button"
         aria-expanded={aberto}
-        data-sala=""
         onClick={() => card.setShowDescription((atual) => !atual)}
         className="flex w-full flex-wrap items-center gap-2 rounded-bloco px-3 py-2.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foco"
       >

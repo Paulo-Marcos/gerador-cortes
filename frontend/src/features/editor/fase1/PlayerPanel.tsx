@@ -226,7 +226,7 @@ export const PlayerPanel = forwardRef<PlayerHandle, Props>(function PlayerPanel(
   // a frase e o "Ouvir a emenda". A proporção entra por variável (§9.3).
   const geometria = { '--proporcao': proporcao } as CSSProperties;
   return (
-    <section data-sala="" className="flex h-full min-h-0 flex-col gap-2">
+    <section className="flex h-full min-h-0 flex-col gap-2">
       <div className="grid min-h-[220px] min-w-0 flex-1 place-items-center">
         <div
           style={geometria}

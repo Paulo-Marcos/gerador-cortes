@@ -124,7 +124,6 @@ function ConfigSelect<T extends string>({
           value={value}
           onChange={(e) => onChange(e.target.value as T)}
           disabled={disabled}
-          data-sala=""
           className={cn(
             'h-full min-w-0 flex-1 rounded-campo bg-transparent px-1.5 text-pequeno text-fg disabled:text-fg-off',
             FOCO,

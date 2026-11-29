@@ -34,7 +34,6 @@ export function AberturaEditorial({ fraseGancho, fraseGanchoHms, contextualizaca
       data-testid="abertura-editorial"
     >
       <summary
-        data-sala=""
         className={cn('flex cursor-pointer list-none items-center gap-2 px-3 py-1.5 transition-colors hover:bg-vidro-2 motion-reduce:transition-none [&::-webkit-details-marker]:hidden', FOCO)}
       >
         <Icon name="chevron-right" className="shrink-0 text-fg-2 transition-transform group-open:rotate-90 motion-reduce:transition-none" />

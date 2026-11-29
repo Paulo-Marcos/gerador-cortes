@@ -189,7 +189,6 @@ function ResultadosDaPaleta({
             <button
               key={d.id}
               type="button"
-              data-sala=""
               id={idDaOpcao(idDaLista, d)}
               role="option"
               aria-selected={ativo}
@@ -346,7 +345,6 @@ export function PaletaDeComandos({ aberta, onFechar }: { aberta: boolean; onFech
     <RD.Root open={aberta} onOpenChange={(a) => !a && onFechar()}>
       <RD.Overlay className="fixed inset-0 z-[65] bg-veu" />
       <RD.Content
-        data-sala=""
         aria-describedby={undefined}
         onOpenAutoFocus={(evento) => {
           evento.preventDefault();

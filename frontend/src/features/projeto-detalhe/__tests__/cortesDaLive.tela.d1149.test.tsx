@@ -230,14 +230,14 @@ describe('D-1149 · nenhuma sigla, nenhum style de aparência', () => {
     }
   });
 
-  it('o que se aperta é da Sala escura: leva data-sala e o anel de foco próprio', () => {
+  it('o que se aperta é da Sala escura: tem o anel de foco próprio', () => {
     h.cortes = LIVE;
     const html = tela();
     const botoes = [...html.matchAll(/<(button|a|article)\b[^>]*>/g)].map((m) => m[0]);
-    const semSala = botoes.filter((b) => !b.includes('data-sala'));
+    const semAnel = botoes.filter((b) => !/focus-visible:outline-foco|focus-visible:ring/.test(b));
     // Vêm de outras pastas, com foco próprio: o ⋯ da linha (OverflowMenu), o gatilho do
     // MenuDeIa (components/ui) e o link dos shorts (features/shorts).
     const deFora = /aria-label="(?:Mais ações do corte|Gerar trechos de todos os cortes)|href="\/shorts\//;
-    expect(semSala.filter((b) => !deFora.test(b))).toEqual([]);
+    expect(semAnel.filter((b) => !deFora.test(b))).toEqual([]);
   });
 });

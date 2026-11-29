@@ -274,7 +274,7 @@ interface ChipProps {
 function ChipDaPessoa({ pessoa, versao, desabilitado, onFoto, onTirar }: ChipProps) {
   const { nome, slug } = pessoa;
   return (
-    <li data-sala=""
+    <li
       className="flex items-center gap-1.5 rounded-pilula border border-fio-2 bg-vidro py-0.5 pl-0.5 pr-1.5 text-pequeno text-fg">
       <label
         title={slug ? `Trocar a foto de ${nome}` : `Subir uma foto de ${nome}`}
@@ -314,7 +314,6 @@ function ChipDaPessoa({ pessoa, versao, desabilitado, onFoto, onTirar }: ChipPro
         disabled={desabilitado}
         aria-label={`Tirar ${nome} da capa`}
         title={`Tirar ${nome} da capa`}
-        data-sala=""
         className="rounded-full p-0.5 text-fg-2 transition-colors hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco disabled:text-fg-off motion-reduce:transition-none"
       >
         <Icon name="x" />

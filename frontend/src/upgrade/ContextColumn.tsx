@@ -125,7 +125,6 @@ export function LinhaDeLista({ item }: { item: ItemDeLista }) {
     >
       <button
         type="button"
-        data-sala=""
         // Linha de lista só NAVEGA: com o foco nela, o Enter ainda é da casca.
         data-navegacao
         onClick={item.onClick}

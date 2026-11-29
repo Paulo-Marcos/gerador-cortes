@@ -52,7 +52,6 @@ export function NomeDoOperador() {
 
   return (
     <section
-      data-sala=""
       aria-label="Como o app chama você"
       className="grid gap-3 rounded-painel border border-fio bg-vidro p-5 shadow-topo"
     >

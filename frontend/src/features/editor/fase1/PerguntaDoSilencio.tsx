@@ -117,7 +117,6 @@ function RespostaEmLote({
             // A resposta já dada não se repete: o clique iria ao servidor para nada.
             onClick={marcada ? undefined : () => onDecidir(decisao)}
             disabled={pendente}
-            data-sala=""
             className={cn(
               BOTAO_DA_RESPOSTA,
               marcada

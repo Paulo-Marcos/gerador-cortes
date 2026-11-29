@@ -25,7 +25,7 @@ export function CapaChatgptSection() {
   const protagonista = useEstiloDaCapa().data?.protagonista;
 
   return (
-    <section data-sala=""
+    <section
       className="grid gap-3 rounded-cartao border border-fio bg-vidro p-5">
       <h2 className="text-secao text-fg">Capas no ChatGPT</h2>
       <p className="text-corpo text-fg-2">
@@ -167,7 +167,6 @@ function FichasDoPersonagem({ config }: { config?: ConfiguracaoCapaChatgpt }) {
                   aria-label={`Remover ${nome}`}
                   disabled={remover.isPending}
                   onClick={() => aoRemover(nome)}
-                  data-sala=""
                   className="rounded-etiqueta p-1 text-fg-3 transition-colors hover:text-erro focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco disabled:text-fg-off motion-reduce:transition-none"
                 >
                   <Icon name="trash-2" />

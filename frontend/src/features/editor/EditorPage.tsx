@@ -171,7 +171,7 @@ export function EditorPage() {
         semLista
       />
 
-      <div data-sala="" className="relative flex h-full min-h-0 flex-col overflow-hidden">
+      <div className="relative flex h-full min-h-0 flex-col overflow-hidden">
         <CabecalhoDoCorte
           projetoId={projetoId}
           tituloLive={projeto.data?.titulo_live ?? 'Live'}

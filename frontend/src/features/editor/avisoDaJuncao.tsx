@@ -30,7 +30,6 @@ export function avisarDaJuncao({ notify, dismiss }: Toast, trazerDeVolta?: () =>
     conteudo: trazerDeVolta ? (
       <button
         type="button"
-        data-sala=""
         className="inline-flex h-6 items-center rounded-pilula px-2.5 text-pequeno text-fg-2 hover:bg-vidro-2 hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco"
         onClick={() => void trazer()}
       >

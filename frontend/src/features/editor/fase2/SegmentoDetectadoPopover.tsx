@@ -73,7 +73,6 @@ export function SegmentoDetectadoPopover({
         <div className="flex-1" />
         <button
           type="button"
-          data-sala=""
           aria-label="Fechar"
           onClick={onFechar}
           className={cn(

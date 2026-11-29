@@ -20,7 +20,6 @@ export function OuvirEmenda({ aviso, videoRef }: Props) {
       <span className="font-mono text-micro text-fg-3">emenda em {segParaMmSs(aviso.emenda)}</span>
       <button
         type="button"
-        data-sala=""
         className={FERRAMENTA_TEXTO}
         title={`Toca ${MARGEM_DA_EMENDA_SEG} s antes do trecho, pula o que sai e toca ${MARGEM_DA_EMENDA_SEG} s depois`}
         onClick={() => {

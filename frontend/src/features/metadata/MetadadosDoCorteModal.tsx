@@ -108,7 +108,6 @@ export function MetadadosDoCorteModal({
         role="dialog"
         aria-modal="true"
         aria-label={`Metadados do corte ${status.numero}`}
-        data-sala=""
         onClick={(e) => e.stopPropagation()}
         className={cn(
           'flex max-h-[calc(100dvh-48px)] flex-col overflow-hidden rounded-dialogo',

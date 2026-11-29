@@ -114,7 +114,6 @@ export function CabecalhoDoCorte({
         {comRiscados && riscados.length > 0 ? (
           <Popover>
             <PopoverTrigger
-              data-sala=""
               className="inline-flex h-botao-pq flex-none items-center gap-1.5 rounded-pilula px-3 text-pequeno text-fg-2 hover:bg-vidro-2 hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco"
             >
               <Icon name="ban" />

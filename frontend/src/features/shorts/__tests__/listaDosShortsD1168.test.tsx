@@ -102,11 +102,13 @@ describe('D-1168 · a lista de shorts', () => {
     expect(semResultado).toContain('Ver todos de novo');
   });
 
-  it('sem `style` inline e com `data-sala` nos controles da sala', () => {
+  it('sem `style` inline e com foco desenhado nos controles da sala', () => {
     const html = montar();
     // `--cols` da Lista e o `flex-shrink:0` do <Icon> (upgrade/Icon.tsx, fora do escopo) são geometria de execução (a própria Lista a declara), não aparência.
     expect(html.match(/\sstyle="[^"]*"/g)?.filter((s) => !s.includes('--cols') && !s.includes('flex-shrink:0'))).toEqual([]);
-    expect(html).toContain('data-sala=""');
+    const botoes = html.match(/<button\b[^>]*>/g) ?? [];
+    expect(botoes.length).toBeGreaterThan(0);
+    expect(botoes.filter((b) => !/focus-visible:outline-foco|focus-visible:ring/.test(b))).toEqual([]);
   });
 
   it('o disparo da live fica na faixa; com live rodando, a faixa mostra o andamento', () => {

@@ -75,7 +75,6 @@ export function CapaDaLinha({
   return (
     <button
       type="button"
-      data-sala=""
       onClick={onAbrir}
       aria-label={`Abrir o corte ${numero} no editor`}
       className="block w-full rounded-[10px] p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco"
@@ -104,7 +103,6 @@ export function NotaDaLinha({ score, onAbrir }: { score: Record<string, number> 
   return (
     <button
       type="button"
-      data-sala=""
       onClick={onAbrir}
       title={rotulo}
       aria-label={rotulo}

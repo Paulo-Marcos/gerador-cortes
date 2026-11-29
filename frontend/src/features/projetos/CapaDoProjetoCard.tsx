@@ -20,7 +20,6 @@ export function CapaDoProjetoCard({
   return (
     <button
       type="button"
-      data-sala=""
       onClick={abrir}
       aria-label={`Abrir a live ${projeto.titulo_live || 'sem título'}`}
       className={cn(

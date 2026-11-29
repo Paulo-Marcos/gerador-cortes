@@ -121,7 +121,7 @@ export function RightTabsPanel({
   const diarizar = useDiarizarCorte(corteId, projetoId);
 
   return (
-    <section data-sala="" className="flex h-full flex-col overflow-hidden rounded-cartao border border-fio bg-painel-solido">
+    <section className="flex h-full flex-col overflow-hidden rounded-cartao border border-fio bg-painel-solido">
       <CabecalhoDoPainel
         onRecolher={onRecolher}
         onAtualizarTranscricao={onAtualizarTranscricao}
@@ -255,7 +255,6 @@ function TabButton({ active, onClick, label }: { active: boolean; onClick: () =>
       aria-selected={active}
       onClick={onClick}
       title={label}
-      data-sala=""
       className={cn(
         'h-7 max-w-full truncate whitespace-nowrap rounded-pilula border-0 px-2.5 text-pequeno transition-colors duration-150 motion-reduce:transition-none',
         active ? 'bg-vidro-3 text-fg shadow-topo' : 'bg-transparent text-fg-2 hover:text-fg',

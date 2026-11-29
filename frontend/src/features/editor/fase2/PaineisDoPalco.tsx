@@ -110,7 +110,6 @@ export function FundoDeSempre({ fundo, onFundo }: { fundo: YoutubeBackgroundId; 
             <button
               key={opt.id}
               type="button"
-              data-sala=""
               aria-pressed={fundo === opt.id}
               title={opt.descricao}
               onClick={() => onFundo(opt.id)}

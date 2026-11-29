@@ -69,7 +69,6 @@ export function SugestoesRecolhidas({
         type="button"
         onClick={onAlternar}
         aria-expanded={aberto}
-        data-sala=""
         className="inline-flex w-fit items-center gap-1 rounded-etiqueta text-pequeno text-fg-3 transition-colors hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco motion-reduce:transition-none"
       >
         <Icon name="chevron-down" className={aberto ? 'rotate-180' : ''} />

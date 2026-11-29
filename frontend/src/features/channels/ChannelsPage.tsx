@@ -81,7 +81,6 @@ function BlocoPortal({
     <button
       type="button"
       onClick={onClick}
-      data-sala=""
       className="rounded-bloco border border-fio bg-vidro p-3.5 text-left shadow-topo transition-colors hover:border-fio-2 hover:bg-vidro-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco"
     >
       <div className="flex items-center gap-2">
@@ -380,7 +379,6 @@ function AbaAplicacao() {
       <PreRequisitosSection />
       <section
         className="grid gap-3 rounded-painel border border-fio bg-vidro p-5 shadow-topo"
-        data-sala=""
       >
         <h2 className="text-secao text-fg">Configurações globais</h2>
         <p className="text-corpo text-fg-2">

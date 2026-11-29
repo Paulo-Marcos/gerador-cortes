@@ -36,7 +36,7 @@ export function MolduraDeVideo({
     <span style={geometria} className="block rounded-[14px] bg-poco p-[var(--respiro)]">
       <Quadro
         {...(onClick
-          ? { type: 'button' as const, onClick, 'aria-label': rotulo, 'data-sala': '' }
+          ? { type: 'button' as const, onClick, 'aria-label': rotulo }
           : { 'aria-hidden': true })}
         className={cn(
           'relative block aspect-[var(--proporcao)] w-full overflow-hidden rounded-[10px] border-0 bg-poco p-0 shadow-[0_0_0_1px_var(--cc-fio-2),0_10px_20px_-12px_rgb(8_12_22/.7)]',

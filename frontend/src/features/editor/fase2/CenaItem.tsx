@@ -79,7 +79,6 @@ export function CenaItem({ cena, ativa, sobreposta, onChange, onRiscar, onSeek, 
         <button
           type="button"
           onClick={() => onSeek(cena.inicio)}
-          data-sala=""
           className={cn('flex min-w-0 flex-1 items-center gap-2.5 rounded-ladrilho border-0 bg-transparent text-left transition-opacity hover:opacity-90 motion-reduce:transition-none', FOCO)}
           title="Ir para essa cena"
         >
@@ -295,7 +294,6 @@ function FieldText({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        data-sala=""
         className={fieldInputClass}
       />
     </div>
@@ -321,7 +319,6 @@ function FieldNum({
         step="0.1"
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        data-sala=""
         className={cn(fieldInputClass, 'num')}
       />
     </div>
@@ -349,7 +346,6 @@ function FieldSelect({
       <select name={campo}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        data-sala=""
         className={cn(fieldInputClass, 'pr-1')}
         title={title}
       >

@@ -83,7 +83,6 @@ export function AudioSyncControl({
             disabled={!canPreview || !onTogglePreview}
             aria-pressed={previewEnabled}
             aria-label="Preview de sincronia de áudio"
-            data-sala=""
             className={cn(
               'flex h-7 w-7 flex-none items-center justify-center rounded-pilula border transition-colors duration-150 disabled:pointer-events-none disabled:border-fio disabled:text-fg-off motion-reduce:transition-none',
               'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco',
@@ -109,7 +108,6 @@ export function AudioSyncControl({
             type="button"
             onClick={() => onChange(clamp(offsetMs + delta))}
             disabled={disabled || (delta < 0 ? offsetMs <= MIN_MS : offsetMs >= MAX_MS)}
-            data-sala=""
             className="h-8 min-w-[44px] flex-1 rounded-pilula border border-fio-2 bg-transparent font-mono text-pequeno tabular-nums text-fg transition-colors duration-150 hover:bg-vidro-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco disabled:pointer-events-none disabled:border-fio disabled:text-fg-off motion-reduce:transition-none"
             aria-label={dica}
           >

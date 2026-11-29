@@ -65,7 +65,7 @@ export function BrutoContextStrip({
   // D-1085: no foco a faixa some; fica só o botão de sair, solto no canto.
   if (!partesDoEditor(useModoFocoAtivo()).faixaDeTempos) return <BotaoModoFoco ativo flutuante />;
   return (
-    <div data-sala="" className="flex flex-shrink-0 items-center gap-3 pb-3">
+    <div className="flex flex-shrink-0 items-center gap-3 pb-3">
       {/* Card "FIM ANTERIOR #N" — v2_bruto.jsx:31-51 */}
       <PrevCard previous={previous} />
 
@@ -85,7 +85,6 @@ export function BrutoContextStrip({
           onClick={onToggleIntervalo}
           title={intervaloAberto ? 'Ocultar intervalo editavel' : 'Editar intervalo manualmente'}
           aria-pressed={intervaloAberto}
-          data-sala=""
           className={cn(
             'flex items-center gap-1 px-3 text-micro text-fg-2 transition-colors duration-150 hover:bg-vidro-2 hover:text-fg motion-reduce:transition-none',
             'aria-pressed:bg-iris-suave aria-pressed:text-iris-2',
@@ -195,7 +194,6 @@ function IntervaloEditor({
         <input name="inicio_hms" type="text"
           value={inicio}
           onChange={(e) => setInicio(e.target.value)}
-          data-sala=""
           spellCheck={false}
           autoComplete="off"
           className="h-7 w-[96px] rounded-campo border border-campo bg-poco px-2 font-mono text-pequeno tabular-nums text-fg focus-visible:border-iris focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-iris-suave"
@@ -212,7 +210,6 @@ function IntervaloEditor({
         <input name="fim_hms" type="text"
           value={fim}
           onChange={(e) => setFim(e.target.value)}
-          data-sala=""
           spellCheck={false}
           autoComplete="off"
           className="h-7 w-[96px] rounded-campo border border-campo bg-poco px-2 font-mono text-pequeno tabular-nums text-fg focus-visible:border-iris focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-iris-suave"
@@ -252,7 +249,6 @@ function CurrentTimeButton({
       aria-label={ariaLabel}
       title={title}
       onClick={onClick}
-      data-sala=""
       className={FERRAMENTA_ICONE}
     >
       <Icon name="clock-3" />

@@ -243,7 +243,6 @@ export function CorteLinhaAp({
     <article
       ref={refDaLinha}
       id={idDaLinha(status.corte_id)}
-      data-sala=""
       tabIndex={0}
       onKeyDown={aoTeclar}
       onFocus={onAbrir}
@@ -274,7 +273,6 @@ export function CorteLinhaAp({
         <span className="flex min-w-0 items-center gap-2">
           <button
             type="button"
-            data-sala=""
             onClick={irEditor}
             title={status.titulo ?? undefined}
             className={cn(

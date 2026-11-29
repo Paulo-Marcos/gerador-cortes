@@ -145,7 +145,6 @@ export function ProjetoCardAp({ projeto, deitado = false }: { projeto: Projeto; 
           <h3 className="min-w-0">
             <button
               type="button"
-              data-sala=""
               onClick={abrir}
               title={projeto.titulo_live}
               className="block min-h-6 w-full truncate rounded-etiqueta text-left text-linha text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco"

@@ -137,7 +137,6 @@ describe('a paleta de comandos é o diálogo da Sala escura', () => {
     expect(html).not.toContain('backdrop');
     expect(semIcones(html).replace(/ style="pointer-events:auto"/, '')).not.toContain('style=');
     expect(html).toContain('bg-pop');
-    expect(html).toContain('data-sala=""');
   });
 });
 
@@ -162,7 +161,6 @@ describe('MolduraDeVideo e a coluna de contexto', () => {
     expect(html).toContain('--respiro:4px');
     expect(html).toContain('--proporcao:9 / 16');
     expect(html).not.toContain('var(--mat)');
-    expect(html).toContain('data-sala=""');
     expect(html).toContain('aria-label="Abrir"');
     expect(html).toContain('outline-foco');
   });
@@ -191,8 +189,8 @@ describe('MolduraDeVideo e a coluna de contexto', () => {
   });
 });
 
-// As regras da Sala escura (DIRECAO §3.6, §8): escala de fonte, sem style inline, `data-sala`
-// no elemento focável, foco de verdade e vidro só na casca.
+// As regras da Sala escura (DIRECAO §3.6, §8): escala de fonte, sem style inline,
+// foco de verdade no elemento focável e vidro só na casca.
 describe('as regras da Sala escura nas peças migradas', () => {
   const PECAS = [
     'PaletaDeComandos.tsx',
@@ -218,8 +216,8 @@ describe('as regras da Sala escura nas peças migradas', () => {
       it('vidro só na casca: nenhum backdrop-filter', () => {
         expect(src).not.toMatch(/backdrop-?filter|backdrop-blur/i);
       });
-      it('todo <button>/<input> cru leva data-sala (foco de verdade, sem o reset da casca)', () => {
-        for (const m of src.matchAll(/<(button|input)\b[^>]*?>/gs)) expect(m[0], m[0]).toContain('data-sala');
+      it('todo <button>/<input> cru desenha o próprio anel de foco', () => {
+        for (const m of src.matchAll(/<(button|input)\b(?:=>|[^>])*>/g)) expect(m[0], m[0]).toContain('focus-visible:outline-foco');
       });
       it('sem cor solta (hex, rgb) fora da exceção nomeada do vídeo', () => {
         if (peca === 'MolduraDeVideo.tsx') return;

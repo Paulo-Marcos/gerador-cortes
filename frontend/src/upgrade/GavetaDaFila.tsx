@@ -164,7 +164,6 @@ function TituloDoGrupo({ grupo, aberta, aoAlternar }: { grupo: GrupoFila; aberta
   return (
     <button
       type="button"
-      data-sala=""
       onClick={aoAlternar}
       aria-expanded={aberta}
       title={aberta ? 'Recolher o detalhe' : 'Ver o detalhe de cada execução'}

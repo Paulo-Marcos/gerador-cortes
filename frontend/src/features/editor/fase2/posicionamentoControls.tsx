@@ -116,7 +116,6 @@ export function SharedScreenCountToggle({
           <button
             key={count}
             type="button"
-            data-sala=""
             onClick={() => onChange(count)}
             aria-pressed={value === count}
             className={cn(
@@ -147,7 +146,6 @@ export function ModePicker({
   return (
     <button
       type="button"
-      data-sala=""
       aria-pressed={active}
       onClick={onClick}
       className={cn(

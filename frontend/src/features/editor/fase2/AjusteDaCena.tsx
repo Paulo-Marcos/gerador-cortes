@@ -100,7 +100,6 @@ function PedidoDoAjuste({ bloqueio, pedir }: { bloqueio: string | null; pedir: (
           maxLength={500}
           onChange={(e) => setPedido(e.target.value)}
           placeholder="ex.: encurte para caber em duas linhas"
-          data-sala=""
           className={cn('h-8 rounded-campo border border-campo bg-poco px-2 text-corpo text-fg placeholder:text-fg-3', FOCO)}
         />
       </label>

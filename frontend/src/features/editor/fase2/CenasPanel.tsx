@@ -377,7 +377,6 @@ export const CenasPanel = forwardRef<CenasPanelHandle, Props>(function CenasPane
       <footer className="flex items-center gap-2 border-t border-fio p-2.5">
         <button
           type="button"
-          data-sala=""
           onClick={() => setShowTypes((v) => !v)}
           className={cn('inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap rounded-pilula px-1 text-micro text-fg-2 transition-colors duration-150 hover:text-fg motion-reduce:transition-none', FOCO)}
           aria-expanded={showTypes}

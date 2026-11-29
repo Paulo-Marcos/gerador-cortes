@@ -16,7 +16,6 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
     return (
       <textarea
         ref={ref}
-        data-sala=""
         autoComplete="off"
         id={id ?? campo?.id}
         placeholder={carregando ? frase : placeholder}

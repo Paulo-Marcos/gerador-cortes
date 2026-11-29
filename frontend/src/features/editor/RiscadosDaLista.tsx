@@ -41,7 +41,7 @@ const RISCADO = 'line-through decoration-fg-3';
 export function SecaoDosRiscados({ riscados, motivos, trazendo, onTrazerDeVolta }: SecaoDosRiscadosProps) {
   if (riscados.length === 0) return null;
   return (
-    <details open data-sala="" className="text-corpo">
+    <details open className="text-corpo">
       <summary className="cursor-pointer rounded-ladrilho px-1.5 text-micro text-fg-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco">
         Riscados · {riscados.length}
       </summary>
@@ -68,7 +68,6 @@ export function SecaoDosRiscados({ riscados, motivos, trazendo, onTrazerDeVolta 
             <span className="text-micro text-fg-3">{FRASE_DO_RISCADO}</span>
             <button
               type="button"
-              data-sala=""
               className="inline-flex h-botao-pq items-center justify-center gap-1.5 rounded-pilula border border-fio-2 bg-vidro-2 px-3 text-pequeno text-fg shadow-topo hover:bg-vidro-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco disabled:border-fio disabled:bg-transparent disabled:text-fg-off"
               disabled={Boolean(trazendo)}
               aria-busy={trazendo === corte.id || undefined}

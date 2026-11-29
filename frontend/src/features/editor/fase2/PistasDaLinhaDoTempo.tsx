@@ -122,7 +122,6 @@ function BlocoDeCena({
   return (
     <button
       type="button"
-      data-sala=""
       data-atual={p.ativaIdx === idx ? '' : undefined}
       data-tracejada={'tracejada' in cor && cor.tracejada ? '' : undefined}
       title={`${meta.label}${origem ? ` · ${ORIGENS[origem].rotulo}` : ''} · ${cena.texto || ''} · ${segParaMmSs(cena.inicio, true)}`}
@@ -179,7 +178,6 @@ export function PistaDeLayout(p: PistaDeLayoutProps) {
           <Tooltip label={p.detectando ? 'Detectando segmentos…' : 'Reprocessar segmentos detectados no bruto'} side="top">
             <button
               type="button"
-              data-sala=""
               onClick={p.onReprocessar}
               disabled={p.detectando}
               aria-label="Reprocessar segmentos detectados"
@@ -224,7 +222,6 @@ function SegmentoSugerido({ p, seg, idx }: { p: PistaDeLayoutProps; seg: Segment
   return (
     <button
       type="button"
-      data-sala=""
       title={`Sugestão · ${segParaMmSs(seg.inicio, true)} → ${segParaMmSs(seg.fim, true)} (Ctrl+Click para decidir)`}
       onKeyDown={bloqueiaTeclaDeAtivar}
       onClick={aoClicar}
@@ -251,7 +248,6 @@ function BlocoDeRegiao({ p, regiao, idx }: { p: PistaDeLayoutProps; regiao: Yout
   return (
     <button
       type="button"
-      data-sala=""
       data-redimensionando={p.arrastandoIdx === idx ? '' : undefined}
       title={`${regiao.modo} · ${segParaMmSs(regiao.inicio, true)} → ${segParaMmSs(regiao.fim, true)}`}
       onKeyDown={bloqueiaTeclaDeAtivar}
