@@ -19,7 +19,7 @@ const TELAS: TelaId[] = ['biblioteca', 'pos', 'shorts', 'config'];
 function trilho(sincronia: Sincronia | undefined, expandido: boolean, tela: TelaId = 'biblioteca') {
   return renderToStaticMarkup(
     <MemoryRouter>
-      <GlobalRail expandido={expandido} onAlternar={vi.fn()} telaAtual={tela} menu={menuDoTrilho()} sincronia={sincronia} />
+      <GlobalRail expandido={expandido} onAlternar={vi.fn()} telaAtual={tela} menu={menuDoTrilho()} sincronia={sincronia && <AvisoDeSincronia sincronia={sincronia} expandido={expandido} />} />
     </MemoryRouter>,
   );
 }
@@ -124,6 +124,6 @@ describe('de onde vem o dado (cache de consultas, vale em qualquer tela)', () =>
 describe('a casca liga o dado ao trilho', () => {
   it('o trilho da casca recebe a sincronização, em todas as telas (não só na linha do topo)', () => {
     const fonte = readFileSync(resolve(__dirname, '../UpgradeShell.tsx'), 'utf-8');
-    expect(fonte).toMatch(/<GlobalRail[^]*?sincronia=\{useSincronia\(\)\}/);
+    expect(fonte).toMatch(/<GlobalRail[^]*?sincronia=\{<AvisoDeSincroniaDoApp expandido=\{props\.expandido\} \/>\}/);
   });
 });
