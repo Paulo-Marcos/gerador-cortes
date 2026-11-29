@@ -1,14 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, type TamanhoDoDialogo } from '@/components/ui/dialog';
 import { IconButton } from '@/components/ui/icon-button';
 import { Icon } from '@/components/ui/icon';
 import { Menu, MenuContent, MenuItem, MenuRotulo, MenuSeparador, MenuTrigger } from '@/components/ui/menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Segmented } from '@/components/ui/segmented';
 import { useToast, type ToastTone } from '@/components/ui/toaster';
 import { Tooltip } from '@/components/ui/tooltip';
-import { aplicarTemaNoDocumento } from './KitEstado';
 
 // D-1122 (E-069 H-11b) · seção "Flutua" do Kit: menu, popover, tooltip, diálogo, gaveta
 // e toast na Sala escura (DIRECAO §3.5, §5, §6). Tudo aqui abre de verdade — teclado,
@@ -158,26 +156,12 @@ function Dialogos() {
 }
 
 export function KitFlutua() {
-  const [tema, setTema] = useState<'dark' | 'light'>('dark');
-  useEffect(() => aplicarTemaNoDocumento(document.documentElement, tema), [tema]);
-
   return (
     <section
       aria-label="Flutua"
       className="mt-6 flex flex-col gap-8 rounded-painel border border-fio bg-app p-6 font-sans text-corpo text-fg"
     >
-      <header className="flex items-center justify-between gap-4">
-        <h2 className="text-secao">Flutua · Sala escura</h2>
-        <Segmented
-          aria-label="Tema do kit"
-          value={tema}
-          onValueChange={(v) => setTema(v as 'dark' | 'light')}
-          opcoes={[
-            { valor: 'dark', rotulo: 'Escuro' },
-            { valor: 'light', rotulo: 'Claro' },
-          ]}
-        />
-      </header>
+      <h2 className="text-secao">Flutua · Sala escura</h2>
       <MenuEPopover />
       <Dialogos />
       <Avisos />

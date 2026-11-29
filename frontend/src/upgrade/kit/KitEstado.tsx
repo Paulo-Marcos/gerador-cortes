@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Chip } from '@/components/ui/chip';
 import { Etiqueta } from '@/components/ui/etiqueta';
 import { Segmented } from '@/components/ui/segmented';
@@ -141,29 +141,12 @@ function SegmentedsDoKit() {
 }
 
 export function KitEstado() {
-  const [tema, setTema] = useState<'dark' | 'light'>('dark');
-
-  // Os tokens `--cc-*` moram no <html>: o seletor de tema da seção troca o do
-  // documento inteiro, e a seção devolve o que encontrou ao sair.
-  useEffect(() => aplicarTemaNoDocumento(document.documentElement, tema), [tema]);
-
   return (
     <section
       aria-label="Estado e navegação"
       className="mt-6 flex flex-col gap-8 rounded-painel border border-fio bg-app p-6 font-sans text-corpo text-fg"
     >
-      <header className="flex items-center justify-between gap-4">
-        <h2 className="text-secao">Estado e navegação · Sala escura</h2>
-        <Segmented
-          aria-label="Tema do kit"
-          value={tema}
-          onValueChange={(v) => setTema(v as 'dark' | 'light')}
-          opcoes={[
-            { valor: 'dark', rotulo: 'Escuro' },
-            { valor: 'light', rotulo: 'Claro' },
-          ]}
-        />
-      </header>
+      <h2 className="text-secao">Estado e navegação · Sala escura</h2>
       <SelosDoKit />
       <Bloco titulo="Etiqueta · classifica, não diz estado">
         <Etiqueta>Podcast</Etiqueta>

@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Aurora } from '@/components/ui/aurora';
 import { AvatarDoCanal } from '@/components/ui/avatar-do-canal';
-import { Segmented } from '@/components/ui/segmented';
 import { luzDoCanal, type TemaDaLuz } from '@/lib/luzDoCanal';
 import { miniaturaDaCapa } from '@/lib/miniaturaDaCapa';
-import { aplicarTemaNoDocumento } from './KitEstado';
+import type { Tema } from '@/lib/tema';
 
 // D-1127 (E-069 H-11c) · seção "Luz" do Kit: a aurora (com capa e sem) e o avatar do canal nas
 // três fontes da luz. A capa de exemplo é desenhada num <canvas> aqui mesmo, para a prova não
@@ -50,10 +49,9 @@ function Cena({ rotulo, src }: { rotulo: string; src?: string | null }) {
   );
 }
 
-export function KitLuz() {
-  const [tema, setTema] = useState<TemaDaLuz>('escuro');
+// A luz do canal é calculada em código, não pelo CSS: a seção precisa saber o tema da página.
+export function KitLuz({ tema }: { tema: Tema }) {
   const [miniatura, setMiniatura] = useState<string | null>(null);
-  useEffect(() => aplicarTemaNoDocumento(document.documentElement, tema === 'escuro' ? 'dark' : 'light'), [tema]);
   useEffect(() => {
     let vivo = true;
     miniaturaDaCapa(capaDeExemplo()).then((m) => vivo && setMiniatura(m));
@@ -62,21 +60,13 @@ export function KitLuz() {
     };
   }, []);
 
-  const daPaleta = luzDoCanal({ paleta: PALETA }, tema);
-  const daAmostra = luzDoCanal({ amostra: AMOSTRA }, tema);
+  const temaDaLuz: TemaDaLuz = tema === 'dark' ? 'escuro' : 'claro';
+  const daPaleta = luzDoCanal({ paleta: PALETA }, temaDaLuz);
+  const daAmostra = luzDoCanal({ amostra: AMOSTRA }, temaDaLuz);
 
   return (
     <div className="flex flex-col gap-6 p-4">
       <h2 className="text-secao text-fg">Luz</h2>
-      <Segmented
-        aria-label="Tema da seção Luz"
-        value={tema}
-        onValueChange={setTema}
-        opcoes={[
-          { valor: 'escuro', rotulo: 'Escuro' },
-          { valor: 'claro', rotulo: 'Claro' },
-        ]}
-      />
       <Bloco titulo="Aurora · com a miniatura da capa e sem ela (só os halos)">
         <Cena rotulo="com capa" src={miniatura} />
         <Cena rotulo="sem capa" />
