@@ -54,7 +54,16 @@ export function MetadataCard(props: {
       {generated && card.desfazerIa && <AvisoDoDesfazer card={card} />}
 
       {generated && (
-        <section className={cn('grid gap-6', modal ? 'lg:grid-cols-[minmax(0,1fr)_380px]' : 'xl:grid-cols-[minmax(0,1fr)_420px]')}>
+        // As duas variantes declaram duas colunas desde `lg`, onde o rodapé já ocupa duas: sem
+        // isso o CSS cria a segunda sozinho e o texto das capas decide a largura dela (D-1175).
+        <section
+          className={cn(
+            'grid gap-6',
+            modal
+              ? 'lg:grid-cols-[minmax(0,1fr)_380px]'
+              : 'lg:grid-cols-[minmax(0,1fr)_352px] xl:grid-cols-[minmax(0,1fr)_420px]',
+          )}
+        >
           <div className="flex min-w-0 flex-col gap-4">
             <TextosDoCorte card={card} cut={cut} />
             {!modal && (
