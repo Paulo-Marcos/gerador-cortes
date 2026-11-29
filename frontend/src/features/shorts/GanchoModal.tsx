@@ -288,7 +288,7 @@ export function GanchoModal({
               onChange={(e) => setTexto(e.target.value)}
               rows={2}
               placeholder="ninguém te conta isso sobre *juros* (entre * fica no acento)"
-              className="w-full resize-none rounded-[8px] border border-fio-2 bg-poco px-2.5 py-2 font-display text-linha font-bold leading-snug text-fg outline-none focus-visible:ring-2 focus-visible:ring-foco focus:border-iris"
+              className="w-full resize-none rounded-campo border border-fio-2 bg-poco px-2.5 py-2 font-display text-linha font-bold leading-snug text-fg outline-none focus-visible:ring-2 focus-visible:ring-foco focus:border-iris"
             />
             <div className="flex items-baseline gap-2">
               <span className={cn('font-code text-micro tabular-nums', TONS[tom])}>
@@ -360,7 +360,7 @@ export function GanchoModal({
                         disabled={ocupado}
                         onClick={() => setTexto(variacao)}
                         className={cn(
-                          'flex w-full items-baseline gap-2 rounded-[7px] border px-2 py-1.5 text-left transition-colors disabled:opacity-45',
+                          'flex w-full items-baseline gap-2 rounded-ladrilho border px-2 py-1.5 text-left transition-colors disabled:opacity-45',
                           variacao === texto
                             ? 'border-iris bg-iris-suave'
                             : 'border-fio hover:bg-poco',
@@ -448,7 +448,7 @@ export function GanchoModal({
                   aria-label={!hex && padrao?.cor ? 'do padrão do corte' : nome}
                   aria-pressed={cor === hex}
                   className={cn(
-                    'h-7 w-7 rounded-[7px] border-2 bg-[color:var(--cor)] transition-transform disabled:opacity-45',
+                    'h-7 w-7 rounded-ladrilho border-2 bg-[color:var(--cor)] transition-transform disabled:opacity-45',
                     cor === hex
                       ? 'border-iris scale-110'
                       : 'border-fio-2 hover:border-fg-3',
@@ -474,7 +474,7 @@ export function GanchoModal({
                 onClick={() => setRealce('')}
                 aria-pressed={realce === ''}
                 className={cn(
-                  'flex items-baseline gap-2 rounded-[7px] border px-2 py-1.5 text-left transition-colors disabled:opacity-45',
+                  'flex items-baseline gap-2 rounded-ladrilho border px-2 py-1.5 text-left transition-colors disabled:opacity-45',
                   realce === ''
                     ? 'border-iris bg-iris-suave'
                     : 'border-fio hover:bg-poco',
@@ -495,7 +495,7 @@ export function GanchoModal({
                   onClick={() => setRealce(id)}
                   aria-pressed={realce === id}
                   className={cn(
-                    'flex items-baseline gap-2 rounded-[7px] border px-2 py-1.5 text-left transition-colors disabled:opacity-45',
+                    'flex items-baseline gap-2 rounded-ladrilho border px-2 py-1.5 text-left transition-colors disabled:opacity-45',
                     realce === id
                       ? 'border-iris bg-iris-suave'
                       : 'border-fio hover:bg-poco',
@@ -664,7 +664,7 @@ export function GanchoModal({
             // Sem palco não há o que desenhar do vídeo aqui, mas a pergunta do
             // modal é a OCUPAÇÃO do texto — e essa a moldura 9:16 responde.
             <div
-              className="relative mx-auto w-full max-w-[220px] aspect-[9/16] overflow-hidden rounded-[8px] border border-fio-2 bg-black [container-type:inline-size]"
+              className="relative mx-auto w-full max-w-[220px] aspect-[9/16] overflow-hidden rounded-ladrilho border border-fio-2 bg-black [container-type:inline-size]"
             >
               {sobreposicoes}
             </div>

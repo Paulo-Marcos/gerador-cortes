@@ -23,7 +23,7 @@ export default function Erro404Page() {
 
   return (
     <div className="grid min-h-80 place-items-center">
-      <div className="grid max-w-[420px] place-items-center gap-2.5 rounded-[22px] border border-fio bg-vidro p-8 text-center">
+      <div className="grid max-w-[420px] place-items-center gap-2.5 rounded-cartao border border-fio bg-vidro p-8 text-center">
         <span className="font-mono text-titulo font-bold text-fg-3">404</span>
         <h1 className="m-0 text-linha text-fg">Esta página não existe</h1>
         <p className="m-0 text-corpo text-fg-2">

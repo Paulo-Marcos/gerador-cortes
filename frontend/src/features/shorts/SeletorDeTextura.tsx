@@ -45,7 +45,7 @@ export function SeletorDeTextura({ escolhida, padrao, ocupado, onEscolher }: Pro
           // desfaz uma escolha sem precisar de um botão "limpar" só para isso.
           onClick={() => onEscolher(opcao.id === escolhida ? '' : opcao.id)}
           className={cn(
-            'overflow-hidden rounded-[7px] border transition-transform disabled:opacity-50',
+            'overflow-hidden rounded-ladrilho border transition-transform disabled:opacity-50',
             opcao.id === ativa
               ? 'border-campo ring-2 ring-[var(--cc-fio-campo)]'
               : 'border-fio-2 hover:scale-105',

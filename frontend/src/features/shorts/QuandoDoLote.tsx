@@ -73,7 +73,7 @@ export function QuandoDoLote(props: Props) {
 
 function DataUnica({ agendarPara, onAgendarPara, problemaDoAgendamento, notas }: Props) {
   return (
-    <div className="space-y-2 rounded-[9px] bg-poco p-2.5">
+    <div className="space-y-2 rounded-ladrilho bg-poco p-2.5">
       <Input name="agendar_para"
         type="datetime-local"
         value={agendarPara}
@@ -133,7 +133,7 @@ function AgendaDistribuida({
 }: Props) {
   const resumo = resumoDaAgenda(linhas);
   return (
-    <div className="space-y-2 rounded-[9px] bg-poco p-2.5">
+    <div className="space-y-2 rounded-ladrilho bg-poco p-2.5">
       <div className="flex flex-wrap items-center gap-2 text-micro text-fg-3">
         {carregandoAgenda ? (
           <span className="inline-flex items-center gap-1">
@@ -195,7 +195,7 @@ function LinhaDoItem({
   return (
     <li
       className={cn(
-        'grid items-center gap-x-2 gap-y-0.5 rounded-[7px] bg-painel-solido px-2 py-1.5 sm:grid-cols-[1fr_auto_auto]',
+        'grid items-center gap-x-2 gap-y-0.5 rounded-etiqueta bg-painel-solido px-2 py-1.5 sm:grid-cols-[1fr_auto_auto]',
         problema && 'ring-1 ring-aviso',
       )}
     >
@@ -220,7 +220,7 @@ function LinhaDoItem({
             {linha.intensidade && (
               <span
                 className={cn(
-                  'ml-1.5 rounded-[5px] px-1.5 py-0.5',
+                  'ml-1.5 rounded-etiqueta px-1.5 py-0.5',
                   linha.intensidade === 'forte'
                     ? 'bg-ok/13 text-ok'
                     : 'bg-poco',

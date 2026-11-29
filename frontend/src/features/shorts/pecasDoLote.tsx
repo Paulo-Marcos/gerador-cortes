@@ -115,7 +115,7 @@ export function Caixa({
       aria-pressed={marcada}
       aria-label={titulo}
       className={cn(
-        'flex min-w-[180px] flex-1 flex-col items-start gap-0.5 rounded-[9px] border px-3 py-2 text-left transition-colors',
+        'flex min-w-[180px] flex-1 flex-col items-start gap-0.5 rounded-ladrilho border px-3 py-2 text-left transition-colors',
         marcada
           ? 'border-iris bg-iris-suave'
           : 'border-fio-2 hover:bg-poco',

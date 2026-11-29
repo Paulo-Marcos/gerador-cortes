@@ -20,7 +20,7 @@ export const PAINEL_DO_MENU =
 
 /** Item do menu: ladrilho de 10 px, 34 px de altura. Compartilhado com o `OverflowMenu`. */
 export const ITEM_DO_MENU =
-  'flex h-[34px] w-full cursor-default select-none items-center gap-2.5 rounded-[10px] px-2.5 text-left text-corpo font-medium text-fg ' +
+  'flex h-[34px] w-full cursor-default select-none items-center gap-2.5 rounded-ladrilho px-2.5 text-left text-corpo font-medium text-fg ' +
   'transition-colors duration-150 motion-reduce:transition-none ' +
   'hover:bg-vidro-2 data-[highlighted]:bg-vidro-2 ' +
   'outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foco ' +

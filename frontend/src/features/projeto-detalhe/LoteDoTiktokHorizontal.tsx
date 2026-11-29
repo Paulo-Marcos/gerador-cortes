@@ -99,7 +99,7 @@ export function LoteDoTiktokHorizontal({ projetoId, pendentes, envio, onPreparad
   }
 
   return (
-    <div className="space-y-2 rounded-[9px] border border-fio-2 bg-painel-solido px-2.5 py-2">
+    <div className="space-y-2 rounded-ladrilho border border-fio-2 bg-painel-solido px-2.5 py-2">
       <QuandoDoLote {...quando.secao} rotuloDoAlvo={rotuloDoAlvo} />
       <div className="flex flex-wrap items-center gap-2">
         <CampoQuantos total={pendentes.length} valor={quantidade} onChange={setQuantidade} />

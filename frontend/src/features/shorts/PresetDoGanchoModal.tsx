@@ -184,7 +184,7 @@ function EditorDoPresetDeGancho({
                   aria-pressed={cor === opcao.hex}
                   onClick={() => setCor(opcao.hex)}
                   className={cn(
-                    'h-7 w-7 rounded-[7px] border-2 bg-[color:var(--cor)] transition-transform',
+                    'h-7 w-7 rounded-ladrilho border-2 bg-[color:var(--cor)] transition-transform',
                     cor === opcao.hex
                       ? 'scale-110 border-iris'
                       : 'border-fio-2 hover:border-fg-3',
@@ -200,7 +200,7 @@ function EditorDoPresetDeGancho({
                 title="Outra cor"
                 value={cor || '#ffffff'}
                 onChange={(e) => setCor(e.target.value)}
-                className="h-7 w-9 cursor-pointer rounded-[7px] border border-fio-2 bg-transparent"
+                className="h-7 w-9 cursor-pointer rounded-ladrilho border border-fio-2 bg-transparent"
               />
             </div>
           </Campo>
@@ -214,7 +214,7 @@ function EditorDoPresetDeGancho({
                   aria-pressed={realce === opcao.id}
                   onClick={() => setRealce(opcao.id)}
                   className={cn(
-                    'flex items-baseline gap-2 rounded-[7px] border px-2 py-1.5 text-left transition-colors',
+                    'flex items-baseline gap-2 rounded-ladrilho border px-2 py-1.5 text-left transition-colors',
                     realce === opcao.id
                       ? 'border-iris bg-iris-suave'
                       : 'border-fio hover:bg-poco',
@@ -338,7 +338,7 @@ function EditorDoPresetDeGancho({
             </PalcoPrevia>
           ) : (
             <div
-              className="relative mx-auto w-full max-w-[220px] aspect-[9/16] overflow-hidden rounded-[8px] border border-fio-2 bg-black [container-type:inline-size]"
+              className="relative mx-auto w-full max-w-[220px] aspect-[9/16] overflow-hidden rounded-ladrilho border border-fio-2 bg-black [container-type:inline-size]"
             >
               {sobreposicoes}
             </div>

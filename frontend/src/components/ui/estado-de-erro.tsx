@@ -33,7 +33,7 @@ export const EstadoDeErro = React.forwardRef<HTMLDivElement, EstadoDeErroProps>(
       )}
       {...props}
     >
-      <span aria-hidden className="inline-grid size-14 place-items-center rounded-[18px] border border-fio-2 bg-vidro-2 text-erro">
+      <span aria-hidden className="inline-grid size-14 place-items-center rounded-bloco border border-fio-2 bg-vidro-2 text-erro">
         <Icon name="triangle-alert" className="size-6" />
       </span>
       <h3 className="text-linha text-fg">{titulo}</h3>

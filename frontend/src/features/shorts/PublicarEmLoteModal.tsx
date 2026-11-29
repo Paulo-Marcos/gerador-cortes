@@ -194,7 +194,7 @@ export function PublicarEmLoteModal({
     >
       <div className="space-y-4">
         {criar.isError && (
-          <p className="rounded-[8px] bg-poco p-2.5 text-pequeno text-fg-3">
+          <p className="rounded-ladrilho bg-poco p-2.5 text-pequeno text-fg-3">
             {motivoDoErro(criar.error, 'não consegui criar o lote')}
           </p>
         )}
@@ -271,7 +271,7 @@ export function PublicarEmLoteModal({
               }
             >
               {candidatos.length === 0 ? (
-                <p className="rounded-[8px] bg-poco p-3 text-pequeno text-fg-2">
+                <p className="rounded-ladrilho bg-poco p-3 text-pequeno text-fg-2">
                   Nenhum short renderizado ainda. O lote parte do MP4 final.
                 </p>
               ) : (
@@ -291,7 +291,7 @@ export function PublicarEmLoteModal({
                   única hora em que a pergunta tem assunto. Vale para as três
                   plataformas: "já subiu" não quer dizer "subiu certo". */}
               {repetidos > 0 && (
-                <div className="rounded-[9px] bg-poco p-2.5">
+                <div className="rounded-ladrilho bg-poco p-2.5">
                   <Interruptor name="republicar"
                     ligado={republicar}
                     onChange={setRepublicar}
@@ -328,7 +328,7 @@ function LinhaDoShort({
         aria-pressed={marcado}
         aria-label={short.titulo || `Trecho ${short.numero}`}
         className={cn(
-          'flex w-full items-center gap-2.5 rounded-[8px] border px-2.5 py-2 text-left transition-colors',
+          'flex w-full items-center gap-2.5 rounded-ladrilho border px-2.5 py-2 text-left transition-colors',
           marcado
             ? 'border-iris bg-iris-suave'
             : 'border-fio-2 hover:bg-poco',
@@ -336,7 +336,7 @@ function LinhaDoShort({
       >
         <span
           className={cn(
-            'flex size-4 flex-none items-center justify-center rounded-[4px] border',
+            'flex size-4 flex-none items-center justify-center rounded-etiqueta border',
             marcado
               ? 'border-iris bg-iris text-sobre-iris'
               : 'border-fio-2',
@@ -358,7 +358,7 @@ function LinhaDoShort({
         {[...jaPublicado].map((plataforma) => (
           <span
             key={plataforma}
-            className="flex-none rounded-[5px] bg-poco px-1.5 py-0.5 text-micro text-fg-2"
+            className="flex-none rounded-etiqueta bg-poco px-1.5 py-0.5 text-micro text-fg-2"
           >
             já em {rotuloCurto(plataforma)}
           </span>

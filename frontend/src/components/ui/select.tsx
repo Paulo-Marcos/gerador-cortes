@@ -79,7 +79,7 @@ export function Select({
         <RadixSelect.Content
           position="popper"
           sideOffset={6}
-          className="z-50 max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-[14px] border border-fio-2 bg-pop p-1.5 text-corpo text-fg shadow-pop-luz"
+          className="z-50 max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-bloco border border-fio-2 bg-pop p-1.5 text-corpo text-fg shadow-pop-luz"
         >
           <RadixSelect.Viewport>
             {opcoes.map((o) => (
@@ -87,7 +87,7 @@ export function Select({
                 key={o.valor}
                 value={o.valor}
                 disabled={o.desabilitada}
-                className="relative flex cursor-pointer select-none items-center justify-between gap-3 rounded-[10px] px-3 py-2 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foco data-[disabled]:cursor-not-allowed data-[disabled]:text-fg-off data-[highlighted]:bg-vidro-3 data-[state=checked]:text-iris-2"
+                className="relative flex cursor-pointer select-none items-center justify-between gap-3 rounded-ladrilho px-3 py-2 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foco data-[disabled]:cursor-not-allowed data-[disabled]:text-fg-off data-[highlighted]:bg-vidro-3 data-[state=checked]:text-iris-2"
               >
                 <RadixSelect.ItemText>{o.rotulo}</RadixSelect.ItemText>
                 <RadixSelect.ItemIndicator>

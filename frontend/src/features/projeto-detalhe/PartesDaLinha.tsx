@@ -77,7 +77,7 @@ export function CapaDaLinha({
       type="button"
       onClick={onAbrir}
       aria-label={`Abrir o corte ${numero} no editor`}
-      className="block w-full rounded-[10px] p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco"
+      className="block w-full rounded-ladrilho p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco"
     >
       <Miniatura src={visivel.src} onError={visivel.aoFalhar} riscada={riscada} />
     </button>

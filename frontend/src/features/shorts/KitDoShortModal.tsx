@@ -74,7 +74,7 @@ function KitDaRede({ pacote }: { pacote: PacotePublicacao }) {
   const temTitulo = pacote.plataforma === 'youtube_shorts';
 
   return (
-    <article className="flex flex-col gap-2 rounded-[9px] border border-fio-2 p-2.5">
+    <article className="flex flex-col gap-2 rounded-ladrilho border border-fio-2 p-2.5">
       <h4 className="text-corpo font-bold">{pacote.rotulo}</h4>
       {pacote.avisos.map((aviso) => (
         <p key={aviso} className="flex items-start gap-1 text-micro text-aviso">
@@ -133,7 +133,7 @@ function CampoCopiavel({ campo, rotulo, texto, linhas }: { campo: string; rotulo
         readOnly
         value={texto || '—'}
         rows={linhas}
-        className="w-full resize-none rounded-[7px] border border-fio bg-poco p-2 text-pequeno leading-snug text-fg"
+        className="w-full resize-none rounded-campo border border-fio bg-poco p-2 text-pequeno leading-snug text-fg"
       />
     </div>
   );

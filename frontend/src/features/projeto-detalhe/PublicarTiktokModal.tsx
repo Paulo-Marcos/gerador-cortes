@@ -150,12 +150,12 @@ export function PublicarTiktokModal({ open, onClose, projetoId, cortes }: Props)
         </p>
 
         {cortes.length === 0 ? (
-          <p className="rounded-[8px] bg-poco p-3 text-pequeno text-fg-2">
+          <p className="rounded-ladrilho bg-poco p-3 text-pequeno text-fg-2">
             Nenhum corte com vídeo final ainda. O pacote sai do MP4 exportado.
           </p>
         ) : (
           <>
-            <div className="flex flex-wrap items-center gap-2 rounded-[8px] bg-poco px-2.5 py-2">
+            <div className="flex flex-wrap items-center gap-2 rounded-ladrilho bg-poco px-2.5 py-2">
               <label className="flex items-center gap-1.5 text-micro text-fg-3">
                 <input name="agendar"
                   type="checkbox"
@@ -295,7 +295,7 @@ function LinhaDoCorte({
   return (
     <li
       className={cn(
-        'flex flex-wrap items-center gap-2 rounded-[8px] border px-2.5 py-2',
+        'flex flex-wrap items-center gap-2 rounded-ladrilho border px-2.5 py-2',
         publicado
           ? 'border-ok/40 bg-ok/5'
           : 'border-fio bg-painel-solido',
@@ -310,7 +310,7 @@ function LinhaDoCorte({
           target="_blank"
           rel="noopener noreferrer"
           title="Ver a capa em tamanho real. Ela tambem vai na pasta do pacote."
-          className="shrink-0 overflow-hidden rounded-[4px] border border-fio"
+          className="shrink-0 overflow-hidden rounded-etiqueta border border-fio"
         >
           <img src={capa} alt="" className="h-[24px] w-[42px] object-cover" />
         </a>

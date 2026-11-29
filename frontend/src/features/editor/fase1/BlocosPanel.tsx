@@ -138,7 +138,7 @@ export function BlocosPanel({
                 setAlvo(null);
               }}
               className={cn(
-                'mb-1 flex items-center gap-2 rounded-[6px] border px-2 py-1.5 transition-colors',
+                'mb-1 flex items-center gap-2 rounded-ladrilho border px-2 py-1.5 transition-colors',
                 alvo === indice && arrastando !== indice
                   ? 'border-iris bg-poco'
                   : 'border-fio',
@@ -146,7 +146,7 @@ export function BlocosPanel({
               )}
             >
               <Icon name="grip-vertical" className="flex-shrink-0 cursor-grab text-fg-3" />
-              <span className="flex-shrink-0 rounded-[5px] bg-poco px-1.5 py-px font-mono text-micro font-bold text-fg-2">
+              <span className="flex-shrink-0 rounded-etiqueta bg-poco px-1.5 py-px font-mono text-micro font-bold text-fg-2">
                 {rotuloDeOrigem(bloco, blocos)}
               </span>
 

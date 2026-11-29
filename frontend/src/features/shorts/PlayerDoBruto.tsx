@@ -43,7 +43,7 @@ export function PlayerDoBruto({
   return (
     <div className="flex min-h-0 w-full flex-[2] items-stretch justify-center gap-3">
       <div
-        className="relative max-h-full w-full overflow-hidden rounded-[10px] bg-black [aspect-ratio:var(--proporcao)]"
+        className="relative max-h-full w-full overflow-hidden rounded-ladrilho bg-black [aspect-ratio:var(--proporcao)]"
         style={{ '--proporcao': `${dimensoes.largura || 16} / ${dimensoes.altura || 9}` } as CSSProperties}
       >
         <video

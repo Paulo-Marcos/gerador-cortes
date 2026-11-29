@@ -34,7 +34,7 @@ export function rotuloDeLives(lives: number): string {
 }
 
 const LINHA_DO_MENU =
-  'flex w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-corpo text-fg hover:bg-vidro-2 ' +
+  'flex w-full items-center gap-2.5 rounded-ladrilho px-2.5 text-left text-corpo text-fg hover:bg-vidro-2 ' +
   'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foco';
 
 /** O conteúdo do popover. Só monta aberto: é quem fala com a API e com os avisos. Exportado para o teste. */

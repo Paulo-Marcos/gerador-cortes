@@ -45,7 +45,7 @@ export function ProgressoRenderPanel({ progresso, shortId }: Props) {
 
   return (
     <div
-      className="mt-2.5 rounded-[8px] border border-fio-2 bg-poco p-2.5"
+      className="mt-2.5 rounded-ladrilho border border-fio-2 bg-poco p-2.5"
       aria-live="polite"
     >
       <div className="mb-1.5 flex items-center gap-2">
@@ -138,7 +138,7 @@ function LogDoWorker({ shortId, emCurso }: { shortId: string; emCurso: boolean }
       </button>
 
       {verLog && (
-        <div className="mt-1 max-h-[180px] overflow-auto rounded-[6px] bg-app p-1.5">
+        <div className="mt-1 max-h-[180px] overflow-auto rounded-etiqueta bg-app p-1.5">
           {linhas.length === 0 ? (
             <p className="font-code text-micro text-fg-2">
               {log.data?.existe === false

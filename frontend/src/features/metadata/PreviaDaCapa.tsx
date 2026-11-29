@@ -34,7 +34,7 @@ export function PreviaDaCapa({
   } as React.CSSProperties;
   return (
     <div
-      className="relative aspect-[var(--razao)] w-[300px] shrink-0 overflow-hidden rounded-[10px] border border-fio-2"
+      className="relative aspect-[var(--razao)] w-[300px] shrink-0 overflow-hidden rounded-ladrilho border border-fio-2"
       style={medidas}
     >
       <Thumbnail

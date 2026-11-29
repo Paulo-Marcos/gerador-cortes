@@ -131,7 +131,7 @@ export function LinhaDoTempo({
         ref={faixa}
         role="presentation"
         onPointerDown={(e) => onSeek(segundoDoEvento(e.clientX))}
-        className="relative h-20 w-full cursor-pointer overflow-hidden rounded-[8px] bg-poco text-fg-2"
+        className="relative h-20 w-full cursor-pointer overflow-hidden rounded-ladrilho bg-poco text-fg-2"
       >
         {/* A onda vem PRIMEIRO na ordem de pintura: ela é o fundo sobre o qual
             os trechos são marcados, do mesmo jeito que na tela do bruto. A
@@ -163,7 +163,7 @@ export function LinhaDoTempo({
         {bordasVisiveis && (
           <div
             className={cn(
-              'absolute inset-y-0 left-[var(--esq)] w-[var(--larg)] rounded-[5px] border-2 bg-iris-suave',
+              'absolute inset-y-0 left-[var(--esq)] w-[var(--larg)] rounded-etiqueta border-2 bg-iris-suave',
               alerta ? 'border-aviso' : 'border-iris',
             )}
             style={{ '--esq': `${pctInicio}%`, '--larg': `${Math.max(0.6, posicaoPct(bordasVisiveis.fim, duracaoSeg) - pctInicio)}%` } as CSSProperties}

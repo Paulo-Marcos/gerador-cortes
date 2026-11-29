@@ -57,7 +57,7 @@ export function PainelDaRegua({
   if (duracaoRegua <= 0 || shorts.length === 0) return null;
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto rounded-[10px] border border-fio-2 bg-painel-solido p-2.5">
+    <div className="min-h-0 flex-1 overflow-y-auto rounded-cartao border border-fio-2 bg-painel-solido p-2.5">
       {/* D-550: de volta a regua lisa enquanto a `ReguaDeOnda` nao
           desenha os blocos coloridos. Ela ja tem onda e zoom, mas os
           trechos nao aparecem — e perder a cor de cada trecho custa

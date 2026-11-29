@@ -147,7 +147,7 @@ export function CandidatoCard({
       <article
         onClick={onSelecionar}
         className={cn(
-          'flex cursor-pointer items-center gap-2 rounded-[10px] border px-3 py-1.5 opacity-70 transition-opacity hover:opacity-100',
+          'flex cursor-pointer items-center gap-2 rounded-ladrilho border px-3 py-1.5 opacity-70 transition-opacity hover:opacity-100',
           emFoco ? 'border-iris' : 'border-fio-2',
           'bg-poco',
         )}
@@ -185,7 +185,7 @@ export function CandidatoCard({
       onClick={onSelecionar}
       onFocusCapture={onSelecionar}
       className={cn(
-        'cursor-pointer rounded-[12px] border bg-painel-solido transition-shadow',
+        'cursor-pointer rounded-cartao border bg-painel-solido transition-shadow',
         emFoco
           ? 'border-iris shadow-topo'
           : 'border-fio-2 hover:border-fg-3',
@@ -196,7 +196,7 @@ export function CandidatoCard({
         <span
           title={short.origem === 'manual' ? 'Trecho seu — sem nota da IA' : 'Nota da IA'}
           className={cn(
-            'grid h-9 w-9 flex-none place-items-center rounded-[9px] font-code text-linha font-bold tabular-nums',
+            'grid h-9 w-9 flex-none place-items-center rounded-ladrilho font-code text-linha font-bold tabular-nums',
             tomDaNota(short) === 'ok' && 'bg-ok/13 text-ok',
             tomDaNota(short) === 'info' && 'bg-info/13 text-info',
             tomDaNota(short) === 'inerte' && 'bg-poco text-fg-2',
@@ -240,7 +240,7 @@ export function CandidatoCard({
             // Preenchido ele volta a ser texto, que é o certo — ali o conteúdo
             // é o assunto, e a moldura seria ruído sobre algo já resolvido.
             className={cn(
-              'mt-1 flex w-full items-center gap-1 rounded-[6px] px-1 py-0.5 text-left text-micro leading-snug transition-colors hover:bg-poco disabled:opacity-45',
+              'mt-1 flex w-full items-center gap-1 rounded-etiqueta px-1 py-0.5 text-left text-micro leading-snug transition-colors hover:bg-poco disabled:opacity-45',
               short.gancho_tela
                 ? 'text-fg'
                 : 'border border-dashed border-fio-2 text-fg-2 hover:border-iris hover:text-fg',
@@ -302,7 +302,7 @@ export function CandidatoCard({
             key={etapa.sigla}
             title={`${etapa.sigla.toLowerCase()} — ${etapa.feito ? 'feito' : 'pendente'}`}
             className={cn(
-              'grid h-[14px] place-items-center rounded-[2px] px-1.5 font-code text-micro font-bold',
+              'grid h-[14px] place-items-center rounded-etiqueta px-1.5 font-code text-micro font-bold',
               etapa.feito
                 ? 'bg-ok/13 text-ok'
                 : 'border border-fio text-fg-2',
@@ -324,7 +324,7 @@ export function CandidatoCard({
         <span>{Math.round(short.duracao_seg)}s</span>
         {temColagem(short) && (
           <span
-            className="rounded-[5px] bg-iris-suave px-1.5 py-0.5 text-micro font-semibold text-iris-2"
+            className="rounded-etiqueta bg-iris-suave px-1.5 py-0.5 text-micro font-semibold text-iris-2"
             title="Este short é montado por segmentos separados do bruto. O que fica entre eles não entra."
           >
             {efetivos(short).length} segmentos
@@ -520,7 +520,7 @@ function PlayerDoArquivo({
         src={src}
         controls
         preload="metadata"
-        className="mx-auto max-h-[300px] w-auto rounded-[9px] bg-black"
+        className="mx-auto max-h-[300px] w-auto rounded-ladrilho bg-black"
       />
       {nota && (
         <p className="mt-1.5 text-micro leading-relaxed text-fg-2">{nota}</p>

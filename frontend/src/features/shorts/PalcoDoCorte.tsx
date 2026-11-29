@@ -65,7 +65,7 @@ export function PalcoDoCorte({ corteId }: { corteId: string }) {
         value={estado.presets_disponiveis.find((p) => p.nome === estado.preset)?.id ?? ''}
         disabled={escolher.isPending}
         onChange={(e) => escolher.mutate(e.target.value)}
-        className="rounded-[5px] border border-transparent bg-poco px-1.5 py-1 text-micro text-fg outline-none focus-visible:ring-2 focus-visible:ring-foco focus:border-iris disabled:opacity-45"
+        className="rounded-campo border border-transparent bg-poco px-1.5 py-1 text-micro text-fg outline-none focus-visible:ring-2 focus-visible:ring-foco focus:border-iris disabled:opacity-45"
       >
         <option value="">automático</option>
         {estado.presets_disponiveis.map((preset) => (

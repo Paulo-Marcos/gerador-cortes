@@ -44,7 +44,7 @@ export function IdentidadeDaLive({
   return (
     <div className="flex items-start gap-2.5">
       {thumb ? (
-        <span className="h-[26px] w-11 flex-none overflow-hidden rounded-[6px] bg-poco" aria-hidden>
+        <span className="h-[26px] w-11 flex-none overflow-hidden rounded-etiqueta bg-poco" aria-hidden>
           <img src={thumb} alt="" loading="lazy" className="block size-full object-cover" />
         </span>
       ) : null}
@@ -99,7 +99,7 @@ function MiniaturaDaLinha({ thumb, dur }: { thumb: string; dur?: string }) {
   const [quebrou, setQuebrou] = useState(false);
   if (quebrou) return null;
   return (
-    <span className="relative h-[22px] w-[38px] flex-none overflow-hidden rounded-[6px] bg-poco">
+    <span className="relative h-[22px] w-[38px] flex-none overflow-hidden rounded-etiqueta bg-poco">
       <img src={thumb} alt="" loading="lazy" onError={() => setQuebrou(true)} className="block size-full object-cover" />
       {dur ? (
         <span className="absolute bottom-px right-px rounded-etiqueta bg-painel-solido px-0.5 font-mono text-micro text-fg">
@@ -119,7 +119,7 @@ export function LinhaDeLista({ item }: { item: ItemDeLista }) {
   return (
     <div
       className={cn(
-        'mb-0.5 flex items-center gap-0.5 rounded-[10px] border border-transparent transition-colors duration-150 hover:bg-vidro motion-reduce:transition-none',
+        'mb-0.5 flex items-center gap-0.5 rounded-ladrilho border border-transparent transition-colors duration-150 hover:bg-vidro motion-reduce:transition-none',
         item.ativo && 'border-fio-2 bg-vidro-2 shadow-topo',
       )}
     >
@@ -129,7 +129,7 @@ export function LinhaDeLista({ item }: { item: ItemDeLista }) {
         data-navegacao
         onClick={item.onClick}
         aria-current={item.ativo ? 'true' : undefined}
-        className="flex min-w-0 flex-1 items-center gap-2 rounded-[10px] p-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foco"
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-ladrilho p-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foco"
       >
         {item.thumb ? <MiniaturaDaLinha thumb={item.thumb} dur={item.dur} /> : null}
         <span className="min-w-0 flex-1">
