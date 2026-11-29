@@ -20,7 +20,7 @@ import {
 import { confirmacaoRegerarBruto, confirmacaoRegerarTrechos } from './regeracaoConfirmacao';
 import { estaRiscado } from './riscarCorte';
 import { useRiscarCorte } from './useRiscarCorte';
-import { pedirFocoNoVizinho } from './focoNoCorte';
+import { desistirDaTroca, pedirFocoNoVizinho } from './focoNoCorte';
 import { useShortcuts, type ShortcutBinding } from '@/shared/atalhos/shortcuts';
 import { shortcutFromRegistry } from '@/shared/atalhos/shortcutsRegistry';
 import { useEditHistory } from './useEditHistory';
@@ -224,7 +224,7 @@ export function useEditorPage() {
         onError: (erro) => {
           const desfecho = desfechoDaFalhaAoSalvar(erro);
           notifyToast(desfecho.mensagem, { tone: desfecho.tom });
-          if (!desfecho.sair) return saida.reset();
+          if (!desfecho.sair) return desistirDaTroca(saida);
           editHistory.reset({});
           saida.proceed();
         },
