@@ -98,11 +98,13 @@ const TRANSICAO_TOTAL = [
   // Sem propriedade (`transition: 200ms`) o padrão é `all`.
   /\btransition\s*:\s*['"]?[\d.]/g,
 ];
-// `outline-none` só vale com o foco desenhado de outro jeito na mesma linha:
-// `ring-0`, `outline-offset`, as cores que não pintam (`transparent`, `inherit`,
-// `current`) e os modificadores sem cor (`inset`, estilos de traço) não desenham nada.
+// `outline-none` só vale com o foco desenhado de outro jeito na mesma linha.
+// D-1186: no `ring` só a LARGURA pinta (`ring-2`, `ring-[3px]`); `ring-<cor>`
+// sozinho não desenha anel. No `outline`, `outline-offset`, as cores que não
+// pintam (`transparent`, `inherit`, `current`) e os modificadores sem cor
+// (`inset`, estilos de traço) continuam não valendo.
 const FOCO_DESENHADO =
-  /\b(?:ring|outline)-(?!(?:none|0|offset|transparent|inherit|current|inset|solid|dashed|dotted|double|hidden)\b)[\w[]/;
+  /\b(?:ring-(?:[1-9]\d*\b|\[(?:length:|calc\(|(?:\d*\.)?\d*[1-9]\d*(?:\.\d+)?(?:px|r?em)\]))|outline-(?!(?:none|0|offset|transparent|inherit|current|inset|solid|dashed|dotted|double|hidden)\b)[\w[])/;
 
 function contarOutlineSemPar(texto: string): number {
   return semComentarios(texto)
