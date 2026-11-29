@@ -134,7 +134,7 @@ export function CapaModal({ open, onClose, short }: Props) {
       {/* As abas ficam ACIMA da prévia, e não ao lado dos botões: a origem da
           capa muda o trabalho inteiro do lado direito, e um seletor escondido
           entre controles leria como mais um ajuste. */}
-      <div className="mb-3 flex items-center gap-1 rounded-[9px] bg-poco p-1">
+      <div className="mb-3 flex items-center gap-1 rounded-ladrilho bg-poco p-1">
         {ABAS.map(({ id, rotulo, nota }) => (
           <button
             key={id}
@@ -144,8 +144,8 @@ export function CapaModal({ open, onClose, short }: Props) {
             title={nota}
             className={
               origem === id
-                ? 'flex-1 rounded-[7px] bg-painel-solido px-3 py-1.5 text-pequeno font-bold text-fg shadow-topo'
-                : 'flex-1 rounded-[7px] px-3 py-1.5 text-pequeno font-semibold text-fg-2 transition-colors hover:text-fg'
+                ? 'flex-1 rounded-etiqueta bg-painel-solido px-3 py-1.5 text-pequeno font-bold text-fg shadow-topo'
+                : 'flex-1 rounded-etiqueta px-3 py-1.5 text-pequeno font-semibold text-fg-2 transition-colors hover:text-fg'
             }
           >
             {rotulo}
@@ -157,7 +157,7 @@ export function CapaModal({ open, onClose, short }: Props) {
         <div className="space-y-2">
           {/* A prévia com as guias da vitrine por cima. */}
           <div
-            className="relative mx-auto w-full max-w-[240px] overflow-hidden rounded-[8px] border border-fio-2 bg-black"
+            className="relative mx-auto w-full max-w-[240px] overflow-hidden rounded-ladrilho border border-fio-2 bg-black"
             style={{ '--corte': `${FRACAO_CORTADA * 100}%` } as CSSProperties}
           >
             {/* D-581: na aba da ARTE a prévia mostra a imagem GRAVADA, e não o
@@ -254,11 +254,11 @@ export function CapaModal({ open, onClose, short }: Props) {
                 const caixa = e.currentTarget.getBoundingClientRect();
                 setSeg(instanteDaPosicao((e.clientX - caixa.left) / caixa.width, duracao));
               }}
-              className="relative h-8 cursor-pointer rounded-[6px] bg-poco"
+              className="relative h-8 cursor-pointer rounded-ladrilho bg-poco"
             >
               {ganchoAte > 0 && duracao > 0 && (
                 <div
-                  className="pointer-events-none absolute inset-y-0 left-0 rounded-l-[6px] bg-iris-suave w-[var(--larg)]"
+                  className="pointer-events-none absolute inset-y-0 left-0 rounded-l-ladrilho bg-iris-suave w-[var(--larg)]"
                   style={{ '--larg': `${posicaoNaRegua(ganchoAte, duracao) * 100}%` } as CSSProperties}
                   aria-hidden
                 />
@@ -325,7 +325,7 @@ export function CapaModal({ open, onClose, short }: Props) {
             <div className="flex items-center gap-2 border-t border-fio pt-3">
               <ImagemAmpliavel
                 src={capaImagemUrl(short.id, capa.data.instante_seg)} alt="Capa gravada" className="flex-none"
-                imgClassName="h-16 w-9 rounded-[4px] border border-fio-2 object-cover"
+                imgClassName="h-16 w-9 rounded-etiqueta border border-fio-2 object-cover"
               />
               <span className="text-micro leading-relaxed text-fg-2">
                 Capa gravada em {comSegundos(capa.data.instante_seg)}.
@@ -429,7 +429,7 @@ function ArteDaCapa({
             readOnly
             rows={7}
             aria-label="Prompt da arte da capa"
-            className="w-full resize-y rounded-[8px] border border-fio-2 bg-poco p-2 font-code text-micro leading-relaxed text-fg-3 outline-none focus-visible:ring-2 focus-visible:ring-foco"
+            className="w-full resize-y rounded-campo border border-fio-2 bg-poco p-2 font-code text-micro leading-relaxed text-fg-3 outline-none focus-visible:ring-2 focus-visible:ring-foco"
           />
         )}
       </section>
@@ -465,7 +465,7 @@ function ArteDaCapa({
           {!subir.isPending && (
             <span className="text-micro text-fg-2">
               ou copie a imagem e cole com{' '}
-              <kbd className="rounded-[4px] border border-fio-2 bg-poco px-1 font-code text-micro text-fg-3">
+              <kbd className="rounded-etiqueta border border-fio-2 bg-poco px-1 font-code text-micro text-fg-3">
                 Ctrl+V
               </kbd>
             </span>

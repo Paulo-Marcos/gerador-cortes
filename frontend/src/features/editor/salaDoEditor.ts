@@ -24,7 +24,7 @@ export const LIGADO = 'aria-pressed:border-iris-fio aria-pressed:bg-iris-suave a
 
 /** Item de menu (ladrilho de 10 px), com a tecla à direita. */
 export const ITEM_DE_MENU =
-  `flex w-full items-center gap-2 rounded-[10px] px-2 py-1.5 text-left text-pequeno text-fg transition-colors duration-150 hover:bg-vidro-2 disabled:text-fg-off motion-reduce:transition-none ${FOCO}`;
+  `flex w-full items-center gap-2 rounded-ladrilho px-2 py-1.5 text-left text-pequeno text-fg transition-colors duration-150 hover:bg-vidro-2 disabled:text-fg-off motion-reduce:transition-none ${FOCO}`;
 
 /** Sobretítulo de grupo dentro de painel ou menu: em frase, sem caixa alta (§8.2). */
 export const ROTULO_DE_GRUPO = 'px-2 pb-1 pt-0.5 text-micro text-fg-3';

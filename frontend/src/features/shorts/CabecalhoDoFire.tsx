@@ -47,7 +47,7 @@ interface Props {
 export function SeloFinalizado() {
   return (
     <span
-      className="flex-none rounded-[5px] bg-poco px-1.5 py-0.5 font-code text-micro text-ok"
+      className="flex-none rounded-etiqueta bg-poco px-1.5 py-0.5 font-code text-micro text-ok"
       title="Os shorts deste corte já estão no YouTube, TikTok e Instagram"
     >
       finalizado
@@ -101,7 +101,7 @@ export function CabecalhoDoFire({
         <div className="flex-1" />
 
         {/* ── o que eu vejo ─────────────────────────────────────────── */}
-        <div className="flex items-center gap-0.5 rounded-[8px] bg-poco p-0.5">
+        <div className="flex items-center gap-0.5 rounded-ladrilho bg-poco p-0.5">
           {temPalco && (
             <BotaoDeCluster
               ativo={verPalco}
@@ -137,7 +137,7 @@ export function CabecalhoDoFire({
             onClick={onAlternarVelocidade}
             title="Alternar entre 1x e a velocidade de trabalho (Ctrl+U). Ctrl+J / Ctrl+K ajustam."
             className={cn(
-              'inline-flex h-7 items-center gap-1 rounded-[6px] px-2 font-code text-micro tabular-nums transition-colors',
+              'inline-flex h-7 items-center gap-1 rounded-etiqueta px-2 font-code text-micro tabular-nums transition-colors',
               emVelocidadeNormal
                 ? 'text-fg-2 hover:bg-painel-solido hover:text-fg'
                 : 'bg-iris-suave text-iris-2',
@@ -149,7 +149,7 @@ export function CabecalhoDoFire({
         </div>
 
         {/* ── o que acabei de fazer ─────────────────────────────────── */}
-        <div className="flex items-center gap-0.5 rounded-[8px] bg-poco p-0.5">
+        <div className="flex items-center gap-0.5 rounded-ladrilho bg-poco p-0.5">
           <BotaoDeCluster
             ativo={false}
             onClick={edicao.desfazer}

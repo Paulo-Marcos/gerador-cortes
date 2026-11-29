@@ -91,7 +91,7 @@ function CartaoDoPronto({
   return (
     <article
       className={cn(
-        'flex flex-col overflow-hidden rounded-[12px] border bg-painel-solido',
+        'flex flex-col overflow-hidden rounded-cartao border bg-painel-solido',
         aberto ? 'border-iris' : 'border-fio-2',
       )}
     >
@@ -162,7 +162,7 @@ function CartaoDoPronto({
             [...jaFoi].map((plataforma) => (
               <span
                 key={plataforma}
-                className="rounded-[4px] bg-ok/13 px-1.5 py-0.5 font-code text-micro text-ok"
+                className="rounded-etiqueta bg-ok/13 px-1.5 py-0.5 font-code text-micro text-ok"
               >
                 {NOME_DA_PLATAFORMA[plataforma] ?? plataforma}
               </span>

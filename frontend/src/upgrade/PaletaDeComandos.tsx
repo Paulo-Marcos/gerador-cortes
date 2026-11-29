@@ -197,7 +197,7 @@ function ResultadosDaPaleta({
               onMouseEnter={() => aoPassar(i)}
               onClick={() => aoEscolher(d)}
               className={cn(
-                'flex w-full items-center gap-2.5 rounded-[10px] border border-transparent px-2.5 py-2 text-left text-fg',
+                'flex w-full items-center gap-2.5 rounded-ladrilho border border-transparent px-2.5 py-2 text-left text-fg',
                 'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foco',
                 ativo && 'border-iris-fio bg-iris-suave',
               )}

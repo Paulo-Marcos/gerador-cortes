@@ -63,7 +63,7 @@ const FOCO = 'focus-visible:outline focus-visible:outline-2 focus-visible:outlin
 function classesDoItem(ativo: boolean, expandido: boolean) {
   return cn(
     'relative flex flex-none items-center border font-semibold transition-colors duration-150 motion-reduce:transition-none',
-    expandido ? 'h-[38px] w-full gap-2.5 rounded-campo pl-1.5 pr-2.5 text-corpo' : 'size-11 justify-center self-center rounded-[14px]',
+    expandido ? 'h-[38px] w-full gap-2.5 rounded-campo pl-1.5 pr-2.5 text-corpo' : 'size-11 justify-center self-center rounded-campo',
     ativo ? 'border-fio bg-vidro-2 text-fg shadow-topo' : 'border-transparent text-fg-2 hover:bg-vidro-2 hover:text-fg',
     FOCO,
   );
@@ -74,7 +74,7 @@ function Ladrilho({ ativo, expandido, children }: { ativo: boolean; expandido: b
     <span
       className={cn(
         'inline-grid flex-none place-items-center',
-        expandido ? 'size-7 rounded-ladrilho' : 'size-8 rounded-[10px]',
+        expandido ? 'size-7 rounded-ladrilho' : 'size-8 rounded-ladrilho',
         ativo ? 'bg-iris text-sobre-iris shadow-[0_6px_16px_-6px_var(--cc-iris)]' : 'text-fg-3',
       )}
     >

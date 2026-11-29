@@ -136,7 +136,7 @@ export function BlocosArrastaveis({
                 : 'border-white/70 hover:border-iris hover:bg-iris-suave',
             )}
           >
-            <span className="absolute left-1 top-1 rounded-[4px] bg-black/70 px-1 font-code text-micro font-bold text-white">
+            <span className="absolute left-1 top-1 rounded-etiqueta bg-black/70 px-1 font-code text-micro font-bold text-white">
               {nome}
             </span>
             {CANTOS.map(({ pega, classe }) => (

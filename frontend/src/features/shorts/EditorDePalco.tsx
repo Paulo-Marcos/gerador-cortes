@@ -157,7 +157,7 @@ function CampoDeLado({
             e.currentTarget.blur();
           }
         }}
-        className="w-[46px] rounded-[5px] border border-fio-2 bg-painel-solido px-1 py-0.5 text-center font-code text-micro tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-foco focus-visible:border-iris disabled:opacity-50"
+        className="w-[46px] rounded-campo border border-fio-2 bg-painel-solido px-1 py-0.5 text-center font-code text-micro tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-foco focus-visible:border-iris disabled:opacity-50"
       />
     </label>
   );

@@ -40,7 +40,7 @@ export const EstadoVazio = React.forwardRef<HTMLDivElement, EstadoVazioProps>(fu
     >
       <span
         aria-hidden
-        className="inline-grid size-14 place-items-center rounded-[18px] border border-fio-2 bg-vidro-2 text-fg-2"
+        className="inline-grid size-14 place-items-center rounded-bloco border border-fio-2 bg-vidro-2 text-fg-2"
       >
         <Icon name={icone} className="size-6" />
       </span>

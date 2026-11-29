@@ -23,7 +23,7 @@ export function PainelDoLote({ raias, corteId, empilhado = false }: Props) {
       {raias.map((raia) => (
         <article
           key={raia.plataforma}
-          className="rounded-[9px] border border-fio-2 p-2.5"
+          className="rounded-ladrilho border border-fio-2 p-2.5"
         >
           <h4 className="flex items-center gap-1.5 text-pequeno font-bold">
             {raia.rotulo}
@@ -52,7 +52,7 @@ function ItemDaRaia({ item, corteId }: { item: ItemDoLote; corteId?: string }) {
   const confirmar = useConfirmarPublicacao(corteId);
 
   return (
-    <li className="rounded-[6px] bg-poco px-2 py-1.5">
+    <li className="rounded-etiqueta bg-poco px-2 py-1.5">
       <div className="flex items-center gap-1.5">
         <Icone estado={item.estado} />
         <span className="min-w-0 flex-1 truncate text-micro" title={item.rotulo}>

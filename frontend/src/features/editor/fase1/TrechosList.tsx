@@ -105,7 +105,7 @@ function barraDosTrechos({ emVoo, adicionando, onGerarManual, onGerarTrechosIA, 
             type="button"
             onClick={onAdicionarNoCursor}
             disabled={adicionando}
-            className="flex h-[30px] flex-none items-center gap-1 rounded-[8px] bg-iris-suave px-2.5 text-pequeno font-medium text-iris transition-colors hover:bg-vidro-2 hover:text-fg disabled:pointer-events-none disabled:opacity-40"
+            className="flex h-[30px] flex-none items-center gap-1 rounded-campo bg-iris-suave px-2.5 text-pequeno font-medium text-iris transition-colors hover:bg-vidro-2 hover:text-fg disabled:pointer-events-none disabled:opacity-40"
           >
             <Icon name="plus" size={14} />
             Trecho no cursor
@@ -117,7 +117,7 @@ function barraDosTrechos({ emVoo, adicionando, onGerarManual, onGerarTrechosIA, 
           type="button"
           onClick={onGerarManual}
           aria-label="Importar trechos manualmente"
-          className="ml-auto flex h-[30px] w-[30px] flex-none items-center justify-center rounded-[8px] border border-fio-2 text-fg-2 transition-colors hover:bg-vidro-2 hover:text-fg"
+          className="ml-auto flex h-[30px] w-[30px] flex-none items-center justify-center rounded-campo border border-fio-2 text-fg-2 transition-colors hover:bg-vidro-2 hover:text-fg"
         >
           <Icon name="wand-sparkles" size={16} />
         </button>
@@ -147,7 +147,7 @@ function cabecalhoDaRodada({ desvios, trechos, pendente, onDesfazer }: Cabecalho
         type="button"
         onClick={onDesfazer}
         disabled={pendente}
-        className="flex flex-none items-center gap-1.5 rounded-[8px] border border-fio-2 px-2 py-1 text-pequeno text-fg-2 transition-colors hover:bg-vidro-2 hover:text-fg disabled:opacity-40"
+        className="flex flex-none items-center gap-1.5 rounded-campo border border-fio-2 px-2 py-1 text-pequeno text-fg-2 transition-colors hover:bg-vidro-2 hover:text-fg disabled:opacity-40"
       >
         <Icon name="undo-2" size={14} />
         Desfazer rodada · {trechos} {trechos === 1 ? 'trecho' : 'trechos'}

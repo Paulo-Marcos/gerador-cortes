@@ -77,7 +77,7 @@ export function PresetsDoPalco({ comoEstaHoje, onAplicar, ocupado, estilo = 'atu
         {doEstilo.map((preset) => (
           <li
             key={preset.id}
-            className="flex flex-wrap items-center gap-1.5 rounded-[7px] border border-fio px-2 py-1.5"
+            className="flex flex-wrap items-center gap-1.5 rounded-ladrilho border border-fio px-2 py-1.5"
           >
             {renomeando === preset.id ? (
               <>

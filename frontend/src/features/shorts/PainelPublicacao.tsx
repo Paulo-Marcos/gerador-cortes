@@ -66,7 +66,7 @@ export function PainelPublicacao({ short, corteId, onEscreverPost, onEscolherCap
       <button
         type="button"
         onClick={onEscreverPost}
-        className="flex items-center gap-2 rounded-[8px] border border-fio px-2.5 py-2 text-left transition-colors hover:bg-poco"
+        className="flex items-center gap-2 rounded-ladrilho border border-fio px-2.5 py-2 text-left transition-colors hover:bg-poco"
       >
         <Icon name="file-text" className="flex-none opacity-70" />
         <span className="min-w-0 flex-1">
@@ -89,7 +89,7 @@ export function PainelPublicacao({ short, corteId, onEscreverPost, onEscolherCap
       <button
         type="button"
         onClick={onEscolherCapa}
-        className="flex items-center gap-2 rounded-[8px] border border-fio px-2.5 py-2 text-left transition-colors hover:bg-poco"
+        className="flex items-center gap-2 rounded-ladrilho border border-fio px-2.5 py-2 text-left transition-colors hover:bg-poco"
       >
         <Icon name="image" className="flex-none opacity-70" />
         <span className="min-w-0 flex-1">
@@ -164,7 +164,7 @@ function Destino({
   const porApi = pacote.modo === 'api';
 
   return (
-    <article className="rounded-[8px] border border-fio-2 p-2.5">
+    <article className="rounded-ladrilho border border-fio-2 p-2.5">
       <div className="flex items-center gap-2">
         <h4 className="flex-1 truncate text-corpo font-bold">{pacote.rotulo}</h4>
         {/* D-603: o "já está no ar" que só ele sabe.

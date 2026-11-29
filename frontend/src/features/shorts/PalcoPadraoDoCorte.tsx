@@ -85,7 +85,7 @@ export function PalcoPadraoDoCorte({ corteId, podeEditar, onEditar }: Props) {
           value={escolhido}
           disabled={definir.isPending}
           onChange={(e) => escolher(e.target.value)}
-          className="h-7 max-w-[190px] rounded-[7px] border border-fio-2 bg-painel-solido px-2 text-micro outline-none focus-visible:ring-2 focus-visible:ring-foco disabled:opacity-50"
+          className="h-7 max-w-[190px] rounded-campo border border-fio-2 bg-painel-solido px-2 text-micro outline-none focus-visible:ring-2 focus-visible:ring-foco disabled:opacity-50"
         >
           {/* "cada trecho decide" e não "nenhum": sem padrão o short não fica sem
               palco — ele cai no automático, que é o que sempre foi. */}

@@ -285,7 +285,7 @@ function CartaoDaCentral({
   return (
     <article
       className={cn(
-        'flex flex-col overflow-hidden rounded-[12px] border bg-painel-solido',
+        'flex flex-col overflow-hidden rounded-cartao border bg-painel-solido',
         marcado ? 'border-iris' : 'border-fio-2',
       )}
     >
@@ -303,7 +303,7 @@ function CartaoDaCentral({
           className="absolute inset-0 h-full w-full"
         />
         <label
-          className="absolute left-2 top-2 flex cursor-pointer items-center gap-1 rounded-[6px] bg-black/60 px-1.5 py-1 text-micro text-white"
+          className="absolute left-2 top-2 flex cursor-pointer items-center gap-1 rounded-etiqueta bg-black/60 px-1.5 py-1 text-micro text-white"
           title="Incluir no lote"
         >
           <input name="selecionados"
@@ -339,7 +339,7 @@ function CartaoDaCentral({
               <span
                 key={rede.id}
                 className={cn(
-                  'inline-flex items-center gap-0.5 rounded-[4px] px-1.5 py-0.5 font-code text-micro',
+                  'inline-flex items-center gap-0.5 rounded-etiqueta px-1.5 py-0.5 font-code text-micro',
                   noAr
                     ? 'bg-ok/13 text-ok'
                     : 'bg-poco text-fg-2',
@@ -398,7 +398,7 @@ function BotaoDoFecho({
       type="button"
       onClick={onClick}
       className={cn(
-        'flex items-center gap-2 rounded-[8px] border px-2.5 py-1.5 text-left transition-colors hover:bg-poco',
+        'flex items-center gap-2 rounded-ladrilho border px-2.5 py-1.5 text-left transition-colors hover:bg-poco',
         falta ? 'border-dashed border-fio-2' : 'border-fio',
       )}
     >

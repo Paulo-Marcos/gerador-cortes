@@ -51,7 +51,7 @@ export const Miniatura = React.forwardRef<HTMLDivElement, MiniaturaProps>(functi
       data-proporcao={proporcao}
       className={cn(
         'relative flex-none overflow-hidden bg-vidro-3 shadow-[inset_0_0_0_1px_var(--cc-fio-2)]',
-        grande ? 'rounded-capa' : 'rounded-[10px]',
+        grande ? 'rounded-capa' : 'rounded-ladrilho',
         CLASSE_DA_PROPORCAO[proporcao],
         riscada && 'opacity-45 grayscale',
         className,

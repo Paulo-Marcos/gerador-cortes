@@ -109,7 +109,7 @@ export function ColunaDeDecisoes({
 
   return (
     <aside className="flex min-h-0 flex-col gap-2.5 overflow-auto">
-      <div className="flex-none space-y-2 rounded-[10px] border border-fio-2 bg-painel-solido p-2.5">
+      <div className="flex-none space-y-2 rounded-cartao border border-fio-2 bg-painel-solido p-2.5">
         {/* D-570: o PALCO toma o lugar do RECORTES aqui.
             O RECORTES não sumiu — foi para a seção 2 do "Definir o palco",
             junto do que ele descreve: de onde sai cada janela. Aqui em cima
@@ -163,7 +163,7 @@ export function ColunaDeDecisoes({
                   onSelecionar(alvo.id);
                   setAjusteAberto(alvo.id);
                 }}
-                className="h-7 max-w-[190px] rounded-[7px] border border-fio-2 bg-painel-solido px-2 text-micro outline-none focus-visible:ring-2 focus-visible:ring-foco disabled:opacity-50"
+                className="h-7 max-w-[190px] rounded-campo border border-fio-2 bg-painel-solido px-2 text-micro outline-none focus-visible:ring-2 focus-visible:ring-foco disabled:opacity-50"
               >
                 <option value="">escolher o trecho…</option>
                 {shorts.map((candidato, indice) => (
@@ -257,7 +257,7 @@ export function ColunaDeDecisoes({
       ))}
 
       {edicao.erro && (
-        <p className="rounded-[9px] bg-poco p-2 text-pequeno text-fg-3">
+        <p className="rounded-ladrilho bg-poco p-2 text-pequeno text-fg-3">
           {edicao.erro}
         </p>
       )}
@@ -265,7 +265,7 @@ export function ColunaDeDecisoes({
       {/* Falha de DISPARO (ex.: já há render em andamento). A falha do render
           em si chega pelo progresso, no card. */}
       {(previa.isError || renderizar.isError) && (
-        <p className="rounded-[9px] border border-aviso bg-aviso/13 p-2 text-pequeno leading-relaxed text-aviso">
+        <p className="rounded-ladrilho border border-aviso bg-aviso/13 p-2 text-pequeno leading-relaxed text-aviso">
           <span className="font-bold">Não consegui iniciar.</span>{' '}
           {((previa.error ?? renderizar.error) as Error)?.message ?? 'erro desconhecido'}
         </p>

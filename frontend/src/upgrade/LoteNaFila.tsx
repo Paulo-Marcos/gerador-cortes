@@ -63,7 +63,7 @@ export function LoteNaFila({ lote }: { lote: LotePublicacao | null }) {
   const [tom, estado] = seloDoLote(resumo);
 
   return (
-    <section aria-label="Publicação em lote" className="flex flex-col gap-2 rounded-[14px] border border-fio bg-vidro p-3">
+    <section aria-label="Publicação em lote" className="flex flex-col gap-2 rounded-cartao border border-fio bg-vidro p-3">
       <div className="flex items-center gap-2">
         <Icon name={ICONE_DO_CONCEITO.publicar} className="flex-none text-fg-3" />
         <span className="flex min-w-0 flex-1 flex-col">

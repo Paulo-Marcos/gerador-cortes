@@ -118,7 +118,7 @@ function LinhaDoTempo({ marcos }: { marcos: MarcoJob[] }) {
 /** Uma execução por extenso: estado, tempos, erro completo e por onde passou. */
 function ExecucaoDoJob({ job, agora }: { job: QueueJob; agora: number }) {
   return (
-    <section className="flex flex-col gap-1.5 rounded-[12px] bg-poco p-2.5">
+    <section className="flex flex-col gap-1.5 rounded-ladrilho bg-poco p-2.5">
       <span className="flex items-center gap-2">
         <strong className="min-w-0 flex-1 text-pequeno">{job.rotuloTipo || job.tipo}</strong>
         <Selo tom={TOM_DO_JOB[job.estado]}>{TEXTO_DO_JOB[job.estado]}</Selo>
@@ -167,7 +167,7 @@ function TituloDoGrupo({ grupo, aberta, aoAlternar }: { grupo: GrupoFila; aberta
       onClick={aoAlternar}
       aria-expanded={aberta}
       title={aberta ? 'Recolher o detalhe' : 'Ver o detalhe de cada execução'}
-      className="flex min-w-0 flex-1 items-center gap-1.5 rounded-[8px] text-left text-corpo font-semibold text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco"
+      className="flex min-w-0 flex-1 items-center gap-1.5 rounded-ladrilho text-left text-corpo font-semibold text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco"
     >
       <Icon name={aberta ? 'chevron-down' : 'chevron-right'} className="flex-none text-fg-3" />
       <span className="min-w-0 flex-1 truncate">{grupo.rotulo}</span>
@@ -177,7 +177,7 @@ function TituloDoGrupo({ grupo, aberta, aoAlternar }: { grupo: GrupoFila; aberta
   );
 }
 
-const CARTAO_DA_LINHA = 'flex list-none flex-col gap-2 rounded-[14px] border border-fio bg-vidro p-3';
+const CARTAO_DA_LINHA = 'flex list-none flex-col gap-2 rounded-cartao border border-fio bg-vidro p-3';
 
 /** Agora: o selo em curso, a barra com o percentual, a etapa e "Cancelar". */
 function LinhaAgora({ grupo }: { grupo: GrupoFila }) {

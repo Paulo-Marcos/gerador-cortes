@@ -97,7 +97,7 @@ export function ListaDeSegmentos({
           {segmentos.map((segmento, indice) => (
             <li
               key={`${segmento.inicio_seg}-${segmento.fim_seg}-${indice}`}
-              className="flex items-center gap-1.5 rounded-[7px] border border-fio bg-poco px-2 py-1"
+              className="flex items-center gap-1.5 rounded-ladrilho border border-fio bg-poco px-2 py-1"
             >
               {/* O número é a ORDEM DE TOQUE, e o tempo ao lado é onde ele fica no
                 bruto. Quando os dois discordam, foi escolha do operador. */}

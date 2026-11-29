@@ -57,7 +57,7 @@ export function MascaraEnquadramento({ largura, altura, focoX, children }: Props
         style={recorta ? ({ '--esq': `${janela.esquerdaPct}%`, '--larg': `${janela.larguraPct}%` } as CSSProperties) : undefined}
       >
         {recorta && (
-          <span className="absolute left-1/2 top-1 -translate-x-1/2 rounded-[4px] bg-black/70 px-1.5 py-0.5 font-code text-micro font-bold tracking-wide text-white">
+          <span className="absolute left-1/2 top-1 -translate-x-1/2 rounded-etiqueta bg-black/70 px-1.5 py-0.5 font-code text-micro font-bold tracking-wide text-white">
             9:16
           </span>
         )}

@@ -172,7 +172,7 @@ function Aviso({ toast, onDismiss }: { toast: Toast; onDismiss: (id: string) => 
       role={toast.tone === 'error' ? 'alert' : 'status'}
       data-tone={toast.tone}
       className={cn(
-        'pointer-events-none flex items-center gap-3 rounded-[18px] border border-fio-2 bg-pop py-2.5 pl-2.5 pr-3.5 text-fg shadow-pop-luz',
+        'pointer-events-none flex items-center gap-3 rounded-bloco border border-fio-2 bg-pop py-2.5 pl-2.5 pr-3.5 text-fg shadow-pop-luz',
         'animate-in fade-in-0 slide-in-from-bottom-1 duration-200 motion-reduce:animate-none',
         COR_DO_TOM[toast.tone],
       )}

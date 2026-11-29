@@ -79,7 +79,7 @@ export function ImagemAmpliada({
       <img
         src={src}
         alt={alt}
-        className="max-h-[92vh] max-w-[94vw] rounded-[8px] object-contain shadow-[0_24px_64px_rgb(0_0_0/.45)]"
+        className="max-h-[92vh] max-w-[94vw] rounded-ladrilho object-contain shadow-[0_24px_64px_rgb(0_0_0/.45)]"
       />
       <button
         type="button"
