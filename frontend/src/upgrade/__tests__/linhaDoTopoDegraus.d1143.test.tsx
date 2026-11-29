@@ -35,10 +35,10 @@ const linha = (acoes: ScreenAction[] = []) =>
 
 /** Os gatilhos de menu da linha, cada um pelo texto à vista. */
 const gatilhosDeMenu = (html: string) =>
-  [...html.matchAll(/<button[^>]*aria-haspopup="menu"[^>]*>(.*?)<\/button>/gs)].map((m) => m[1].replace(/<[^>]*>/g, ''));
+  [...html.matchAll(/<button[^>]*aria-haspopup="menu"[^>]*>(.*?)<\/button>/gs)].map((m) => m[1].replace(/<[^>]*>/g, ' ').trim());
 
 /** O que o chip do estado mostra, sem o ícone. */
-const textoDoEstado = (html: string) => /<span title="salvo"[^>]*>(.*?)<\/span>/s.exec(html)?.[1].replace(/<[^>]*>/g, '');
+const textoDoEstado = (html: string) => /<span title="salvo"[^>]*>(.*?)<\/span>/s.exec(html)?.[1].replace(/<[^>]*>/g, ' ').trim();
 
 describe('D-1143 · a altura da linha do topo', () => {
   it('a linha tem altura mínima de 54 px: sem ações nem trilha, ela não encolhe', () => {
