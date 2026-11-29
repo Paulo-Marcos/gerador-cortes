@@ -189,7 +189,9 @@ describe('a cada busca, só o aviso re-renderiza', () => {
     expect(estado()).toBe('sincronizado');
 
     const acabar = await buscar(qc);
-    await passar(600);
+    await passar(599);
+    expect(estado()).toBe('sincronizado'); // é o hook COM espera que o aviso lê
+    await passar(1);
     expect(estado()).toBe('atualizando');
     expect(container.textContent).toContain('Atualizando');
     await acabar();

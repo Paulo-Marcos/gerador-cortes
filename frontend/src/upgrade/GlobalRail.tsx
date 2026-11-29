@@ -51,8 +51,8 @@ export type GlobalRailProps = {
   avisos?: Partial<Record<TelaId, string>>;
   /** A ficha do canal (`FichaDoCanal`). O trilho não busca dado nenhum: a casca a monta. */
   ficha?: ReactNode;
-  /** D-1160: o aviso de sincronização no pé. Como a ficha, quem monta é a casca (D-1166:
-   *  é ele quem lê o dado). Ausente, o pé não o desenha (as vitrines). */
+  /** D-1160: o aviso de sincronização no pé. Como a ficha, quem monta é a casca; quem lê o
+   *  dado é o próprio aviso (D-1166). Ausente, o pé não o desenha (as vitrines). */
   sincronia?: ReactNode;
 };
 
