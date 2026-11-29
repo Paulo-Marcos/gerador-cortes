@@ -1,5 +1,5 @@
 import { NOME_DA_PREFERENCIA, PREFERENCIAS, useUpgradeTheme, type Preferencia } from '@/lib/tema';
-import { cn } from '@/lib/utils';
+import { Segmented } from '@/components/ui/segmented';
 import { Switch } from '@/components/ui/switch';
 import { Icon, type IconName } from './Icon';
 
@@ -18,39 +18,15 @@ const ICONE_DA_PREFERENCIA: Record<Preferencia, IconName> = {
   auto: 'monitor',
 };
 
-function Segmentado<T extends string>({
-  opcoes,
-  valor,
-  onEscolher,
-}: {
-  opcoes: Array<{ id: T; texto: string; icone: IconName }>;
-  valor: T;
-  onEscolher: (v: T) => void;
-}) {
-  return (
-    <div className="flex gap-0.5 rounded-campo bg-poco p-0.5">
-      {opcoes.map((o) => {
-        const ativa = o.id === valor;
-        return (
-          <button
-            key={o.id}
-            type="button"
-            onClick={() => onEscolher(o.id)}
-            aria-pressed={ativa}
-            className={cn(
-              // `!`: a casca antiga fixa fonte e raio do botão por cima das utilidades.
-              'inline-flex h-[26px] cursor-pointer items-center gap-[5px] !rounded-etiqueta border-0 px-2.5 !text-micro font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foco',
-              ativa ? 'bg-painel-solido text-fg shadow-topo' : 'bg-transparent text-fg-2',
-            )}
-          >
-            <Icon name={o.icone} />
-            {o.texto}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
+const OPCOES_DE_TEMA = PREFERENCIAS.map((p) => ({
+  valor: p,
+  rotulo: (
+    <>
+      <Icon name={ICONE_DA_PREFERENCIA[p]} />
+      {NOME_DA_PREFERENCIA[p]}
+    </>
+  ),
+}));
 
 export function AparenciaDaCasca() {
   const { preferencia, setTheme, glass, setGlass } = useUpgradeTheme();
@@ -60,15 +36,7 @@ export function AparenciaDaCasca() {
       <span className="font-mono text-micro font-bold tracking-[0.1em] text-fg-3">Aparência</span>
       <div className="flex flex-wrap items-center gap-3 rounded-cartao border border-fio bg-painel-solido p-[13px] shadow-topo">
         <span className="text-corpo font-semibold">Tema</span>
-        <Segmentado
-          valor={preferencia}
-          onEscolher={setTheme}
-          opcoes={PREFERENCIAS.map((p) => ({
-            id: p,
-            texto: NOME_DA_PREFERENCIA[p],
-            icone: ICONE_DA_PREFERENCIA[p],
-          }))}
-        />
+        <Segmented aria-label="Tema" value={preferencia} onValueChange={setTheme} opcoes={OPCOES_DE_TEMA} />
 
         <span className="h-[22px] w-px bg-fio-2" aria-hidden />
 
