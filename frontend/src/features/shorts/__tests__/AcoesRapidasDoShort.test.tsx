@@ -97,7 +97,7 @@ describe('modal da capa do short', () => {
     );
     // D-1216: as abas são o Segmented da Sala (radio com `aria-checked`).
     const abas = [...html.matchAll(/<button[^>]*role="radio"[^>]*>[\s\S]*?<\/button>/g)].map(([aba]) => [
-      aba.replace(/<[^>]+>/g, ''),
+      [...aba.matchAll(/>([^<]+)</g)].map((m) => m[1]).join(''),
       /aria-checked="(true|false)"/.exec(aba)?.[1],
     ]);
     expect(abas.slice(0, 2)).toEqual([

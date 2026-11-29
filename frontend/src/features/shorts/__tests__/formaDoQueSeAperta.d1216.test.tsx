@@ -32,6 +32,9 @@ function html(tela: ReactNode) {
   );
 }
 
+// Junta os nós de texto; apagar tags com `replace` o CodeQL acusa como saneamento.
+const textoDe = (marcacao: string) => [...marcacao.matchAll(/>([^<]+)</g)].map((m) => m[1]).join('');
+
 const botoes = (marcacao: string) => marcacao.match(/<button\b[\s\S]*?<\/button>/g) ?? [];
 
 function botao(marcacao: string, trecho: string) {
@@ -143,7 +146,7 @@ describe('capa do short: as abas de origem', () => {
     const marcacao = modal();
     expect(marcacao).toMatch(/role="(radiogroup|group)"[^>]*aria-label="Origem da capa"/);
     const abas = botoes(marcacao).filter((b) => b.includes('role="radio"'));
-    expect(abas.map((b) => b.replace(/<[^>]+>/g, ''))).toEqual(['Arte desenhada', 'Quadro do vídeo']);
+    expect(abas.map(textoDe)).toEqual(['Arte desenhada', 'Quadro do vídeo']);
     expect(abas.map((b) => /aria-checked="(true|false)"/.exec(b)?.[1])).toEqual(['true', 'false']);
     for (const aba of abas) esperarPilula(aba.slice(0, aba.indexOf('>') + 1));
   });
