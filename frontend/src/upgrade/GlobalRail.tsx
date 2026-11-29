@@ -1,10 +1,8 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
-import { AvisoDeSincronia } from './AvisoDeSincronia';
 import { Icon } from './Icon';
 import type { DestinoDeMenu, Grupo, TelaId } from './upgradeRoutes';
-import type { Sincronia } from './useSincronia';
 
 // ─────────────────────────────────────────────────────────────────
 // D-599 · O trilho global.
@@ -53,8 +51,9 @@ export type GlobalRailProps = {
   avisos?: Partial<Record<TelaId, string>>;
   /** A ficha do canal (`FichaDoCanal`). O trilho não busca dado nenhum: a casca a monta. */
   ficha?: ReactNode;
-  /** D-1160: o aviso de sincronização no pé. Ausente, o pé não o desenha (as vitrines). */
-  sincronia?: Sincronia;
+  /** D-1160: o aviso de sincronização no pé. Como a ficha, quem monta é a casca (D-1166:
+   *  é ele quem lê o dado). Ausente, o pé não o desenha (as vitrines). */
+  sincronia?: ReactNode;
 };
 
 const FOCO = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-foco';
@@ -204,7 +203,7 @@ export function GlobalRail(props: GlobalRailProps) {
 
       <div className="flex flex-none flex-col gap-0.5 border-t border-fio pt-1.5">
         <Bloco itens={menu.ferramentas} props={props} />
-        {sincronia ? <AvisoDeSincronia sincronia={sincronia} expandido={expandido} /> : null}
+        {sincronia}
         <Marca expandido={expandido} />
       </div>
     </aside>

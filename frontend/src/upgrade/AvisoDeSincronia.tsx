@@ -1,6 +1,6 @@
 import { Selo, type TomDoSelo } from '@/components/ui/selo';
 import { cn } from '@/lib/utils';
-import type { Sincronia } from './useSincronia';
+import { useSincronia, type Sincronia } from './useSincronia';
 
 // D-1160 (E-069 H-13; DIRECAO §7.0) · O aviso de sincronização no pé do trilho.
 //
@@ -26,4 +26,10 @@ export function AvisoDeSincronia({ sincronia, expandido }: { sincronia: Sincroni
       </span>
     </div>
   );
+}
+
+/** D-1166: o aviso ligado ao app. A leitura mora aqui, e não na casca, para que só ele
+ *  re-renderize quando uma busca começa ou acaba. */
+export function AvisoDeSincroniaDoApp({ expandido }: { expandido: boolean }) {
+  return <AvisoDeSincronia sincronia={useSincronia()} expandido={expandido} />;
 }

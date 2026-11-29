@@ -34,7 +34,7 @@ describe('a Biblioteca sem o chip de sincronização', () => {
   it('na Biblioteca, o aviso aparece no trilho', () => {
     const html = renderToStaticMarkup(
       <MemoryRouter initialEntries={['/projetos']}>
-        <GlobalRail expandido onAlternar={vi.fn()} telaAtual="biblioteca" menu={menuDoTrilho()} sincronia="sincronizado" />
+        <GlobalRail expandido onAlternar={vi.fn()} telaAtual="biblioteca" menu={menuDoTrilho()} sincronia={<AvisoDeSincronia sincronia="sincronizado" expandido />} />
       </MemoryRouter>,
     );
     expect(html).toContain('data-sincronia="sincronizado"');
