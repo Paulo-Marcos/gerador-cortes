@@ -10,7 +10,7 @@ import { FERRAMENTA_ICONE, FOCO } from '../salaDoEditor';
 
 // ─────────────────────────────────────────────────────────────
 // BrutoContextStrip — replica `design_reference/src/v2_bruto.jsx:17-203`.
-// Faixa horizontal entre CommonTopBar e o grid do EditorFase1.
+// Faixa horizontal acima do grid do EditorFase1.
 // Substitui o antigo `ControlsPanel`.
 //
 // Da esquerda p/ direita:
