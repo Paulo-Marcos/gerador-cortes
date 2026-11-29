@@ -64,7 +64,6 @@ const EXCECOES: Record<string, number> = {
   "src/features/shorts/ShortsProntosPage.tsx": 2,
   "src/features/shorts/coresDosShorts.ts": 3,
   "src/features/shorts/ganchoDoShort.ts": 13,
-  "src/hooks/usePalette.ts": 5,
   "src/shared/palco/youtubeBackgrounds.tsx": 44,
   "src/shared/palco/youtubeChrome.tsx": 21,
   "src/upgrade/SeloDeEstado.tsx": 3,
