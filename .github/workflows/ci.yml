@@ -207,6 +207,11 @@ jobs:
     # do Windows. Versões da produção (3.13 / Node 24).
     name: Windows (bootstrap + boot limpo + pytest)
     runs-on: windows-latest
+    # D-1207: sem limite, um pytest travado segurou o job por 6 h, o teto do
+    # GitHub. Medido em 29/11/2026 em 60 execuções verdes: mediana 8 min, máximo
+    # 11 min. Cada teste tem um limite menor (backend/pytest.ini), que dispara
+    # antes deste e diz qual travou.
+    timeout-minutes: 30
     defaults:
       run:
         shell: pwsh
