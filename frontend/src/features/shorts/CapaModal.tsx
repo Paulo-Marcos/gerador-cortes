@@ -6,6 +6,7 @@ import { SeloDeProvider } from '@/components/ui/selo-provider';
 import { providerEmVoo } from '@/lib/providerIa';
 import { useUltimaGeracao } from '@/features/ia';
 import { Modal } from '@/components/ui/modal';
+import { Segmented } from '@/components/ui/segmented';
 import { capaImagemUrl, shortVideoUrl, type ShortIdentificado } from './shortsApi';
 import {
   comSegundos,
@@ -134,24 +135,14 @@ export function CapaModal({ open, onClose, short }: Props) {
       {/* As abas ficam ACIMA da prévia, e não ao lado dos botões: a origem da
           capa muda o trabalho inteiro do lado direito, e um seletor escondido
           entre controles leria como mais um ajuste. */}
-      <div className="mb-3 flex items-center gap-1 rounded-ladrilho bg-poco p-1">
-        {ABAS.map(({ id, rotulo, nota }) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setOrigem(id)}
-            aria-pressed={origem === id}
-            title={nota}
-            className={
-              origem === id
-                ? 'flex-1 rounded-etiqueta bg-painel-solido px-3 py-1.5 text-pequeno font-bold text-fg shadow-topo'
-                : 'flex-1 rounded-etiqueta px-3 py-1.5 text-pequeno font-semibold text-fg-2 transition-colors hover:text-fg'
-            }
-          >
-            {rotulo}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        value={origem}
+        onValueChange={setOrigem}
+        opcoes={ABAS.map(({ id, rotulo, nota }) => ({ valor: id, rotulo, dica: nota }))}
+        aria-label="Origem da capa"
+        cheio
+        className="mb-3"
+      />
 
       <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
         <div className="space-y-2">

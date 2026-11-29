@@ -1,4 +1,5 @@
 import { type QueryClient, useIsFetching, useQueryClient } from '@tanstack/react-query';
+import { Button } from '@/components/ui/button';
 import { OverflowMenu, type OverflowMenuItem } from '@/components/ui/overflow-menu';
 import { cn } from '@/lib/utils';
 import { BotaoDeCluster } from './BotaoDeCluster';
@@ -101,7 +102,7 @@ export function CabecalhoDoFire({
         <div className="flex-1" />
 
         {/* ── o que eu vejo ─────────────────────────────────────────── */}
-        <div className="flex items-center gap-0.5 rounded-ladrilho bg-poco p-0.5">
+        <div className="flex items-center gap-0.5 rounded-pilula bg-poco p-0.5">
           {temPalco && (
             <BotaoDeCluster
               ativo={verPalco}
@@ -132,24 +133,21 @@ export function CabecalhoDoFire({
           )}
           {/* A velocidade vira BOTAO: era so um mostrador, e o pedido foi
               exatamente poder ir e voltar do 1x sem caçar Ctrl+J/K. */}
-          <button
+          <Button
             type="button"
+            variant="fantasma"
+            size="pq"
             onClick={onAlternarVelocidade}
             title="Alternar entre 1x e a velocidade de trabalho (Ctrl+U). Ctrl+J / Ctrl+K ajustam."
-            className={cn(
-              'inline-flex h-7 items-center gap-1 rounded-etiqueta px-2 font-code text-micro tabular-nums transition-colors',
-              emVelocidadeNormal
-                ? 'text-fg-2 hover:bg-painel-solido hover:text-fg'
-                : 'bg-iris-suave text-iris-2',
-            )}
+            className={cn('font-code tabular-nums', !emVelocidadeNormal && 'bg-iris-suave text-iris-2')}
           >
             <Icon name="gauge" />
             {velocidade.toFixed(2)}×
-          </button>
+          </Button>
         </div>
 
         {/* ── o que acabei de fazer ─────────────────────────────────── */}
-        <div className="flex items-center gap-0.5 rounded-ladrilho bg-poco p-0.5">
+        <div className="flex items-center gap-0.5 rounded-pilula bg-poco p-0.5">
           <BotaoDeCluster
             ativo={false}
             onClick={edicao.desfazer}

@@ -240,7 +240,7 @@ export function CandidatoCard({
             // Preenchido ele volta a ser texto, que é o certo — ali o conteúdo
             // é o assunto, e a moldura seria ruído sobre algo já resolvido.
             className={cn(
-              'mt-1 flex w-full items-center gap-1 rounded-etiqueta px-1 py-0.5 text-left text-micro leading-snug transition-colors hover:bg-poco disabled:opacity-45',
+              'mt-1 flex w-full items-center gap-1 rounded-pilula px-2 py-0.5 text-left text-micro leading-snug transition-colors hover:bg-poco disabled:opacity-45',
               short.gancho_tela
                 ? 'text-fg'
                 : 'border border-dashed border-fio-2 text-fg-2 hover:border-iris hover:text-fg',

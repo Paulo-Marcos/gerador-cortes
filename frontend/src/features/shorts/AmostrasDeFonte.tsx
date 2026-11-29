@@ -35,7 +35,7 @@ export function AmostrasDeFonte({ valor, onEscolher, rotulo, classeDaEscolhida, 
             aria-pressed={ativa}
             onClick={() => onEscolher(opcao.familia)}
             className={cn(
-              'rounded-campo border px-2 py-1 text-linha font-extrabold leading-none transition-colors [font-family:var(--fonte,inherit)] disabled:opacity-50',
+              'rounded-pilula border px-2.5 py-1 text-linha font-extrabold leading-none transition-colors [font-family:var(--fonte,inherit)] disabled:opacity-50',
               ativa ? classeDaEscolhida : 'border-fio-2 hover:bg-poco',
             )}
             style={{ '--fonte': opcao.familia } as CSSProperties}

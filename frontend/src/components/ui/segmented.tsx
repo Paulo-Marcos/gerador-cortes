@@ -12,6 +12,8 @@ export interface OpcaoDoSegmented<V extends string = string> {
   valor: V;
   rotulo: React.ReactNode;
   desabilitado?: boolean;
+  /** A frase que explica a opção, no `title` do item. */
+  dica?: string;
 }
 
 export interface SegmentedProps<V extends string = string> {
@@ -56,6 +58,7 @@ export function Segmented<V extends string = string>({
           key={o.valor}
           value={o.valor}
           disabled={o.desabilitado}
+          title={o.dica}
           className={cn(
             'inline-flex h-[30px] select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-pilula border border-transparent bg-transparent px-3.5 text-pequeno font-semibold leading-none text-fg-3 transition-colors duration-150',
             cheio && 'flex-1',
