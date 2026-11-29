@@ -21,6 +21,13 @@ export function pedirFocoNoVizinho(cortes: readonly Corte[], corteId: string | u
   return cortes.indexOf(destino);
 }
 
+/** D-1209: a troca cancelada (o ajuste não salvou) não monta cabeçalho que gaste o
+ *  recado. Sem apagar aqui, abrir aquele corte depois, sem pedido, tomava o foco. */
+export function desistirDaTroca(bloqueio: { reset: () => void }) {
+  corteQueEspera = null;
+  bloqueio.reset();
+}
+
 /** Vale uma vez só: o próximo cabeçalho a montar gasta o recado, seja ou não o dele. */
 export function consumirPedidoDeFoco(corteId: string): boolean {
   const eDele = corteQueEspera === corteId;

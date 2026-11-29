@@ -190,7 +190,7 @@ describe('saída do editor quando salvar falha (D-883)', () => {
   it('a saída bloqueada segue o desfecho, inteiro e nessa ordem', () => {
     const aoFalhar = hook.match(/onError: \(erro\) => \{(.*?)\n {8}\},/s)![1];
     expect(aoFalhar).toMatch(
-      /^\s*const desfecho = desfechoDaFalhaAoSalvar\(erro\);\s*notifyToast\(desfecho\.mensagem, \{ tone: desfecho\.tom \}\);\s*if \(!desfecho\.sair\) return saida\.reset\(\);\s*editHistory\.reset\(\{\}\);\s*saida\.proceed\(\);\s*$/,
+      /^\s*const desfecho = desfechoDaFalhaAoSalvar\(erro\);\s*notifyToast\(desfecho\.mensagem, \{ tone: desfecho\.tom \}\);\s*if \(!desfecho\.sair\) return desistirDaTroca\(saida\);\s*editHistory\.reset\(\{\}\);\s*saida\.proceed\(\);\s*$/,
     );
   });
 
