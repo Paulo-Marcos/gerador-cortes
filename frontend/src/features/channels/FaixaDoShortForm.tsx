@@ -4,6 +4,7 @@
 // clique, e o erro que o servidor devolver aparece no mesmo lugar.
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { useAlteracaoPendente } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { FaixaDoShort, FaixaDoShortPayload } from '@/features/channels/api/faixaDoShort';
@@ -37,6 +38,8 @@ export function FaixaDoShortForm({ faixa, pending, erroDoServidor, onSave }: Pro
     setMinimo(String(faixa.duracao_min_seg));
     setMaximo(String(faixa.duracao_max_seg));
   }, [faixa.duracao_min_seg, faixa.duracao_max_seg]);
+
+  useAlteracaoPendente(minimo !== String(faixa.duracao_min_seg) || maximo !== String(faixa.duracao_max_seg));
 
   const erro = erroDaFaixa(minimo, maximo) ?? erroDoServidor;
   const bloqueado = pending || erroDaFaixa(minimo, maximo) !== null;

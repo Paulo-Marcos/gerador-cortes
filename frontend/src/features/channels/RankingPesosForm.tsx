@@ -8,6 +8,7 @@
 // (422); aqui a UI só orienta com um aviso leve.
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { useAlteracaoPendente } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { CriterioRanking, RankingPesosPayload } from '@/features/channels/api/pesosRanking';
@@ -37,6 +38,7 @@ export function RankingPesosForm({ criterios, pending, onSave, onReset }: Props)
   useEffect(() => {
     setTextos(textosIniciais(criterios));
   }, [criterios]);
+  useAlteracaoPendente(criterios.some((c) => textos[c.key] !== String(c.valor)));
 
   const invalido = criterios.some((c) => {
     const n = Number(textos[c.key]);

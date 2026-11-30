@@ -5,6 +5,7 @@
 // Container: orquestra o I/O (hooks em useChannels) e delega às seções.
 import { useState } from 'react';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { GuardaDaPagina, useGuardaDaPagina, type SaiDaTela } from '@/components/ui/guarda-da-pagina';
 import { Modal } from '@/components/ui/modal';
 import { useToast } from '@/components/ui/toaster';
 import { cn } from '@/lib/utils';
@@ -56,6 +57,29 @@ function useAbaDaUrl() {
   return [abaDaBusca(parametros), trocar] as const;
 }
 type SecaoCanal = null | 'skills' | 'scaffolds' | 'prompts' | 'pesos' | 'horarios';
+
+/** Outra rota, ou a outra aba (o voltar do navegador a troca), tira os formulários da tela. */
+export const saiDasConfiguracoes: SaiDaTela = (atual, proxima) =>
+  atual.pathname !== proxima.pathname ||
+  abaDaBusca(new URLSearchParams(atual.search)) !== abaDaBusca(new URLSearchParams(proxima.search));
+
+/** D-1205: a seção é estado da tela, a aba mora na URL; trocar qualquer uma passa pela guarda. */
+function useNavegacaoDasConfiguracoes() {
+  const [aba, trocarAba] = useAbaDaUrl();
+  const [secao, setSecao] = useState<SecaoCanal>(null);
+  const guarda = useGuardaDaPagina();
+  return {
+    guarda,
+    aba,
+    secao,
+    abrirSecao: (nova: SecaoCanal) => guarda.pedirSaida(() => setSecao(nova)),
+    irParaAba: (nova: Aba) =>
+      guarda.pedirSaida(() => {
+        trocarAba(nova);
+        setSecao(null);
+      }),
+  };
+}
 
 /** Converte os campos do form em payload de identidade (sem o `id`). */
 function paraIdentidade(values: ChannelFormValues): IdentidadeCanal {
@@ -171,8 +195,7 @@ export function ChannelsPage() {
   const desconectarYoutube = useDesconectarYoutube();
 
   const [selecionandoId, setSelecionandoId] = useState<string | null>(null);
-  const [aba, trocarAba] = useAbaDaUrl();
-  const [secao, setSecao] = useState<SecaoCanal>(null);
+  const { guarda, aba, secao, abrirSecao, irParaAba } = useNavegacaoDasConfiguracoes();
 
   const fecharDialogo = () => setDialogo(null);
 
@@ -250,10 +273,9 @@ export function ChannelsPage() {
     >
       <Tabs
         value={aba}
-        onValueChange={(v) => {
-          trocarAba(v as Aba);
-          setSecao(null);
-        }}
+        // Manual: a aba que ganha o foco não se abre sozinha; devolver o foco a ela não repergunta.
+        activationMode="manual"
+        onValueChange={(v) => irParaAba(v as Aba)}
         className="flex-none px-6"
       >
         <TabsList aria-label="Configurações">
@@ -262,79 +284,81 @@ export function ChannelsPage() {
         </TabsList>
       </Tabs>
 
-      <div className="grid flex-1 content-start gap-4 overflow-auto px-6 py-5">
-        {aba === 'aplicacao' && <AbaAplicacao />}
+      <GuardaDaPagina guarda={guarda} saiDaTela={saiDasConfiguracoes}>
+        <div className="grid flex-1 content-start gap-4 overflow-auto px-6 py-5">
+          {aba === 'aplicacao' && <AbaAplicacao />}
 
-        {aba === 'canal' && secao !== null && (
-          <>
-            <button
-              type="button"
-              onClick={() => setSecao(null)}
-              className="inline-flex w-fit items-center gap-1.5 text-pequeno font-semibold text-fg-2 hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco"
-            >
-              <Icon name="chevron-left" />
-              Canal ativo · {SECOES_CANAL[secao].titulo}
-            </button>
-            {secao === 'skills' && <EditorialSkillsSection />}
-            {secao === 'scaffolds' && <EditorialScaffoldsSection />}
-            {secao === 'prompts' && <PromptsUtilitariosSection />}
-            {secao === 'pesos' && <RankingPesosSection />}
-            {secao === 'horarios' && <EscalonamentoSection />}
-          </>
-        )}
+          {aba === 'canal' && secao !== null && (
+            <>
+              <button
+                type="button"
+                onClick={() => abrirSecao(null)}
+                className="inline-flex w-fit items-center gap-1.5 text-pequeno font-semibold text-fg-2 hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco"
+              >
+                <Icon name="chevron-left" />
+                Canal ativo · {SECOES_CANAL[secao].titulo}
+              </button>
+              {secao === 'skills' && <EditorialSkillsSection />}
+              {secao === 'scaffolds' && <EditorialScaffoldsSection />}
+              {secao === 'prompts' && <PromptsUtilitariosSection />}
+              {secao === 'pesos' && <RankingPesosSection />}
+              {secao === 'horarios' && <EscalonamentoSection />}
+            </>
+          )}
 
-        {aba === 'canal' && secao === null && (
-          <>
-            <div className="grid items-start gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
-              <IndiceDasSecoes />
-              <div className="grid min-w-0 gap-4">
-                <SituacaoDosCanais
-                  carregando={canaisQuery.isLoading}
-                  erro={canaisQuery.isError ? canaisQuery.error : null}
-                  vazio={canaisQuery.isSuccess && canais.length === 0}
-                  onTentarDeNovo={() => void canaisQuery.refetch()}
-                  onCriar={() => setDialogo({ tipo: 'criar' })}
-                />
+          {aba === 'canal' && secao === null && (
+            <>
+              <div className="grid items-start gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
+                <IndiceDasSecoes />
+                <div className="grid min-w-0 gap-4">
+                  <SituacaoDosCanais
+                    carregando={canaisQuery.isLoading}
+                    erro={canaisQuery.isError ? canaisQuery.error : null}
+                    vazio={canaisQuery.isSuccess && canais.length === 0}
+                    onTentarDeNovo={() => void canaisQuery.refetch()}
+                    onCriar={() => setDialogo({ tipo: 'criar' })}
+                  />
 
-                {canais.length > 0 && (
-                  <ul id="identidade" className="grid gap-3">
-                    {canais.map((canal) => (
-                      <ChannelCard
-                        key={canal.id}
-                        canal={canal}
-                        selecionando={selecionandoId === canal.id}
-                        onSelecionar={() => aoSelecionar(canal)}
-                        onEditar={() => setDialogo({ tipo: 'editar', canal })}
-                        youtube={canal.ativo ? youtubeStatus.data : undefined}
-                        youtubeBusy={conectarYoutube.isPending || desconectarYoutube.isPending}
-                        onConectarYoutube={aoConectarYoutube}
-                        onDesconectarYoutube={aoDesconectarYoutube}
-                        onChecarYoutube={() => void youtubeStatus.refetch()}
+                  {canais.length > 0 && (
+                    <ul id="identidade" className="grid gap-3">
+                      {canais.map((canal) => (
+                        <ChannelCard
+                          key={canal.id}
+                          canal={canal}
+                          selecionando={selecionandoId === canal.id}
+                          onSelecionar={() => aoSelecionar(canal)}
+                          onEditar={() => setDialogo({ tipo: 'editar', canal })}
+                          youtube={canal.ativo ? youtubeStatus.data : undefined}
+                          youtubeBusy={conectarYoutube.isPending || desconectarYoutube.isPending}
+                          onConectarYoutube={aoConectarYoutube}
+                          onDesconectarYoutube={aoDesconectarYoutube}
+                          onChecarYoutube={() => void youtubeStatus.refetch()}
+                        />
+                      ))}
+                    </ul>
+                  )}
+
+                  <AparenciaECapasDoCanal />
+
+                  {/* Blocos-portal do design: cada área editorial abre em sub-view. */}
+                  <div
+                    id="areas-editoriais"
+                    className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(230px,1fr))]"
+                  >
+                    {PORTAIS.map((portal) => (
+                      <BlocoPortal
+                        key={portal.secao}
+                        {...portal}
+                        onClick={() => abrirSecao(portal.secao)}
                       />
                     ))}
-                  </ul>
-                )}
-
-                <AparenciaECapasDoCanal />
-
-                {/* Blocos-portal do design: cada área editorial abre em sub-view. */}
-                <div
-                  id="areas-editoriais"
-                  className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(230px,1fr))]"
-                >
-                  {PORTAIS.map((portal) => (
-                    <BlocoPortal
-                      key={portal.secao}
-                      {...portal}
-                      onClick={() => setSecao(portal.secao)}
-                    />
-                  ))}
+                  </div>
                 </div>
               </div>
-            </div>
-          </>
-        )}
-      </div>
+            </>
+          )}
+        </div>
+      </GuardaDaPagina>
 
       <Modal
         open={dialogo?.tipo === 'criar'}

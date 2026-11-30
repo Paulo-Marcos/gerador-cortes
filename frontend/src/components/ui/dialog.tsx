@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { flushSync } from 'react-dom';
 import * as RD from '@radix-ui/react-dialog';
 import { cva } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
@@ -88,7 +89,7 @@ export function useAlteracaoPendente(pendente: boolean): void {
   }, [declarar, quem, pendente]);
 }
 
-const PEDIDO_DE_DESCARTE = {
+export const PEDIDO_DE_DESCARTE = {
   titulo: 'Descartar alterações?',
   descricao: 'O que você mudou e não salvou será perdido.',
   cancelLabel: 'Continuar editando',
@@ -97,29 +98,64 @@ const PEDIDO_DE_DESCARTE = {
 } as const;
 
 /**
- * A saída pelo operador (Esc, clique fora e o X, que no Radix são um só pedido): com
- * alteração pendente, pergunta antes. Fechar por código (`open={false}`, depois de salvar)
- * não passa por aqui.
+ * D-1208: há campo que só entrega o valor ao perder o foco (o número do palco; os textos
+ * que salvam ao sair do campo). No X e no clique fora o foco já saiu; no Esc ele fica, e
+ * a saída não via o digitado. Sai do campo e redesenha ANTES de decidir, e volta a ele:
+ * é para lá que o "Continuar editando" devolve o foco.
  */
-function useGuardaDeDescarte(open: boolean, onClose: () => void) {
+function confirmarCampoEmFoco(): void {
+  const campo = (typeof document === 'undefined' ? null : document.activeElement) as
+    | (OrigemDoFoco & { nodeName?: string; blur?: () => void })
+    | null;
+  if (!campo?.blur || !/^(INPUT|TEXTAREA)$/.test(campo.nodeName ?? '')) return;
+  flushSync(() => campo.blur?.());
+  campo.focus();
+}
+
+/** Onde os miolos declaram pendência a uma guarda que não é a de um `Dialog` (D-1205). */
+export const ProvedorDaGuarda = GuardaDoDialogo.Provider;
+
+/**
+ * A guarda de uma saída: com alteração pendente (a do dono, ou a que um miolo declarou),
+ * pergunta antes de `sair`. Serve ao `Dialog`, às caixas próprias e à página (D-1205).
+ * Fechar por código (`open={false}`, depois de salvar) não passa por aqui.
+ */
+export function useGuardaDeDescarte(pendenteDoDono = false) {
   const pendentes = React.useRef(new Set<string>());
-  const [perguntando, setPerguntando] = React.useState(false);
-  if (!open && perguntando) setPerguntando(false);
+  const [saida, setSaida] = React.useState<{ sair: () => void } | null>(null);
 
   const declarar = React.useCallback<DeclararPendencia>((quem, pendente) => {
     if (pendente) pendentes.current.add(quem);
     else pendentes.current.delete(quem);
   }, []);
+  // Pela ref: a saída decide depois do redesenho que o `confirmarCampoEmFoco` provoca.
+  const doDono = React.useRef(pendenteDoDono);
+  doDono.current = pendenteDoDono;
+  const haPendencia = () => doDono.current || pendentes.current.size > 0;
+  const esquecer = () => setSaida(null);
 
   return {
     declarar,
-    pedirSaida: () => (pendentes.current.size > 0 ? setPerguntando(true) : onClose()),
-    perguntando: open && perguntando,
-    continuarEditando: () => setPerguntando(false),
-    descartar: () => {
-      setPerguntando(false);
-      onClose();
+    haPendencia,
+    pedirSaida: (sair: () => void) => {
+      confirmarCampoEmFoco();
+      if (haPendencia()) setSaida({ sair });
+      else sair();
     },
+    perguntando: saida !== null,
+    esquecer,
+    // Só se desenha quando pergunta: a confirmação é ela mesma um `Dialog`, e desenhá-la
+    // sempre não teria fim.
+    confirmacao: saida && (
+      <ConfirmDialog
+        pedido={PEDIDO_DE_DESCARTE}
+        onCancel={esquecer}
+        onConfirm={() => {
+          esquecer();
+          saida.sair();
+        }}
+      />
+    ),
   };
 }
 
@@ -132,13 +168,16 @@ export interface DialogProps {
   /** Barra de ações no pé; quem chama passa o `Button` que quiser. */
   footer?: React.ReactNode;
   tamanho?: TamanhoDoDialogo;
+  /** Há alteração não salva em quem desenha a caixa (o miolo usa `useAlteracaoPendente`). */
+  pendente?: boolean;
 }
 
-export function Dialog({ open, onClose, title, description, children, footer, tamanho = 'sm' }: DialogProps) {
+export function Dialog({ open, onClose, title, description, children, footer, tamanho = 'sm', pendente }: DialogProps) {
   const origem = React.useRef<OrigemDoFoco | null>(null);
   const caixa = React.useRef<HTMLDivElement>(null);
   const lateral = tamanho === 'lateral';
-  const guarda = useGuardaDeDescarte(open, onClose);
+  const guarda = useGuardaDeDescarte(pendente);
+  if (!open && guarda.perguntando) guarda.esquecer();
 
   // Quem abriu é guardado ANTES de o miolo montar: um campo com `autoFocus` toma o foco no
   // commit, e o gancho de abertura do Radix nem chega a rodar (o foco já está dentro). No
@@ -148,7 +187,7 @@ export function Dialog({ open, onClose, title, description, children, footer, ta
 
   return (
     <GuardaDoDialogo.Provider value={guarda.declarar}>
-      <RD.Root open={open} onOpenChange={(aberto) => !aberto && guarda.pedirSaida()}>
+      <RD.Root open={open} onOpenChange={(aberto) => !aberto && guarda.pedirSaida(onClose)}>
         <RD.Overlay
           className={cn('fixed inset-0 z-50 bg-veu', MOVIMENTO_DA_CAIXA)}
         />
@@ -199,15 +238,8 @@ export function Dialog({ open, onClose, title, description, children, footer, ta
         </RD.Content>
       </RD.Root>
       {/* Ao lado da caixa, e não dentro dela: o `translate` e o `overflow-hidden` da caixa
-          prenderiam o `fixed` da confirmação. Só se desenha quando pergunta — a confirmação
-          é ela mesma um `Dialog`, e desenhá-la sempre não teria fim. */}
-      {guarda.perguntando && (
-        <ConfirmDialog
-          pedido={PEDIDO_DE_DESCARTE}
-          onCancel={guarda.continuarEditando}
-          onConfirm={guarda.descartar}
-        />
-      )}
+          prenderiam o `fixed` da confirmação. */}
+      {open && guarda.confirmacao}
     </GuardaDoDialogo.Provider>
   );
 }

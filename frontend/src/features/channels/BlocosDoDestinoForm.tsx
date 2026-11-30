@@ -6,6 +6,7 @@
 // um bloco só, N por bloco e intervalo X/N — e a nota embaixo diz isso.
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { useAlteracaoPendente } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type {
@@ -57,6 +58,7 @@ export function BlocosDoDestinoForm({
   const mudar = (parte: Partial<ParametrosDoDestino>) =>
     setValores((atual) => ({ ...atual, ...parte }));
   const valido = parametrosValidos(valores);
+  useAlteracaoPendente(JSON.stringify(valores) !== JSON.stringify(destino.parametros));
 
   return (
     <form
