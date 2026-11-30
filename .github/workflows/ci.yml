@@ -29,6 +29,10 @@ jobs:
   secret-scan:
     name: Secret scan (gitleaks)
     runs-on: ubuntu-latest
+    # D-1218: sem a chave, um job preso dura até 6 h, o teto do GitHub. Os
+    # prazos abaixo vêm das 100 execuções verdes mais recentes (29/11/2026).
+    # Aqui: mediana 9 s, máximo 16 s.
+    timeout-minutes: 10
     permissions:
       contents: read
       pull-requests: read # em PR, o gitleaks lista os commits pela API
@@ -46,6 +50,9 @@ jobs:
   backend:
     name: Backend (pytest, Python ${{ matrix.python }})
     runs-on: ubuntu-latest
+    # D-1218: mediana 3 min, máximo 3 min 47 s. Um teste preso ainda é cortado
+    # antes, aos 5 min (backend/pytest.ini), e o log diz qual é.
+    timeout-minutes: 15
     # D-687 supera a D-212 (versão fixa): o gatilho dela disparou — a v0.3.0 é
     # para outros instalarem. 3.11 é o mínimo que o SETUP promete; 3.13 é o que a
     # produção roda. Já houve diferença real entre os dois (str(enum), D-665).
@@ -97,6 +104,8 @@ jobs:
   frontend:
     name: Frontend (lint + tsc + vitest + build, Node ${{ matrix.node }})
     runs-on: ubuntu-latest
+    # D-1218: mediana 2 min 53 s, máximo 3 min 36 s.
+    timeout-minutes: 15
     # D-781: o Node 20 saiu de suporte em 30/04/2026; o mínimo passou a ser o
     # 24, o mesmo da produção. A matriz fica para quando o 26 virar LTS.
     strategy:
@@ -156,6 +165,8 @@ jobs:
   video-renderer:
     name: Video Renderer (lint + test:cards + build, Node ${{ matrix.node }})
     runs-on: ubuntu-latest
+    # D-1218: mediana 3 min 50 s, máximo 4 min 28 s.
+    timeout-minutes: 15
     # D-687: mesma matriz do frontend. O Node 24 já teve bug próprio aqui
     # (extract-zip do navegador do Remotion, D-671).
     strategy:
@@ -300,6 +311,10 @@ jobs:
     if: always()
     needs: [secret-scan, backend, frontend, video-renderer, windows]
     runs-on: ubuntu-latest
+    # D-1218: mediana 3 s, máximo 5 s. O prazo não conta a espera: o `needs`
+    # segura o job antes de ele começar, e o relógio só anda com ele rodando.
+    # Se estourar, o check não fica em success e a main não aceita o merge.
+    timeout-minutes: 5
     steps:
       # D-881: o passo roda SEMPRE e só aprova com todos os jobs em success.
       # Antes ele rodava só para reprovar, com `if` sem função de status, e o
