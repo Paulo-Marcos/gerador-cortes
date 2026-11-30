@@ -60,10 +60,12 @@ jobs:
           # que entrou na main depois que a branch nasceu aparecia como apagado;
           # tres pontos comparam a partir do merge-base. No push ficam os dois:
           # num force-push, o que vale e a diferenca entre as duas pontas.
+          # D-1222: quotePath fixo, para a saida ser ASCII, um registro por linha
+          # (o check-lock desfaz a citacao); T e a troca de tipo, como o symlink.
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            git diff --name-status --diff-filter=ACMRD "$BASE...$HEAD" > .changed-files
+            git -c core.quotePath=true diff --name-status --diff-filter=ACMRDT "$BASE...$HEAD" > .changed-files
           else
-            git diff --name-status --diff-filter=ACMRD "$BASE" "$HEAD" > .changed-files
+            git -c core.quotePath=true diff --name-status --diff-filter=ACMRDT "$BASE" "$HEAD" > .changed-files
           fi
           # Dois pontos de proposito: no git log, tres trariam tambem os commits
           # so da main, e um [unlock:] escrito la liberaria o PR.

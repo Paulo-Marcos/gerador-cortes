@@ -42,6 +42,11 @@ REGISTRY = REPO_ROOT / ".guia" / "locks" / "registry.yaml"
 LOCK_IGNORE = REPO_ROOT / ".guia" / "locks" / "lock-ignore.txt"
 UNLOCK_RE = re.compile(r"\[unlock:([a-z0-9_\-]+)\]", re.IGNORECASE)
 ALL_OPERATIONS = ("add", "modify", "delete", "rename")
+GIT_ESCAPE_RE = re.compile(rb"\\([0-7]{3}|.)", re.DOTALL)
+GIT_ESCAPES = {
+    b"a": b"\a", b"b": b"\b", b"t": b"\t", b"n": b"\n",
+    b"v": b"\v", b"f": b"\f", b"r": b"\r",
+}
 
 REGISTRY_HEADER = (
     "# Veja .guia/locks/README.md para o protocolo e formato.\n"
@@ -177,7 +182,9 @@ def _print_block(blocked: list[tuple[str, str, dict]], stream) -> None:
     print("Arquivos travados em .guia/locks/registry.yaml:\n", file=stream)
     for path, operation, lock in blocked:
         desc = lock.get("description") or "sem descricao"
-        print(f"  - {path}", file=stream)
+        # O nome vem do PR: uma quebra de linha nele escreveria, no log do
+        # Actions, uma linha propria que o runner pode ler como comando.
+        print(f"  - {path if path.isprintable() else ascii(path)}", file=stream)
         print(f"    operacao: {operation}", file=stream)
         print(f"    feature: {lock['id']}", file=stream)
         print(f"    protege: {desc}", file=stream)
@@ -202,17 +209,38 @@ def _events_from_paths(paths: list[str], operation: str | None = None) -> list[t
     return [(path, operation or _infer_operation(path)) for path in paths]
 
 
+def _unquote_git_path(path: str) -> str:
+    """Nome como o git o cita (aspas + escapes em C e octal) -> nome real.
+
+    Entre aspas, o caminho nao casa com padrao nenhum e o teste travado
+    passa como livre (D-1222). Nome sem aspas volta como veio.
+    """
+    if len(path) < 2 or path[0] != '"' or path[-1] != '"':
+        return path
+
+    def decode(match: re.Match[bytes]) -> bytes:
+        escape = match.group(1)
+        if len(escape) == 3:
+            return bytes([int(escape, 8)])
+        # Aspas e barra invertida valem elas mesmas.
+        return GIT_ESCAPES.get(escape, escape)
+
+    raw = GIT_ESCAPE_RE.sub(decode, path[1:-1].encode("utf-8"))
+    return raw.decode("utf-8", errors="surrogateescape")
+
+
 def _events_from_name_status(lines: list[str]) -> list[tuple[str, str]]:
     events: list[tuple[str, str]] = []
     for line in lines:
         if not line.strip():
             continue
-        parts = line.split("\t")
-        status = parts[0]
+        status, *quoted = line.split("\t")
+        parts = [status, *(_unquote_git_path(path) for path in quoted)]
         code = status[0]
         if code == "A" and len(parts) >= 2:
             events.append((parts[1], "add"))
-        elif code == "M" and len(parts) >= 2:
+        elif code in ("M", "T") and len(parts) >= 2:
+            # T: o tipo mudou, como um teste trocado por symlink (D-1222).
             events.append((parts[1], "modify"))
         elif code == "D" and len(parts) >= 2:
             events.append((parts[1], "delete"))
@@ -222,7 +250,7 @@ def _events_from_name_status(lines: list[str]) -> list[tuple[str, str]]:
         elif code == "C" and len(parts) >= 3:
             events.append((parts[2], "add"))
         elif len(parts) == 1:
-            events.extend(_events_from_paths([parts[0]]))
+            events.extend(_events_from_paths([_unquote_git_path(parts[0])]))
     return events
 
 
@@ -323,8 +351,10 @@ def cmd_audit(_args: argparse.Namespace) -> int:
 def cmd_hook(args: argparse.Namespace) -> int:
     msg = Path(args.msg_file).read_text(encoding="utf-8")
     try:
+        # quotePath fixo, qualquer que seja a config da maquina: a saida fica
+        # em ASCII, um registro por linha. T e a troca de tipo (D-1222).
         staged = subprocess.check_output(
-            ["git", "diff", "--cached", "--name-status", "--diff-filter=ACMRD"],
+            ["git", "-c", "core.quotePath=true", "diff", "--cached", "--name-status", "--diff-filter=ACMRDT"],
             text=True,
         ).splitlines()
     except (subprocess.CalledProcessError, FileNotFoundError):
