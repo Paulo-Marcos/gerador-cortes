@@ -35,6 +35,7 @@ import {
 import { useAnaliseClaudeEmAndamento } from '@/features/diarizacao/useDiarizacao';
 import { useWarmupWaveforms } from '@/hooks/useWarmupWaveforms';
 import type { ProviderIA } from '@/lib/providerIa';
+import { ESCRITA_DA_TELA, useParametrosDaUrl } from '@/shared/url/useParametrosDaUrl';
 import { resolveThumbUrl } from '@/lib/api';
 import { cortesApi } from '@/features/editor/api/cortes';
 import { formatarDuracao } from '@/lib/utils';
@@ -81,6 +82,20 @@ function useConfirmacaoDaLive(id: string) {
   return confirmacao;
 }
 
+/**
+ * A URL da lista. D-1236 (§8.2): a busca mora em `?busca=`, e recarregar ou colar o link a
+ * mantêm. Tudo o que a tela escreve vai marcado: não é uma chegada, e o foco da linha por
+ * `?corte=` fica onde está.
+ */
+function useUrlDaLista() {
+  const [, definir] = useSearchParams();
+  const [parametros, gravar] = useParametrosDaUrl();
+  const setParametros = (proximo: (atuais: URLSearchParams) => URLSearchParams) =>
+    definir(proximo, { state: ESCRITA_DA_TELA });
+  const setBusca = (texto: string) => gravar({ busca: texto }, { digitando: true, semNovaChegada: true });
+  return { parametros, setParametros, busca: parametros.get('busca') ?? '', setBusca };
+}
+
 export function useWorkspaceProjeto() {
   const { id = '' } = useParams<{ id: string }>();
   const { notify } = useToast();
@@ -119,10 +134,10 @@ export function useWorkspaceProjeto() {
   // D-746: com mais de um destino publicado, "Liberar" soltava sempre o
   // primeiro. Agora o operador escolhe qual.
   const [destinoALiberar, setDestinoALiberar] = useState<DestinoPublicacao | null>(null);
-  const [busca, setBusca] = useState('');
   // D-866: a etapa Publicado da trilha abre o Workspace com o filtro "No ar".
   // Ele mora na URL para o link da trilha chegar filtrado e o voltar desfazer.
-  const [parametros, setParametros] = useSearchParams();
+  // D-1236: a busca da lista mora lá também.
+  const { parametros, setParametros, busca, setBusca } = useUrlDaLista();
   const soNoAr = filtroNoArLigado(parametros.toString());
   const tirarFiltroNoAr = () => setParametros(semFiltroNoAr);
   const cortes = useMemo(() => cortesQuery.data ?? [], [cortesQuery.data]);
