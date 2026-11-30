@@ -47,7 +47,7 @@ export const Aurora = React.forwardRef<HTMLDivElement, AuroraProps>(function Aur
         <img
           key={src}
           src={src}
-          alt=""
+          alt="" width={64} height={36} loading="lazy"
           onLoad={() => setPronta(src)}
           className={cn(
             'absolute inset-x-[-10%] top-[-20%] h-[70%] w-[120%] max-w-none object-cover',

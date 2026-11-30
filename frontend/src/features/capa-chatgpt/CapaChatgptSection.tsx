@@ -154,7 +154,7 @@ function FichasDoPersonagem({ config }: { config?: ConfiguracaoCapaChatgpt }) {
             >
               <ImagemAmpliavel
                 src={fichaUrl(nome, versao)}
-                alt={nome}
+                alt={nome} width={1536} height={1024}
                 className="w-full"
                 imgClassName="aspect-[3/2] w-full rounded-etiqueta object-contain"
               />

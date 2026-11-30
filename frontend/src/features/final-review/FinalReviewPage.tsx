@@ -557,7 +557,7 @@ function CapaCard({
           {thumbUrl ? (
             <img
               src={thumbUrl}
-              alt={`Capa de ${titulo}`}
+              alt={`Capa de ${titulo}`} width={1280} height={720} loading="lazy"
               className="absolute inset-0 h-full w-full object-cover"
             />
           ) : (

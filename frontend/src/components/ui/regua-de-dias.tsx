@@ -106,7 +106,7 @@ export const ReguaDeDias = React.forwardRef<HTMLOListElement, ReguaDeDiasProps>(
                   {l.capa && (
                     <img
                       src={l.capa}
-                      alt=""
+                      alt="" width={1280} height={720} loading="lazy"
                       className="aspect-video w-full rounded-etiqueta object-cover ring-1 ring-fio-2"
                     />
                   )}

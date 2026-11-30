@@ -46,7 +46,7 @@ export function IdentidadeDaLive({
     <div className="flex items-start gap-2.5">
       {thumb ? (
         <span className="h-[26px] w-11 flex-none overflow-hidden rounded-etiqueta bg-poco" aria-hidden>
-          <img src={thumb} alt="" loading="lazy" className="block size-full object-cover" />
+          <img src={thumb} alt="" width={1280} height={720} loading="lazy" className="block size-full object-cover" />
         </span>
       ) : null}
       <span className="min-w-0">
@@ -101,7 +101,7 @@ function MiniaturaDaLinha({ thumb, dur }: { thumb: string; dur?: string }) {
   if (quebrou) return null;
   return (
     <span className="relative h-[22px] w-[38px] flex-none overflow-hidden rounded-etiqueta bg-poco">
-      <img src={thumb} alt="" loading="lazy" onError={() => setQuebrou(true)} className="block size-full object-cover" />
+      <img src={thumb} alt="" width={1280} height={720} loading="lazy" onError={() => setQuebrou(true)} className="block size-full object-cover" />
       {dur ? (
         <span className="absolute bottom-px right-px rounded-etiqueta bg-painel-solido px-0.5 font-mono text-micro text-fg">
           {dur}

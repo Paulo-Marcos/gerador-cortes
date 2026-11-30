@@ -22,6 +22,12 @@ const CLASSE_DA_PROPORCAO: Record<ProporcaoDaMiniatura, string> = {
   '9/16': 'aspect-[9/16]',
 };
 
+// O `width`/`height` do `<img>`: reservam a proporção. O tamanho na tela é o da caixa.
+const DIMENSOES_DA_PROPORCAO: Record<ProporcaoDaMiniatura, { w: number; h: number }> = {
+  '16/9': { w: 1280, h: 720 },
+  '9/16': { w: 1080, h: 1920 },
+};
+
 export interface MiniaturaProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'children'> {
   /** Ausente = placeholder com ícone. */
   src?: string;
@@ -62,6 +68,8 @@ export const Miniatura = React.forwardRef<HTMLDivElement, MiniaturaProps>(functi
         <img
           src={src}
           alt={alt}
+          width={DIMENSOES_DA_PROPORCAO[proporcao].w}
+          height={DIMENSOES_DA_PROPORCAO[proporcao].h}
           loading="lazy"
           decoding="async"
           draggable={false}

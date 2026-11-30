@@ -159,7 +159,7 @@ export const CabecalhoDoCanal: FC<{
       imagemSrc ? (
         <img
           src={imagemSrc}
-          alt=""
+          alt="" width={ALTURA_DO_CABECALHO} height={ALTURA_DO_CABECALHO} loading="lazy"
           style={{
             width: ALTURA_DO_CABECALHO,
             height: ALTURA_DO_CABECALHO,

@@ -158,7 +158,7 @@ export function CapaModal({ open, onClose, short }: Props) {
             {mostrarImagem ? (
               <ImagemAmpliavel
                 src={capaImagemUrl(short.id, capa.data?.instante_seg ?? 0)}
-                alt="Capa gravada deste short" className="w-full" imgClassName="block w-full"
+                alt="Capa gravada deste short" width={1080} height={1920} className="w-full" imgClassName="block w-full"
                 imgStyle={{ aspectRatio: '9 / 16', objectFit: 'cover' }}
               />
             ) : (
@@ -315,7 +315,7 @@ export function CapaModal({ open, onClose, short }: Props) {
           {capa.data?.tem_capa && (
             <div className="flex items-center gap-2 border-t border-fio pt-3">
               <ImagemAmpliavel
-                src={capaImagemUrl(short.id, capa.data.instante_seg)} alt="Capa gravada" className="flex-none"
+                src={capaImagemUrl(short.id, capa.data.instante_seg)} alt="Capa gravada" width={1080} height={1920} className="flex-none"
                 imgClassName="h-16 w-9 rounded-etiqueta border border-fio-2 object-cover"
               />
               <span className="text-micro leading-relaxed text-fg-2">

@@ -104,7 +104,7 @@ export function ImagemDoCabecalho({
   return (
     <div className="flex items-center gap-3">
       {imagem ? (
-        <img src={imagem} alt="Imagem do cabeçalho" className="h-12 w-12 rounded-full object-cover" />
+        <img src={imagem} alt="Imagem do cabeçalho" width={48} height={48} loading="lazy" className="h-12 w-12 rounded-full object-cover" />
       ) : (
         <span className="flex h-12 w-12 items-center justify-center rounded-full bg-painel-solido text-fg-3">
           <Icon name="image-off" />

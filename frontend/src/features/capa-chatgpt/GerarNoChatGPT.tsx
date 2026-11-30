@@ -286,7 +286,7 @@ function ChipDaPessoa({ pessoa, versao, desabilitado, onFoto, onTirar }: ChipPro
         {slug ? (
           <img
             src={retratoUrl(slug, versao)}
-            alt={`Foto de ${nome}`}
+            alt={`Foto de ${nome}`} width={32} height={32} loading="lazy"
             className="size-8 rounded-full object-cover"
           />
         ) : (

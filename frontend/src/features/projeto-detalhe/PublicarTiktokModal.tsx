@@ -312,7 +312,7 @@ function LinhaDoCorte({
           title="Ver a capa em tamanho real. Ela tambem vai na pasta do pacote."
           className="shrink-0 overflow-hidden rounded-etiqueta border border-fio"
         >
-          <img src={capa} alt="" className="h-[24px] w-[42px] object-cover" />
+          <img src={capa} alt="" width={1280} height={720} loading="lazy" className="h-[24px] w-[42px] object-cover" />
         </a>
       ) : (
         <span

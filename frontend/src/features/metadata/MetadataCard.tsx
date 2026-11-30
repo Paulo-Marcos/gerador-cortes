@@ -88,7 +88,7 @@ export function MetadataCard(props: {
         {thumbnailUrl ? (
           <img
             src={thumbnailUrl}
-            alt={meta?.titulo_youtube ?? 'Capa do corte'}
+            alt={meta?.titulo_youtube ?? 'Capa do corte'} width={1280} height={720} loading="lazy"
             className="max-h-[72vh] w-full rounded-capa object-contain"
           />
         ) : null}
