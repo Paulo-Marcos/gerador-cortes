@@ -15,6 +15,7 @@ import subprocess
 import sys
 from pathlib import Path
 from textwrap import indent
+from unicodedata import normalize
 
 import pytest
 
@@ -23,7 +24,9 @@ from tests.test_travas_da_coleta_de_testes_d1241 import DESLIGAR, _o_teste_rodou
 
 
 def _ganchos_fora_do_conftest(caminho: str, fonte: str) -> list[str]:
-    if Path(caminho).name == "conftest.py" or "pytest_" not in fonte:
+    # O filtro só poupa o parse. O Python normaliza o identificador (NFKC): o
+    # filtro tem de ver o mesmo nome que o pytest vai ver.
+    if Path(caminho).name == "conftest.py" or "pytest_" not in normalize("NFKC", fonte):
         return []
     achados = []
     for no in ast.walk(ast.parse(fonte, filename=caminho)):
@@ -49,6 +52,8 @@ FORA_DO_LUGAR = {
         "async def pytest_configure(config):\n    pass\n",
     ),
     "conftest-com-outra-caixa": ("backend/tests/Conftest.py", GANCHO),
+    # O Python lê "\uff50" (p largo) como "p": o pytest vê `pytest_plugins`.
+    "nome-com-letra-larga": ("backend/tests/test_novo.py", '\uff50ytest_plugins = ["ajuda"]\n'),
 }
 
 
