@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { useAlteracaoPendente } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { ImagemAmpliavel } from '@/components/ui/imagem-ampliavel';
@@ -52,6 +53,8 @@ function LinkDoProjeto({ salvo }: { salvo: string }) {
   const gravar = useGravarProjetoChatgpt();
   const [projeto, setProjeto] = useState('');
   useEffect(() => setProjeto(salvo), [salvo]);
+  const mudou = projeto.trim() !== salvo;
+  useAlteracaoPendente(mudou); // D-1249: o link só grava no "Salvar".
 
   const aoSalvar = () =>
     gravar.mutate(projeto.trim(), {
@@ -74,7 +77,7 @@ function LinkDoProjeto({ salvo }: { salvo: string }) {
           variant="secundario"
           carregando={gravar.isPending}
           onClick={aoSalvar}
-          disabled={projeto.trim() === salvo}
+          disabled={!mudou}
         >
           Salvar
         </Button>

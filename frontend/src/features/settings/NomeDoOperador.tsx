@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
+import { useAlteracaoPendente } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/toaster';
@@ -32,6 +33,8 @@ export function NomeDoOperador() {
 
   // O campo nasce com o nome gravado e volta a ele quando a gravação o devolve normalizado.
   useEffect(() => setRascunho(salvo), [salvo]);
+  const mudou = rascunho.trim() !== salvo;
+  useAlteracaoPendente(mudou); // D-1249: o nome só grava no "Salvar nome".
 
   const gravar = useMutation({
     mutationFn: operadorApi.definir,
@@ -74,7 +77,7 @@ export function NomeDoOperador() {
           type="submit"
           variant="secundario"
           carregando={gravar.isPending}
-          disabled={rascunho.trim() === salvo}
+          disabled={!mudou}
         >
           Salvar nome
         </Button>
