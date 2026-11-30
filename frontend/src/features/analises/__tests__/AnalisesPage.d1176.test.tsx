@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { esperarPrimarios } from '@/shared/qualidade/__tests__/primariosDaTela';
 import type { Chrome } from '@/upgrade/UpgradeChrome';
@@ -37,7 +38,9 @@ function montar(projetosEmCache?: number) {
   if (projetosEmCache) qc.setQueryData(['projetos'], Array.from({ length: projetosEmCache }, (_, i) => ({ id: `p${i}` })));
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}>
-      <AnalisesPage />
+      <MemoryRouter>
+        <AnalisesPage />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }

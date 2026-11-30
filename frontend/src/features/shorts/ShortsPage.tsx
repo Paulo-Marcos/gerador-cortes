@@ -27,12 +27,13 @@
 // Lista agrupada por live dentro de um painel; chips de filtro (o vazio fica desabilitado,
 // com o zero à vista); uma linha por Fire. SEM primária: a tela é de escolha. O vidro do
 // painel é chapado (`bg-vidro`): `backdrop-filter` é da casca (§3.6).
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Busca } from '@/components/ui/busca';
 import { Chip } from '@/components/ui/chip';
 import { EstadoCarregando, EstadoVazio } from '@/components/ui/estado-vazio';
 import { EstadoDeErro } from '@/components/ui/estado-de-erro';
 import { mensagemErro } from '@/lib/mensagemErro';
+import { umDe, useParametrosDaUrl } from '@/shared/url/useParametrosDaUrl';
 import { Lista } from '@/components/ui/lista';
 import { useDefinirChrome } from '@/upgrade/UpgradeChrome';
 import { agruparPorLive } from './agrupamentoPorLive';
@@ -155,11 +156,23 @@ export function ConteudoDosShorts({ estado, acoes }: { estado: EstadoDosShorts; 
   );
 }
 
+/** D-1202: o chip (`?filtro=`) e a busca (`?busca=`) moram na URL. */
+function useRecorteDaUrl() {
+  const [parametros, gravar] = useParametrosDaUrl();
+  const ids = FILTROS.map((f) => f.id);
+  return {
+    filtro: umDe(parametros.get('filtro'), ids, 'todos'),
+    busca: parametros.get('busca') ?? '',
+    aoFiltrar: (filtro: FiltroDeFire) => gravar({ filtro: filtro === 'todos' ? null : filtro }),
+    aoBuscar: (busca: string) => gravar({ busca }, { digitando: true }),
+    aoLimpar: () => gravar({ filtro: null, busca: null }),
+  };
+}
+
 export default function ShortsPage() {
   const { data, isLoading, isError, error, refetch } = useFires();
   const { data: andamento } = useAndamentoDasLives();
-  const [filtro, setFiltro] = useState<FiltroDeFire>('todos');
-  const [busca, setBusca] = useState('');
+  const { filtro, busca, ...gestosDoRecorte } = useRecorteDaUrl();
 
   const fires = useMemo(() => data?.fires ?? [], [data]);
   const prontos = useMemo(() => contarPorFiltro(fires).prontos, [fires]);
@@ -175,14 +188,6 @@ export default function ShortsPage() {
     filtro,
     busca,
   };
-  const acoes: AcoesDosShorts = {
-    aoTentar: () => void refetch(),
-    aoFiltrar: setFiltro,
-    aoBuscar: setBusca,
-    aoLimpar: () => {
-      setFiltro('todos');
-      setBusca('');
-    },
-  };
+  const acoes: AcoesDosShorts = { aoTentar: () => void refetch(), ...gestosDoRecorte };
   return <ConteudoDosShorts estado={estado} acoes={acoes} />;
 }
