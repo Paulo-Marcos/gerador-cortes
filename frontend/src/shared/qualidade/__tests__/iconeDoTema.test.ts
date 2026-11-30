@@ -28,7 +28,11 @@ function quemImportaLucide(): Set<string> {
 }
 
 describe('ícone pelo Icon (D-853)', () => {
+  // A varredura roda na montagem da suíte (D-1248): dentro do `it` ela
+  // concorria com o limite de 5 s e estourava com a máquina carregada.
+  const importam = [...quemImportaLucide()];
+
   it('ninguém importa o lucide fora do Icon', () => {
-    expect([...quemImportaLucide()], 'Use <Icon name=...> do upgrade/Icon').toEqual([]);
+    expect(importam, 'Use <Icon name=...> do upgrade/Icon').toEqual([]);
   });
 });

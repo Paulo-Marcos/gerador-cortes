@@ -72,6 +72,15 @@ export function faltas(arquivo: string, codigo: string): string[] {
 }
 
 describe('imagem com tamanho declarado (D-1199)', () => {
+  // A varredura roda na montagem da suíte (D-1248): dentro do `it` ela
+  // concorria com o limite de 5 s e estourava com a máquina carregada.
+  const arquivos = arquivosDaTela();
+  // Só interpreta quem cita uma das tags: o compilador em todos os arquivos é caro à toa.
+  const comImagem = arquivos
+    .map((f) => [f, fs.readFileSync(path.join(SRC, f), 'utf8')] as const)
+    .filter(([, codigo]) => /<(img|ImagemAmpli)/.test(codigo));
+  const semTamanho = comImagem.flatMap(([f, codigo]) => faltas(f, codigo));
+
   it('acusa a falta de width, height, lazy e alt, e a proporção trocada', () => {
     const codigo = `const t = (
       <>
@@ -97,14 +106,8 @@ describe('imagem com tamanho declarado (D-1199)', () => {
   });
 
   it('nenhuma imagem do app está sem width, height, loading ou alt', () => {
-    const arquivos = arquivosDaTela();
     expect(arquivos.length).toBeGreaterThan(100);
-    // Só interpreta quem cita uma das tags: o compilador em todos os arquivos estoura o tempo
-    // do teste com a suíte inteira disputando a máquina.
-    const comImagem = arquivos
-      .map((f) => [f, fs.readFileSync(path.join(SRC, f), 'utf8')] as const)
-      .filter(([, codigo]) => /<(img|ImagemAmpli)/.test(codigo));
     expect(comImagem.length).toBeGreaterThan(10);
-    expect(comImagem.flatMap(([f, codigo]) => faltas(f, codigo))).toEqual([]);
-  }, 30_000);
+    expect(semTamanho).toEqual([]);
+  });
 });

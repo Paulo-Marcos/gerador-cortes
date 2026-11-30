@@ -16,6 +16,14 @@ function fontes(pasta: string): string[] {
 }
 
 describe('o voto saiu do fluxo', () => {
+  // A varredura roda na montagem da suíte (D-1248): dentro do `it` ela
+  // concorria com o limite de 5 s e estourava com a máquina carregada.
+  const usam = fontes(SRC).filter((arquivo) =>
+    /AvaliacaoCorteModal|avaliacaoCorteApi|voto-qualidade|avaliacao-cortes/.test(
+      readFileSync(arquivo, 'utf-8'),
+    ),
+  );
+
   it('a 1ª geração do bruto não abre avaliação', () => {
     const editor = ler('features/editor/useEditorPage.tsx');
     const inicio = editor.indexOf('const handleGerarBrutoInicial');
@@ -26,11 +34,6 @@ describe('o voto saiu do fluxo', () => {
   });
 
   it('nenhuma tela usa o modal ou o cliente do voto', () => {
-    const usam = fontes(SRC).filter((arquivo) =>
-      /AvaliacaoCorteModal|avaliacaoCorteApi|voto-qualidade|avaliacao-cortes/.test(
-        readFileSync(arquivo, 'utf-8'),
-      ),
-    );
     expect(usam).toEqual([]);
   });
 });

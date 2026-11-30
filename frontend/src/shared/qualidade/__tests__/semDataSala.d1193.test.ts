@@ -18,15 +18,16 @@ function arquivos(dir: string): string[] {
 }
 
 describe('sem data-sala (D-1193)', () => {
+  // A varredura roda na montagem da suíte (D-1248): dentro do `it` ela
+  // concorria com o limite de 5 s e estourava com a máquina carregada.
+  const achados = arquivos(SRC).flatMap((arquivo) =>
+    fs
+      .readFileSync(arquivo, 'utf8')
+      .split('\n')
+      .flatMap((linha, i) => (MARCADOR.test(linha) ? [`${path.relative(SRC, arquivo)}:${i + 1}`] : [])),
+  );
+
   it('nenhum arquivo de src emite nem lê o marcador', () => {
-    const achados = arquivos(SRC).flatMap((arquivo) =>
-      fs
-        .readFileSync(arquivo, 'utf8')
-        .split('\n')
-        .flatMap((linha, i) =>
-          MARCADOR.test(linha) ? [`${path.relative(SRC, arquivo)}:${i + 1}`] : [],
-        ),
-    );
     expect(achados).toEqual([]);
   });
 });

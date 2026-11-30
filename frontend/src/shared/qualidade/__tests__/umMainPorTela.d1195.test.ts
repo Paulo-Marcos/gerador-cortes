@@ -11,10 +11,13 @@ import { arquivosRastreados } from './catraca';
 const DONOS = new Set(['src/upgrade/UpgradeShell.tsx', 'src/upgrade/UpgradeKitPage.tsx']);
 
 describe('um <main> por tela', () => {
+  // A varredura roda na montagem da suíte (D-1248): dentro do `it` ela
+  // concorria com o limite de 5 s e estourava com a máquina carregada.
+  const intrusos = arquivosRastreados()
+    .filter((c) => c.endsWith('.tsx') && !DONOS.has(c))
+    .filter((c) => /<main[\s>]/.test(readFileSync(c, 'utf8')));
+
   it('nenhuma tela dentro da casca desenha outro <main>', () => {
-    const intrusos = arquivosRastreados()
-      .filter((c) => c.endsWith('.tsx') && !DONOS.has(c))
-      .filter((c) => /<main[\s>]/.test(readFileSync(c, 'utf8')));
     expect(intrusos).toEqual([]);
   });
 

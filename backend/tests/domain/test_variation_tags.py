@@ -330,9 +330,11 @@ class TestPessoasDoPrompt:
     def test_texto_hostil_nao_trava_o_backend(self, texto):
         # O prompt chega pela requisição e a regex roda no event loop: tempo
         # quadrático congelaria o backend inteiro. Linear, isto leva milissegundos.
-        inicio = time.perf_counter()
+        # Conta a CPU desta thread, não o relógio (D-1248): o custo quadrático é
+        # CPU gasta aqui; a espera pela vez numa máquina cheia não é.
+        inicio = time.thread_time()
         pessoas_do_prompt(texto)
-        assert time.perf_counter() - inicio < 1
+        assert time.thread_time() - inicio < 1
 
     def test_tag_com_aspa_aberta_nao_conta(self):
         prompt = '[VARIATION_TAGS] personagens="Bill Gates" | referencias="Neymar'

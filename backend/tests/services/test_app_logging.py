@@ -231,24 +231,55 @@ def test_print_seguro_nao_bloqueia_com_consumidor_travado(monkeypatch):
     import time
 
     liberar = threading.Event()
+    escritor_preso = threading.Event()
+    emitiu_tudo = threading.Event()
+    quem_escreveu: set[str] = set()
+    esperas: list[object] = []
 
     def escrita_travada(linha):
-        liberar.wait(timeout=30)  # simula o pipe cheio
+        quem_escreveu.add(threading.current_thread().name)
+        escritor_preso.set()
+        liberar.wait(timeout=60)  # simula o pipe cheio
+
+    class FilaQueAnotaEspera(queue.Queue):
+        def put(self, item, block=True, timeout=None):
+            if block:  # `put_nowait` chega aqui com block=False
+                esperas.append(f"put(timeout={timeout})")
+            super().put(item, block, timeout)
+
+    dormir = time.sleep
+
+    def anotar_sono(segundos):
+        if threading.current_thread().name == "emissor":
+            esperas.append(f"sleep({segundos})")
+        dormir(segundos)
 
     monkeypatch.setattr(app_logging, "_escrever_direto", escrita_travada)
-    monkeypatch.setattr(app_logging, "_FILA_LOG", queue.Queue(maxsize=50))
+    monkeypatch.setattr(app_logging, "_FILA_LOG", FilaQueAnotaEspera(maxsize=50))
     monkeypatch.setattr(app_logging, "_thread_log", None)
+    monkeypatch.setattr(time, "sleep", anotar_sono)
     app_logging.iniciar_escrita_assincrona_de_log()
-    try:
-        inicio = time.monotonic()
+
+    def emitir():
         for i in range(500):  # 10x a capacidade da fila
             app_logging._print_seguro(f"linha {i}")
-        decorrido = time.monotonic() - inicio
+        emitiu_tudo.set()
+
+    emissor = threading.Thread(target=emitir, name="emissor", daemon=True)
+    try:
+        emissor.start()
+        # Sem cronômetro (D-1248): o leitor segue travado enquanto se pergunta se
+        # as 500 linhas saíram. Os 30 s não são meta, só destravam o vermelho.
+        saiu_com_o_leitor_travado = emitiu_tudo.wait(timeout=30)
+        leitor_travou = escritor_preso.wait(timeout=30)
     finally:
         liberar.set()
+        emissor.join(timeout=30)
 
-    # Sem a fila, a primeira linha ja travaria por 30s.
-    assert decorrido < 1.0, f"emitir log bloqueou por {decorrido:.2f}s"
+    assert saiu_com_o_leitor_travado, "emitir log ficou preso no leitor travado"
+    assert leitor_travou, "o leitor nunca travou: o cenário não foi montado"
+    assert quem_escreveu == {"app-log-writer"}, f"escreveu fora da thread: {quem_escreveu}"
+    assert esperas == [], f"quem emite log parou para esperar: {esperas[:3]}"
 
 
 def test_fila_cheia_descarta_em_vez_de_bloquear(monkeypatch):

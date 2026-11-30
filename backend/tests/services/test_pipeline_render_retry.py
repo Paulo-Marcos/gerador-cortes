@@ -6,6 +6,7 @@ no D-719. Os testes são os mesmos; só mudaram de arquivo.
 """
 
 import asyncio
+import threading
 import time
 
 import pytest
@@ -21,21 +22,38 @@ from app.services.render.pipeline_render import (
 # ─────────────────────────────────────────────────────────────
 
 
+@pytest.fixture
+def sonos(monkeypatch) -> list[float]:
+    """Anota todo sono pedido, sem dormir: "na hora" é não pedir nenhum (D-1248)."""
+    pedidos: list[float] = []
+    dormir_de_verdade = time.sleep
+
+    async def dormir(segundos, *_args, **_kwargs):
+        pedidos.append(segundos)
+
+    def dormir_travando(segundos):
+        if threading.current_thread() is threading.main_thread():
+            pedidos.append(segundos)
+        else:
+            dormir_de_verdade(segundos)
+
+    monkeypatch.setattr(asyncio, "sleep", dormir)
+    monkeypatch.setattr(time, "sleep", dormir_travando)
+    return pedidos
+
+
 class TestAguardarCooldown:
-    def test_cooldown_zero_retorna_imediatamente(self):
-        inicio = time.perf_counter()
+    def test_cooldown_zero_retorna_imediatamente(self, sonos):
         asyncio.run(_aguardar_cooldown(0, ha_mais_chunks=True))
-        assert time.perf_counter() - inicio < 0.1
+        assert sonos == []
 
-    def test_cooldown_negativo_retorna_imediatamente(self):
-        inicio = time.perf_counter()
+    def test_cooldown_negativo_retorna_imediatamente(self, sonos):
         asyncio.run(_aguardar_cooldown(-5, ha_mais_chunks=True))
-        assert time.perf_counter() - inicio < 0.1
+        assert sonos == []
 
-    def test_sem_mais_chunks_nao_dorme(self):
-        inicio = time.perf_counter()
+    def test_sem_mais_chunks_nao_dorme(self, sonos):
         asyncio.run(_aguardar_cooldown(20, ha_mais_chunks=False))
-        assert time.perf_counter() - inicio < 0.1
+        assert sonos == []
 
     def test_cooldown_positivo_aguarda(self):
         from unittest.mock import AsyncMock, patch

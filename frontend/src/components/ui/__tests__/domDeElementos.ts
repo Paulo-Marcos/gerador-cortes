@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+// @ts-expect-error o `scheduler` (a fila do React, dependência do react-dom) vem sem tipos
+import { unstable_IdlePriority, unstable_scheduleCallback } from 'scheduler';
 
 // D-1197: React DOM de verdade desenhando ELEMENTOS, sem jsdom no projeto. O
 // `domMinimo` do editor só serve a sondas que não desenham nada; aqui o teste precisa
@@ -99,8 +101,22 @@ function texto(valor: string, dono: unknown) {
   return no;
 }
 
+/**
+ * A fila do React esvaziou (D-1248): a tarefa de prioridade ociosa só roda depois de todo
+ * render e efeito pendente, inclusive os que eles mesmos agendam.
+ */
+const reactOcioso = () =>
+  new Promise<void>((pronto) => {
+    unstable_scheduleCallback(unstable_IdlePriority, () => pronto());
+  });
+
+// Cada volta deixa passar um timer (react-query, roteador) e espera o React terminar. Só
+// contar voltas não bastava: com a máquina cheia ele fatia o desenho em muito mais delas.
 export const assentar = async () => {
-  for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
+  for (let i = 0; i < 8; i++) {
+    await new Promise((r) => setTimeout(r, 0));
+    await reactOcioso();
+  }
 };
 
 const GLOBAIS = ['window', 'document', 'HTMLIFrameElement', 'IS_REACT_ACT_ENVIRONMENT'];

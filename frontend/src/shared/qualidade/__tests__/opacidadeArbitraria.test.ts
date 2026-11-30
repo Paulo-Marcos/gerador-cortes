@@ -44,13 +44,17 @@ function usosDeOpacidade(): { arquivo: string; linha: number; classe: string; n:
 }
 
 describe('modificador de opacidade está na escala do Tailwind (D-1181)', () => {
+  // A varredura roda na montagem da suíte (D-1248): dentro do `it` ela
+  // concorria com o limite de 5 s e estourava com a máquina carregada.
+  const usos = usosDeOpacidade();
+
   it('encontra os usos de opacidade do fonte (a varredura enxerga o código)', () => {
-    expect(usosDeOpacidade().length).toBeGreaterThan(0);
+    expect(usos.length).toBeGreaterThan(0);
   });
 
   it('nenhum /N de classe fica fora da escala padrão mais o extend', () => {
     const escala = escalaDeOpacidade();
-    const fora = usosDeOpacidade().filter((u) => !escala.has(u.n));
+    const fora = usos.filter((u) => !escala.has(u.n));
     expect(fora).toEqual([]);
   });
 });

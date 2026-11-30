@@ -41,13 +41,17 @@ function achados(arquivo: string): string[] {
 }
 
 describe('Button no contrato novo (D-1189)', () => {
+  // A varredura roda na montagem da suíte (D-1248): dentro do `it` ela
+  // concorria com o limite de 5 s e estourava com a máquina carregada.
+  const alvos = [
+    ...arquivos(path.join(SRC, 'features')),
+    ...arquivos(path.join(SRC, 'shared')),
+    path.join(SRC, 'routes.tsx'),
+    path.join(SRC, 'App.tsx'),
+  ].filter((p) => fs.existsSync(p));
+  const legados = alvos.flatMap(achados);
+
   it('nenhuma chamada em features/shared/routes/App usa variant ou size antigos', () => {
-    const alvos = [
-      ...arquivos(path.join(SRC, 'features')),
-      ...arquivos(path.join(SRC, 'shared')),
-      path.join(SRC, 'routes.tsx'),
-      path.join(SRC, 'App.tsx'),
-    ].filter((p) => fs.existsSync(p));
-    expect(alvos.flatMap(achados)).toEqual([]);
+    expect(legados).toEqual([]);
   });
 });
