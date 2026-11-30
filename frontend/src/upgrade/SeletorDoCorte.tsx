@@ -23,11 +23,12 @@ const BOTAO_SETA =
   'inline-grid size-[30px] flex-none place-items-center rounded-pilula text-fg-2 hover:bg-vidro-2 hover:text-fg ' +
   'disabled:text-fg-off disabled:hover:bg-transparent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco';
 
-function RotuloDoSeletor({ atual }: { atual: ChromeAtual }) {
+function RotuloDoSeletor({ atual, compacto }: { atual: ChromeAtual; compacto: boolean }) {
   return (
     <>
       <Icon name="scissors" className="flex-none text-iris" />
-      {atual.num ? <span className="font-mono text-micro text-fg-3">#{atual.num}</span> : null}
+      {/* D-1232: no botão, o `vidro-3` do pairar derruba o `fg-2` (§8.1). */}
+      {atual.num ? <span className={cn('font-mono text-micro', compacto ? 'text-fg-2' : 'text-fg')}>#{atual.num}</span> : null}
       <span className="min-w-0 flex-1 truncate text-left text-pequeno font-semibold">{atual.titulo}</span>
       {atual.selo}
     </>
@@ -124,11 +125,12 @@ export function SeletorDoCorte({ atual, compacto, lista }: { atual: ChromeAtual;
   useEffect(() => {
     if (compacto) setAberto(false);
   }, [compacto]);
-  const rotulo = <RotuloDoSeletor atual={atual} />;
+  const rotulo = <RotuloDoSeletor atual={atual} compacto={compacto} />;
   const meio = 'flex h-[30px] max-w-[var(--teto)] items-center gap-1.5 rounded-pilula border px-2.5';
 
   return (
-    <div ref={caixa} className="relative flex flex-none items-center gap-[3px]">
+    // D-1232: a aurora passa atrás do seletor; o painel mora na caixa dele (§8.1).
+    <div ref={caixa} className="relative flex flex-none items-center gap-[3px] rounded-pilula bg-painel">
       <button type="button" className={BOTAO_SETA} title="Item anterior · J" aria-label="Item anterior" aria-keyshortcuts="J" onClick={atual.onAnterior} disabled={!atual.onAnterior}>
         <Icon name="chevron-left" />
       </button>

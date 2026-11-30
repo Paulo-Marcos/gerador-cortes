@@ -119,7 +119,8 @@ function Carregando() {
 /** Corte sem título gerado: a geração é o único passo, com a IA ou à mão. */
 function SemMetadados({ card }: { card: ReturnType<typeof useMetadataCard> }) {
   return (
-    <section className="grid min-h-[190px] place-items-center rounded-bloco border border-dashed border-fio-2 bg-vidro p-5">
+    // D-1232: a aurora da capa fica atrás. `vidro` não segura a luz (§8.1).
+    <section className="grid min-h-[190px] place-items-center rounded-bloco border border-dashed border-fio-2 bg-painel p-5">
       <div className="grid w-[min(520px,100%)] gap-3 text-center">
         <h3 className="text-titulo text-fg">Metadados ainda nao gerados</h3>
         <p className="text-corpo text-fg-2">Comece pela geracao automatica ou abra o fluxo manual com IA.</p>
@@ -131,6 +132,8 @@ function SemMetadados({ card }: { card: ReturnType<typeof useMetadataCard> }) {
             emVoo={card.metadadosEmVoo}
             onGerar={(provider) => card.generateMetadataClaude.mutate(provider)}
             aparencia="sala-escura"
+            // O rótulo é `iris`: sobre `vidro-2` ele não passa. Um segundo painel passa.
+            className="bg-painel"
           />
           <Button type="button" variant="secundario" onClick={() => card.setManualKind('metadata')}>
             <Icon name="wand-sparkles" />

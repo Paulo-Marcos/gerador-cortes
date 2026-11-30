@@ -3,11 +3,48 @@ import { Anel, type CorDoAnel } from '@/components/ui/anel';
 import { Icon } from '@/components/ui/icon';
 import { IconButton } from '@/components/ui/icon-button';
 import { Miniatura } from '@/components/ui/miniatura';
+import { Selo } from '@/components/ui/selo';
 import { lerNotaDoCorte, NOTA_MAXIMA } from '@/features/porque-do-corte/notaDoCorte';
+import { cn } from '@/lib/utils';
 import type { TomDoSelo } from '@/upgrade/SeloDeEstado';
+import type { SELO_DO_CORTE } from './leituraDoMapa';
 
 // D-1149 (E-069 H-16) · As células da linha do corte que não decidem nada: o número com a
-// ordem, a capa e a nota. A linha (`CorteLinhaAp`) junta e liga.
+// ordem, a capa, a nota e o selo. A linha (`CorteLinhaAp`) junta e liga.
+
+/**
+ * D-1232 (DIRECAO §8.1): a lista fica sobre a aurora da capa, em `bg-painel`. Ali o texto
+ * miúdo vai em `fg-2` e o de ação em `iris-2` (`iris` não passa). A linha realçada (aberta
+ * ou marcada pela caixinha) soma `vidro-2` ou `iris-suave` ao painel, e só `fg` passa.
+ */
+export const miudoDaLinha = (realcada: boolean) => (realcada ? 'text-fg' : 'text-fg-2');
+export const acentoDaLinha = (realcada: boolean) => (realcada ? 'text-fg' : 'text-iris-2');
+
+/** A ação da linha. Realçada, ela é `fg` como o resto, e o sublinhado diz que é ação. */
+export const classeDaAcao = (realcada: boolean) =>
+  cn(acentoDaLinha(realcada), realcada && 'underline underline-offset-[3px] hover:text-fg');
+
+/** O título soma o risco do rejeitado. Na linha realçada ele não pode ficar roxo ao pairar. */
+export function tintaDoTitulo(realcada: boolean, riscado: boolean) {
+  if (riscado) return cn(miudoDaLinha(realcada), 'line-through', realcada && 'hover:text-fg');
+  return realcada ? 'hover:text-fg hover:underline hover:underline-offset-[3px]' : undefined;
+}
+
+/**
+ * De quem é a vez. O selo tingido vai sobre painel sólido: na linha marcada, sobre `painel`,
+ * o verde dá 4,4. O tom inerte (`fg-3`) não passa nem assim.
+ */
+export function SeloDaLinha({ selo }: { selo: (typeof SELO_DO_CORTE)[keyof typeof SELO_DO_CORTE] }) {
+  return (
+    <span>
+      <span className="inline-flex rounded-pilula bg-painel-solido">
+        <Selo tom={selo.tom} className={selo.tom === 'inerte' ? '[--c:var(--cc-fg-2)]' : undefined}>
+          {selo.texto}
+        </Selo>
+      </span>
+    </span>
+  );
+}
 
 /**
  * O número e a ordem. Reordenar fica antes da capa: é a única ação que muda a LISTA e não o
@@ -28,7 +65,7 @@ export function OrdemDaLinha({
 }) {
   return (
     <span className="flex items-center gap-1">
-      <span className="num w-6 text-right text-pequeno text-fg-3">{numero}</span>
+      <span className="num w-6 text-right text-pequeno">{numero}</span>
       <span className="flex flex-col">
         <IconButton
           variant="fantasma"
