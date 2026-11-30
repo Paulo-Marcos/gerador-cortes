@@ -16,6 +16,11 @@ export const MODE_SHORT: Record<YoutubeLayoutMode, string> = {
   compartilhada: 'COMP.',
 };
 
+/** Cor do ícone de escopo/modo: íris para o corte, info para projeto e global (DIRECAO §9.2). */
+export type TomDoEscopo = 'iris' | 'info';
+
+/** Rótulo de seção do painel: frase, sem caixa-alta. */
+export const ROTULO_DA_SECAO = 'text-micro font-semibold text-fg-3';
 
 export function round(value: number) {
   return Math.round(value * 10) / 10;
