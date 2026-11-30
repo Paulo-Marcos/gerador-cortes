@@ -64,7 +64,7 @@ EXCECOES = {
     "backend/app/services/tiktok_studio.py": 761,
     "backend/app/services/youtube.py": 610,
     "frontend/src/features/editor/fase1/TimelinePanel.tsx": 1274,
-    "frontend/src/features/editor/fase2/PosicionamentoModal.tsx": 597,
+    "frontend/src/features/editor/fase2/PosicionamentoModal.tsx": 591,
     "frontend/src/features/editor/fase2/SceneTimeline.tsx": 543,
     "frontend/src/features/editor/fase2/useYoutubeLayoutPanel.tsx": 640,
     "frontend/src/features/editor/useEditorPage.tsx": 598,
