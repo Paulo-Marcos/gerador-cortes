@@ -15,7 +15,13 @@ import { ColunaRecolhida, ContextColumn } from './ContextColumn';
 import { filaDoTrilho, resumoDoLote } from './cartaoDaFila';
 import { GavetaDaFila } from './GavetaDaFila';
 import { GlobalRail, TRILHO_ESTREITO, TRILHO_LARGO, type FilaDoTrilho, type GlobalRailProps } from './GlobalRail';
-import { useAtalhosDeHistorico, useHistoricoDaCasca, visitar, visitarPeloNavegador } from './historicoDaCasca';
+import {
+  rotaDoLugar,
+  useAtalhosDeHistorico,
+  useHistoricoDaCasca,
+  visitar,
+  visitarPeloNavegador,
+} from './historicoDaCasca';
 import { Icon, type IconName } from './Icon';
 import { LinhaDoTopo } from './LinhaDoTopo';
 import { useLoteDaFila } from './LoteNaFila';
@@ -118,8 +124,10 @@ function usePreferenciaLigada(chave: string): [boolean, () => void] {
  * D-746: cada tela visitada entra na pilha (⌘[ ⌘]) e nos atalhos ⌘1…⌘4. O rótulo
  * chega depois do fetch; `visitar` atualiza sem empilhar. O tipo de navegação é
  * lido na hora, sem ser gatilho: ele só importa na chegada.
+ * D-1239: o lugar leva a busca junto (aba, filtro), e voltar a ele devolve a tela como
+ * estava.
  */
-function useHistoricoDaTela(tela: TelaId, pathname: string, rotulo: string, icone: IconName) {
+export function useHistoricoDaTela(tela: TelaId, pathname: string, search: string, rotulo: string, icone: IconName) {
   const navigate = useNavigate();
   const tipoDeNavegacao = useNavigationType();
   const registrarVisita = useEffectEvent((lugar: Parameters<typeof visitar>[0]) => {
@@ -127,12 +135,12 @@ function useHistoricoDaTela(tela: TelaId, pathname: string, rotulo: string, icon
   });
   useEffect(() => {
     if (!entraNoHistorico(tela)) return;
-    registrarVisita({ to: pathname, rotulo, icone, tipo: TIPO_DA_TELA[tela] ?? 'tela' });
-  }, [pathname, rotulo, icone, tela]);
+    registrarVisita({ to: pathname + search, rotulo, icone, tipo: TIPO_DA_TELA[tela] ?? 'tela' });
+  }, [pathname, search, rotulo, icone, tela]);
   const historico = useHistoricoDaCasca();
   const irPara = useCallback((to: string) => navigate(to), [navigate]);
   const lugaresAnteriores = useMemo(
-    () => historico.lugares.filter((l) => l.to !== pathname).slice(0, 4),
+    () => historico.lugares.filter((l) => rotaDoLugar(l.to) !== pathname).slice(0, 4),
     [historico.lugares, pathname],
   );
   // Uma regra, dois consumidores: `overlayAberto` é a mesma que o teclado da casca usa.
@@ -176,7 +184,7 @@ function Carregando() {
 }
 
 function Casca({ children, fila }: CascaProps) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const { theme, glass } = useUpgradeTheme();
   const tela = telaDaRota(pathname);
   const projetoId = projetoDaRota(pathname);
@@ -211,7 +219,7 @@ function Casca({ children, fila }: CascaProps) {
   // Dentro de uma live (ou do Fire) e nas telas densas, a linha do topo substitui o cabeçalho.
   const comLinhaDoTopo = denso || etapasDaLive.length > 0;
   const titulo = chrome.titulo ?? cab.titulo;
-  useHistoricoDaTela(tela, pathname, rotuloParaHistorico(chrome.titulo, trilha, cab.titulo), cab.icone);
+  useHistoricoDaTela(tela, pathname, search, rotuloParaHistorico(chrome.titulo, trilha, cab.titulo), cab.icone);
 
   return (
     <div

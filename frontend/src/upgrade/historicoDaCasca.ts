@@ -24,7 +24,8 @@ import type { IconName } from './Icon';
 // ─────────────────────────────────────────────────────────────────
 
 export type Lugar = {
-  /** Rota canônica — é a identidade do lugar. */
+  /** A rota, com a última busca dela (aba, filtro). A identidade do lugar é a rota sem a
+   *  busca (`rotaDoLugar`): trocar de filtro não é ir a outro lugar (D-1239). */
   to: string;
   rotulo: string;
   icone: IconName;
@@ -79,16 +80,20 @@ function assinar(avisar: () => void) {
 
 const retrato = () => atual;
 
+export const rotaDoLugar = (to: string) => to.split('?')[0];
+
+const mesmoLugar = (a: Lugar | undefined, b: Lugar) => a !== undefined && rotaDoLugar(a.to) === rotaDoLugar(b.to);
+
 function mru(lugar: Lugar): Lugar[] {
-  return [lugar].concat(atual.lugares.filter((l) => l.to !== lugar.to)).slice(0, MAX_MRU);
+  return [lugar].concat(atual.lugares.filter((l) => !mesmoLugar(l, lugar))).slice(0, MAX_MRU);
 }
 
 /** Registra uma visita. Chamada pela casca a cada troca de rota. */
 export function visitar(lugar: Lugar) {
   const topo = atual.atras[atual.atras.length - 1];
-  if (topo?.to === lugar.to) {
-    // Mesma rota, rótulo novo (o título da live chegou depois do fetch):
-    // atualiza sem empilhar — senão cada carregamento viraria um passo.
+  if (mesmoLugar(topo, lugar)) {
+    // Mesma rota com rótulo novo (o título da live chegou depois do fetch) ou
+    // busca nova (outro filtro): atualiza sem empilhar — senão cada um viraria um passo.
     publicar({ ...atual, atras: atual.atras.slice(0, -1).concat(lugar), lugares: mru(lugar) });
     return;
   }
@@ -109,7 +114,7 @@ export function visitar(lugar: Lugar) {
  */
 export function visitarPeloNavegador(lugar: Lugar) {
   const anterior = atual.atras[atual.atras.length - 2];
-  if (anterior?.to === lugar.to) {
+  if (mesmoLugar(anterior, lugar)) {
     const sai = atual.atras[atual.atras.length - 1];
     publicar({
       atras: atual.atras.slice(0, -2).concat(lugar),
@@ -118,7 +123,7 @@ export function visitarPeloNavegador(lugar: Lugar) {
     });
     return;
   }
-  if (atual.frente[0]?.to === lugar.to) {
+  if (mesmoLugar(atual.frente[0], lugar)) {
     publicar({ atras: atual.atras.concat(lugar), frente: atual.frente.slice(1), lugares: mru(lugar) });
     return;
   }
