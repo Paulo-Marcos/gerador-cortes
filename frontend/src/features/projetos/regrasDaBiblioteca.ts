@@ -4,7 +4,7 @@ import type { DiaDaRegua } from '@/components/ui/regua-de-dias';
 import { sortProjetosPorPublicacao } from '@/features/projetos/bibliotecaFiltros';
 import { estadoDoProjeto, ROTULO_DO_SELO, TOM_DO_ESTADO } from '@/features/projetos/statusMaps';
 import { estaProntoPraYoutube } from '@/features/projetos/useProjetos';
-import { estaAprovado } from '@/lib/statusDoCorte';
+import { estaAprovado, lerEstadoNoMapa } from '@/lib/statusDoCorte';
 import { thumbnailUrl } from '@/lib/utils';
 import type { Corte, Projeto } from '@/types/models';
 
@@ -137,7 +137,8 @@ export function cortesDoMapa(cortes: Corte[], projetoId: string): CorteDoMapa[] 
     nome: c.titulo_proposto || c.tema_central,
     inicioSeg: c.inicio_seg,
     fimSeg: c.fim_seg,
-    estado: c.status === 'rejeitado' ? 'riscado' : estaAprovado(c.status) ? 'pronto' : 'proposto',
+    estado: lerEstadoNoMapa(c),
+    aceso: estaAprovado(c.status),
     href: `/projetos/${projetoId}/cortes/${c.id}`,
   }));
 }

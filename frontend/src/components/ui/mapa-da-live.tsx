@@ -17,7 +17,8 @@ import { cn } from '@/lib/utils';
 // `<nav>` com um `<a>` por corte. A posição vem de `posicaoNoMapa` e entra no CSS por
 // `--inicio` e `--largura` (geometria de execução; a catraca `estiloInline` só aceita `--x`).
 // ACESO × APAGADO (§3.3): proposto e aprovado são vidro; pronto é pílula clara com halo; riscado
-// é contorno tracejado. Aprovado (D-1152) ainda está em produção: não acende, só muda a palavra.
+// é contorno tracejado. Em Cortes da live, o aprovado (D-1152) ainda está em produção: não
+// acende, só muda a palavra. No Editor e na Biblioteca ele acende (`aceso`, D-1150 e D-1213).
 // O corte ABERTO (`aria-current`) é o único no feixe: "onde estou" (§3.1). O mapa
 // fala em LUZ, o selo fala em COR: por isso o estado do corte aberto aparece num `Selo`
 // ao lado e os cortes não ganham verde nem âmbar.
@@ -33,6 +34,8 @@ export type CorteDoMapa = {
   inicioSeg: number;
   fimSeg: number;
   estado: EstadoDoCorteNoMapa;
+  /** Acende a pílula sem mudar a palavra: sem isto, a luz é a do `estado`. */
+  aceso?: boolean;
   /** Para onde o `<a>` aponta. Sem isso, `#corte-<id>` (a linha correspondente da lista). */
   href?: string;
 };
@@ -88,6 +91,9 @@ export function aoClicarNoCorte(id: string, onAbrir?: (id: string) => void) {
     onAbrir(id);
   };
 }
+
+/** A luz da pílula e do número: a de "pronto" quando o corte vem aceso. */
+const lerLuz = (c: CorteDoMapa): EstadoDoCorteNoMapa => (c.aceso ? 'pronto' : c.estado);
 
 // Proposto e aprovado: a mesma luz apagada, que responde ao ponteiro.
 const PILULA_APAGADA = 'border-fio-2 bg-vidro-3 hover:bg-fg/[.26]';
@@ -162,7 +168,7 @@ function NumeroDoCorte({ corte, medir }: { corte: CorteDoMapa; medir: boolean })
   const seCouber = corte.numero < 10 ? NUMERO_SE_COUBER.umDigito : NUMERO_SE_COUBER.doisDigitos;
   const numero = (
     <span aria-hidden className={medir ? `text-micro ${seCouber}` : 'text-micro'}>
-      <span className={cn(NUMERO_DO_ESTADO[corte.estado], NUMERO_ABERTO)}>{corte.numero}</span>
+      <span className={cn(NUMERO_DO_ESTADO[lerLuz(corte)], NUMERO_ABERTO)}>{corte.numero}</span>
     </span>
   );
   return medir ? <span className={FAIXA_DO_NUMERO}>{numero}</span> : numero;
@@ -211,7 +217,7 @@ function PilulaDoCorte({
               t.corte,
             )
           : cn('relative', t.corte),
-        ESTADO_DA_PILULA[c.estado],
+        ESTADO_DA_PILULA[lerLuz(c)],
         PILULA_ABERTA,
       )}
     >
