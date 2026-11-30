@@ -26,6 +26,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { EstadoDeErro } from '@/components/ui/estado-de-erro';
 import { mensagemErro } from '@/lib/mensagemErro';
+import { umDe, useParametrosDaUrl } from '@/shared/url/useParametrosDaUrl';
 import { cn } from '@/lib/utils';
 import { useDefinirChrome } from '@/upgrade/UpgradeChrome';
 import { MolduraDeVideo } from '@/upgrade/MolduraDeVideo';
@@ -56,6 +57,16 @@ const FILTROS: Array<{ id: FiltroDosProntos; texto: string }> = [
   { id: 'sem_capa', texto: 'Sem capa' },
 ];
 
+const IDS_DOS_FILTROS = FILTROS.map((f) => f.id);
+
+/** D-1237 (§8.2): o chip mora em `?filtro=`; sem ele, ou com um que não existe, é "Todos". */
+function useFiltroNaUrl() {
+  const [parametros, gravar] = useParametrosDaUrl();
+  const filtro = umDe(parametros.get('filtro'), IDS_DOS_FILTROS, 'todos');
+  const filtrar = (id: FiltroDosProntos) => gravar({ filtro: id === 'todos' ? null : id });
+  return [filtro, filtrar] as const;
+}
+
 /** D-1204: sem resposta, "0 shorts faltando" seria dizer que está tudo no ar. */
 function resumoDosProntos(
   semResposta: boolean,
@@ -85,7 +96,7 @@ function FalhaDosProntos({ erro, aoTentar }: { erro: unknown; aoTentar: () => vo
 export default function ShortsProntosPage() {
 
   const { data, isLoading, isError, error, refetch } = useShortsProntos();
-  const [filtro, setFiltro] = useState<FiltroDosProntos>('todos');
+  const [filtro, setFiltro] = useFiltroNaUrl();
   const [selecionados, setSelecionados] = useState<string[]>([]);
   // Cada abertura do lote é um modal novo (via `key`): ele nasce com a seleção
   // DESTA tela, e não com a que sobrou da última vez.
