@@ -122,13 +122,14 @@ describe('mini-mapa do "Continue"', () => {
     const mapa = cortesDoMapa(
       [
         corte({ id: 'a', status: 'aprovado' }),
-        corte({ id: 'b', status: 'processado' }),
+        corte({ id: 'b', status: 'processado', is_pos_producao: 1 }),
         corte({ id: 'c', status: 'rejeitado' }),
         corte({ id: 'd', status: 'proposto', titulo_proposto: '' }),
       ],
       'p1',
     );
-    expect(mapa.map((c) => c.estado)).toEqual(['pronto', 'pronto', 'riscado', 'proposto']);
+    expect(mapa.map((c) => c.estado)).toEqual(['aprovado', 'pronto', 'riscado', 'proposto']);
+    expect(mapa.map((c) => c.aceso)).toEqual([true, true, false, false]);
     expect(mapa[3].nome).toBe('juros');
     expect(mapa[0]).toMatchObject({ inicioSeg: 600, fimSeg: 1200, href: '/projetos/p1/cortes/a' });
   });

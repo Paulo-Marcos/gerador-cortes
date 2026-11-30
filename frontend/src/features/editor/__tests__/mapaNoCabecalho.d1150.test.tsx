@@ -44,12 +44,12 @@ const corteDe = (id: string, numero: number, extra: Partial<Corte> = {}) =>
     ...extra,
   }) as unknown as Corte;
 
-// a aprovado, b riscado, c proposto, d processado.
+// a aprovado, b riscado, c proposto, d processado com render final.
 const CORTES = [
   corteDe('a', 1, { status: 'aprovado' }),
   corteDe('b', 2, { status: 'rejeitado' }),
   corteDe('c', 3),
-  corteDe('d', 4, { status: 'processado' }),
+  corteDe('d', 4, { status: 'processado', is_pos_producao: 1 }),
 ];
 const caminho = (c: Corte) => rawEditorPath('p1', c.id);
 
@@ -106,7 +106,8 @@ beforeEach(() => navegar.mockClear());
 
 describe('a luz de cada corte no mapa (§3.3)', () => {
   it('aprovado e processado acendem, proposto é vidro, riscado é tracejado', () => {
-    expect(CORTES.map(estadoNoMapa)).toEqual(['pronto', 'riscado', 'proposto', 'pronto']);
+    expect(CORTES.map(estadoNoMapa)).toEqual(['aprovado', 'riscado', 'proposto', 'pronto']);
+    expect(cortesDoMapa(CORTES, caminho).map((c) => c.aceso)).toEqual([true, false, false, true]);
   });
 
   it('cada pílula aponta para o editor do próprio corte, na posição em que nasceu', () => {
