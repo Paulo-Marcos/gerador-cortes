@@ -178,7 +178,7 @@ export default function WorkspaceProjetoPage() {
                 enviando={enviandoId === status.corte_id}
                 selecionado={selecionados.has(status.corte_id)}
                 onAlternarSelecao={() => alternarSelecao(status.corte_id)}
-                aberta={status.corte_id === aberto} onAbrir={() => abrirPelaLinha(status.corte_id)}
+                realcada={status.corte_id === aberto || selecionados.has(status.corte_id)} onAbrir={() => abrirPelaLinha(status.corte_id)}
               />
             </LinhaDaLista>
           ))}

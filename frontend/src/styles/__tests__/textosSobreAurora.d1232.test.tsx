@@ -7,6 +7,9 @@
 // as cores saem do `tokens.css`. Aqui entram mais três superfícies: a cápsula de vidro da
 // casca (`cc-vidro-casca`), o fundo tingido do `Selo` (a cor do tom a 13%) e o do chip de
 // estado, cuja cor chega por variável CSS.
+//
+// O modelo ERRA no fundo ou na cor que não conhece. Calado, ele mediria a linha marcada
+// (`bg-iris-suave`) como painel puro e daria verde: foi o que a auditoria do PR achou.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -29,10 +32,15 @@ import { TrilhaDeEtapas } from '@/upgrade/TrilhaDeEtapas';
 import type { EtapaDaTrilha } from '@/upgrade/trilhaDaLive';
 
 const { h, mutacao } = vi.hoisted(() => ({
-  h: { cortes: [] as unknown[], exportados: [] as unknown[] },
+  h: { cortes: [] as unknown[], exportados: [] as unknown[], marcados: [] as string[] },
   mutacao: () => ({ mutate: () => {}, isPending: false }),
 }));
 
+// A caixinha é estado da tela, e o HTML estático não clica: quem marca é o teste.
+vi.mock('@/features/projeto-detalhe/cortesDoWorkspace', async (original) => ({
+  ...(await original<typeof import('@/features/projeto-detalhe/cortesDoWorkspace')>()),
+  selecionadosVisiveis: () => new Set(h.marcados),
+}));
 vi.mock('@/upgrade/UpgradeChrome', async (original) => ({
   ...(await original<typeof import('@/upgrade/UpgradeChrome')>()),
   useDefinirChrome: () => {},
@@ -162,8 +170,26 @@ function textosDo(elemento: ReactElement): Texto[] {
   return achados;
 }
 
-const SUPERFICIE = /^bg-(painel-solido|painel|vidro-3|vidro-2|vidro|poco)$/;
+const SUPERFICIE = /^bg-(painel-solido|painel|vidro-3|vidro-2|vidro|poco|iris-suave)$/;
 const COR_DO_TEXTO = /^text-(fg-3|fg-2|fg|iris-2|iris|ok|aviso|erro|info)$/;
+const TINGIDO_DO_SELO = 'bg-[color-mix(in_srgb,var(--c)_13%,transparent)]';
+const TINGIDO_DO_ESTADO = 'bg-[var(--estado-fundo)]';
+const COR_POR_VARIAVEL = ['text-[color:var(--c)]', 'text-[var(--estado)]'];
+
+/** As classes `bg-` e `text-` que o modelo entende ou que não pintam nada. */
+const FUNDO_ENTENDIDO = (c: string) =>
+  SUPERFICIE.test(c) || [TINGIDO_DO_SELO, TINGIDO_DO_ESTADO, 'bg-transparent'].includes(c);
+const TEXTO_ENTENDIDO = (c: string) =>
+  COR_DO_TEXTO.test(c) || COR_POR_VARIAVEL.includes(c) || /^text-(micro|pequeno|corpo|linha|secao|titulo|left|right|center)$/.test(c);
+
+/** Em repouso e pairando; as outras variantes (`active:`, `disabled:`…) são outros estados. */
+function conferirConhecidas(classes: string[]) {
+  for (const classe of classes) {
+    const nua = classe.replace(/^hover:/, '');
+    if (nua.startsWith('bg-') && !FUNDO_ENTENDIDO(nua)) throw new Error(`fundo que o teste não conhece: ${classe}`);
+    if (nua.startsWith('text-') && !TEXTO_ENTENDIDO(nua)) throw new Error(`cor que o teste não conhece: ${classe}`);
+  }
+}
 const TINTA = /color-mix\(in srgb, var\(--cc-([\w-]+)\) (\d+)%, transparent\)|var\(--cc-([\w-]+)\)/;
 
 /** Uma camada: o token e, no fundo tingido, a opacidade dele. */
@@ -176,13 +202,14 @@ const tomDoSelo = (classes: string[]) =>
   classes.map((c) => /^\[--c:var\(--cc-([\w-]+)\)\]$/.exec(c)?.[1]).find(Boolean);
 
 function camadaDe({ classes, estilo }: No, pairando: boolean): Camada | undefined {
+  conferirConhecidas(classes);
   const acha = (prefixo: string) =>
     classes.map((c) => (c.startsWith(prefixo) ? SUPERFICIE.exec(c.slice(prefixo.length))?.[1] : undefined)).find(Boolean);
   const nome = (pairando ? acha('hover:') : undefined) ?? acha('');
   if (nome) return { token: nome };
   if (classes.includes('cc-vidro-casca')) return { token: 'painel' };
-  if (classes.includes('bg-[color-mix(in_srgb,var(--c)_13%,transparent)]')) return { token: tomDoSelo(classes)!, alfa: 0.13 };
-  if (classes.includes('bg-[var(--estado-fundo)]')) {
+  if (classes.includes(TINGIDO_DO_SELO)) return { token: tomDoSelo(classes)!, alfa: 0.13 };
+  if (classes.includes(TINGIDO_DO_ESTADO)) {
     const m = TINTA.exec(variavel(estilo, 'estado-fundo'));
     if (!m) throw new Error(`fundo de estado não entendido: ${estilo}`);
     return m[1] ? { token: m[1], alfa: Number(m[2]) / 100 } : { token: m[3] };
@@ -193,12 +220,15 @@ function camadaDe({ classes, estilo }: No, pairando: boolean): Camada | undefine
 const superficies = (pais: No[], pairando: boolean): Camada[] =>
   pais.flatMap((no) => camadaDe(no, pairando) ?? []);
 
-/** A cor do pai mais próximo que declara uma; sem nenhuma, vale a do `body` (`fg`). */
-function corDe({ pais }: Texto): string {
+/** A cor do pai mais próximo que declara uma (pairando, a do `hover:` dele); sem nenhuma, `fg`. */
+function corDe({ pais }: Texto, pairando = false): string {
   for (const { classes, estilo } of [...pais].reverse()) {
+    conferirConhecidas(classes);
     if (classes.includes('text-[color:var(--c)]')) return tomDoSelo(classes)!;
     if (classes.includes('text-[var(--estado)]')) return TINTA.exec(variavel(estilo, 'estado'))![3];
-    const cor = classes.map((c) => COR_DO_TEXTO.exec(c)?.[1]).find(Boolean);
+    const acha = (prefixo: string) =>
+      classes.map((c) => (c.startsWith(prefixo) ? COR_DO_TEXTO.exec(c.slice(prefixo.length))?.[1] : undefined)).find(Boolean);
+    const cor = (pairando ? acha('hover:') : undefined) ?? acha('');
     if (cor) return cor;
   }
   return 'fg';
@@ -211,10 +241,10 @@ function tingir(t: Tema, { token, alfa }: Camada, fundo: Rgb): Rgb {
 
 /** O pior contraste do texto sobre os fundos dados, em repouso e pairando. */
 function pior(t: Tema, achado: Texto, fundos: Rgb[]): number {
-  const cor = corDe(achado);
   return Math.min(
     ...[false, true].flatMap((pairando) =>
       fundos.map((aurora) => {
+        const cor = corDe(achado, pairando);
         const fundo = superficies(achado.pais, pairando).reduce((f, camada) => tingir(t, camada, f), aurora);
         return contraste(sobre(t.cor(cor), fundo), fundo);
       }),
@@ -358,9 +388,10 @@ const EXPORTADOS = [
   { corte_id: 'c5', numero: 5, titulo: 'Corte de número 5', youtube_url_publicado: 'https://youtu.be/y' },
 ];
 
-function lista(url: string): Texto[] {
+function lista(url: string, marcados: string[] = []): Texto[] {
   h.cortes = LIVE;
   h.exportados = EXPORTADOS;
+  h.marcados = marcados;
   return textosDo(
     comProvedores(
       <Routes>
@@ -381,24 +412,33 @@ describe('D-1232 · Cortes da live · o título da lista', () => {
   conferir(lista('/projetos/p1'), ['Cortes']);
 });
 
+const TODOS = LIVE.map((c) => c.id);
+
 describe.each([
   ['em repouso e pairando', '/projetos/p1'],
   ['com a linha do corte 2 aberta', '/projetos/p1?corte=c2'],
   ['com a linha do corte riscado aberta', '/projetos/p1?corte=c3'],
   ['com a linha pronta aberta', '/projetos/p1?corte=c4'],
   ['com a linha no ar aberta', '/projetos/p1?corte=c5'],
-])('D-1232 · Cortes da live · as linhas %s', (_nome, url) => {
-  const linhas = dasLinhas(lista(url));
+  ['marcadas pela caixinha', '/projetos/p1', TODOS],
+  ['marcadas, uma delas também aberta', '/projetos/p1?corte=c2', TODOS],
+])('D-1232 · Cortes da live · as linhas %s', (_nome, url, marcados: string[] = []) => {
+  const linhas = dasLinhas(lista(url, marcados));
+
+  it('o teste desenha as linhas marcadas que o caso pede', () => {
+    const pintadas = new Set(lista(url, marcados).flatMap((t) => t.pais.filter((p) => p.classes.includes('bg-iris-suave'))).map((p) => p.classes));
+    expect(pintadas.size > 0).toBe(marcados.length > 0);
+  });
 
   it('o teste acha o que a medida no pixel reprovou, nos cinco estados', () => {
-    const textos = escritos(lista(url));
+    const textos = escritos(lista(url, marcados));
     for (const esperado of ['1', '01:00:00 → 01:10:20', 'Proposto', 'Aprovado', 'Riscado', 'Pronto', 'No ar'])
       expect(textos).toContain(esperado);
     expect(textos.some((t) => /de 8/.test(t))).toBe(true);
     expect(textos).toContain('Shorts deste corte');
   });
 
-  conferir(linhas, escritos(lista(url)));
+  conferir(linhas, escritos(lista(url, marcados)));
 });
 
 // O passe com janela alta achou mais um: com um corte aberto, o mapa escreve o estado dele

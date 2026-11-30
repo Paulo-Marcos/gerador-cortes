@@ -20,7 +20,7 @@ import { BARRA_EM_COLUNA_MIN_PX, useJanelaMin } from '@/upgrade/medidas';
 import { estadoDaLinha, maisDaLinha, ondeJaSubiu, primarioDaLinha, montarProximoDaLinha } from './acoesDaLinha';
 import { acaoDaTeclaNaLinha } from './cortesDoWorkspace';
 import { idDaLinha, SELO_DO_CORTE } from './leituraDoMapa';
-import { acentoDaLinha, CapaDaLinha, classeDaAcao, miudoDaLinha, NotaDaLinha, OrdemDaLinha, SeloDaLinha } from './PartesDaLinha';
+import { acentoDaLinha, CapaDaLinha, classeDaAcao, miudoDaLinha, NotaDaLinha, OrdemDaLinha, SeloDaLinha, tintaDoTitulo } from './PartesDaLinha';
 import { SeloDaOrigem } from './SeloDaOrigem';
 import { PorQueDoCorteModal } from '@/features/porque-do-corte/PorQueDoCorteModal';
 
@@ -59,8 +59,8 @@ type CorteLinhaApProps = {
   onAlternarSelecao?: () => void;
   /** D-1149: a linha recebeu o foco — o mapa acende o corte dela. */
   onAbrir?: () => void;
-  /** D-1232: a linha aberta (a `atual` da lista): o texto dela vai todo em `fg`. */
-  aberta?: boolean;
+  /** D-1232: linha aberta ou marcada pela caixinha: o fundo clareia e o texto vai todo em `fg`. */
+  realcada?: boolean;
 };
 
 
@@ -166,7 +166,7 @@ export function CorteLinhaAp({
   selecionado = false,
   onAlternarSelecao,
   onAbrir,
-  aberta = false,
+  realcada = false,
 }: CorteLinhaApProps) {
   const navigate = useNavigate();
   const abrirPasta = useAbrirPasta();
@@ -251,7 +251,7 @@ export function CorteLinhaAp({
       aria-label={`Corte #${status.numero} — ${status.titulo}`}
       className={cn(
         'col-span-full grid grid-cols-subgrid items-center rounded-bloco',
-        miudoDaLinha(aberta),
+        miudoDaLinha(realcada),
         'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foco',
         maisAberto && 'relative z-[3]',
       )}
@@ -281,7 +281,7 @@ export function CorteLinhaAp({
             className={cn(
               'min-h-6 min-w-0 truncate rounded-md border-0 bg-transparent p-0 text-left text-linha text-fg hover:text-iris-2',
               'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco',
-              riscado && cn(miudoDaLinha(aberta), 'line-through'),
+              tintaDoTitulo(realcada, riscado),
             )}
           >
             {status.titulo || `Corte #${status.numero}`}
@@ -295,19 +295,19 @@ export function CorteLinhaAp({
               {corte.inicio_hms} → {corte.fim_hms}
             </span>
           ) : null}
-          {corte?.is_fire ? <ShortsDesteCorte corteId={status.corte_id} className={acentoDaLinha(aberta)} /> : null}
+          {corte?.is_fire ? <ShortsDesteCorte corteId={status.corte_id} className={acentoDaLinha(realcada)} /> : null}
         </span>
         {barraEmColuna ? null : <span className="mt-1 block max-w-[300px]">{medidor}</span>}
       </span>
 
-      <span className={cn('num text-pequeno', miudoDaLinha(aberta))}>{durSeg > 0 ? formatarDuracaoHMS(durSeg) : '—'}</span>
+      <span className={cn('num text-pequeno', miudoDaLinha(realcada))}>{durSeg > 0 ? formatarDuracaoHMS(durSeg) : '—'}</span>
       <span className="flex justify-center">
         <NotaDaLinha score={corte?.score} onAbrir={() => setPorQueAberto(true)} />
       </span>
       {barraEmColuna ? medidor : null}
       <SeloDaLinha selo={selo} />
 
-      <LinkDeAcao onClick={primario.acao} disabled={enviandoEste} aria-busy={enviandoEste || undefined} className={classeDaAcao(aberta)}>
+      <LinkDeAcao onClick={primario.acao} disabled={enviandoEste} aria-busy={enviandoEste || undefined} className={classeDaAcao(realcada)}>
         <Icon name={enviandoEste ? 'loader' : primario.icone} />
         {primario.texto}
       </LinkDeAcao>
