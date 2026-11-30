@@ -67,7 +67,6 @@ EXCECOES = {
     "frontend/src/features/editor/fase2/PosicionamentoModal.tsx": 601,
     "frontend/src/features/editor/fase2/SceneTimeline.tsx": 543,
     "frontend/src/features/editor/fase2/useYoutubeLayoutPanel.tsx": 640,
-    "frontend/src/features/editor/fase2/youtubeLayoutPanel/components.tsx": 748,
     "frontend/src/features/editor/useEditorPage.tsx": 598,
     "frontend/src/features/final-review/FinalReviewPage.tsx": 574,
     "frontend/src/features/shorts/CandidatoCard.tsx": 530,

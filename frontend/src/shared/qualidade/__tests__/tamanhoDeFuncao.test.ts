@@ -58,8 +58,6 @@ const EXCECOES: Record<string, number> = {
   "src/features/editor/fase2/posicionamentoControls.tsx::SharedRectEditor": 138,
   "src/features/editor/fase2/useEditorFase2.tsx::useEditorFase2": 453,
   "src/features/editor/fase2/useYoutubeLayoutPanel.tsx::useYoutubeLayoutPanel": 563,
-  "src/features/editor/fase2/youtubeLayoutPanel/components.tsx::EscopoLadder": 132,
-  "src/features/editor/fase2/youtubeLayoutPanel/components.tsx::RegionItem": 188,
   "src/features/editor/useEditorPage.tsx::useEditorPage": 491,
   "src/features/final-review/FinalReviewPage.tsx::FinalReviewPage": 327,
   "src/features/lives/LiveSearchPage.tsx::LiveSearchPage": 180,
