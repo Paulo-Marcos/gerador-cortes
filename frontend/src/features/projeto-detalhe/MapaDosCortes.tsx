@@ -7,7 +7,8 @@ import { fraseDoFire, fraseDosCortes, percentualCortado } from './leituraDoMapa'
 // leva o fio de luz nesta tela (§3.1, um por tela). À direita do título, a leitura: quanto
 // da live virou corte, quantos estão prontos e quantos são fire. Embaixo, a pista com os
 // cortes onde nasceram. Clicar num corte abre-o na lista (quem decide é `onAbrir`).
-// Sem `backdrop-filter` (§3.6): o cartão é vidro chapado.
+// Sem `backdrop-filter` (§3.6): o cartão é chapado, em `painel` porque a aurora da capa
+// fica atrás dele (D-1206, §8.1).
 
 type MapaDosCortesProps = {
   duracaoSeg: number;
@@ -25,7 +26,7 @@ export function MapaDosCortes({ duracaoSeg, cortes, abertoId, onAbrir, prontos, 
     <section
       aria-labelledby="mapa-dos-cortes"
       data-parte="mapa-dos-cortes"
-      className="cc-fio rounded-cartao border bg-vidro px-5 pb-4 pt-4 shadow-topo"
+      className="cc-fio rounded-cartao border bg-painel px-5 pb-4 pt-4 shadow-topo"
     >
       <header className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <h2 id="mapa-dos-cortes" className="min-w-0 flex-1 text-secao text-fg">

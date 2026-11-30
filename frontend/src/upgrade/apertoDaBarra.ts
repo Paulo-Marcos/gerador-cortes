@@ -33,7 +33,13 @@ export const ESPACADOR_MIN_PX = 8;
  *  atrás, parece um contador. */
 export const SUBTITULO_MIN_PX = 96;
 
-export function subtituloEspremido(el: { clientWidth: number; scrollWidth: number } | null): boolean {
+/** D-1206: a marca que a `LinhaDoTopo` põe no subtítulo e que a medida procura. */
+export const ATRIBUTO_DO_SUBTITULO = 'data-subtitulo';
+export const SELETOR_DO_SUBTITULO = `[${ATRIBUTO_DO_SUBTITULO}]`;
+
+type Largura = { clientWidth: number; scrollWidth: number };
+
+export function subtituloEspremido(el: Largura | null): boolean {
   return el !== null && el.scrollWidth > el.clientWidth && el.clientWidth < SUBTITULO_MIN_PX;
 }
 
@@ -101,6 +107,23 @@ export function juntarNoMais(acoes: ScreenAction[]): ScreenAction[] {
   ];
 }
 
+/** Os três elementos da linha que a medida lê. */
+export type PecasDaBarra = {
+  barra: Largura;
+  trilha: { offsetWidth: number; querySelector(seletor: string): Largura | null };
+  espacador: { offsetWidth: number };
+};
+
+export function medirBarra({ barra, trilha, espacador }: PecasDaBarra): MedidaDaBarra {
+  return {
+    largura: barra.clientWidth,
+    folga: espacador.offsetWidth - ESPACADOR_MIN_PX,
+    trilha: trilha.offsetWidth,
+    transbordo: barra.scrollWidth - barra.clientWidth,
+    subtituloEspremido: subtituloEspremido(trilha.querySelector(SELETOR_DO_SUBTITULO)),
+  };
+}
+
 /**
  * Mede a barra quando o degrau, a largura ou o conteúdo mudam. `chave` é o
  * conteúdo que ocupa a linha (textos da trilha, das ações, do canal…): mudou,
@@ -123,15 +146,8 @@ export function useApertoDaBarra(chave: string) {
   // Antes de pintar: cada degrau cedido re-renderiza e mede de novo, e a
   // pessoa só vê o degrau final.
   useLayoutEffect(() => {
-    const b = barra.current;
-    if (!b || !trilha.current || !espacador.current) return;
-    const medida = {
-      largura: b.clientWidth,
-      folga: espacador.current.offsetWidth - ESPACADOR_MIN_PX,
-      trilha: trilha.current.offsetWidth,
-      transbordo: b.scrollWidth - b.clientWidth,
-      subtituloEspremido: subtituloEspremido(trilha.current.querySelector<HTMLElement>('[data-subtitulo]')),
-    };
+    if (!barra.current || !trilha.current || !espacador.current) return;
+    const medida = medirBarra({ barra: barra.current, trilha: trilha.current, espacador: espacador.current });
     setAperto((a) => proximoAperto(a, medida));
   }, [aperto, largura, chave]);
 

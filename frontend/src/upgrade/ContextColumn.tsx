@@ -26,9 +26,10 @@ import type { ChromeLista, ItemDeLista } from './UpgradeChrome';
 //   · o contrato duplo: agora entra UMA `lista`, a mesma que o painel
 //     do seletor recebe.
 //
-// D-1144 (E-069 H-14) · na Sala escura: coluna e linhas em `vidro` CHAPADO (sem
+// D-1144 (E-069 H-14) · na Sala escura: coluna e linhas CHAPADAS (sem
 // `backdrop-filter`: lista é painel de trabalho, DIRECAO §3.6), filtros são `Chip`, a ação do
 // rodapé é `Button`. A cor da bolinha de estado vem da tela e entra por variável CSS.
+// D-1206: a coluna é `painel` e as linhas, `vidro`: sobre a aurora o texto precisa do painel.
 // ─────────────────────────────────────────────────────────────────
 
 /** Miniatura + nome da live. Reaproveitada no painel do seletor. */
@@ -50,7 +51,7 @@ export function IdentidadeDaLive({
       ) : null}
       <span className="min-w-0">
         <span className="block truncate text-corpo font-bold text-fg">{titulo}</span>
-        {sub ? <span className="block truncate text-micro text-fg-3">{sub}</span> : null}
+        {sub ? <span className="block truncate text-micro text-fg-2">{sub}</span> : null}
       </span>
     </div>
   );
@@ -72,9 +73,9 @@ export function CabecalhoDeLista({
 }) {
   return (
     <div style={{ '--pad': padding } as CSSProperties} className="flex items-center gap-1.5 border-b border-fio p-[var(--pad)]">
-      <span className="text-micro text-fg-3">{titulo}</span>
+      <span className="text-micro text-fg-2">{titulo}</span>
       <span className="flex-1" />
-      {resumo ? <span className="font-mono text-micro text-fg-3">{resumo}</span> : null}
+      {resumo ? <span className="font-mono text-micro text-fg-2">{resumo}</span> : null}
       {depois}
     </div>
   );
@@ -138,7 +139,8 @@ export function LinhaDeLista({ item }: { item: ItemDeLista }) {
             {item.selo}
           </span>
           {item.legenda || item.dur ? (
-            <span className="block truncate font-mono text-micro text-fg-3">
+            // D-1206: a linha ativa soma `vidro-2` ao painel; ali o `fg-2` cai a 4,3.
+            <span className={cn('block truncate font-mono text-micro', item.ativo ? 'text-fg' : 'text-fg-2')}>
               {/* Sem miniatura, a duração perde o selo do canto e vem para a
                   legenda: ela é informação, não enfeite da imagem. */}
               {[item.legenda, item.thumb ? null : item.dur].filter(Boolean).join(' · ')}
@@ -192,7 +194,9 @@ export function ContextColumn({
   onRecolher?: () => void;
 }) {
   return (
-    <aside className="flex min-h-0 w-[250px] flex-none flex-col border-r border-fio bg-vidro">
+    // D-1206: em Metadados a aurora da capa fica atrás. `vidro` não segura a luz; sobre
+    // `painel`, o texto pequeno passa 4,5:1 em `fg-2` com qualquer capa (§8.1).
+    <aside className="flex min-h-0 w-[250px] flex-none flex-col border-r border-fio bg-painel">
       {lista.cabecalho ? (
         <div className="border-b border-fio p-3">
           <IdentidadeDaLive titulo={lista.cabecalho.titulo} sub={lista.cabecalho.sub} thumb={lista.cabecalho.thumb} />
