@@ -93,26 +93,43 @@ async def test_limpeza_pos_sincronizacao_apaga_fora_do_loop(tmp_path, monkeypatc
 async def test_o_app_continua_respondendo_enquanto_o_disco_apaga(tmp_path, monkeypatch, db):
     """A prova que interessa ao operador: a tela ao lado não congela.
 
-    Um "batimento" corre no event loop enquanto a faxina demora. Se a faxina
-    voltasse para o loop, o batimento pararia — e o app com ele.
+    Um "batimento" corre no event loop enquanto a faxina demora, e o disco só
+    termina de apagar quando o batimento manda. Se a faxina voltar para o loop,
+    o batimento para e ninguém manda. Sem cronômetro (D-1243): contar batidas
+    em 0,3s reprovava a máquina sem memória, e não o código.
     """
     import asyncio
-    import time
 
     (tmp_path / "p1").mkdir()
     monkeypatch.setattr(projeto_service, "projetos_dir", lambda: tmp_path)
-    monkeypatch.setattr(projeto_service.shutil, "rmtree", lambda *a, **kw: time.sleep(0.3))
+
+    apagando = threading.Event()
+    pode_terminar = threading.Event()
+    liberado_pelo_loop: list[bool] = []
+
+    def apagar_devagar(*args, **kwargs):
+        apagando.set()
+        # Não é meta de velocidade: só destrava o teste quando o loop está preso.
+        liberado_pelo_loop.append(pode_terminar.wait(timeout=30))
+        apagando.clear()
+
+    monkeypatch.setattr(projeto_service.shutil, "rmtree", apagar_devagar)
 
     batimentos = 0
 
     async def bater():
         nonlocal batimentos
-        while True:
+        while batimentos < 10:
             await asyncio.sleep(0.01)
-            batimentos += 1
+            if apagando.is_set():
+                batimentos += 1
+        pode_terminar.set()
 
     pulso = asyncio.create_task(bater())
     await projeto_service.ProjetoService.deletar_projeto("p1", db)
     pulso.cancel()
 
-    assert batimentos >= 10, f"o loop ficou preso: só {batimentos} batimentos em 0,3s"
+    assert liberado_pelo_loop == [True], (
+        f"o loop ficou preso: só {batimentos} batimentos enquanto o disco apagava"
+    )
+    assert batimentos >= 10
