@@ -12,13 +12,16 @@ export function estaAprovado(status: StatusCorte): boolean {
 }
 
 /**
- * A palavra do corte nos mapas do Editor e da Biblioteca (D-1213): "pronto" só com render
- * final; o resto dos aprovados é "aprovado". `processado` não prova render, porque o export
- * o marca já ao gerar o bruto (RN-04). A luz não sai daqui: todo aprovado acende (D-1150).
+ * A palavra do corte nos mapas do Editor e da Biblioteca (D-1213): "pronto" é do corte
+ * publicado, como em Cortes da live, ou com o vídeo final no disco; o resto dos aprovados é
+ * "aprovado". Sem a publicação, a limpeza faria o corte no ar voltar a "aprovado" (D-1223).
+ * `processado` não prova render, porque o export o marca já ao gerar o bruto (RN-04). A luz
+ * não sai daqui: todo aprovado acende (D-1150), e todo "pronto" também.
  */
 export function lerEstadoNoMapa(
-  corte: Pick<Corte, 'status' | 'is_pos_producao'>,
+  corte: Pick<Corte, 'status' | 'is_pos_producao' | 'youtube_url_publicado'>,
 ): 'proposto' | 'aprovado' | 'pronto' | 'riscado' {
+  if (corte.youtube_url_publicado) return 'pronto';
   if (corte.status === 'rejeitado') return 'riscado';
   if (!estaAprovado(corte.status)) return 'proposto';
   return corte.is_pos_producao === 1 ? 'pronto' : 'aprovado';

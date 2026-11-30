@@ -119,6 +119,17 @@ def status_ao_trazer_de_volta(atual: str, anterior: str) -> str:
     return APROVADO if anterior in (APROVADO, PROCESSADO) else PROPOSTO
 
 
+def conservar_pos_producao(sinal: int, *, ha_video_final: bool) -> int:
+    """O `is_pos_producao` que sobra depois de soltar mídia do corte (D-1223, RN-15).
+
+    O sinal quer dizer "tem vídeo final agora", não "já teve render": sem o
+    `upload_ready/video.mp4`, ele se apaga. Só o fim do render o liga, então
+    esta regra nunca o acende. Vale para o Limpar, o riscar (RN-04), a retenção
+    depois do upload (RN-16) e o juntar, que descarta o vídeo de uma metade só.
+    """
+    return sinal if ha_video_final else 0
+
+
 def sistema_pode_marcar(atual: str, novo: str) -> bool:
     """Se o sistema (render/export) pode levar o corte de `atual` para `novo`."""
     return novo == atual or novo in _PELO_SISTEMA.get(atual, frozenset())
