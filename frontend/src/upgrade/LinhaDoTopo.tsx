@@ -88,7 +88,13 @@ export function LinhaDoTopo({ trilha, titulo, etapas, atual, seletorCompacto = f
       <div ref={aperto.espacador} className="min-w-2 flex-1" />
 
       {atual ? <SeletorDoCorte atual={atual} compacto={seletorCompacto} lista={listaNoPainel} /> : null}
-      {acoes.length ? <AcoesDaTela acoes={pecas.acoesNoMais ? juntarNoMais(acoes) : acoes} /> : null}
+      {/* D-1232: o botão secundário é `vidro-2`, e a aurora o clareia (§8.1). O painel é um
+          por botão: um só atrás de todos desenhava uma faixa ligando as ações. */}
+      {(pecas.acoesNoMais ? juntarNoMais(acoes) : acoes).map((acao) => (
+        <span key={acao.texto} className="inline-flex flex-none rounded-pilula bg-painel">
+          <AcoesDaTela acoes={[acao]} />
+        </span>
+      ))}
       <PontaDaBarra estado={estado} comTexto={folga && pecas.canalComTexto} onAbrirBusca={onAbrirBusca} />
     </header>
   );

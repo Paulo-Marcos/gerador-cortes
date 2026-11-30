@@ -111,6 +111,11 @@ function atributosDoSecundario(botao: NonNullable<ChromeBarra['secundario']>) {
   };
 }
 
+// D-1232: a regra `.ap kbd` pesa mais que uma classe e pintava `fg-2` sobre o feixe (1,7:1);
+// daí o `!`. Sem fundo: com o tingido, no Claro o branco não passa sobre o feixe.
+const TECLA_NA_PRIMARIA =
+  '!border-[color-mix(in_srgb,currentColor_40%,transparent)] !bg-transparent !text-[inherit]';
+
 export function ActionBar({ barra }: { barra: ChromeBarra }) {
   return (
     // D-1137 (E-069 H-13; DIRECAO §7.0): a barra é uma pílula de vidro no rodapé,
@@ -223,7 +228,7 @@ export function ActionBar({ barra }: { barra: ChromeBarra }) {
         <Icon name={barra.primario.icone} />
         {barra.primario.texto}
         {barra.primario.desabilitado || barra.primario.semEnter ? null : (
-          <kbd className="border-transparent bg-[color-mix(in_srgb,currentColor_18%,transparent)] text-[inherit]">↵</kbd>
+          <kbd className={TECLA_NA_PRIMARIA}>↵</kbd>
         )}
       </Button>
     </div>

@@ -49,13 +49,17 @@ export function ChipDeEstado({ estado, comTexto }: { estado: ChromeEstado; comTe
   // A cor vem da tela (`ChromeEstado`): entra por variável, não por estilo solto.
   const cor = { '--estado': estado.cor, '--estado-fundo': estado.bg } as CSSProperties;
   return (
-    <span
-      title={estado.texto}
-      style={cor}
-      className="inline-flex h-7 flex-none items-center gap-1.5 rounded-pilula bg-[var(--estado-fundo)] px-2.5 text-pequeno font-semibold text-[var(--estado)]"
-    >
-      <Icon name={estado.icone} />
-      {comTexto ? estado.texto : null}
+    // D-1232: o fundo do estado é um tingido de 13%, e sobre `painel` o verde e o âmbar ainda
+    // não passam com a capa atrás (3,8 e 4,2). Atrás dele vai o painel sólido (§8.1).
+    <span className="inline-flex flex-none rounded-pilula bg-painel-solido">
+      <span
+        title={estado.texto}
+        style={cor}
+        className="inline-flex h-7 items-center gap-1.5 rounded-pilula bg-[var(--estado-fundo)] px-2.5 text-pequeno font-semibold text-[var(--estado)]"
+      >
+        <Icon name={estado.icone} />
+        {comTexto ? estado.texto : null}
+      </span>
     </span>
   );
 }

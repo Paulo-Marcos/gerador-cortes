@@ -34,6 +34,9 @@ import { useWorkspaceProjeto } from './useWorkspaceProjeto';
 // aberto: clicar no mapa leva à linha, e a linha com o foco acende o corte no mapa. A única
 // primária da tela é a da barra de ação da casca ("Publicar N cortes", `rodapeDoWorkspace`);
 // na lista a ação é texto. Onde a live parou e quanto rendeu moram na trilha da casca (D-866).
+//
+// D-1232: a lista também fica sobre a aurora da capa. Como o mapa acima, é um painel de
+// trabalho, chapado em `bg-painel` (§8.1).
 // ─────────────────────────────────────────────────────────────────
 
 export type CorteFiltro = { status: StatusExportCorte; corte: Corte | undefined };
@@ -94,7 +97,7 @@ export default function WorkspaceProjetoPage() {
         fires={fires}
       />
 
-      <section aria-labelledby="lista-dos-cortes" className="flex flex-col gap-3">
+      <section aria-labelledby="lista-dos-cortes" className="flex flex-col gap-3 rounded-cartao border border-fio bg-painel p-3 shadow-topo">
         <div className="flex flex-wrap items-center gap-3">
           <h2 id="lista-dos-cortes" className="text-secao text-fg">
             Cortes
@@ -175,7 +178,7 @@ export default function WorkspaceProjetoPage() {
                 enviando={enviandoId === status.corte_id}
                 selecionado={selecionados.has(status.corte_id)}
                 onAlternarSelecao={() => alternarSelecao(status.corte_id)}
-                onAbrir={() => abrirPelaLinha(status.corte_id)}
+                aberta={status.corte_id === aberto} onAbrir={() => abrirPelaLinha(status.corte_id)}
               />
             </LinhaDaLista>
           ))}

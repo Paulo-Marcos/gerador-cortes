@@ -54,7 +54,7 @@ function AnelDasEtapas({ projeto }: { projeto: Projeto }) {
           {feitas}/{etapas.length}
         </span>
       </Anel>
-      <p className="max-w-[14ch] text-pequeno text-fg-3">etapas da live</p>
+      <p className="max-w-[14ch] text-pequeno text-fg-2">etapas da live</p>
     </div>
   );
 }

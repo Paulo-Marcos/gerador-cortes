@@ -266,8 +266,12 @@ function TemposDaPista({
 /** O corte aberto em palavras: o estado vai num `Selo` (o mapa fala em luz, o selo em cor). */
 function ResumoDoAberto({ corte }: { corte: CorteDoMapa }) {
   return (
-    <p data-parte="aberto" className="mt-3 flex min-w-0 items-center gap-2 text-corpo">
-      <Selo tom={TOM_DO_ESTADO[corte.estado]}>{ROTULO_DO_ESTADO[corte.estado]}</Selo>
+    // D-1232: o tingido do selo pede um segundo painel sobre o do cartão (§8.1). Ele vai na
+    // linha toda, porque o `Selo` é o primeiro filho dela; o inerte (`fg-3`) nem assim passa.
+    <p data-parte="aberto" className="mt-3 flex w-fit min-w-0 max-w-full items-center gap-2 rounded-pilula bg-painel py-0.5 pl-0.5 pr-3 text-corpo">
+      <Selo tom={TOM_DO_ESTADO[corte.estado]} className={corte.estado === 'riscado' ? '[--c:var(--cc-fg-2)]' : undefined}>
+        {ROTULO_DO_ESTADO[corte.estado]}
+      </Selo>
       <span className="truncate">
         <span className="text-fg">
           Corte {corte.numero} · {corte.nome}

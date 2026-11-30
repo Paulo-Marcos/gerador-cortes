@@ -14,14 +14,13 @@ import { OverflowMenu } from '@/components/ui/overflow-menu';
 import { Icon } from '@/components/ui/icon';
 import { LinkDeAcao } from '@/components/ui/link-de-acao';
 import { MedidorDeEtapas } from '@/components/ui/medidor-de-etapas';
-import { Selo } from '@/components/ui/selo';
 import { montarTira, resumoDaLinha } from '@/upgrade/tiraDoCorte';
 import { MetadadosDoCorteModal } from '@/features/metadata/MetadadosDoCorteModal';
 import { BARRA_EM_COLUNA_MIN_PX, useJanelaMin } from '@/upgrade/medidas';
 import { estadoDaLinha, maisDaLinha, ondeJaSubiu, primarioDaLinha, montarProximoDaLinha } from './acoesDaLinha';
 import { acaoDaTeclaNaLinha } from './cortesDoWorkspace';
 import { idDaLinha, SELO_DO_CORTE } from './leituraDoMapa';
-import { CapaDaLinha, NotaDaLinha, OrdemDaLinha } from './PartesDaLinha';
+import { acentoDaLinha, CapaDaLinha, classeDaAcao, miudoDaLinha, NotaDaLinha, OrdemDaLinha, SeloDaLinha } from './PartesDaLinha';
 import { SeloDaOrigem } from './SeloDaOrigem';
 import { PorQueDoCorteModal } from '@/features/porque-do-corte/PorQueDoCorteModal';
 
@@ -60,6 +59,8 @@ type CorteLinhaApProps = {
   onAlternarSelecao?: () => void;
   /** D-1149: a linha recebeu o foco — o mapa acende o corte dela. */
   onAbrir?: () => void;
+  /** D-1232: a linha aberta (a `atual` da lista): o texto dela vai todo em `fg`. */
+  aberta?: boolean;
 };
 
 
@@ -165,6 +166,7 @@ export function CorteLinhaAp({
   selecionado = false,
   onAlternarSelecao,
   onAbrir,
+  aberta = false,
 }: CorteLinhaApProps) {
   const navigate = useNavigate();
   const abrirPasta = useAbrirPasta();
@@ -235,7 +237,7 @@ export function CorteLinhaAp({
   const medidor = (
     <span className="flex min-w-0 flex-col gap-1.5">
       <MedidorDeEtapas tira={tira} comFrase={false} />
-      <span className={cn('text-pequeno', riscado ? 'text-erro' : 'text-fg-3')}>{resumoDaLinha(tira)}</span>
+      <span className="text-pequeno">{resumoDaLinha(tira)}</span>
     </span>
   );
 
@@ -249,6 +251,7 @@ export function CorteLinhaAp({
       aria-label={`Corte #${status.numero} — ${status.titulo}`}
       className={cn(
         'col-span-full grid grid-cols-subgrid items-center rounded-bloco',
+        miudoDaLinha(aberta),
         'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foco',
         maisAberto && 'relative z-[3]',
       )}
@@ -278,7 +281,7 @@ export function CorteLinhaAp({
             className={cn(
               'min-h-6 min-w-0 truncate rounded-md border-0 bg-transparent p-0 text-left text-linha text-fg hover:text-iris-2',
               'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco',
-              riscado && 'text-fg-3 line-through',
+              riscado && cn(miudoDaLinha(aberta), 'line-through'),
             )}
           >
             {status.titulo || `Corte #${status.numero}`}
@@ -288,25 +291,23 @@ export function CorteLinhaAp({
         {/* O fire e os shorts dele vão na linha do intervalo: ao lado do título, roubavam o espaço dele. */}
         <span className="flex min-w-0 items-center gap-3">
           {corte ? (
-            <span className="num text-micro text-fg-3">
+            <span className="num text-micro">
               {corte.inicio_hms} → {corte.fim_hms}
             </span>
           ) : null}
-          {corte?.is_fire ? <ShortsDesteCorte corteId={status.corte_id} /> : null}
+          {corte?.is_fire ? <ShortsDesteCorte corteId={status.corte_id} className={acentoDaLinha(aberta)} /> : null}
         </span>
         {barraEmColuna ? null : <span className="mt-1 block max-w-[300px]">{medidor}</span>}
       </span>
 
-      <span className="num text-pequeno text-fg-2">{durSeg > 0 ? formatarDuracaoHMS(durSeg) : '—'}</span>
+      <span className={cn('num text-pequeno', miudoDaLinha(aberta))}>{durSeg > 0 ? formatarDuracaoHMS(durSeg) : '—'}</span>
       <span className="flex justify-center">
         <NotaDaLinha score={corte?.score} onAbrir={() => setPorQueAberto(true)} />
       </span>
       {barraEmColuna ? medidor : null}
-      <span>
-        <Selo tom={selo.tom}>{selo.texto}</Selo>
-      </span>
+      <SeloDaLinha selo={selo} />
 
-      <LinkDeAcao onClick={primario.acao} disabled={enviandoEste} aria-busy={enviandoEste || undefined}>
+      <LinkDeAcao onClick={primario.acao} disabled={enviandoEste} aria-busy={enviandoEste || undefined} className={classeDaAcao(aberta)}>
         <Icon name={enviandoEste ? 'loader' : primario.icone} />
         {primario.texto}
       </LinkDeAcao>
