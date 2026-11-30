@@ -22,11 +22,13 @@ function parseTimeInput(text: string): number | null {
 }
 
 export function TimeField({
+  id,
   campo,
   valueSeg,
   onCommit,
   ariaLabel,
 }: {
+  id?: string;
   campo: string;
   valueSeg: number;
   onCommit: (seg: number) => void;
@@ -51,6 +53,7 @@ export function TimeField({
 
   return (
     <Input
+      id={id}
       name={campo}
       type="text"
       inputMode="numeric"
@@ -64,7 +67,9 @@ export function TimeField({
         if (event.key === 'Enter') event.currentTarget.blur();
       }}
       aparencia="sala"
-      className="num h-7 px-2 text-pequeno"
+      // D-1230: a largura mínima vem do conteúdo — 8 dígitos mono ("999:59.9"), mais
+      // o recuo (px-2) e a borda. Quem não couber ao lado quebra a linha.
+      className="num h-7 min-w-[calc(8ch+18px)] px-2 text-pequeno"
     />
   );
 }

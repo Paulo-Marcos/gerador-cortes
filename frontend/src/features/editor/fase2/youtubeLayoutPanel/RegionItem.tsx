@@ -2,7 +2,7 @@
  * O cartão de um intervalo do painel de layout: bordas, modo e posicionamento
  * próprio. Tudo chega por props (sem estado do painel).
  */
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { CLASSES_DO_CAMPO } from '@/components/ui/field';
 import { Tooltip } from '@/components/ui/tooltip';
 import { limitar } from '@/lib/limitar';
@@ -82,7 +82,9 @@ export function RegionItem({
       )}
     >
       <CabecalhoDoIntervalo region={region} onSeek={onSeek} onRemove={onRemove} />
-      <div className="mt-2 grid grid-cols-3 gap-1.5">
+      {/* D-1230: o tempo precisa aparecer inteiro. As bordas ficam lado a lado enquanto
+          cabem e, no painel estreito, o Fim desce de linha; o Modo não disputa largura. */}
+      <div className="mt-2 flex flex-wrap gap-1.5">
         <BordaDoIntervalo
           rotulo="Início"
           campo="inicio"
@@ -97,19 +99,19 @@ export function RegionItem({
           onAjustar={adjustFim}
           onCommit={onChangeFim}
         />
-        <label className="flex flex-col gap-0.5 text-micro text-fg-3">
-          Modo
-          <select
-            name="modo"
-            value={region.modo}
-            onChange={(e) => onChangeModo(e.target.value as YoutubeLayoutMode)}
-            className={cn(CLASSES_DO_CAMPO, 'h-7 px-2 text-pequeno')}
-          >
-            <option value="full">Full</option>
-            <option value="compartilhada">Compartilhada</option>
-          </select>
-        </label>
       </div>
+      <label className="mt-1.5 flex flex-col gap-0.5 text-micro text-fg-3">
+        Modo
+        <select
+          name="modo"
+          value={region.modo}
+          onChange={(e) => onChangeModo(e.target.value as YoutubeLayoutMode)}
+          className={cn(CLASSES_DO_CAMPO, 'h-7 px-2 text-pequeno')}
+        >
+          <option value="full">Full</option>
+          <option value="compartilhada">Compartilhada</option>
+        </select>
+      </label>
       <PosicionamentoDoIntervalo
         isShared={isShared}
         hasOverride={hasOverride}
@@ -178,10 +180,15 @@ function BordaDoIntervalo({
   onCommit: (seg: number) => void;
 }) {
   const borda = rotulo.toLowerCase();
+  const idDoCampo = useId();
 
+  // D-1230: o <label> não envolve os botões. Clicar num <label> aciona o primeiro
+  // controle de dentro, e a linha do rótulo inteira recuava 0,1 s.
   return (
-    <label className="flex flex-col gap-0.5 text-micro text-fg-3">
-      {rotulo}
+    <div className="flex flex-1 flex-col gap-0.5 text-micro text-fg-3">
+      <label htmlFor={idDoCampo} className="self-start">
+        {rotulo}
+      </label>
       <div className="flex items-center gap-1">
         <FineStepButton
           label={`Recuar ${borda} 0,1s e ver o quadro`}
@@ -189,8 +196,9 @@ function BordaDoIntervalo({
         >
           <Icon name="minus" />
         </FineStepButton>
-        <div className="min-w-0 flex-1">
+        <div className="flex-1">
           <TimeField
+            id={idDoCampo}
             campo={campo}
             valueSeg={valorSeg}
             ariaLabel={`${rotulo} do intervalo (mm:ss)`}
@@ -204,7 +212,7 @@ function BordaDoIntervalo({
           <Icon name="plus" />
         </FineStepButton>
       </div>
-    </label>
+    </div>
   );
 }
 
