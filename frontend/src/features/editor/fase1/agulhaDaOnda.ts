@@ -1,5 +1,6 @@
 import type { Desvio } from '@/types/models';
-import { hmsParaSeg, segParaMmSs } from '../timeUtils';
+import { segParaMmSs } from '../timeUtils';
+import { janelaDo, type JanelaDoTrecho } from './legendaDoTrecho';
 
 // D-1150 (E-069 H-17) · a agulha da linha do tempo e o trecho sob ela (DIRECAO §3.3, §7.3).
 //
@@ -54,13 +55,34 @@ export function atualizarRotuloDaAgulha(cursor: HTMLElement, texto: string) {
   if (rotulo && rotulo.textContent !== texto) rotulo.textContent = texto;
 }
 
-/** O trecho que sai sob a agulha, pelo índice na lista; -1 quando ela está no que fica. */
+// O painel pergunta a cada quadro e a lista do corte nunca é alterada no lugar (cada
+// edição traz outra): as janelas se convertem de hms uma vez por lista.
+const janelasPorLista = new WeakMap<readonly Desvio[], JanelaDoTrecho[]>();
+
+function janelasDe(desvios: readonly Desvio[]): JanelaDoTrecho[] {
+  let janelas = janelasPorLista.get(desvios);
+  if (!janelas) {
+    janelas = desvios.map(janelaDo);
+    janelasPorLista.set(desvios, janelas);
+  }
+  return janelas;
+}
+
+/**
+ * O trecho que sai sob a agulha, pelo índice na lista; -1 quando ela está no que fica.
+ * Com um dentro de outro (D-1091), vale o mais curto, que a onda desenha por cima; entre
+ * dois iguais, o segundo, que é o "de dentro" de `classificarTrechos`.
+ */
 export function trechoSobAgulha(desvios: readonly Desvio[], tempoSeg: number): number {
-  return desvios.findIndex((d) => {
-    const inicio = hmsParaSeg(d.inicio_hms);
-    const fim = hmsParaSeg(d.fim_hms);
-    return fim > inicio && tempoSeg >= inicio && tempoSeg < fim;
+  let achado = -1;
+  let menorDuracao = Infinity;
+  janelasDe(desvios).forEach(({ inicio, fim }, indice) => {
+    const contem = tempoSeg >= inicio && tempoSeg < fim;
+    if (!contem || fim - inicio > menorDuracao) return;
+    achado = indice;
+    menorDuracao = fim - inicio;
   });
+  return achado;
 }
 
 /** O contorno do trecho sob a agulha (§7.3: `cc-aviso`). Por cima da borda de origem. */
