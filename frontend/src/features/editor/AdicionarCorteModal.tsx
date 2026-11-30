@@ -28,6 +28,11 @@ interface Props {
 
 type Fase = 'form' | 'criando';
 
+/** D-1208: há horário ou título digitado que o "Criar corte" ainda não levou. */
+function digitouNoCorte(inicio: string, fim: string, titulo: string) {
+  return inicio !== '00:00:00' || fim !== '00:00:00' || titulo !== '';
+}
+
 export function AdicionarCorteModal({
   open,
   onClose,
@@ -93,7 +98,7 @@ export function AdicionarCorteModal({
 
   return (
     <Modal
-      open={open}
+      open={open} pendente={!ocupado && digitouNoCorte(inicio, fim, titulo)}
       onClose={ocupado ? () => {} : onClose}
       title="Adicionar corte manualmente"
       description="Informe inicio e fim em HH:MM:SS."

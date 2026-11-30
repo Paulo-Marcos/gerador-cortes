@@ -100,7 +100,7 @@ export function PublicarMassaModal({ open, onClose, projetoId, cortesProntos }: 
 
   return (
     <Modal
-      open={open}
+      open={open} pendente={!loteEnviado && !enviando && (quantidade !== totalProntos || quando.mudou)}
       onClose={onClose}
       size="lg"
       title={

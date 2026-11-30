@@ -98,6 +98,19 @@ export function textoDasHashtags(hashtags: string[]): string {
   return hashtags.join(' ');
 }
 
+/** D-1208: os campos do post diferem do que está gravado (ou há texto antes de haver post). */
+export function postMudou(
+  gravado: { titulo: string; descricao: string; hashtags: string[] } | undefined,
+  campos: { titulo: string; descricao: string; tags: string },
+): boolean {
+  if (!gravado) return Boolean(campos.titulo || campos.descricao || campos.tags);
+  return (
+    campos.titulo !== gravado.titulo ||
+    campos.descricao !== gravado.descricao ||
+    campos.tags !== textoDasHashtags(gravado.hashtags)
+  );
+}
+
 /**
  * O Finalizar escreve o post sozinho — mas só quando ainda não há um.
  *

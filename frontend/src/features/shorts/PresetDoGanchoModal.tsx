@@ -58,6 +58,37 @@ interface Props {
   palavras: PalavraTranscrita[];
 }
 
+type AparenciaNoEditor = {
+  nome: string;
+  cor: string;
+  realce: string;
+  fonte: string;
+  tamanho: number;
+  duracao: number;
+  lugar: LugarDoGancho;
+  virarPadrao: boolean;
+};
+
+/** O que o editor mostra ao abrir sobre este preset (D-594: ausente é o padrão). */
+function aparenciaAoAbrir(preset: PresetCarregado | null): AparenciaNoEditor {
+  const inicial = preset?.payload ?? {};
+  return {
+    nome: preset?.nome ?? '',
+    cor: inicial.cor ?? '',
+    realce: realceValido(inicial.realce),
+    fonte: inicial.fonte ?? '',
+    tamanho: tamanhoEfetivo(inicial.tamanho),
+    duracao: duracaoEfetiva(inicial.duracao),
+    lugar: lugarEfetivo(inicial, null),
+    virarPadrao: true,
+  };
+}
+
+/** D-1208: o operador mexeu em algo que só o "Salvar" do preset leva. */
+function presetDoGanchoMudou(preset: PresetCarregado | null, agora: AparenciaNoEditor) {
+  return JSON.stringify(agora) !== JSON.stringify(aparenciaAoAbrir(preset));
+}
+
 interface PresetCarregado {
   id: string;
   nome: string;
@@ -166,7 +197,7 @@ function EditorDoPresetDeGancho({
 
   return (
     <Modal
-      open
+      open pendente={presetDoGanchoMudou(preset, { nome, cor, realce, fonte, tamanho, duracao, lugar, virarPadrao })}
       onClose={onClose}
       title={preset ? `Editar o gancho "${preset.nome}"` : 'Novo gancho para o corte'}
       size="2xl"

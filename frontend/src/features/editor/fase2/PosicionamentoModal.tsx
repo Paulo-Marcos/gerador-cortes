@@ -31,6 +31,8 @@ import {
   semZonaManual,
   type SharedRectKey,
 } from './posicionamentoControls';
+import { CaixaGuardada } from '@/components/ui/caixa-guardada';
+import { posicionamentoMudou, useSaidaDoPosicionamento } from './useSaidaDoPosicionamento';
 import { NomeDoPresetDialog } from './NomeDoPresetDialog';
 import { AbaixoDaPrevia, PainelDoPalco } from './PaineisDoPalco';
 import { PainelDasTelas } from './PainelDasTelas';
@@ -168,19 +170,11 @@ export function PosicionamentoModal({
     }
   }, [open, initialConfig, fundo, placa, isFullMode]);
 
-  // Fecha com ESC.
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = '';
-    };
-  }, [open, onClose]);
+  const ajustou = posicionamentoMudou(
+    { config, fundo: draftFundo, placa: draftPlaca },
+    { config: initialConfig, fundo, placa },
+  );
+  const { caixa, saida } = useSaidaDoPosicionamento(open, onClose, ajustou || palco.mudou);
 
   const sharedScreenCount = config.telas;
   const rectOptions = useMemo(
@@ -420,13 +414,15 @@ export function PosicionamentoModal({
   const modeLabel = isFullMode ? 'Full' : 'Compartilhada';
 
   return (
-    <div
+    <CaixaGuardada
+      saida={saida}
+      ref={caixa}
       role="dialog"
       aria-modal="true"
       aria-label={`Posicionamento ${modeLabel} — ${scopeLabel}`}
       className="fixed inset-0 z-[80] flex items-center justify-center bg-veu p-6"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget) saida.pedir();
       }}
     >
       <div className="flex h-full max-h-[920px] w-full max-w-7xl flex-col overflow-hidden rounded-dialogo border border-fio-2 bg-painel-solido shadow-pop-luz">
@@ -441,7 +437,7 @@ export function PosicionamentoModal({
           <div className="flex-1" />
           <button
             type="button"
-            onClick={onClose}
+            onClick={saida.pedir}
             aria-label="Fechar modal"
             className={`inline-flex size-7 items-center justify-center rounded-pilula text-fg-2 transition-colors duration-150 hover:bg-vidro-2 hover:text-fg motion-reduce:transition-none ${FOCO}`}
           >
@@ -574,7 +570,7 @@ export function PosicionamentoModal({
             value={nomePreset}
             onChange={setNomePreset}
             onConfirm={handleSalvarPreset}
-            onClose={() => setSalvarPresetOpen(false)}
+            onClose={() => { setSalvarPresetOpen(false); setNomePreset(''); }}
             confirmLabel="Salvar"
             confirmIcon="save"
             pending={savePreset.isPending}
@@ -596,6 +592,6 @@ export function PosicionamentoModal({
           />
         )}
       </div>
-    </div>
+    </CaixaGuardada>
   );
 }

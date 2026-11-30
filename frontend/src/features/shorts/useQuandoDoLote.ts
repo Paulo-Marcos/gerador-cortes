@@ -32,6 +32,18 @@ export function useQuandoDoLote({ alvos, plataformas, aberto, notas, modoInicial
   const agenda = useAgendaDoLote(alvos, plataformas, aberto && modo === 'distribuir');
   const problemas = useMemo(() => problemasDasLinhas(agenda.linhas, agora), [agenda.linhas, agora]);
 
+  // D-1208: fechou, a pergunta volta ao começo. Quem fica montado guardava o modo e as
+  // linhas trocadas, e o "Descartar" não descartaria nada.
+  const [estavaAberto, setEstavaAberto] = useState(aberto);
+  if (estavaAberto !== aberto) {
+    setEstavaAberto(aberto);
+    if (!aberto) {
+      setModo(modoInicial);
+      setAgendarPara('');
+      agenda.descartarAjustes();
+    }
+  }
+
   const problemaDoAgendamento =
     modo === 'uma_data' ? problemaDoHorario(agendarPara, plataformas, agora) : null;
   const resumo = resumoDaAgenda(agenda.linhas);
@@ -46,6 +58,7 @@ export function useQuandoDoLote({ alvos, plataformas, aberto, notas, modoInicial
     agendarPara: modo === 'uma_data' ? agendarPara : '',
     linhas: modo === 'distribuir' ? agenda.linhas : ([] as LinhaDaAgenda[]),
     pronto,
+    mudou: modo !== modoInicial || agenda.ajustada,
     /** Tudo o que `QuandoDoLote` pede, menos o rótulo de cada alvo. */
     secao: {
       modo,

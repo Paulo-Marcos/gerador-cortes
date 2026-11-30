@@ -4,6 +4,7 @@
 import { EstadoDeErro } from '@/components/ui/estado-de-erro';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { useAlteracaoPendente } from '@/components/ui/dialog';
 import { useToast } from '@/components/ui/toaster';
 import { escalonamentoApi, type Escalonamento } from '@/features/channels/api/escalonamento';
 import { mensagemErro } from '@/lib/mensagemErro';
@@ -134,6 +135,7 @@ function ReferenciaDoPublico({
     setGrade(gradeDasFaixas(dados.faixas));
   }, [dados.faixas]);
   const gradeMudou = !gradesIguais(grade, gradeDoCanal);
+  useAlteracaoPendente(gradeMudou);
 
   return (
     <div className="grid gap-2">

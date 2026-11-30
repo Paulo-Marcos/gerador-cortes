@@ -30,6 +30,11 @@ type Props = {
   onSalvou?: () => void;
 };
 
+/** D-1208: o rascunho difere do estilo gravado no canal. */
+function mudouOEstilo(rascunho: EstiloDaCapaTiktok, salvo: Parameters<typeof rascunhoDoSalvo>[0] | undefined) {
+  return !salvo || JSON.stringify(rascunho) !== JSON.stringify(rascunhoDoSalvo(salvo));
+}
+
 export function EstiloDaCapaModal({
   open,
   onClose,
@@ -53,7 +58,7 @@ export function EstiloDaCapaModal({
 
   return (
     <Modal
-      open={open}
+      open={open} pendente={rascunho !== null && mudouOEstilo(rascunho, salvo.data?.salvo)}
       onClose={fechar}
       size="xl"
       title="Estilizar capa do TikTok"

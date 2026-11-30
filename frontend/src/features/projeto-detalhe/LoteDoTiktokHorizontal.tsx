@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
+import { useAlteracaoPendente } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { exportStatusKey } from '@/shared/chavesDeCache';
 import { PainelDoLote } from '@/features/shorts/PainelDoLote';
@@ -67,6 +68,7 @@ export function LoteDoTiktokHorizontal({ projetoId, pendentes, envio, onPreparad
     notas: NOTAS,
     modoInicial: 'distribuir',
   });
+  useAlteracaoPendente(quantidade !== 0 || quando.mudou);
   const rotuloDoAlvo = (alvoId: string) => {
     const corte = pendentes.find((c) => c.corte_id === alvoId);
     return corte ? `#${corte.numero} ${corte.titulo}` : alvoId;

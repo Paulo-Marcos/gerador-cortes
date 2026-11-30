@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Dialog } from '@/components/ui/dialog';
+import { Dialog, useAlteracaoPendente } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
@@ -75,21 +76,33 @@ export function EnviarAoYoutubeDialog({
           <Miniatura src={capaVisivel.src} onError={capaVisivel.aoFalhar} />
           <div className="flex min-w-0 flex-col gap-3">
             <p className="text-linha text-fg">{corte.titulo_youtube || corte.titulo}</p>
-            <Field rotulo="Agendar" ajuda="Sugerido: o próximo horário livre do canal. Vazio envia agora.">
-              <Input
-                aparencia="sala"
-                type="datetime-local"
-                name="agendar-em"
-                value={agendarEm}
-                onChange={(e) => setAgendarEm(e.target.value)}
-              />
-            </Field>
+            <CampoDeAgendamento valor={agendarEm} onMudar={setAgendarEm} />
           </div>
         </div>
       ) : null}
       {/* A nota mora no corpo: no rodapé, ao lado dos dois botões, ela os empurrava para baixo. */}
       <p className="mt-3 text-pequeno text-fg-3">Público e sem desfazer pelo app.</p>
     </Dialog>
+  );
+}
+
+/** D-1208: a data sugerida não é alteração do operador; só a que ele mesmo põe. */
+function CampoDeAgendamento({ valor, onMudar }: { valor: string; onMudar: (valor: string) => void }) {
+  const [mexeu, setMexeu] = useState(false);
+  useAlteracaoPendente(mexeu);
+  return (
+    <Field rotulo="Agendar" ajuda="Sugerido: o próximo horário livre do canal. Vazio envia agora.">
+      <Input
+        aparencia="sala"
+        type="datetime-local"
+        name="agendar-em"
+        value={valor}
+        onChange={(e) => {
+          setMexeu(true);
+          onMudar(e.target.value);
+        }}
+      />
+    </Field>
   );
 }
 
@@ -109,7 +122,7 @@ export function InformarLinkDialog({
 }) {
   return (
     <Dialog
-      open={corte !== null}
+      open={corte !== null} pendente={corte !== null && link !== (corte.youtube_url_publicado ?? '')}
       onClose={aoFechar}
       title={`Informar o link do corte #${corte?.numero ?? ''}`}
       description="para quando o vídeo já subiu fora do app"

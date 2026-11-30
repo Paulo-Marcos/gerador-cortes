@@ -382,3 +382,27 @@ export function resumoDaAparenciaPadrao(
  */
 export const aparenciaDoPadrao = (padrao?: GanchoPadrao | null) =>
   padrao?.nome ? padrao.payload : null;
+
+/** D-1208: o que está no modal do gancho difere do que o trecho tem gravado. */
+export function ganchoMudou(
+  short: {
+    gancho_tela?: string | null;
+    gancho_ate_seg?: number | null;
+    gancho_cor?: string | null;
+    gancho_realce?: string | null;
+    gancho_x?: number | null;
+    gancho_y?: number | null;
+    gancho_largura?: number | null;
+  },
+  edicao: { texto: string; ateSeg: number; cor: string; realce: string; x: number; y: number; largura: number },
+): boolean {
+  return (
+    edicao.texto !== (short.gancho_tela ?? '') ||
+    edicao.ateSeg !== (short.gancho_ate_seg ?? 0) ||
+    edicao.cor !== (short.gancho_cor ?? '') ||
+    edicao.realce !== (short.gancho_realce ?? '') ||
+    edicao.x !== (short.gancho_x ?? 0) ||
+    edicao.y !== (short.gancho_y ?? 0) ||
+    edicao.largura !== (short.gancho_largura ?? 0)
+  );
+}

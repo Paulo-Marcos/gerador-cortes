@@ -122,7 +122,7 @@ export function DefinirPalcoDoCanalModal({ onClose }: { onClose: () => void }) {
   const semVideo = useRef<HTMLVideoElement>(null);
   return (
     <Modal
-      open
+      open pendente={palco.mudou} // D-1208: o palco do canal só grava no "Aplicar".
       onClose={onClose}
       title="Definir o palco do short do canal"
       description="Vale para todo short do canal que não ajustou o próprio palco."

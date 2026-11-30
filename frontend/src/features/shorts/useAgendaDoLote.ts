@@ -37,5 +37,8 @@ export function useAgendaDoLote(alvos: string[], plataformas: string[], ligado: 
     ajustar: (chave: string, agendarPara: string) =>
       setLinhas((atual) => ajustarLinha(atual, chave, agendarPara)),
     recalcular: () => void query.refetch(),
+    /** D-1208: há linha com data trocada à mão, por cima da previsão. */
+    ajustada: Boolean(query.data) && linhas !== query.data?.itens,
+    descartarAjustes: () => setLinhas(query.data?.itens ?? []),
   };
 }

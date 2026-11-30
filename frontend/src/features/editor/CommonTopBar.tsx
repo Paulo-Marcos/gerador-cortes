@@ -33,17 +33,23 @@ export function ReadingModal({
     setDraftAuthor(author);
     setDraftPart(String(part || 1));
   }, [author, part]);
+  // D-1208: o rascunho sobrevive ao fechar; quem sai sem o OK o joga fora, depois de confirmar.
+  const fechar = () => {
+    setDraftAuthor(author);
+    setDraftPart(String(part || 1));
+    onClose();
+  };
 
   return (
     <Modal
-      open={open}
-      onClose={onClose}
+      open={open} pendente={draftAuthor !== author || draftPart !== String(part || 1)}
+      onClose={fechar}
       title="Leitura"
       description="Preencha os dados que entram no prefixo do titulo."
       size="sm"
       footer={
         <>
-          <Button type="button" variant="fantasma" size="pq" onClick={onClose}>
+          <Button type="button" variant="fantasma" size="pq" onClick={fechar}>
             Cancelar
           </Button>
           <Button variant="secundario" type="submit" form="reading-form" size="pq" disabled={disabled}>

@@ -2,6 +2,7 @@ import { presetsDoEstilo, type EstiloDoPalco } from '@/shared/palco/presetsPorEs
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useAlteracaoPendente } from '@/components/ui/dialog';
 import {
   useDeleteLayoutPreset,
   useLayoutPresets,
@@ -48,6 +49,8 @@ export function PresetsDoPalco({ comoEstaHoje, onAplicar, ocupado, estilo = 'atu
   const [nomeNovo, setNomeNovo] = useState('');
   const [renomeando, setRenomeando] = useState<string | null>(null);
   const [nomeEditado, setNomeEditado] = useState('');
+  const nomeEmEdicao = doEstilo.find((p) => p.id === renomeando)?.nome;
+  useAlteracaoPendente(Boolean(nomeNovo.trim()) || (renomeando !== null && nomeEditado !== nomeEmEdicao));
 
   return (
     <>
@@ -115,11 +118,9 @@ export function PresetsDoPalco({ comoEstaHoje, onAplicar, ocupado, estilo = 'atu
                   aplicar
                 </Button>
                 {/* D-561: regravar o preset com o palco de agora.
-                    Faltava a metade de trás do ciclo. Dava para criar, renomear
-                    e apagar; para MUDAR um preset, o caminho era salvar outro
-                    com nome parecido — e a lista virava quatro variações da
-                    mesma ideia, sem dizer qual valia. O endpoint sempre aceitou
-                    payload; era a tela que só oferecia o nome. */}
+                    Sem isto, MUDAR um preset era salvar outro com nome parecido,
+                    e a lista virava quatro variações da mesma ideia, sem dizer
+                    qual valia. O endpoint sempre aceitou payload. */}
                 <Button
                   size="pq"
                   variant="fantasma"

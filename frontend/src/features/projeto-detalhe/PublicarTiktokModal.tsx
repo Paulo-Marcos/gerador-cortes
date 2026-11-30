@@ -123,6 +123,23 @@ interface Props {
   cortes: StatusExportCorte[];
 }
 
+/**
+ * D-1208: a data que a janela do canal sugeriu não é alteração; a que o operador mexe, é.
+ * Fechado, a marca cai junto com a data.
+ */
+function useDataDosAvulsos(open: boolean) {
+  const [agendarPara, setAgendarPara, marcar] = useDataDoAvulso('tiktok_horizontal', open);
+  const [mexida, setMexida] = useState(false);
+  if (!open && mexida) setMexida(false);
+  const peloOperador =
+    <T,>(aplicar: (valor: T) => void) =>
+    (valor: T) => {
+      setMexida(true);
+      aplicar(valor);
+    };
+  return [agendarPara, peloOperador<string>(setAgendarPara), peloOperador(marcar), mexida] as const;
+}
+
 export function PublicarTiktokModal({ open, onClose, projetoId, cortes }: Props) {
   // Preparados NESTA sessão do modal. O que foi confirmado como publicado vem
   // do servidor (`tiktok_publicado_em`) e sobrevive a fechar e reabrir; o
@@ -131,8 +148,9 @@ export function PublicarTiktokModal({ open, onClose, projetoId, cortes }: Props)
   // D-580: uma data para os envios avulsos, e não uma por linha: um campo por
   // linha seria a mesma data digitada N vezes. D-934/D-1022: abre na próxima vaga
   // da janela do canal; o lote tem o próprio "Quando".
-  const [agendarPara, setAgendarPara, marcarDiaEHora] = useDataDoAvulso('tiktok_horizontal', open);
+  const [agendarPara, setAgendarPara, marcarDiaEHora, mexeuNaData] = useDataDosAvulsos(open);
   // D-834: o "publicar sozinho" era só do lote; agora vale para cada corte também.
+  // D-1208: fechado, os dois voltam ao padrão — mexer neles pede confirmação ao sair.
   const [publicarSozinho, setPublicarSozinho] = useInterruptorDaAbertura(open);
   const envio = { agendarPara, publicarSozinho };
 
@@ -141,7 +159,7 @@ export function PublicarTiktokModal({ open, onClose, projetoId, cortes }: Props)
     setPreparados((atual) => ({ ...atual, [corteId]: true }));
 
   return (
-    <Modal open={open} onClose={onClose} size="lg" title="TikTok — cortes horizontais">
+    <Modal open={open} onClose={onClose} pendente={mexeuNaData || !publicarSozinho} size="lg" title="TikTok — cortes horizontais">
       <div className="space-y-3">
         <p className="text-pequeno leading-relaxed text-fg-2">
           O TikTok aceita 16:9, e o MP4 já existe — é o mesmo que foi para o YouTube, sem

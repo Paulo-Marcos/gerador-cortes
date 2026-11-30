@@ -7,7 +7,9 @@ import { useEffect, useRef, type RefObject } from 'react';
  * e não a caixa: o modal de dentro tem o foco desde que abre.
  */
 export function escDeOutroModal(alvo: EventTarget | null, caixa: HTMLElement | null) {
-  const dialogo = (alvo as Element | null)?.closest?.('[role="dialog"][aria-modal="true"]');
+  // D-1208: sem exigir `aria-modal` — o Dialog do Radix de dentro (o do prompt manual, a
+  // confirmação de descarte) não o põe, e o Esc dele fechava esta caixa por baixo.
+  const dialogo = (alvo as Element | null)?.closest?.('[role="dialog"]');
   return Boolean(dialogo && caixa && dialogo !== caixa && caixa.contains(dialogo));
 }
 

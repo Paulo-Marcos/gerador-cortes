@@ -3,6 +3,7 @@
 // hora. Caminho detalhado: critérios (1-5) + comentário. O histórico acumulado
 // alimenta, mais adiante, um agente que procura o que os melhores têm em comum.
 import { useState } from 'react';
+import { useAlteracaoPendente } from '@/components/ui/dialog';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
@@ -67,7 +68,7 @@ export function ThumbnailAvaliacaoPanel({ corteId }: { corteId: string }) {
   const resumo = historicoQuery.data?.resumo;
   const avaliacoes = historicoQuery.data?.avaliacoes ?? [];
   const pending = registrar.isPending;
-
+  useAlteracaoPendente(detalhar && (comentario.trim() !== '' || Object.values(notas).some(Boolean)));
   return (
     <section aria-label="Avaliar capa" className="grid gap-2 rounded-bloco border border-fio bg-vidro p-3">
       <div className="flex items-center justify-between">
