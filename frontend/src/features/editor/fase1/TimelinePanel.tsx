@@ -494,7 +494,7 @@ function Waveform({
 
   useEffect(() => {
     const regions = regionsRef.current;
-    if (!regions) return;
+    if (!regions || !wsReadyRef.current) return; // D-1234: sem duração o plugin zera a região
     drawRegions(regions, inicioSeg, fimSeg, desvios, audioOffsetSec, locked, alertas, COR_DO_CORTE, sobAgulhaRef.current);
   }, [inicioSeg, fimSeg, desvios, audioOffsetSec, locked, alertas]);
 
