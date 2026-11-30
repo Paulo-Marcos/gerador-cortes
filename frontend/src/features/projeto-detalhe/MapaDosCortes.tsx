@@ -48,7 +48,16 @@ export function MapaDosCortes({ duracaoSeg, cortes, abertoId, onAbrir, prontos, 
           </span>
         ) : null}
       </header>
-      <MapaDaLive className="mt-3" duracaoSeg={duracaoSeg} cortes={cortes} abertoId={abertoId} onAbrir={onAbrir} />
+      <MapaDaLive
+        className="mt-3"
+        duracaoSeg={duracaoSeg}
+        cortes={cortes}
+        abertoId={abertoId}
+        onAbrir={onAbrir}
+        // D-1245: a linha focada abre o corte no mousedown; sem o lugar marcado, a lista
+        // descia antes do mouseup e o primeiro clique se perdia.
+        guardaLugarDoAberto={cortes.length > 0}
+      />
     </section>
   );
 }
