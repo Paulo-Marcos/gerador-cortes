@@ -4,8 +4,9 @@
 // lá a linha do topo substitui o cabeçalho. Este teste guarda as duas metades:
 //   1. rota a rota, a casca montada nunca junta a aurora da capa com o cabeçalho de tela;
 //   2. sobre a aurora sem capa (os halos), o texto pequeno dele passa 4,5:1 nos dois temas.
-// Se uma tela passar a ter capa E cabeçalho, a metade 1 reprova: com capa, esse texto sem
-// painel cai para perto de 1:1, e a saída é a da D-1196.
+// Se uma tela passar a ter a capa da live da rota E o cabeçalho, a metade 1 reprova: com
+// capa, esse texto sem painel cai para perto de 1:1, e a saída é a da D-1196. A guarda só
+// enxerga a capa que ela semeia no cache (a da live 267): capa de outra fonte passa.
 //
 // Como na D-1196, nada é número copiado: cores saem do `tokens.css`; posição dos halos e
 // classes do texto saem do HTML que os componentes desenham.
@@ -20,7 +21,7 @@ import { consultaDaMiniatura } from '@/hooks/useMiniaturaDaCapa';
 import { projetoKey } from '@/shared/chavesDeCache';
 import { ScreenHeader } from '@/upgrade/ScreenHeader';
 import { UpgradeShell } from '@/upgrade/UpgradeShell';
-import { TELAS, telaDaRota, type TelaId } from '@/upgrade/upgradeRoutes';
+import { telaDaRota, type TelaId } from '@/upgrade/upgradeRoutes';
 import { capaDaLive } from '@/upgrade/useLuzDaSala';
 
 /** Uma URL por tela. O `Record` obriga a tela nova a entrar aqui. */
@@ -68,14 +69,20 @@ function casca(rota: string) {
   };
 }
 
-const MONTADAS = (Object.keys(TELAS) as TelaId[]).map((tela) => ({ tela, ...casca(ROTA_DE[tela].split('?')[0]) }));
+/** O 404 de dentro de uma live: a rota tem projeto, a tela não é da live e o cabeçalho
+ *  aparece. Ali só o `dentroDeUmaLive` do `useLuzDaSala` mantém a capa apagada. */
+const ERRO_NA_LIVE = '/projetos/267/rota-que-nao-existe';
+
+const AMOSTRAS = [...(Object.entries(ROTA_DE) as [TelaId, string][]), ['erro', ERRO_NA_LIVE] as [TelaId, string]];
+
+const MONTADAS = AMOSTRAS.map(([tela, rota]) => ({ tela, rota, ...casca(rota.split('?')[0]) }));
 
 describe('D-1212 · a capa não fica atrás do cabeçalho de tela', () => {
-  it.each(Object.entries(ROTA_DE).filter(([tela]) => tela !== 'kit'))('a rota de amostra de %s cai nela', (tela, rota) => {
+  it.each(AMOSTRAS)('a rota de amostra de %s cai nela (%s)', (tela, rota) => {
     expect(telaDaRota(rota.split('?')[0])).toBe(tela);
   });
 
-  it.each(MONTADAS)('$tela: capa e cabeçalho nunca juntos', ({ comCapa, comCabecalho }) => {
+  it.each(MONTADAS)('$tela em $rota: capa e cabeçalho nunca juntos', ({ comCapa, comCabecalho }) => {
     expect(comCapa && comCabecalho).toBe(false);
   });
 
@@ -127,8 +134,13 @@ function contraste(a: Rgb, b: Rgb): number {
   return (x + 0.05) / (y + 0.05);
 }
 
-/** A faixa horizontal de um halo, em % da janela, pelas classes que a `Aurora` desenha. */
-function faixaDoHalo(html: string, nome: string): [number, number] {
+/** Bem abaixo das larguras que a aceitação confere (1440 e 1920): quanto mais estreita a
+ *  janela, menos pixels tem a folga entre os halos, e o desfoque não encolhe junto. */
+const JANELA_ESTREITA_PX = 1024;
+
+/** A faixa horizontal de um halo, em % da janela, e o desfoque em px, pelas classes que a
+ *  `Aurora` desenha. */
+function halo(html: string, nome: string) {
   const classes = new RegExp(`class="([^"]*bg-\\[var\\(--cc-halo-${nome}\\)\\][^"]*)"`).exec(html)?.[1] ?? '';
   const medida = (lado: string) => {
     const m = new RegExp(`(?:^| )(-?)${lado}-\\[(\\d+)%\\]`).exec(classes);
@@ -138,20 +150,33 @@ function faixaDoHalo(html: string, nome: string): [number, number] {
   const esquerda = medida('left');
   const direita = medida('right');
   if (largura === null || (esquerda === null && direita === null)) throw new Error(`halo sem posição: ${nome}`);
+  const desfoque = /(?:^| )blur-\[(\d+)px\]/.exec(classes)?.[1];
+  if (!desfoque) throw new Error(`halo sem desfoque em px: ${nome}`);
   const inicio = esquerda ?? 100 - direita! - largura;
-  return [inicio, inicio + largura];
+  return { inicio, fim: inicio + largura, desfoque: Number(desfoque) };
 }
 
 describe('D-1212 · o texto do cabeçalho sobre a aurora sem capa', () => {
-  // A conta abaixo mede um halo por vez. Isso só vale enquanto os dois não se cruzam.
-  it('os dois halos não se sobrepõem', () => {
+  // A conta abaixo mede um halo por vez. Isso só vale enquanto os dois não se misturam: não
+  // basta as caixas não se tocarem, porque o desfoque espalha cada halo para fora da sua.
+  it('entre os dois halos cabem os dois desfoques', () => {
     const html = renderToStaticMarkup(<Aurora />);
-    expect(faixaDoHalo(html, 'iris')[1]).toBeLessThan(faixaDoHalo(html, 'menta')[0]);
+    const [iris, menta] = [halo(html, 'iris'), halo(html, 'menta')];
+    const folgaPx = ((menta.inicio - iris.fim) / 100) * JANELA_ESTREITA_PX;
+    expect(folgaPx).toBeGreaterThanOrEqual(iris.desfoque + menta.desfoque);
   });
 
   const cabecalho = renderToStaticMarkup(
     <ScreenHeader titulo="Biblioteca de lives" sobretitulo="sobretitulo-sob-medida" sub="subtitulo-sob-medida" />,
   );
+
+  // A conta abaixo lê a cor pela classe. Opacidade ou mistura, no texto ou em quem o envolve,
+  // clarearia o texto sem trocar a classe. Sem ações nem busca, o HTML é só o texto e o que o envolve.
+  it('nada no cabeçalho enfraquece a cor que a conta lê', () => {
+    const classes = [...cabecalho.matchAll(/class="([^"]*)"/g)].flatMap((m) => m[1].split(/\s+/));
+    expect(classes.filter((c) => /(?:^|:)(?:opacity|mix-blend)-/.test(c))).toEqual([]);
+    expect(cabecalho).not.toContain('style=');
+  });
 
   describe.each(['sobretitulo-sob-medida', 'subtitulo-sob-medida'])('%s', (texto) => {
     const classes = (new RegExp(`class="([^"]*)"[^>]*>${texto}<`).exec(cabecalho)?.[1] ?? '').split(/\s+/);
