@@ -5,6 +5,7 @@
 // falantes (nome + quem é o canal) antes de gerar os cortes.
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { useAlteracaoPendente } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import type { FalantesMap } from '@/features/diarizacao/api';
 import {
@@ -36,10 +37,10 @@ export function DiarizacaoPanel({ projetoId, enabled, usarDiarizacao, onToggleUs
   const speakers = useMemo(() => Object.keys(rascunho), [rascunho]);
   const temFalantes = speakers.length > 0;
 
-  const sujo = useMemo(
-    () => JSON.stringify(rascunho) !== JSON.stringify(falantesQuery.data?.falantes ?? {}),
-    [rascunho, falantesQuery.data],
-  );
+  // D-1208: os nomes só vão ao servidor no "Salvar nomes"; fechar a caixa os perderia.
+  const salvos = JSON.stringify(falantesQuery.data?.falantes ?? {});
+  const sujo = JSON.stringify(rascunho) !== salvos;
+  useAlteracaoPendente(temFalantes && sujo);
 
   const setNome = (sid: string, nome: string) =>
     setRascunho((prev) => ({ ...prev, [sid]: { ...prev[sid], nome } }));

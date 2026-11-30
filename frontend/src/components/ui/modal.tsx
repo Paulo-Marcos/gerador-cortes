@@ -20,6 +20,7 @@ interface ModalProps {
   children: ReactNode;
   footer?: ReactNode;
   size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl';
+  pendente?: boolean;
 }
 
 export const TAMANHO_DO_MODAL: Record<NonNullable<ModalProps['size']>, TamanhoDoDialogo> = {

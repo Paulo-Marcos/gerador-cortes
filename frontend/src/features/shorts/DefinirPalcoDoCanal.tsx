@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { Button } from '@/components/ui/button';
+import { useAlteracaoPendente } from '@/components/ui/dialog';
 import { Modal } from '@/components/ui/modal';
 import { EstiloNoModal } from '@/features/channels/EstiloNoModal';
 import { PalcoDoTipoNoModal } from '@/features/channels/PalcoDoTipoNoModal';
@@ -103,6 +104,7 @@ type PalcoDoCanal = ReturnType<typeof usePalcoDoModal>;
 
 /** Cancelar não muda nada; Aplicar grava no palco do canal e fecha. */
 export function RodapeDoCanal({ palco, onClose }: { palco: PalcoDoCanal; onClose: () => void }) {
+  useAlteracaoPendente(palco.mudou); // D-1208: o palco do canal só grava no "Aplicar".
   return (
     <div className="flex w-full justify-end gap-2">
       <Button type="button" variant="fantasma" size="pq" onClick={onClose}>

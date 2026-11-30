@@ -137,7 +137,7 @@ export function PromptImportModal({
 
   return (
     <Modal
-      open={open}
+      open={open} pendente={!isAgentPrompt && Boolean(jsonPorParte[0]?.trim()) && !importMutation.isPending}
       onClose={onClose}
       {...textosDoModal(kind)}
       size="lg"

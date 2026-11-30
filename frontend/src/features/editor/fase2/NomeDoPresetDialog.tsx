@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -31,9 +32,11 @@ export function NomeDoPresetDialog({
   confirmIcon: IconName;
   pending: boolean;
 }) {
+  // D-1208: o nome com que a caixa abriu (vazio ao salvar, o atual ao renomear).
+  const [nomeAoAbrir] = useState(value);
   return (
     <Dialog
-      open
+      open pendente={value !== nomeAoAbrir}
       onClose={onClose}
       tamanho="sm"
       title={titulo}

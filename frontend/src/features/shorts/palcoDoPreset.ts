@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useCorte } from '@/features/editor/useCortes';
 import type { PalcoDoEscopoEdicao } from '@/features/channels/api/canais';
 import { useGravarPalcoDoEscopo } from '@/features/channels/palcoDoEscopo';
@@ -61,7 +61,21 @@ export function usePalcoDoPresetEmEdicao(corteId: string, payloadDoPreset: unkno
     semeado.current = true;
     dePreset((payloadDoPreset as { palco?: unknown } | null | undefined)?.palco);
   }, [efetivo, dePreset, payloadDoPreset]);
-  return palco;
+  // D-1208: o `mudou` do palco compara com o do corte, que o preset já difere ao abrir.
+  // O que pede confirmação é o que o operador mexeu.
+  const [editado, setEditado] = useState(false);
+  return {
+    ...palco,
+    editado,
+    mudar: (rascunho: Parameters<typeof palco.mudar>[0]) => {
+      setEditado(true);
+      palco.mudar(rascunho);
+    },
+    setEstilo: (estilo: 'atual' | 'limpo') => {
+      setEditado(true);
+      palco.setEstilo(estilo);
+    },
+  };
 }
 
 /**

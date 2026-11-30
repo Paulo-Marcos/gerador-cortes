@@ -7,7 +7,7 @@ import {
   cortePorPlataforma,
   hashtagsDoTexto,
   parteEscondida,
-  parteVisivel,
+  parteVisivel, postMudou,
   recadoDoTitulo,
   textoDasHashtags,
   TITULO_MAX,
@@ -89,7 +89,7 @@ export function PostModal({ open, onClose, short }: Props) {
   const ocupado = escrevendo || salvar.isPending;
 
   return (
-    <Modal open={open} onClose={onClose} title="Escrever o post deste short" size="2xl">
+    <Modal open={open} onClose={onClose} pendente={postMudou(post.data, { titulo, descricao, tags })} title="Escrever o post deste short" size="2xl">
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <AcaoDeIa

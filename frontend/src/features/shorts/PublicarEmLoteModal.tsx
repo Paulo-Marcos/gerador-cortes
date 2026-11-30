@@ -18,7 +18,7 @@
 // No Instagram o upload acontece no celular, longe deste app. `sua_vez` é o
 // estado honesto para isso — e o botão que o fecha é o único jeito de o app
 // saber. Marcar sozinho seria inventar um fato.
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
 import { cn } from '@/lib/utils';
@@ -27,7 +27,8 @@ import type { PublicacaoRegistrada } from './shortsApi';
 import { PainelDoLote } from './PainelDoLote';
 import { paraEnvio, problemasDasLinhas, resumoDaAgenda, type ModoDeQuando } from './agendaDoLote';
 import { Caixa, Interruptor, PLATAFORMAS, rotuloCurto, Secao } from './pecasDoLote';
-import { PADROES_DO_LOTE, seguraPublicacaoDoInstagram } from './padroesDoLote';
+import { seguraPublicacaoDoInstagram } from './padroesDoLote';
+import { useEscolhasDoLote } from './useEscolhasDoLote';
 import { QuandoDoLote } from './QuandoDoLote';
 import { RoboDoLote } from './RoboDoLote';
 import { useAgendaDoLote } from './useAgendaDoLote';
@@ -73,22 +74,9 @@ export function PublicarEmLoteModal({
   selecaoInicial,
   plataformasIniciais,
 }: Props) {
-  const [selecionados, setSelecionados] = useState<string[]>(selecaoInicial ?? []);
-  const [plataformas, setPlataformas] = useState<string[]>(
-    plataformasIniciais ?? ['youtube_shorts'],
-  );
-  // D-564 onda 2 / D-1011: como os robôs sobem. Nascem ligados (PADROES_DO_LOTE),
-  // e o operador desliga por lote.
-  const [tiktokAssistido, setTiktokAssistido] = useState(PADROES_DO_LOTE.tiktokAssistido);
-  const [instagramAssistido, setInstagramAssistido] = useState(PADROES_DO_LOTE.instagramAssistido);
-  const [publicarSozinho, setPublicarSozinho] = useState(PADROES_DO_LOTE.publicarSozinho);
-  // D-580/D-908/D-1011: nasce em "distribuir" (horários do canal). A data única só
-  // nasce quando o operador a escolhe, na grade de 5 minutos do TikTok.
-  const [modo, setModo] = useState<ModoDeQuando>(PADROES_DO_LOTE.modo);
-  const [agendarPara, setAgendarPara] = useState('');
-  // D-590: nasce desligado pelo mesmo motivo do "publicar sozinho" — subir de
-  // novo o que já está no ar cria um segundo vídeo, e isso tem de ser pedido.
-  const [republicar, setRepublicar] = useState(false);
+  const escolhas = useEscolhasDoLote(selecaoInicial, plataformasIniciais);
+  const { selecionados, plataformas, tiktokAssistido, instagramAssistido, publicarSozinho } = escolhas;
+  const { modo, agendarPara, republicar, mudar } = escolhas;
 
   const publicacoes = usePublicacoesDoCorte(corteId ?? '', open && !publicacoesConhecidas);
   const loteAtual = useLoteAtual();
@@ -139,8 +127,14 @@ export function PublicarEmLoteModal({
     (!agenda.carregando && problemasDaAgenda.size === 0 && resumo.comData > 0);
   const trocarModo = (novo: ModoDeQuando) => {
     acertarRelogio();
-    setModo(novo);
-    setAgendarPara(novo === 'uma_data' ? sugestaoDeHorario() : '');
+    mudar('modo', novo);
+    mudar('agendarPara', novo === 'uma_data' ? sugestaoDeHorario() : '');
+  };
+  // D-1208: o "Descartar" volta ao começo; o rodapé "Fechar" segue guardando a escolha.
+  const sairDoLote = () => {
+    escolhas.zerar();
+    agenda.descartarAjustes();
+    onClose();
   };
   const rotuloDoAlvo = (alvoId: string) => {
     const short = candidatos.find((c) => c.id === alvoId);
@@ -149,8 +143,8 @@ export function PublicarEmLoteModal({
 
   return (
     <Modal
-      open={open}
-      onClose={onClose}
+      open={open} pendente={!rodando && (escolhas.mudou || agenda.ajustada)}
+      onClose={sairDoLote}
       title="Publicar em lote"
       description="Cada plataforma anda no próprio passo — o YouTube não espera o clique do TikTok."
       size="xl"
@@ -209,7 +203,7 @@ export function PublicarEmLoteModal({
                   <Caixa
                     key={p.id}
                     marcada={plataformas.includes(p.id)}
-                    onClick={() => setPlataformas((atual) => alternar(atual, p.id))}
+                    onClick={() => mudar('plataformas', (atual) => alternar(atual, p.id))}
                     titulo={p.rotulo}
                     nota={p.nota}
                   />
@@ -223,9 +217,9 @@ export function PublicarEmLoteModal({
                   instagramAssistido={instagramAssistido}
                   publicarSozinho={publicarSozinho}
                   seguraInstagram={seguraInstagram}
-                  onTiktok={setTiktokAssistido}
-                  onInstagram={setInstagramAssistido}
-                  onSozinho={setPublicarSozinho}
+                  onTiktok={(ligado) => mudar('tiktokAssistido', ligado)}
+                  onInstagram={(ligado) => mudar('instagramAssistido', ligado)}
+                  onSozinho={(ligado) => mudar('publicarSozinho', ligado)}
                 />
               )}
             </Secao>
@@ -236,7 +230,7 @@ export function PublicarEmLoteModal({
               agendarPara={agendarPara}
               onAgendarPara={(valor) => {
                 acertarRelogio();
-                setAgendarPara(valor);
+                mudar('agendarPara', valor);
               }}
               problemaDoAgendamento={problemaDoAgendamento}
               notas={notas}
@@ -260,7 +254,7 @@ export function PublicarEmLoteModal({
                     type="button"
                     className="text-micro text-iris"
                     onClick={() =>
-                      setSelecionados((atual) =>
+                      mudar('selecionados', (atual) =>
                         atual.length === candidatos.length ? [] : candidatos.map((c) => c.id),
                       )
                     }
@@ -282,7 +276,7 @@ export function PublicarEmLoteModal({
                       short={short}
                       marcado={selecionados.includes(short.id)}
                       jaPublicado={plataformasJaPublicadas(registradas, short.id)}
-                      onClick={() => setSelecionados((atual) => alternar(atual, short.id))}
+                      onClick={() => mudar('selecionados', (atual) => alternar(atual, short.id))}
                     />
                   ))}
                 </ul>
@@ -294,7 +288,7 @@ export function PublicarEmLoteModal({
                 <div className="rounded-ladrilho bg-poco p-2.5">
                   <Interruptor name="republicar"
                     ligado={republicar}
-                    onChange={setRepublicar}
+                    onChange={(ligado) => mudar('republicar', ligado)}
                     titulo={`Republicar ${repetidos} ${repetidos === 1 ? 'envio que já foi' : 'envios que já foram'}`}
                     nota="sobe um vídeo novo; o antigo continua no ar até você apagar na plataforma"
                     alerta

@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
 import { cn } from '@/lib/utils';
 import {
-  contarPalavras,
+  contarPalavras, ganchoMudou,
   CORES_DO_GANCHO,
   REALCES_DO_GANCHO,
   MAX_VARIACOES,
@@ -272,7 +272,7 @@ export function GanchoModal({
   );
 
   return (
-    <Modal open={open} onClose={onClose} title="Escrever o gancho da abertura" size="2xl">
+    <Modal open={open} onClose={onClose} pendente={ganchoMudou(short, { texto, ateSeg, cor, realce, ...lugarGravado })} title="Escrever o gancho da abertura" size="2xl">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_260px]">
         <div className="space-y-4">
           <section className="space-y-2">

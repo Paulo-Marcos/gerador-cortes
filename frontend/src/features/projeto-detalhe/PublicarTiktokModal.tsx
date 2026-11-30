@@ -4,6 +4,7 @@ import { exportStatusKey } from '@/shared/chavesDeCache';
 import { useMutation } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useAlteracaoPendente } from '@/components/ui/dialog';
 import { PASSO_EM_SEGUNDOS } from '@/features/shorts/agendamentoDoLote';
 import { useDataDoAvulso } from './useHorarioSugerido';
 import { Modal } from '@/components/ui/modal';
@@ -133,6 +134,7 @@ export function PublicarTiktokModal({ open, onClose, projetoId, cortes }: Props)
   // da janela do canal; o lote tem o próprio "Quando".
   const [agendarPara, setAgendarPara, marcarDiaEHora] = useDataDoAvulso('tiktok_horizontal', open);
   // D-834: o "publicar sozinho" era só do lote; agora vale para cada corte também.
+  // D-1208: fechado, os dois voltam ao padrão — mexer neles pede confirmação ao sair.
   const [publicarSozinho, setPublicarSozinho] = useInterruptorDaAbertura(open);
   const envio = { agendarPara, publicarSozinho };
 
@@ -155,40 +157,13 @@ export function PublicarTiktokModal({ open, onClose, projetoId, cortes }: Props)
           </p>
         ) : (
           <>
-            <div className="flex flex-wrap items-center gap-2 rounded-ladrilho bg-poco px-2.5 py-2">
-              <label className="flex items-center gap-1.5 text-micro text-fg-3">
-                <input name="agendar"
-                  type="checkbox"
-                  checked={Boolean(agendarPara)}
-                  onChange={(e) => marcarDiaEHora(e.target.checked)}
-                />
-                Marcar dia e hora
-              </label>
-              {Boolean(agendarPara) && (
-                <>
-                  <Input name="agendar_para"
-                    type="datetime-local"
-                    value={agendarPara}
-                    step={PASSO_EM_SEGUNDOS}
-                    onChange={(e) => setAgendarPara(e.target.value)}
-                    className="w-[210px]"
-                  />
-                  <span className="text-micro leading-relaxed text-fg-2">
-                    O robô liga o “Programar” no Studio e marca a data antes de devolver a aba.
-                    Vale para o botão de cada corte; o lote distribui pelo próprio Quando.
-                  </span>
-                </>
-              )}
-              <label className="flex w-full items-center gap-1.5 text-micro text-fg-3">
-                <input name="publicar_sozinho"
-                  type="checkbox"
-                  checked={publicarSozinho}
-                  onChange={(e) => setPublicarSozinho(e.target.checked)}
-                />
-                Publicar sozinho — o robô aperta Publicar, e só nos cortes cuja capa entrou. Vale
-                para o lote e para o botão Assistido de cada corte.
-              </label>
-            </div>
+            <OpcoesDoEnvio
+              agendarPara={agendarPara}
+              setAgendarPara={setAgendarPara}
+              marcarDiaEHora={marcarDiaEHora}
+              publicarSozinho={publicarSozinho}
+              setPublicarSozinho={setPublicarSozinho}
+            />
 
             <LoteDoTiktokHorizontal
               projetoId={projetoId}
@@ -217,6 +192,69 @@ export function PublicarTiktokModal({ open, onClose, projetoId, cortes }: Props)
         )}
       </div>
     </Modal>
+  );
+}
+
+/**
+ * Os dois ajustes que valem para os envios: a data dos avulsos e o "publicar sozinho".
+ * D-1208: a data que a janela do canal sugeriu não é alteração; a que o operador mexe, é.
+ */
+function OpcoesDoEnvio({
+  agendarPara,
+  setAgendarPara,
+  marcarDiaEHora,
+  publicarSozinho,
+  setPublicarSozinho,
+}: {
+  agendarPara: string;
+  setAgendarPara: (valor: string) => void;
+  marcarDiaEHora: (ligar: boolean) => void;
+  publicarSozinho: boolean;
+  setPublicarSozinho: (ligar: boolean) => void;
+}) {
+  const [mexeuNaData, setMexeuNaData] = useState(false);
+  useAlteracaoPendente(mexeuNaData || !publicarSozinho);
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-ladrilho bg-poco px-2.5 py-2">
+      <label className="flex items-center gap-1.5 text-micro text-fg-3">
+        <input name="agendar"
+          type="checkbox"
+          checked={Boolean(agendarPara)}
+          onChange={(e) => {
+            setMexeuNaData(true);
+            marcarDiaEHora(e.target.checked);
+          }}
+        />
+        Marcar dia e hora
+      </label>
+      {Boolean(agendarPara) && (
+        <>
+          <Input name="agendar_para"
+            type="datetime-local"
+            value={agendarPara}
+            step={PASSO_EM_SEGUNDOS}
+            onChange={(e) => {
+              setMexeuNaData(true);
+              setAgendarPara(e.target.value);
+            }}
+            className="w-[210px]"
+          />
+          <span className="text-micro leading-relaxed text-fg-2">
+            O robô liga o “Programar” no Studio e marca a data antes de devolver a aba.
+            Vale para o botão de cada corte; o lote distribui pelo próprio Quando.
+          </span>
+        </>
+      )}
+      <label className="flex w-full items-center gap-1.5 text-micro text-fg-3">
+        <input name="publicar_sozinho"
+          type="checkbox"
+          checked={publicarSozinho}
+          onChange={(e) => setPublicarSozinho(e.target.checked)}
+        />
+        Publicar sozinho — o robô aperta Publicar, e só nos cortes cuja capa entrou. Vale
+        para o lote e para o botão Assistido de cada corte.
+      </label>
+    </div>
   );
 }
 

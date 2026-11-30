@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
+import { useAlteracaoPendente } from '@/components/ui/dialog';
 import { useToast } from '@/components/ui/toaster';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/upgrade/Icon';
@@ -58,6 +59,7 @@ export function ThumbnailHintsEditor({
 
   const hasHints = saved.trim().length > 0;
   const dirty = value.trim() !== saved.trim();
+  useAlteracaoPendente(dirty); // D-1208: a influência só grava no "Salvar".
 
   const saveMutation = useMutation({
     mutationFn: (next: string) => salvar(next),

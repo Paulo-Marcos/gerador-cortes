@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useAlteracaoPendente } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -188,6 +189,7 @@ function ElencoDaCapa({ elenco, ocupado }: { elenco: ElencoConferido; ocupado: b
   const buscar = useFotoDaPessoa();
   const subir = useSubirFotoDaPessoa();
   const [novo, setNovo] = useState<string | null>(null);
+  useAlteracaoPendente(Boolean(novo?.trim()));
   const erro = buscar.error ?? subir.error;
 
   const acrescentar = () => {

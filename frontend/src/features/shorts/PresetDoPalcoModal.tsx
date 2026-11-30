@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useAlteracaoPendente } from '@/components/ui/dialog';
 import { Modal } from '@/components/ui/modal';
 import { useLayoutPresets } from '@/shared/palco/useLayoutPresets';
 import type { PalcoShortPreset } from '@/types/presets';
@@ -36,6 +37,33 @@ const CAMPOS_DO_RASCUNHO = [
   'palco_preset',
   'moldura',
 ] as const;
+
+const fotoDosCampos = (short: ShortSugerido) => JSON.stringify(CAMPOS_DO_RASCUNHO.map((campo) => short[campo]));
+
+/**
+ * D-1208: o rodapé declara à caixa do palco que o preset tem o que perder: o nome, o
+ * "usar como padrão", o palco do estilo ou o que se mexeu no trecho de empréstimo.
+ */
+function RodapeDoPreset(props: {
+  nome: string;
+  virarPadrao: boolean;
+  rascunho: ShortSugerido;
+  base: ShortSugerido;
+  origem: PresetCarregado | null;
+  editando: PresetCarregado | null;
+  palcoMexido: boolean;
+  children: React.ReactNode;
+}) {
+  const { nome, virarPadrao, rascunho, base, origem, editando } = props;
+  const partida = origem ? { ...base, ...mudancaDoPalco(origem.id, origem.payload) } : base;
+  useAlteracaoPendente(
+    nome !== (editando?.nome ?? '') ||
+      !virarPadrao ||
+      props.palcoMexido ||
+      fotoDosCampos(rascunho) !== fotoDosCampos(partida),
+  );
+  return <div className="space-y-2">{props.children}</div>;
+}
 
 interface Props {
   onClose: () => void;
@@ -129,7 +157,7 @@ function EditorDoPresetDePalco({
     void salvar(nome, presetComPalco(palcoDoShort(rascunho), palco.estilo, palco.paraPreset()), virarPadrao);
 
   const rodape = (
-    <div className="space-y-2">
+    <RodapeDoPreset {...{ nome, virarPadrao, rascunho, base, origem, editando }} palcoMexido={palco.editado}>
       <div className="flex flex-wrap items-center gap-1.5">
         <Input name="nome"
           value={nome}
@@ -166,7 +194,7 @@ function EditorDoPresetDePalco({
         prévia e para os recortes.
       </p>
       {erro && <p className="text-micro text-aviso">{erro}</p>}
-    </div>
+    </RodapeDoPreset>
   );
 
   return (

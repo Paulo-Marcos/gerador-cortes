@@ -9,6 +9,7 @@ import { copyTextToClipboard } from '@/lib/clipboard';
 import { cn } from '@/lib/utils';
 import type { Corte, StatusExportCorte } from '@/types/models';
 import { Button } from '@/components/ui/button';
+import { CaixaGuardada, useSaidaDaCaixa } from '@/components/ui/caixa-guardada';
 import { Icon } from '@/components/ui/icon';
 import { IconButton } from '@/components/ui/icon-button';
 import { PELE_FLUTUANTE } from '@/components/ui/superficie-flutuante';
@@ -81,8 +82,8 @@ export function MetadadosDoCorteModal({
     enabled: !corte,
   });
 
-  useFocoDoModal(caixa, aoFechar);
-
+  const saida = useSaidaDaCaixa(aoFechar); // D-1208: o miolo declara o que não gravou.
+  useFocoDoModal(caixa, saida.pedir);
   const m = meta.data;
   const prompt = m?.prompt_thumbnail ?? '';
   const capa = comVersao(resolveThumbUrl(projetoId, m?.thumbnail_path || status.thumbnail_path), meta.dataUpdatedAt);
@@ -100,11 +101,11 @@ export function MetadadosDoCorteModal({
   return createPortal(
     <div
       role="presentation"
-      onClick={aoFechar}
+      onClick={saida.pedir}
       className="fixed inset-0 z-[60] grid place-items-center bg-veu p-6"
     >
-      <div
-        ref={caixa}
+      <CaixaGuardada
+        saida={saida} ref={caixa}
         role="dialog"
         aria-modal="true"
         aria-label={`Metadados do corte ${status.numero}`}
@@ -127,7 +128,7 @@ export function MetadadosDoCorteModal({
                 : 'metadados do corte — só consulta; a tela atrás fica onde estava'}
             </span>
           </span>
-          <IconButton variant="fantasma" size="pq" onClick={aoFechar} aria-label="Fechar" title="Fechar (Esc)">
+          <IconButton variant="fantasma" size="pq" onClick={saida.pedir} aria-label="Fechar" title="Fechar (Esc)">
             <Icon name="x" />
           </IconButton>
         </header>
@@ -195,12 +196,12 @@ export function MetadadosDoCorteModal({
               {copiado ? 'Copiado' : 'Copiar prompt'}
             </Button>
           )}
-          <Button type="button" variant="secundario" onClick={() => navigate(`/projetos/${projetoId}/metadados`)}>
+          <Button type="button" variant="secundario" onClick={() => saida.pedirSaida(() => navigate(`/projetos/${projetoId}/metadados`))}>
             <Icon name={ICONE_DO_CONCEITO.editar} />
             {corte ? 'Abrir a tela de metadados' : 'Editar na tela de metadados'}
           </Button>
         </footer>
-      </div>
+      </CaixaGuardada>
     </div>,
     destino,
   );
