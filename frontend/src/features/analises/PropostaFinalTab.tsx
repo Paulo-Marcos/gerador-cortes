@@ -210,9 +210,13 @@ function SeletorDeLive({
 export function PropostaFinalTab() {
   // D-1202: a live escolhida mora em `?live=`; sobrevive à troca de aba e ao recarregar.
   const [parametros, gravar] = useParametrosDaUrl();
-  const projetoId = parametros.get('live') || null;
-  const telemetria = useTelemetriaCortes(projetoId);
+  const pedida = parametros.get('live') || null;
   const projetos = useProjetosAnalises();
+  // Fora da lista (apagada, ou o link é de outro canal) é valor desconhecido: vale o padrão.
+  // Sem a lista ainda não dá para saber, e o link segue.
+  const desconhecida = projetos.data?.every((p) => p.id !== pedida) ?? false;
+  const projetoId = desconhecida ? null : pedida;
+  const telemetria = useTelemetriaCortes(projetoId);
 
   // D-1204: sem a lista não há o que escolher; pedir "Escolha uma live" esconderia a falha.
   if (projetos.isError && !projetos.data) {
