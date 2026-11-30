@@ -12,9 +12,11 @@ import {
   PREFERENCIA_BIBLIOTECA_KEY,
   SORTS,
   type FilterKey,
+  type PreferenciaDaBiblioteca,
   type SortKey,
 } from '@/features/projetos/bibliotecaFiltros';
 import { ProjetoCardAp } from '@/features/projetos/ProjetoCardAp';
+import { umDe, useParametrosDaUrl } from '@/shared/url/useParametrosDaUrl';
 import type { Projeto } from '@/types/models';
 
 // D-1148 (E-069 H-15; DIRECAO §7.1) · "Ver as N lives": a lista inteira, com os chips de
@@ -29,27 +31,58 @@ function lerPreferenciaSalva() {
   }
 }
 
+/** Grava só o que a pessoa mudou: o que veio num link não vira preferência. */
+function salvarEscolha(escolha: Partial<PreferenciaDaBiblioteca>) {
+  try {
+    const proxima = { ...lerPreferenciaSalva(), ...escolha };
+    window.localStorage.setItem(PREFERENCIA_BIBLIOTECA_KEY, JSON.stringify(proxima));
+  } catch {
+    // sem localStorage a Biblioteca só não lembra — nada quebra
+  }
+}
+
+const CHAVES_DE_FILTRO = FILTERS.map((f) => f.key);
+const CHAVES_DE_ORDEM = SORTS.map((s) => s.key);
+
+/**
+ * D-1237 (DIRECAO §8.2): filtro, ordem e busca na URL. Com o parâmetro, a URL manda; sem
+ * ele, vale a preferência salva. Escolher na tela grava nas duas, e o padrão também vai
+ * escrito na URL: omitido, a preferência passaria por cima dele.
+ */
+function useRecorteDaLista() {
+  // A preferência de quando a lista abriu: é o que o passo sem parâmetro mostrava, e é a
+  // ele que o voltar devolve.
+  const [aoAbrir] = useState(lerPreferenciaSalva);
+  const [parametros, gravar] = useParametrosDaUrl();
+  const filtro = umDe(parametros.get('filtro'), CHAVES_DE_FILTRO, aoAbrir.filtro);
+  const ordem = umDe(parametros.get('ordem'), CHAVES_DE_ORDEM, aoAbrir.ordem);
+  return {
+    filtro,
+    ordem,
+    busca: parametros.get('busca') ?? '',
+    setFiltro: (novo: FilterKey) => {
+      if (novo !== filtro) gravar({ filtro: novo });
+      salvarEscolha({ filtro: novo });
+    },
+    setOrdem: (nova: SortKey) => {
+      if (nova !== ordem) gravar({ ordem: nova });
+      salvarEscolha({ ordem: nova });
+    },
+    // O termo não é lembrado (D-610): esquecido, esconderia lives sem a tela explicar.
+    setBusca: (texto: string) => gravar({ busca: texto }, { digitando: true }),
+  };
+}
+
 const OPCOES_DE_ORDEM = SORTS.map((s) => ({ valor: s.key, rotulo: s.label }));
 
 export function ListaCompleta({ projetos, onVoltar }: { projetos: Projeto[]; onVoltar: () => void }) {
-  const [preferencia] = useState(lerPreferenciaSalva);
-  const [filtro, setFiltro] = useState<FilterKey>(preferencia.filtro);
-  const [ordem, setOrdem] = useState<SortKey>(preferencia.ordem);
-  const [busca, setBusca] = useState('');
+  const { filtro, ordem, busca, setFiltro, setOrdem, setBusca } = useRecorteDaLista();
   const topo = useRef<HTMLElement>(null);
 
   // Abrir a lista desde o pé da sala deixava a rolagem lá embaixo, no meio da grade.
   useEffect(() => {
     topo.current?.scrollIntoView({ block: 'start' });
   }, []);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(PREFERENCIA_BIBLIOTECA_KEY, JSON.stringify({ filtro, ordem }));
-    } catch {
-      // sem localStorage a Biblioteca só não lembra — nada quebra
-    }
-  }, [filtro, ordem]);
 
   const visiveis = useMemo(() => filtrarProjetos(projetos, { filtro, busca, ordem }), [projetos, filtro, busca, ordem]);
   const contagens = useMemo(() => contarPorFiltro(projetos), [projetos]);
