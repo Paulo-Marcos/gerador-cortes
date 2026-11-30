@@ -20,6 +20,48 @@ const SEM_PENDENCIA: Record<string, string> = {
   'features/projeto-detalhe/DialogosDaLinha.tsx::LiberarPublicacaoDialog': SO_ESCOLHE,
 };
 
+const SALVA_AO_SAIR = 'grava ao sair do campo, e a caixa tira o foco dele antes de fechar (D-1208)';
+const GRAVA_NA_ESCOLHA = 'grava no próprio gesto: não há rascunho';
+const PALCO_DO_ESTILO = 'o palco do estilo grava sozinho, inclusive ao fechar (D-1205)';
+const FICA_GUARDADO = 'o intervalo e o JSON colado ficam na caixa fechada e voltam ao reabrir (D-746)';
+
+/**
+ * D-1255: `arquivo <campo>` → por que este campo não precisa de declaração no caminho. A
+ * declaração de um vizinho não o cobre: cada um que não declara está aqui com o motivo.
+ */
+const CAMPO_SEM_DECLARACAO: Record<string, string> = {
+  'features/metadata/TextosDoCorte.tsx <Input name="titulo_youtube">': SALVA_AO_SAIR,
+  'features/metadata/TextosDoCorte.tsx <Textarea name="descricao_youtube">': SALVA_AO_SAIR,
+  'features/metadata/TextosDoCorte.tsx <Textarea name="tags_youtube">': SALVA_AO_SAIR,
+  'features/metadata/TextosDoCorte.tsx <Textarea name="texto_capa">': SALVA_AO_SAIR,
+  'features/metadata/CapaTikTokSlot.tsx <input name="arquivo">': GRAVA_NA_ESCOLHA,
+  'features/metadata/CapaYoutubeDoModal.tsx <input name="file">': GRAVA_NA_ESCOLHA,
+  'features/shorts/CapaModal.tsx <input name="arquivo">': GRAVA_NA_ESCOLHA,
+  'components/PromptManualPanel.tsx <textarea name="resposta">': FICA_GUARDADO,
+  'features/projeto-detalhe/AnaliseIaModal.tsx <Input name="blocos">': FICA_GUARDADO,
+  'features/projeto-detalhe/AnaliseIaModal.tsx <Input name="fim_hms">': FICA_GUARDADO,
+  'features/projeto-detalhe/AnaliseIaModal.tsx <Input name="inicio_hms">': FICA_GUARDADO,
+  'features/shorts/DefinirPalcoModal.tsx <select name="moldura">': GRAVA_NA_ESCOLHA,
+  'features/shorts/DefinirPalcoModal.tsx <select name="palco_preset">': GRAVA_NA_ESCOLHA,
+  'features/shorts/PalcoDoCorte.tsx <select name="preset">': GRAVA_NA_ESCOLHA,
+  'features/shorts/EditorDePalco.tsx <input name={lado}>': SALVA_AO_SAIR,
+  'features/channels/CardsDoCanal.tsx <input name="ocultos">': PALCO_DO_ESTILO,
+  'features/channels/ControlesDoPalco.tsx <Input name={campo}>': PALCO_DO_ESTILO,
+  'features/channels/ControlesDoPalco.tsx <input name="automatica">': PALCO_DO_ESTILO,
+  'features/channels/PalcoComponentesSection.tsx <input name={item.chave}>': PALCO_DO_ESTILO,
+  'features/channels/PalcoDoTipoNoModal.tsx <Input name="handle">': PALCO_DO_ESTILO,
+  'features/channels/PalcoDoTipoNoModal.tsx <Input name="nome">': PALCO_DO_ESTILO,
+  'features/channels/PalcoDoTipoNoModal.tsx <input name="cabecalhoAtivo">': PALCO_DO_ESTILO,
+  'features/channels/PalcoDoTipoNoModal.tsx <input name="placaAtiva">': PALCO_DO_ESTILO,
+};
+
+/** `arquivo::dono` → de onde vem o miolo repassado, e quem responde por ele. */
+const REPASSA_MIOLO: Record<string, string> = {
+  'features/shorts/DefinirPalcoModal.tsx::DefinirPalcoModal':
+    'o rodapé do preset vem do PresetDoPalcoModal, que declara no RodapeDoPreset (testes da D-1208)',
+  'upgrade/GavetaDaFila.tsx::GavetaDaFila': 'conteúdo de vitrine e teste; o app abre a gaveta sem filho e sem campo',
+};
+
 /** Quem usa o Dialog do Radix sem o `Dialog` do app (e por isso fora do guarda). */
 const RADIX_DIRETO: Record<string, string> = {
   'components/ui/dialog.tsx': 'é o próprio Dialog do app',
@@ -35,6 +77,11 @@ function rastreados(): string[] {
 const chave = (d: DialogoLido) => `${d.arquivo}::${d.dono}`;
 /** Na caixa própria, só a `CaixaGuardada` pergunta; no `Dialog`, vale a declaração. */
 const pergunta = (d: DialogoLido) => (d.proprio ? d.guardada : d.declara);
+/** O que a caixa calada deixa sem pergunta. Na própria, a declaração não conta: tudo. */
+const semPergunta = (d: DialogoLido) => {
+  if (pergunta(d)) return [];
+  return d.proprio ? d.campos : d.descobertos.filter((c) => !(c in CAMPO_SEM_DECLARACAO));
+};
 
 describe('o leitor dos diálogos (D-1208)', () => {
   const ler = (arquivos: Record<string, string>) =>
@@ -79,6 +126,88 @@ describe('o leitor dos diálogos (D-1208)', () => {
     expect(d.campos).toEqual([]);
   });
 
+  it('o literal `false` não declara, nem na caixa nem no gancho (D-1255)', () => {
+    const naCaixa = ler({ 'tela.tsx': `export function T() { return <Dialog pendente={false}><input /></Dialog>; }` });
+    expect(naCaixa[0].declara).toBe(false);
+    const noMiolo = tela('<Corpo />');
+    noMiolo['forms/Nome.tsx'] = `export function Nome() { useAlteracaoPendente(false); return <input />; }`;
+    expect(ler(noMiolo)[0].declara).toBe(false);
+  });
+
+  it('o gancho que o dono chama por um hook de outro arquivo não conta (D-1255)', () => {
+    const hook = `export function useNome() { useAlteracaoPendente(true); return { campo: <input name="n" /> }; }`;
+    const peloDono = ler({
+      'tela.tsx': `import { useNome } from './useNome';
+        export function T() { const form = useNome(); return <Modal>{form.campo}</Modal>; }`,
+      'useNome.tsx': hook,
+    })[0];
+    expect(peloDono.campos).toEqual(['useNome.tsx <input name="n">']);
+    expect(peloDono.declara).toBe(false);
+
+    const peloMiolo = ler({
+      'tela.tsx': `import { useNome } from './useNome';
+        export function T() { return <Modal><Corpo /></Modal>; }
+        function Corpo() { return useNome().campo; }`,
+      'useNome.tsx': hook,
+    })[0];
+    expect(peloMiolo.declara).toBe(true);
+  });
+
+  it('a caixa renomeada no import continua sendo caixa (D-1255)', () => {
+    const caixas = ler({
+      'tela.tsx': `import { Modal as Caixa } from '@/components/ui/modal';
+        import { useAlteracaoPendente as usePendencia } from '@/components/ui/dialog';
+        export function T() { return <Caixa><Corpo /></Caixa>; }
+        function Corpo() { usePendencia(x); return <input name="a" />; }
+        export function U() { return <Caixa><input name="b" /></Caixa>; }`,
+    });
+    expect(caixas.map((d) => [d.dono, d.declara])).toEqual([
+      ['T', true],
+      ['U', false],
+    ]);
+  });
+
+  it.each([
+    ['prop aninhada', `{ r }: { r?: { rodape: React.ReactNode } }`, '{r?.rodape}'],
+    ['interface do arquivo', 'props: Props', '{props.rodape}'],
+    ['função que desenha', `{ rodape }: { rodape: () => React.ReactNode }`, '{rodape()}'],
+    ['nome local trocado', `{ rodape: pe }: Props`, '{aberto && pe}'],
+    ['entregue ao rodapé da caixa', `{ rodape }: Props`, '<Dentro pe={rodape} />'],
+  ])('JSX que chega por outra prop é miolo de quem chama: %s (D-1255)', (_, parametro, miolo) => {
+    const [d] = ler({
+      'tela.tsx': `interface Props { rodape: React.ReactNode }
+        export function T(${parametro}) { return <Modal>${miolo}</Modal>; }`,
+    });
+    expect(d.repassaFilhos).toBe(true);
+  });
+
+  it('prop de texto desenhada na caixa não é repasse (D-1255)', () => {
+    const [d] = ler({
+      'tela.tsx': `interface Props { nome: string; rodape: React.ReactNode }
+        export function T({ nome, rodape }: Props) { return <Modal>{rodape ? nome : null}</Modal>; }`,
+    });
+    expect(d.repassaFilhos).toBe(false);
+  });
+
+  it('a declaração cobre quem a chama e o que ele desenha, não o vizinho (D-1255)', () => {
+    const caixa = (miolo: string, atributo = '') =>
+      ler({
+        'tela.tsx': `export function T() { return <Modal ${atributo}>${miolo}</Modal>; }
+          function Nome() { useAlteracaoPendente(x); return <><input name="nome" /><Mais /></>; }
+          function Mais() { return <input name="mais" />; }
+          function Vizinho() { return <input name="vizinho" />; }`,
+      })[0];
+    expect(caixa('<Nome />')).toMatchObject({ declara: true, descobertos: [] });
+    expect(caixa('<><Nome /><Vizinho /></>')).toMatchObject({
+      declara: false,
+      descobertos: ['tela.tsx <input name="vizinho">'],
+    });
+    // O mesmo componente por um caminho coberto e por outro nu: o nu manda.
+    expect(caixa('<><Nome /><Mais /></>').descobertos).toEqual(['tela.tsx <input name="mais">']);
+    expect(caixa('<><Nome /><input name="solto" /></>').descobertos).toEqual(['tela.tsx <input name="solto">']);
+    expect(caixa('<><Nome /><Vizinho /></>', 'pendente={x}')).toMatchObject({ declara: true, descobertos: [] });
+  });
+
   it('a caixa própria só pergunta quando é a CaixaGuardada', () => {
     const caixa = (tag: string) => ler({ 'tela.tsx': `export function T() { return <${tag} role="dialog"><input /></${tag}>; }` })[0];
     expect(pergunta(caixa('div'))).toBe(false);
@@ -98,18 +227,21 @@ describe('todo diálogo com campo pede confirmação ao sair (D-1208)', () => {
 
   it('cada um declara pendência, ou está isento com motivo', () => {
     const calados = comCampo
-      .filter((d) => !pergunta(d) && !(chave(d) in SEM_PENDENCIA))
-      .map((d) => `${chave(d)} → ${d.campos.join(', ')}`);
+      .filter((d) => semPergunta(d).length > 0 && !(chave(d) in SEM_PENDENCIA))
+      .map((d) => `${chave(d)} → ${semPergunta(d).join(', ')}`);
     expect(calados).toEqual([]);
   });
 
   it('a lista de isentos só tem quem ainda precisa dela', () => {
     const calados = new Set(comCampo.filter((d) => !pergunta(d)).map(chave));
     expect(Object.keys(SEM_PENDENCIA).filter((c) => !calados.has(c))).toEqual([]);
+    const nus = new Set(comCampo.filter((d) => !d.proprio && !pergunta(d)).flatMap((d) => d.descobertos));
+    expect(Object.keys(CAMPO_SEM_DECLARACAO).filter((c) => !nus.has(c))).toEqual([]);
   });
 
-  it('caixa que passa o miolo adiante teria o campo em quem chama: não há nenhuma', () => {
-    expect(dialogos.filter((d) => d.repassaFilhos).map(chave)).toEqual([]);
+  it('caixa que passa o miolo adiante teria o campo em quem chama: só as da lista', () => {
+    const repassam = dialogos.filter((d) => d.repassaFilhos).map(chave);
+    expect(repassam.sort()).toEqual(Object.keys(REPASSA_MIOLO).sort());
   });
 
   it('ninguém abre um Dialog do Radix por fora do Dialog do app sem estar na lista', () => {
