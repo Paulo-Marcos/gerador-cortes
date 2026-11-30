@@ -123,8 +123,8 @@ export function MetadadosDoCorteModal({
             </strong>
             <span className="text-pequeno text-fg-3">
               {corte
-                ? 'metadados do corte — edite aqui; a lista atrás fica onde estava'
-                : 'metadados do corte — só consulta; a lista atrás fica onde estava'}
+                ? 'metadados do corte — edite aqui; a tela atrás fica onde estava'
+                : 'metadados do corte — só consulta; a tela atrás fica onde estava'}
             </span>
           </span>
           <IconButton variant="fantasma" size="pq" onClick={aoFechar} aria-label="Fechar" title="Fechar (Esc)">

@@ -33,6 +33,8 @@ function render() {
 
 const botao = (html: string, rotulo: string) =>
   html.match(new RegExp(`<button[^>]*aria-label="${rotulo}"[^>]*>(.*?)</button>`))!;
+// A classe exata: `toContain` no texto do botão também casaria `text-fg-2` (D-1162).
+const classesDe = (marcado: string) => marcado.match(/class="([^"]*)"/)![1].split(' ');
 // O texto que o botão mostra, lido da árvore de elementos (e não do HTML).
 function textoDe(no: ReactNode): string {
   if (typeof no === 'string' || typeof no === 'number') return String(no);
@@ -54,14 +56,14 @@ describe('TimelinePanel — cor fica para estado (D-871)', () => {
     const [inicio, fim] = ['Marcar início aqui', 'Marcar fim aqui'].map((r) => botao(html, r)[0]);
     for (const b of [inicio, fim]) expect(b).not.toMatch(/ok-|err/);
     expect(inicio.match(/class="([^"]*)"/)![1]).toBe(fim.match(/class="([^"]*)"/)![1]);
-    expect(inicio).toContain('text-fg');
+    expect(classesDe(inicio)).toContain('text-fg');
   });
 
   it('a velocidade sai sem âmbar', () => {
     const velocidade = botao(render(), 'Alternar velocidade')[0];
     expect(velocidade).toMatch(/<\/svg>1\.50(?:<!-- -->)?×<\/button>$/);
     expect(velocidade).not.toContain('warn');
-    expect(velocidade).toContain('text-fg');
+    expect(classesDe(velocidade)).toContain('text-fg');
   });
 });
 
