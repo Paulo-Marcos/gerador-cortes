@@ -139,7 +139,7 @@ export default function WorkspaceProjetoPage() {
 
         <Lista colunas={colunasDaLinha(true, etapasEmColuna)}>
           {linhas.length > 0 ? (
-            <CabecalhoDaLista>
+            <CabecalhoDaLista className="rounded-pilula bg-painel text-fg-2" /* D-1206: fica sobre a aurora da capa (§8.1) */>
               {titulosDasColunas(true, etapasEmColuna).map((t, i) => (
                 <span key={i}>{t}</span>
               ))}

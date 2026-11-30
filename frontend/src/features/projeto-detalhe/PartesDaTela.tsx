@@ -17,10 +17,14 @@ export function TituloDaLive({ titulo, resumo }: { titulo: string; resumo: strin
   const [leve, forte] = metadesDoTitulo(titulo);
   return (
     <div aria-hidden data-parte="titulo-da-live" className="min-w-0">
-      <p className="line-clamp-2 text-titulo font-light text-fg">
-        {leve ? `${leve} ` : null}
-        <span className="font-extrabold">{forte}</span>
-      </p>
+      {/* D-1206: o título também fica sobre a aurora; nu, mede 2,3:1 com capa branca. O
+          painel mora no pai: no próprio `p`, o respiro mostraria a 3ª linha do clamp. */}
+      <div className="-ml-2.5 w-fit max-w-full rounded-bloco bg-painel px-2.5 py-0.5">
+        <p className="line-clamp-2 text-titulo font-light text-fg">
+          {leve ? `${leve} ` : null}
+          <span className="font-extrabold">{forte}</span>
+        </p>
+      </div>
       {/* D-1196: aqui atrás está a aurora com a capa. Só `fg-2` sobre `painel` passa 4,5:1
           com qualquer capa (§8.1); o `-ml-2.5` mantém o texto alinhado ao título. */}
       {resumo ? <p className="-ml-2.5 mt-1 w-fit max-w-full rounded-pilula bg-painel px-2.5 py-0.5 text-pequeno text-fg-2">{resumo}</p> : null}
@@ -60,7 +64,8 @@ export function AvisoDaLive({
 /** D-746/D-886: as teclas da triagem, lembradas acima da lista. */
 export function AtalhosDaLista() {
   return (
-    <p className="m-0 inline-flex flex-wrap items-center gap-1.5 text-pequeno text-fg-3">
+    // D-1206: sobre a aurora, `fg-2` em `painel` (§8.1); as teclas passam junto.
+    <p className="m-0 inline-flex flex-wrap items-center gap-1.5 rounded-pilula bg-painel px-2.5 py-1 text-pequeno text-fg-2">
       <Kbd>A</Kbd> aprova ou devolve · <Kbd>R</Kbd> risca · <Kbd>J</Kbd>
       <Kbd>K</Kbd> anda · <Kbd>W</Kbd> por quê
     </p>

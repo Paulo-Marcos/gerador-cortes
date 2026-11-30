@@ -239,14 +239,15 @@ function TemposDaPista({
   if (marcas.length === 0 && !(duracaoSeg > 0)) {
     return (
       <p data-parte="sem-duracao" className="mt-1.5 text-pequeno">
-        <span className="text-fg-3">
+        <span className="text-fg-2">
           A duração da live não é conhecida: os cortes aparecem em fila, sem posição.
         </span>
       </p>
     );
   }
   return (
-    <div aria-hidden data-parte="tempos" className="relative mt-1.5 h-[18px] text-fg-3">
+    // D-1206: em Cortes da live o cartão fica sobre a aurora; nem no `painel` o `fg-3` passa.
+    <div aria-hidden data-parte="tempos" className="relative mt-1.5 h-[18px] text-fg-2">
       <span className="num absolute left-0 top-0">{tempoDoEixo(0, duracaoSeg)}</span>
       {marcasComRotulo(marcas, duracaoSeg, larguraPx).map((m) => (
         <span
@@ -272,7 +273,7 @@ function ResumoDoAberto({ corte }: { corte: CorteDoMapa }) {
           Corte {corte.numero} · {corte.nome}
         </span>
       </span>
-      <span className="num flex-none text-fg-3">
+      <span className="num flex-none text-fg-2">
         {tempoDaLive(corte.inicioSeg)}–{tempoDaLive(corte.fimSeg)}
       </span>
     </p>

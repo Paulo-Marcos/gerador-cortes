@@ -1,6 +1,6 @@
 import type { ReactNode, RefObject } from 'react';
 import { Link } from 'react-router-dom';
-import { juntarNoMais, pecasNoAperto, useApertoDaBarra } from './apertoDaBarra';
+import { ATRIBUTO_DO_SUBTITULO, juntarNoMais, pecasNoAperto, useApertoDaBarra } from './apertoDaBarra';
 import { Icon } from './Icon';
 import { BUSCA_LARGA_MIN_PX, useJanelaMin } from './medidas';
 import { PontaDaBarra } from './PontaDaBarra';
@@ -80,7 +80,7 @@ export function LinhaDoTopo({ trilha, titulo, etapas, atual, seletorCompacto = f
         {cabecalho?.sub && folga && pecas.subtitulo ? (
           // O subtítulo encolhe muito antes da trilha: ele cede primeiro, ela rola por último.
           // D-1196: sobre a aurora com a capa, só `fg-2` sobre `painel` passa 4,5:1 (§8.1).
-          <span data-subtitulo className="min-w-0 shrink-[50] truncate rounded-pilula bg-painel px-2.5 py-1 text-pequeno text-fg-2">{cabecalho.sub}</span>
+          <span {...{ [ATRIBUTO_DO_SUBTITULO]: true }} className="min-w-0 shrink-[50] truncate rounded-pilula bg-painel px-2.5 py-1 text-pequeno text-fg-2">{cabecalho.sub}</span>
         ) : null}
       </div>
 
