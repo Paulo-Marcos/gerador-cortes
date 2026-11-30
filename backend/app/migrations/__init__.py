@@ -43,6 +43,7 @@ from app.migrations import (
     migration_007_fire_no_corte,
     migration_008_modo_do_corte_e_global_vivo,
     migration_009_snapshot_sobrevive_ao_corte,
+    migration_010_sinal_do_video_final,
     reconciliacao,
 )
 from app.models import Base
@@ -106,6 +107,11 @@ MIGRATIONS: tuple[Migration, ...] = (
         version=9,
         description="D-993 — o snapshot da proposta sobrevive ao corte (sem FK, com projeto)",
         upgrade=migration_009_snapshot_sobrevive_ao_corte.upgrade,
+    ),
+    Migration(
+        version=10,
+        description="D-1223 — is_pos_producao zerado onde o vídeo final não existe",
+        upgrade=migration_010_sinal_do_video_final.upgrade,
     ),
 )
 

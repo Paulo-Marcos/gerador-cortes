@@ -40,13 +40,24 @@ def marcar_riscado(corte: Corte, motivo: str | None, *, conta_como_apagado: bool
 async def soltar_midia_do_riscado(corte: Corte) -> RetentionReport:
     """Solta a mídia do corte já riscado, como o Limpar (D-598), depois do commit.
 
-    O bruto que saiu fica anotado: o "Trazer de volta" o gera de novo.
+    O bruto que saiu fica anotado: o "Trazer de volta" o gera de novo. O vídeo
+    final que saiu desliga o `is_pos_producao` (D-1223).
     """
-    bruto = corte.arquivo_clip_path
+    bruto, sinal = corte.arquivo_clip_path, corte.is_pos_producao
     relatorio = await asyncio.to_thread(MediaRetentionService.limpar_corte, corte)
     if bruto and not corte.arquivo_clip_path:
         await _anotar_o_bruto_solto(corte.id, bruto)
+    if sinal and not corte.is_pos_producao:
+        await _anotar_o_video_final_solto(corte.id)
     return relatorio
+
+
+async def _anotar_o_video_final_solto(corte_id: str) -> None:
+    """Grava o sinal apagado: o corte que a limpeza recebeu já está fora da sessão."""
+    async with AsyncSessionLocal() as db, db.begin():
+        corte = await db.get(Corte, corte_id)
+        if corte is not None:
+            corte.is_pos_producao = 0
 
 
 async def _anotar_o_bruto_solto(corte_id: str, bruto: str) -> None:

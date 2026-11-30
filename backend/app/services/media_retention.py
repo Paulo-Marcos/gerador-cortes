@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from app.core.channel_paths import projetos_dir, resolver_do_projeto
+from app.domain.corte.ciclo_corte import conservar_pos_producao
 from app.domain.publicacao.retencao_publicacao import (
     DestinoDoCorte,
     o_que_o_fire_guarda,
@@ -170,6 +171,7 @@ class MediaRetentionService:
             return report
 
         cls._remover_arquivo(corte_dir / "upload_ready" / "video.mp4", report)
+        cls._conferir_video_final(corte)
         return report
 
     @classmethod
@@ -248,8 +250,7 @@ class MediaRetentionService:
             cls._remover_arquivo(arquivo, report)
 
         cls._registrar_preservados(protegidos, report)
-        if not cls._arquivo_clip_existente(corte):
-            corte.arquivo_clip_path = ""
+        cls._esquecer_midia_do_corte(corte)
         cls._registrar_residuo(corte_dir, report, protegidos)
         return report
 
@@ -338,8 +339,21 @@ class MediaRetentionService:
         if not cls._video_original_existente(projeto):
             projeto.arquivo_video_path = ""
         for corte in cortes:
-            if not cls._arquivo_clip_existente(corte):
-                corte.arquivo_clip_path = ""
+            cls._esquecer_midia_do_corte(corte)
+
+    @classmethod
+    def _esquecer_midia_do_corte(cls, corte: Corte) -> None:
+        if not cls._arquivo_clip_existente(corte):
+            corte.arquivo_clip_path = ""
+        cls._conferir_video_final(corte)
+
+    @classmethod
+    def _conferir_video_final(cls, corte: Corte) -> None:
+        """Pergunta ao disco: o arquivo poupado (RN-15) ou em uso continua valendo."""
+        video_final = cls.corte_dir(corte) / "upload_ready" / "video.mp4"
+        corte.is_pos_producao = conservar_pos_producao(
+            corte.is_pos_producao, ha_video_final=video_final.is_file()
+        )
 
     @classmethod
     def _registrar_residuo(

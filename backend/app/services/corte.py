@@ -1015,8 +1015,8 @@ class CorteService:
 
             # O corte mesclado volta a ser matéria-prima: os artefatos que
             # provavam "pronto" acabaram de ser invalidados pelo novo span.
-            primeiro.arquivo_clip_path = ""
-            primeiro.duracao_clip_seg = 0.0
+            primeiro.arquivo_clip_path, primeiro.duracao_clip_seg = "", 0.0
+            primeiro.is_pos_producao = 0  # D-1223: o vídeo final sai logo abaixo
             # A validação sai, e a rodada anterior também: era de uma metade só (D-1073).
             origem_das_cenas.zerar_rodadas_na_juncao(primeiro)
 
