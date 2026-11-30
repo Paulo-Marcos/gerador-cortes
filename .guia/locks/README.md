@@ -81,10 +81,15 @@ Operacoes aceitas:
 
 Locks antigos sem `operations` continuam como lock total.
 
-Arquivos em `.guia/locks/lock-ignore.txt` nunca devem ser travados. O projeto tem duas travas, as duas com `operations: [modify, delete, rename]`; criar arquivo novo, inclusive teste, e livre:
+Arquivos em `.guia/locks/lock-ignore.txt` nunca devem ser travados. O projeto tem quatro travas. Duas deixam criar arquivo (`operations: [modify, delete, rename]`):
 
-- `testes-sao-contrato` (D-925): modificar, apagar ou renomear teste existente pede `[unlock:testes-sao-contrato]`;
+- `testes-sao-contrato` (D-925): modificar, apagar ou renomear teste existente pede `[unlock:testes-sao-contrato]`; teste novo e livre;
 - `regras-das-travas` (D-1227): mexer no `bin/check-lock.py`, no `registry.yaml` ou no `lock-ignore.txt` pede `[unlock:regras-das-travas]`.
+
+E duas pedem a marca ate para criar (`add`), porque o arquivo novo ja faz efeito:
+
+- `coleta-dos-testes` (D-1241, D-1228): a configuracao que decide quais testes rodam pede `[unlock:coleta-dos-testes]`;
+- `fluxos-do-github` (D-1242): os workflows em `.github/workflows/` pedem `[unlock:fluxos-do-github]`.
 
 ## Setup inicial (uma vez)
 

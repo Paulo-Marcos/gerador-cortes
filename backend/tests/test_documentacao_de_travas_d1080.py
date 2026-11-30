@@ -4,7 +4,8 @@ Desde a D-925 a única trava é a dos testes, e criar arquivo novo é livre. A
 documentação continuou citando a trava `adicoes-exigem-autorizacao`, que já
 não existia, e enganou um agente que a seguiu. Este teste lê os ids do
 registro de verdade e reprova o documento vivo que cita uma trava inexistente
-ou que diz que arquivo novo é trava enquanto nenhuma trava bloqueia `add`.
+ou que diz que arquivo novo é trava enquanto nenhuma trava bloqueia o `add` de
+qualquer arquivo (as travas de `add` de caminhos específicos, D-1241, não contam).
 
 Documento vivo é todo `.md` e `.txt` versionado, menos o que é histórico:
 `docs/interno/`, `.guia/reports/`, os CHANGELOG, os fragmentos de `changelog.d/`
@@ -73,6 +74,11 @@ def _travas() -> list[dict]:
     return yaml.safe_load(_REGISTRO.read_text(encoding="utf-8"))["locks"]
 
 
+def _trava_todo_arquivo_novo(trava: dict) -> bool:
+    """`add` com o padrão `*`; trava de `add` num caminho específico não conta."""
+    return "add" in trava.get("operations", ["add"]) and "*" in trava["files"]
+
+
 def _ler(documento: str) -> str:
     return (_RAIZ / documento).read_text(encoding="utf-8")
 
@@ -124,7 +130,7 @@ def test_documento_so_cita_trava_que_existe(documento):
 
 @pytest.mark.parametrize("documento", DOCUMENTOS_VIVOS)
 def test_documento_nao_trava_arquivo_novo_sem_trava_de_add(documento):
-    if any("add" in trava.get("operations", ["add"]) for trava in _travas()):
-        pytest.skip("o registry.yaml tem trava de add: a frase voltaria a ser verdade")
+    if any(_trava_todo_arquivo_novo(trava) for trava in _travas()):
+        pytest.skip("o registry.yaml trava todo arquivo novo: a frase voltaria a ser verdade")
     achado = _ARQUIVO_NOVO_E_TRAVA.search(_ler(documento))
     assert not achado, f"{documento} diz que arquivo novo é trava: {achado.group(0)!r}"

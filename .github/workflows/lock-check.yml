@@ -14,19 +14,29 @@ jobs:
   check-locks:
     name: Verificar travas de edicao
     runs-on: ubuntu-latest
+    # D-1225: sem a chave, um job preso dura até 6 h, o teto do GitHub. Medido em
+    # 29/11/2026 nas 1506 execuções verdes: mediana 9 s, a mais lenta 210 s (202 s
+    # no checkout). Se estourar, o check não fica em success e a main não aceita
+    # o merge.
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          # D-1242: o passo do commit-message roda código do PR aqui dentro; isto
+          # tira o token (só de leitura) do .git/config. Depois do checkout o
+          # job só lê o histórico local.
+          persist-credentials: false
 
       - name: Setup Python
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: '3.11'
 
+      # D-1242: a mesma versão dos requirements do backend; subir é decisão.
       - name: Install PyYAML
-        run: pip install pyyaml
+        run: pip install pyyaml==6.0.3
 
       - name: Determine commit range
         id: range
@@ -74,10 +84,17 @@ jobs:
           # Dois pontos de proposito: no git log, tres trariam tambem os commits
           # so da main, e um [unlock:] escrito la liberaria o PR.
           git log "$BASE..$HEAD" --pretty=%B > .commit-messages || git log -1 --pretty=%B > .commit-messages
+          # D-1229: nome e mensagem são texto do PR, e uma linha "::..." (ou com
+          # "##[" no meio) vira comando do runner. A senha é sorteada a cada vez:
+          # quem a escrevesse na mensagem religaria os comandos.
+          SENHA="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+          echo "::stop-commands::$SENHA"
           echo "---- arquivos alterados ----"
           cat .changed-files
           echo "---- mensagens de commit ----"
           cat .commit-messages
+          echo
+          echo "::$SENHA::"
 
       # D-1227: o verificador e as regras vem do base, nunca do PR, que soltaria o
       # proprio teste com uma linha no lock-ignore.txt. O limite: este workflow
@@ -92,6 +109,12 @@ jobs:
           else
             BASE="${{ steps.range.outputs.base }}"
           fi
+          # D-1240: com BASE vazio, ":caminho" é o índice do checkout, e o juiz
+          # viraria o do PR. Só um commit que existe aqui serve de base.
+          if ! git rev-parse --verify --quiet "${BASE:?sem o SHA do base não há juiz}^{commit}" > /dev/null; then
+            echo "::error::O SHA do base ($BASE) não é um commit deste repositório."
+            exit 1
+          fi
           # Fora do checkout: o python so enxerga o que veio do base. De dentro de
           # bin/, um yaml.py do PR tomaria o lugar do PyYAML.
           # O verificador e um arquivo so; modulo vizinho novo entra nesta lista.
@@ -100,7 +123,18 @@ jobs:
           for PECA in bin/check-lock.py .guia/locks/registry.yaml .guia/locks/lock-ignore.txt; do
             git cat-file blob "$BASE:$PECA" > "$JUIZ/$PECA"
           done
-          python "$JUIZ/bin/check-lock.py" ci --files .changed-files --messages .commit-messages
+          # D-1229: a recusa imprime nomes do PR. O 2>&1 mantém a recusa antes da
+          # retomada, e o trap retoma também quando o check reprova.
+          SENHA="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+          echo "::stop-commands::$SENHA"
+          trap 'echo "::$SENHA::"' EXIT
+          python "$JUIZ/bin/check-lock.py" ci --files .changed-files --messages .commit-messages 2>&1
 
       - name: Run commit message check
-        run: python bin/check_commit_msg.py range "${{ steps.range.outputs.base }}" "${{ steps.range.outputs.head }}"
+        shell: bash
+        run: |
+          # D-1229: o conferente escreve o assunto do commit; vale o mesmo cuidado.
+          SENHA="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+          echo "::stop-commands::$SENHA"
+          trap 'echo "::$SENHA::"' EXIT
+          python bin/check_commit_msg.py range "${{ steps.range.outputs.base }}" "${{ steps.range.outputs.head }}" 2>&1
