@@ -39,7 +39,9 @@ import {
   
   type YoutubeSharedConfig,
 } from '@/shared/palco/youtubeLayout';
-import { EscopoLadder, ModoBlock, RegionItem } from './youtubeLayoutPanel/components';
+import { ModoBlock } from './youtubeLayoutPanel/components';
+import { EscopoLadder } from './youtubeLayoutPanel/EscopoLadder';
+import { RegionItem } from './youtubeLayoutPanel/RegionItem';
 import { MODE_LABEL } from './youtubeLayoutPanel/shared';
 import { useYoutubeLayoutPanel } from './useYoutubeLayoutPanel';
 import { podeVoltarAHerdar } from './youtubeLayoutPadrao';
