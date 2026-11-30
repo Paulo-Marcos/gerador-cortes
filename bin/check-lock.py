@@ -164,7 +164,11 @@ def _lock_matches(lock: dict, path: str, operation: str) -> bool:
         return False
     if operation not in _lock_operations(lock):
         return False
-    return any(_matches_pattern(pattern, path) for pattern in lock.get("files", []) or [])
+    # Sem olhar a caixa: o disco do Windows nao olha, e o pytest le Pytest.toml
+    # como pytest.toml. So na trava; no lock-ignore isso soltaria mais (D-1240).
+    return any(
+        _matches_pattern(pattern.casefold(), path.casefold()) for pattern in lock.get("files", []) or []
+    )
 
 
 def _blocked(events: list[tuple[str, str]]) -> list[tuple[str, str, dict]]:

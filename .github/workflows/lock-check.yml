@@ -24,9 +24,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          # D-1242: o passo do commit-message roda código do PR aqui dentro; sem
-          # isto o token fica no .git/config ao alcance dele. Depois do checkout
-          # o job só lê o histórico local.
+          # D-1242: o passo do commit-message roda código do PR aqui dentro; isto
+          # tira o token (só de leitura) do .git/config. Depois do checkout o
+          # job só lê o histórico local.
           persist-credentials: false
 
       - name: Setup Python
@@ -131,4 +131,10 @@ jobs:
           python "$JUIZ/bin/check-lock.py" ci --files .changed-files --messages .commit-messages 2>&1
 
       - name: Run commit message check
-        run: python bin/check_commit_msg.py range "${{ steps.range.outputs.base }}" "${{ steps.range.outputs.head }}"
+        shell: bash
+        run: |
+          # D-1229: o conferente escreve o assunto do commit; vale o mesmo cuidado.
+          SENHA="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+          echo "::stop-commands::$SENHA"
+          trap 'echo "::$SENHA::"' EXIT
+          python bin/check_commit_msg.py range "${{ steps.range.outputs.base }}" "${{ steps.range.outputs.head }}" 2>&1
