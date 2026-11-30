@@ -430,6 +430,8 @@ Todos passam. Restrições: `fg-3` não vai direto sobre a aurora sem painel; `f
 
 Regra: texto pequeno sobre a aurora com capa vai em `fg-2` (ou `fg`) sobre `bg-painel`. É o que fazem o resumo da live e o subtítulo da linha do topo; `styles/__tests__/subtituloSobreAurora.d1196.test.tsx` mede os dois. A aurora não muda: escurecê-la até o `fg-3` passar apagaria a luz da sala. Na linha do topo, o subtítulo cortado abaixo de 96 px sai (degrau 1 do aperto), para o painel não virar um selo com "10…".
 
+**O cabeçalho de tela fica sem painel (D-1212).** O `ScreenHeader` escreve o sobretítulo (`iris`) e o subtítulo (`fg-2`) direto na aurora, e a capa nunca está atrás dele: a casca só a pinta dentro de uma live, onde a linha do topo toma o lugar do cabeçalho. Sobre os halos sem capa, o pior caso é 5,8 no Escuro e 4,8 no Claro (sobretítulo). Os dois halos não se cruzam, por isso a conta mede um de cada vez. Quem levar a capa a esse cabeçalho precisa de mais que a regra acima. Com capa, vale o modelo da tabela desta seção (D-1196), que soma os dois halos por segurança: nele, `iris` sobre `cc-painel`, com capa branca no Escuro, dá 4,25 e reprova. Medindo um halo só daria 4,57, folga pequena demais para contar com ela. `styles/__tests__/cabecalhoDeTelaSobreAurora.d1212.test.tsx` guarda as duas condições.
+
 ### 8.2 Lista de aceitação (Web Interface Guidelines da Vercel, adaptada)
 
 **A** = catraca ou teste cobre; **R** = revisão no navegador. Cada PR de tela ou primitiva marca a lista.
