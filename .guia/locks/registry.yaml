@@ -15,6 +15,31 @@ locks:
   - '*/__tests__/*'
   - '*.test.ts'
   - '*.test.tsx'
+  # D-1241: os testes em JavaScript puro ficavam fora da trava.
+  - '*.test.cjs'
+  - '*.test.mjs'
+  - 'scripts/test-*.mjs'
+# D-1241, D-1228: o que decide quais testes rodam. Um conftest.py novo pula a
+# coleta e um pytest.toml novo passa na frente do pytest.ini, entao `add` entra.
+# O backend/pyproject.toml fica de fora: com o pytest.ini presente o pytest
+# ignora o que ele diz de teste (o teste da D-1241 cobra isso). No Vitest 5 o
+# vitest.config.ts e o primeiro nome procurado: um arquivo novo nao o desbanca.
+- id: coleta-dos-testes
+  description: Configuracao da coleta de testes; mexer nela desliga teste sem toca-lo
+  operations: [add, modify, delete, rename]
+  files:
+  - '*conftest.py'
+  - '*pytest.ini'
+  - '*pytest.toml'
+  - frontend/vitest.config.ts
+# D-1242: workflow novo pode ter um job com o nome do check obrigatorio, e o
+# ci.yml escolhe o que roda. Nao alcanca a edicao do proprio lock-check.yml: o
+# que roda no PR e o do PR.
+- id: fluxos-do-github
+  description: Workflows do GitHub Actions; decidem o que o CI roda e quem aprova
+  operations: [add, modify, delete, rename]
+  files:
+  - '.github/workflows/*'
 # D-1227: o verificador e as regras do Lock Check. O CI roda os tres como estao
 # no base do PR, e mexer em qualquer um pede [unlock:regras-das-travas].
 # Sem `add`: criar arquivo segue livre (D-925).

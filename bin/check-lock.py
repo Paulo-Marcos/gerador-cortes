@@ -233,6 +233,15 @@ def _unquote_git_path(path: str) -> str:
     return raw.decode("utf-8", errors="surrogateescape")
 
 
+class LinhaIlegivel(ValueError):
+    """Linha do --name-status que o parser nao entende.
+
+    Sem saber o que mudou nao ha o que aprovar. Antes, a linha sem TAB virava
+    `add`, que e livre: no CI a raiz e a pasta do juiz, onde nada existe, e o
+    status desconhecido era ignorado (D-1240).
+    """
+
+
 def _events_from_name_status(lines: list[str]) -> list[tuple[str, str]]:
     events: list[tuple[str, str]] = []
     for line in lines:
@@ -240,7 +249,7 @@ def _events_from_name_status(lines: list[str]) -> list[tuple[str, str]]:
             continue
         status, *quoted = line.split("\t")
         parts = [status, *(_unquote_git_path(path) for path in quoted)]
-        code = status[0]
+        code = status[:1]
         if code == "A" and len(parts) >= 2:
             events.append((parts[1], "add"))
         elif code in ("M", "T") and len(parts) >= 2:
@@ -253,8 +262,8 @@ def _events_from_name_status(lines: list[str]) -> list[tuple[str, str]]:
             events.extend([(old_path, "rename"), (old_path, "delete"), (new_path, "rename"), (new_path, "add")])
         elif code == "C" and len(parts) >= 3:
             events.append((parts[2], "add"))
-        elif len(parts) == 1:
-            events.extend(_events_from_paths([_unquote_git_path(parts[0])]))
+        else:
+            raise LinhaIlegivel(line)
     return events
 
 
@@ -360,9 +369,13 @@ def cmd_hook(args: argparse.Namespace) -> int:
         staged = subprocess.check_output(
             ["git", "-c", "core.quotePath=true", "diff", "--cached", "--name-status", "--diff-filter=ACMRDT"],
             text=True,
+            timeout=60,
         ).splitlines()
-    except (subprocess.CalledProcessError, FileNotFoundError):
-        return 0
+    except (subprocess.SubprocessError, OSError) as erro:
+        # Sem a lista do que vai no commit nao ha o que julgar: liberar aqui
+        # soltaria o teste travado (D-1229).
+        print(f"\nCOMMIT BLOQUEADO - o git nao disse o que vai no commit: {erro}", file=sys.stderr)
+        return 1
 
     staged_events = _events_from_name_status(staged)
     blocked = _blocked(staged_events)
@@ -446,7 +459,12 @@ def main(argv: list[str] | None = None) -> int:
     p_ci.set_defaults(func=cmd_ci)
 
     args = parser.parse_args(argv)
-    return args.func(args)
+    try:
+        return args.func(args)
+    except LinhaIlegivel as erro:
+        # repr: a linha vem do PR e nao pode escrever uma linha propria no log.
+        print(f"FALHA - o Lock Check nao le esta linha do diff: {erro.args[0]!r}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

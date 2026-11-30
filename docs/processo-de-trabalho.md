@@ -109,7 +109,10 @@ paralelo, a menor entra primeiro e a maior se atualiza sobre ela.
 2. Se aparecer, **o arquivo está travado**: pode ler, mas não pode editar, apagar, renomear, mover nem recriar em outro caminho.
 3. Antes de pedir desbloqueio, explique: o `id` da trava, o que ela protege, por que a mudança toca nela, o impacto esperado, o risco de regressão e a alternativa sem mexer no arquivo.
 4. **Peça autorização explícita ao desenvolvedor.** Não decida sozinho e não contorne (renomear, refazer noutro lugar, dividir em vários).
-5. Criar arquivo novo, inclusive teste, é livre. Desde a D-925 a trava `testes-sao-contrato` cobre só modificar, apagar ou renomear teste existente. A outra trava, `regras-das-travas`, cobre o próprio Lock Check (abaixo).
+5. Criar arquivo novo, inclusive teste, é livre, com as exceções abaixo. Desde a D-925 a trava `testes-sao-contrato` cobre só modificar, apagar ou renomear teste existente (desde a D-1241, também os `*.test.cjs`, `*.test.mjs` e `scripts/test-*.mjs`). As outras três cobrem o que decide se esses testes valem:
+   - `coleta-dos-testes` (D-1241, D-1228): `conftest.py`, `*pytest.ini`, `*pytest.toml` e o `frontend/vitest.config.ts`. **Criar também pede a marca**: um `conftest.py` novo pula a coleta, e um `pytest.toml` novo passa na frente do `pytest.ini`. O `backend/pyproject.toml` fica livre porque, com o `pytest.ini` presente, o pytest ignora o que ele diz de teste;
+   - `fluxos-do-github` (D-1242): tudo em `.github/workflows/`, workflow novo incluído. O PR do Dependabot que sobe uma action reprova no Lock Check, porque o robô não escreve a marca: quem junta os bumps (`pr-bump`) a escreve no commit;
+   - `regras-das-travas` (D-1227): o próprio Lock Check (abaixo).
 
 As travas protegem **funcionalidades homologadas**, não contextos de arquitetura: um arquivo pode estar em várias, um contexto inteiro pode não ter nenhuma.
 
@@ -130,13 +133,13 @@ git config --get core.hooksPath   # deve responder .githooks
 
 ### O juiz vem do base (D-1227)
 
-No PR, o CI não roda o verificador nem as regras que o próprio PR traz. O `lock-check.yml` tira do **base** (a ponta da `main`) o `bin/check-lock.py`, o `.guia/locks/registry.yaml` e o `.guia/locks/lock-ignore.txt`, copia para fora do checkout e roda essa cópia contra o diff do PR. No push da `main`, o base é a ponta anterior. Daí saem três consequências:
+No PR, o CI não roda o verificador nem as regras que o próprio PR traz. O `lock-check.yml` tira do **base** (a ponta da `main`) o `bin/check-lock.py`, o `.guia/locks/registry.yaml` e o `.guia/locks/lock-ignore.txt`, copia para fora do checkout e roda essa cópia contra o diff do PR. No push da `main`, o base é a ponta anterior. Na dúvida o check reprova: sem o SHA do base (D-1240), ou com uma linha do diff que ele não sabe ler, não há aprovação nem com marca; o hook local também bloqueia o commit quando o git falha (D-1229). Daí saem três consequências:
 
 - mexer num dos três pede `[unlock:regras-das-travas] motivo: ...`;
 - regra mudada **só vale depois do merge**: afrouxar a trava e mudar o teste no mesmo PR ainda pede a marca do teste. O hook local, ao contrário, lê as regras da sua árvore, e as duas respostas podem divergir nesse PR;
 - o PR que aperta uma regra não é julgado por ela no CI.
 
-**O que isto não fecha.** O `lock-check.yml` também vem do PR: quem edita o workflow, ou cria outro com um job de mesmo nome, decide o que roda. Esse resto depende da auditoria do PR (`pr-audit`), do ok do Paulo para tudo em `.github/` e da proteção da `main`. A marca também não prova autorização: quem escreve o commit escreve a marca.
+**O que isto não fecha.** `.github/` não tem trava técnica contra quem reescreve o juiz: o `lock-check.yml` que roda no PR é o do próprio PR. A trava `fluxos-do-github` é julgada pelo workflow que roda, então ela cobra a marca de um workflow novo (um job de mesmo nome incluído) e da edição dos outros, mas quem edita o `lock-check.yml` pode tirar o passo que a aplica. Esse resto depende da auditoria do PR (`pr-audit`), do ok do Paulo para tudo em `.github/` e da proteção da `main`. A marca também não prova autorização: quem escreve o commit escreve a marca. E a trava de coleta cobre configuração: código que roda dentro do processo de teste, do produto ou de um teste novo, ainda pode sabotar a rodada, e isso também fica com a auditoria.
 
 Se um verificador quebrado chegar à `main`, todo PR passa a ser julgado por ele, o conserto inclusive. Os testes do `check-lock.py` no `CI ok` rodam a cópia do PR e existem para barrar isso antes do merge.
 
