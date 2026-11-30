@@ -111,7 +111,7 @@ paralelo, a menor entra primeiro e a maior se atualiza sobre ela.
 4. **Peça autorização explícita ao desenvolvedor.** Não decida sozinho e não contorne (renomear, refazer noutro lugar, dividir em vários).
 5. Criar arquivo novo, inclusive teste, é livre, com as exceções abaixo. Desde a D-925 a trava `testes-sao-contrato` cobre só modificar, apagar ou renomear teste existente (desde a D-1241, também os `*.test.cjs`, `*.test.mjs` e `scripts/test-*.mjs`). As outras três cobrem o que decide se esses testes valem:
    - `coleta-dos-testes` (D-1241, D-1228): `conftest.py`, `*pytest.ini`, `*pytest.toml` e o `frontend/vitest.config.ts`. **Criar também pede a marca**: um `conftest.py` novo pula a coleta, e um `pytest.toml` novo passa na frente do `pytest.ini`. O `backend/pyproject.toml` fica livre porque, com o `pytest.ini` presente, o pytest ignora o que ele diz de teste;
-   - `fluxos-do-github` (D-1242): tudo em `.github/workflows/`, workflow novo incluído. O PR do Dependabot que sobe uma action reprova no Lock Check, porque o robô não escreve a marca: quem junta os bumps (`pr-bump`) a escreve no commit;
+   - `fluxos-do-github` (D-1242): tudo em `.github/workflows/`, workflow novo incluído. O PR do Dependabot que sobe uma action reprova no Lock Check, porque o robô não escreve a marca. Isso não trava o lote: a `pr-bump` fecha esses PRs num commit local, que leva a marca;
    - `regras-das-travas` (D-1227): o próprio Lock Check (abaixo).
 
 As travas protegem **funcionalidades homologadas**, não contextos de arquitetura: um arquivo pode estar em várias, um contexto inteiro pode não ter nenhuma.
