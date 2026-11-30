@@ -108,6 +108,7 @@ function Tela() {
       currentTime={12}
       playbackRate={1}
       onSeek={() => undefined}
+      onChangeSpeed={() => undefined}
     />
   );
 }
