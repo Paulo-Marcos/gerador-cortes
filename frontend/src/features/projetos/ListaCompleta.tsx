@@ -120,7 +120,9 @@ export function ListaCompleta({ projetos, onVoltar }: { projetos: Projeto[]; onV
           descricao="Troque o filtro ou apague a busca para ver as outras."
         />
       ) : (
-        <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(280px,1fr))]">
+        // D-1203: o cartão em pé mede de 331 a 374 px conforme a largura da coluna (343 em
+        // 1920); o miolo é isso menos 24 px de padding e 2 de borda.
+        <div className="cc-lista-longa grid gap-3 [--altura-do-item:320px] [grid-template-columns:repeat(auto-fill,minmax(280px,1fr))]">
           {visiveis.map((p) => (
             <ProjetoCardAp key={p.id} projeto={p} />
           ))}

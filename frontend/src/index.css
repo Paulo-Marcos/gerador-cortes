@@ -207,6 +207,24 @@
     pointer-events: none;
   }
 
+  /* D-1203 (§8.2, Imagem): lista com mais de 50 itens. Fora da tela o item não é
+     desenhado e ocupa a altura que a lista declara em `--altura-do-item`, medida no
+     navegador. É a altura do MIOLO: o `contain-intrinsic-size` mede a caixa de conteúdo,
+     e padding e borda do item somam por cima (declarar a altura inteira deixava cada
+     linha de Shorts 19 px maior até aparecer). O `auto` guarda a altura real depois que
+     o item aparece: a barra se acerta uma vez por item. A largura vem da grade ou da
+     coluna. `content-visibility` não age em `<tr>`: tabela fica de fora. */
+  .cc-lista-longa > * {
+    content-visibility: auto;
+    contain-intrinsic-size: auto none auto var(--altura-do-item);
+  }
+  /* A contenção recorta o que sai do item e prende o `fixed`: o menu "⋯" abre por baixo
+     do item e o diálogo do app não tem portal. Item com foco, menu ou diálogo aberto já
+     está na tela e desenhado: soltá-lo não custa nada nem muda a altura. */
+  .cc-lista-longa > :is(:focus-within, :has([role='menu'], [role='dialog'], [role='alertdialog'])) {
+    content-visibility: visible;
+  }
+
   /* O único lugar com backdrop-filter na casca (§3.6). Fundo e desfoque vêm de duas
      variáveis para a sala poder apagá-los sem escrever outro `backdrop-filter` (D-1137). */
   .cc-vidro-casca {

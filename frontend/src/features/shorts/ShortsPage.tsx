@@ -92,9 +92,10 @@ function Grupos({ estado }: { estado: EstadoDosShorts }) {
         return (
           <section key={grupo.projetoId} aria-label={grupo.titulo || 'live sem título'} className="overflow-hidden rounded-painel border border-fio bg-vidro">
             <FaixaDaLive grupo={grupo} andamento={daLive} />
-            {/* As colunas têm largura fixa: abaixo de ~860 px a lista rola de lado em vez de espremer o título. */}
+            {/* As colunas têm largura fixa: abaixo de ~860 px a lista rola de lado em vez de espremer o título.
+                D-1203: a linha do Fire mede 89 px, e quem manda é a miniatura 9:16 de 40 px (71 px de miolo). */}
             <div className="overflow-x-auto">
-              <Lista colunas={COLUNAS_DOS_FIRES} className="min-w-[860px] p-2">
+              <Lista colunas={COLUNAS_DOS_FIRES} className="cc-lista-longa min-w-[860px] p-2 [--altura-do-item:71px]">
                 {grupo.fires.map((fire) => (
                   <LinhaDoFire key={fire.corte_id} fire={fire} liveRodando={daLive ? estaRodando(daLive) : false} />
                 ))}

@@ -214,9 +214,9 @@ export default function ShortsProntosPage() {
         )}
 
         {visiveis.length > 0 && (
-          <div
-            className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3"
-          >
+          // D-1203: o cartão com o vídeo 9:16 mede de 724 a 764 px conforme a largura da coluna;
+          // sem padding, o miolo é isso menos os 2 px de borda.
+          <div className="cc-lista-longa grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3 [--altura-do-item:750px]">
             {visiveis.map((pronto) => (
               <CartaoDaCentral
                 key={pronto.id}
