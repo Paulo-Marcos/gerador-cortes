@@ -2,8 +2,10 @@
 # These files are shared process/config surfaces and must stay editable.
 
 .gitignore
-.guia/locks/lock-ignore.txt
 backend/app/models.py
+
+# Este arquivo saiu daqui na D-1227: isento, ele soltaria qualquer trava sem
+# marca. Hoje a trava regras-das-travas o cobre.
 
 # Relatorios do Guia Fluxo: estado puro de bookkeeping, nunca produto.
 # A entrada nasceu na D-263 para isenta-los do antigo lock-curinga de adicao

@@ -62,6 +62,10 @@ jobs:
           # num force-push, o que vale e a diferenca entre as duas pontas.
           # D-1222: quotePath fixo, para a saida ser ASCII, um registro por linha
           # (o check-lock desfaz a citacao); T e a troca de tipo, como o symlink.
+          # D-1227: o checkout e conteudo do PR, e o `>` segue o que ja estiver no
+          # caminho: um .changed-files versionado como link para /dev/null sumia
+          # com a lista. O rm tira o link, nao o alvo; se for pasta, o passo falha.
+          rm -f .changed-files .commit-messages
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             git -c core.quotePath=true diff --name-status --diff-filter=ACMRDT "$BASE...$HEAD" > .changed-files
           else
@@ -75,8 +79,28 @@ jobs:
           echo "---- mensagens de commit ----"
           cat .commit-messages
 
+      # D-1227: o verificador e as regras vem do base, nunca do PR, que soltaria o
+      # proprio teste com uma linha no lock-ignore.txt. O limite: este workflow
+      # tambem vem do PR; mudanca nele depende da auditoria e do ok humano.
       - name: Run lock check
-        run: python bin/check-lock.py ci --files .changed-files --messages .commit-messages
+        shell: bash
+        run: |
+          # No PR o SHA vem direto do evento: se faltar, o job falha. A reserva do
+          # passo "range" (o pai do HEAD) e um commit do PR e so serve no push.
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE="${{ github.event.pull_request.base.sha }}"
+          else
+            BASE="${{ steps.range.outputs.base }}"
+          fi
+          # Fora do checkout: o python so enxerga o que veio do base. De dentro de
+          # bin/, um yaml.py do PR tomaria o lugar do PyYAML.
+          # O verificador e um arquivo so; modulo vizinho novo entra nesta lista.
+          JUIZ="$(mktemp -d "$RUNNER_TEMP/lock-juiz.XXXXXX")"
+          mkdir -p "$JUIZ/bin" "$JUIZ/.guia/locks"
+          for PECA in bin/check-lock.py .guia/locks/registry.yaml .guia/locks/lock-ignore.txt; do
+            git cat-file blob "$BASE:$PECA" > "$JUIZ/$PECA"
+          done
+          python "$JUIZ/bin/check-lock.py" ci --files .changed-files --messages .commit-messages
 
       - name: Run commit message check
         run: python bin/check_commit_msg.py range "${{ steps.range.outputs.base }}" "${{ steps.range.outputs.head }}"

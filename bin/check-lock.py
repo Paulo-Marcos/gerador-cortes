@@ -17,6 +17,10 @@ Uso:
 
 Veja .guia/locks/README.md para o protocolo completo.
 
+No CI nao roda a copia do PR: o lock-check.yml tira do base este arquivo, o
+registry.yaml e o lock-ignore.txt, e nada mais (D-1227). Importar um modulo
+vizinho daqui quebraria o check.
+
 Requer Python 3.8+ e PyYAML (`pip install pyyaml`).
 """
 from __future__ import annotations

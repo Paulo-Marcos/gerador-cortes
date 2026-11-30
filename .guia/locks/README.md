@@ -40,7 +40,11 @@ Três camadas de defesa, redundantes de propósito:
 2. **Git hook local** (`.githooks/commit-msg`) — rejeita o commit na sua
    máquina antes mesmo de subir.
 3. **CI** (`lock-check.yml`) — rejeita o merge no PR mesmo se o hook
-   local foi pulado com `--no-verify`.
+   local foi pulado com `--no-verify`. Ele usa o verificador e as regras do
+   **base** do PR, não os que o PR traz (D-1227). O workflow em si ainda vem
+   do PR: o que isso não fecha está em
+   [`docs/processo-de-trabalho.md`](../../docs/processo-de-trabalho.md), seção
+   "O juiz vem do base".
 
 ## Como funciona o bloqueio
 
@@ -77,7 +81,10 @@ Operacoes aceitas:
 
 Locks antigos sem `operations` continuam como lock total.
 
-Arquivos em `.guia/locks/lock-ignore.txt` nunca devem ser travados. Desde a D-925 o projeto tem uma trava so, a `testes-sao-contrato`, com `operations: [modify, delete, rename]`: modificar, apagar ou renomear teste existente pede `[unlock:testes-sao-contrato]`; criar arquivo novo, inclusive teste, e livre.
+Arquivos em `.guia/locks/lock-ignore.txt` nunca devem ser travados. O projeto tem duas travas, as duas com `operations: [modify, delete, rename]`; criar arquivo novo, inclusive teste, e livre:
+
+- `testes-sao-contrato` (D-925): modificar, apagar ou renomear teste existente pede `[unlock:testes-sao-contrato]`;
+- `regras-das-travas` (D-1227): mexer no `bin/check-lock.py`, no `registry.yaml` ou no `lock-ignore.txt` pede `[unlock:regras-das-travas]`.
 
 ## Setup inicial (uma vez)
 
@@ -175,9 +182,11 @@ reescrever do zero, ou ela foi descontinuada):
 python bin/check-lock.py unlock ingestao-livestream
 ```
 
-Isso remove o bloco do `registry.yaml`. Diferente do unlock temporário,
-**não exige marca em commit** — você está dizendo "essa feature não
-precisa mais ser protegida".
+Isso remove o bloco do `registry.yaml` — você está dizendo "essa feature não
+precisa mais ser protegida". Como o arquivo é o próprio registro, o commit leva
+`[unlock:regras-das-travas] motivo: ...` (D-1227), o mesmo que vale para
+adicionar trava ou apontá-la para outro caminho. A remoção só vale no CI depois
+do merge: no mesmo PR, o arquivo que ela solta ainda pede a marca antiga.
 
 Caso de uso normal é o **unlock temporário** (seção anterior). Remoção
 permanente é raro.
