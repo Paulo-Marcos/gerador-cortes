@@ -18,6 +18,7 @@ import asyncio
 import inspect
 import json
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -39,19 +40,39 @@ from app.infrastructure.worker_queue import (
     jobs_em_voo,
 )
 
+
+@pytest.fixture
+def sonos(monkeypatch) -> list[float]:
+    """Anota todo sono pedido, sem dormir: "na hora" é não pedir nenhum (D-1248)."""
+    pedidos: list[float] = []
+    dormir_de_verdade = time.sleep
+
+    async def dormir(segundos, *_args, **_kwargs):
+        pedidos.append(segundos)
+
+    def dormir_travando(segundos):
+        if threading.current_thread() is threading.main_thread():
+            pedidos.append(segundos)
+        else:
+            dormir_de_verdade(segundos)
+
+    monkeypatch.setattr(asyncio, "sleep", dormir)
+    monkeypatch.setattr(time, "sleep", dormir_travando)
+    return pedidos
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # _polling_existencia
 # ─────────────────────────────────────────────────────────────────────────────
 
 
 class TestPollingExistencia:
-    def test_arquivo_ja_existe_retorna_imediatamente(self, tmp_path):
+    def test_arquivo_ja_existe_retorna_imediatamente(self, tmp_path, sonos):
         f = tmp_path / "res_x.json"
         f.write_text("{}", encoding="utf-8")
-        inicio = time.perf_counter()
         achado = asyncio.run(_polling_existencia([f], timeout=10, intervalo=0.5))
         assert achado == f
-        assert time.perf_counter() - inicio < 0.1
+        assert sonos == [], "dormiu antes de olhar o disco"
 
     def test_timeout_quando_arquivo_nao_aparece(self, tmp_path):
         f = tmp_path / "res_x.json"
@@ -94,17 +115,21 @@ class TestPollingExistencia:
 # ─────────────────────────────────────────────────────────────────────────────
 
 
+# O ritmo padrão do `watchfiles`: a produção não passa nada, e nenhum ajuste dela
+# pode deixar o watcher mais lento que isso (D-1248).
+_TETO_DO_RITMO_MS = {"debounce": 1600, "step": 50, "poll_delay_ms": 300}
+
+
 def _anotar_o_watcher(monkeypatch) -> dict:
     """Anota COMO a espera terminou; o polling de reserva fica proibido (D-1243)."""
-    visto: dict = {"eventos": set(), "achados": [], "ritmo_ms": []}
+    visto: dict = {"eventos": set(), "achados": [], "ritmo_ms": {}}
 
     def anotar(awatch):
         async def vigiar(*caminhos, **opcoes):
             parametros = inspect.signature(awatch).parameters
-            visto["ritmo_ms"] += [
-                opcoes.get(nome, parametros[nome].default)
-                for nome in ("debounce", "step", "poll_delay_ms")
-            ]
+            visto["ritmo_ms"] = {
+                nome: opcoes.get(nome, parametros[nome].default) for nome in _TETO_DO_RITMO_MS
+            }
             async for mudancas in awatch(*caminhos, **opcoes):
                 visto["eventos"].update(Path(caminho).name for _, caminho in mudancas)
                 yield mudancas
@@ -126,13 +151,16 @@ def _anotar_o_watcher(monkeypatch) -> dict:
 
 
 class TestAguardarArquivoDeResposta:
-    def test_arquivo_existente_dispensa_watcher(self, tmp_path):
+    def test_arquivo_existente_dispensa_watcher(self, tmp_path, monkeypatch, sonos):
+        async def espera_proibida(*_args, **_kwargs):
+            raise AssertionError("armou uma espera com a resposta já no disco")
+
+        monkeypatch.setattr(worker_queue, "_esperar_algum", espera_proibida)
         f = tmp_path / "res_x.json"
         f.write_text("{}", encoding="utf-8")
-        inicio = time.perf_counter()
         ok = asyncio.run(_aguardar_arquivo_de_resposta(f, tmp_path / "ack_x.json", timeout=10))
         assert ok is True
-        assert time.perf_counter() - inicio < 0.1
+        assert sonos == [], "dormiu antes de olhar o disco"
 
     def test_timeout_quando_arquivo_nao_aparece(self, tmp_path):
         f = tmp_path / "res_x.json"
@@ -145,6 +173,10 @@ class TestAguardarArquivoDeResposta:
 
         Sem cronômetro (D-1243): ele começava antes de o arquivo existir, e a
         máquina sem memória passava de 2 s só no preparo do próprio teste.
+
+        O que deixa de ser pego: atraso posto no nosso código DEPOIS de o evento
+        chegar, seja bloqueio síncrono do loop, seja espera assíncrona. O ritmo
+        do watcher é cobrado na configuração, parâmetro a parâmetro.
         """
         visto = _anotar_o_watcher(monkeypatch)
         f = tmp_path / "res_x.json"
@@ -162,7 +194,10 @@ class TestAguardarArquivoDeResposta:
         assert asyncio.run(cenario()) is True
         assert f.name in visto["eventos"], "o watcher não entregou o evento do arquivo"
         assert visto["achados"] == [f], "quem achou foi a releitura que sobra no estouro do prazo"
-        assert max(visto["ritmo_ms"]) < 2000, f"watcher no ritmo antigo: {visto['ritmo_ms']}"
+        ritmo = visto["ritmo_ms"]
+        assert all(ritmo[nome] <= teto for nome, teto in _TETO_DO_RITMO_MS.items()), (
+            f"watcher mais lento que o padrão: {ritmo}"
+        )
 
     def test_cai_para_polling_se_watchfiles_falha(self, tmp_path, monkeypatch):
         """Se `awatch` levanta exceção arbitrária (ex.: TypeError por API
@@ -220,13 +255,28 @@ class TestRelogioComecaNoAck:
         assert ok is False, "sem res_, a espera termina em timeout"
         assert elapsed > 1.2, f"o ack deveria ter reiniciado o relógio; esperou só {elapsed:.2f}s"
 
-    def test_espera_na_fila_sozinha_ainda_estoura(self, tmp_path):
-        """Sem ack nenhum, o job continua tendo um teto — não espera para sempre."""
+    def test_espera_na_fila_sozinha_ainda_estoura(self, tmp_path, monkeypatch):
+        """Sem ack nenhum, o job continua tendo um teto — não espera para sempre.
+
+        O teto é cobrado no prazo que a espera ARMA (D-1248): uma vez só, do
+        tamanho do `timeout`. Cronometrar cobrava também a fila da máquina.
+        """
+        prazos: list[float] = []
+        armar = asyncio.timeout
+
+        def anotar_prazo(segundos):
+            prazos.append(segundos)
+            return armar(segundos)
+
+        async def polling_proibido(*_args, **_kwargs):
+            raise AssertionError("caiu no polling de reserva: o prazo anotado não vale")
+
+        monkeypatch.setattr(asyncio, "timeout", anotar_prazo)
+        monkeypatch.setattr(worker_queue, "_polling_existencia", polling_proibido)
         res = tmp_path / "res_x.json"
-        inicio = time.perf_counter()
         ok = asyncio.run(_aguardar_arquivo_de_resposta(res, tmp_path / "ack_x.json", timeout=1))
         assert ok is False
-        assert time.perf_counter() - inicio < 2.5
+        assert prazos == [1], f"o teto da fila mudou: prazos armados {prazos}"
 
     def test_espera_na_fila_tem_teto_proprio(self, tmp_path):
         """D-843: o relógio do passo mede a execução; a espera tem teto à parte.

@@ -49,6 +49,11 @@ export function faltas(arquivo: string, codigo: string): string[] {
 }
 
 describe('campo com name (D-1198)', () => {
+  // A varredura roda na montagem da suíte (D-1248): dentro do `it` ela
+  // concorria com o limite de 5 s e estourava com a máquina carregada.
+  const arquivos = arquivosDaTela();
+  const semNome = arquivos.flatMap((f) => faltas(f, fs.readFileSync(path.join(SRC, f), 'utf8')));
+
   it('acusa o campo sem name, o input sem type e o número sem teclado', () => {
     const codigo = `const t = (
       <>
@@ -70,10 +75,7 @@ describe('campo com name (D-1198)', () => {
   });
 
   it('nenhum campo do app está sem name, type ou teclado numérico', () => {
-    const arquivos = arquivosDaTela();
     expect(arquivos.length).toBeGreaterThan(100);
-    expect(arquivos.flatMap((f) => faltas(f, fs.readFileSync(path.join(SRC, f), 'utf8')))).toEqual(
-      [],
-    );
+    expect(semNome).toEqual([]);
   });
 });

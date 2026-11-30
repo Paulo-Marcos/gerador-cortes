@@ -18,6 +18,12 @@ function rotulos(): Array<{ arquivo: string; texto: string }> {
 }
 
 describe('nome acessível com acento e em português', () => {
+  // A varredura roda na montagem da suíte (D-1248): dentro do `it` ela
+  // concorria com o limite de 5 s e estourava com a máquina carregada.
+  const ruins = rotulos()
+    .filter((r) => SEM_ACENTO.test(r.texto))
+    .map((r) => `${r.arquivo}: ${r.texto}`);
+
   it('a busca lê o texto inteiro, mesmo com dois-pontos dentro, e em qualquer caixa', () => {
     expect([...'<Tooltip label="[: ajusta a regiao">'.matchAll(ATRIBUTO)].map((m) => m[1])).toEqual(['[: ajusta a regiao']);
     expect(SEM_ACENTO.test('[: ajusta a regiao')).toBe(true);
@@ -26,9 +32,6 @@ describe('nome acessível com acento e em português', () => {
   });
 
   it('nenhum aria-label, ariaLabel, label de dica ou title traz as palavras sem acento que a auditoria achou', () => {
-    const ruins = rotulos()
-      .filter((r) => SEM_ACENTO.test(r.texto))
-      .map((r) => `${r.arquivo}: ${r.texto}`);
     expect(ruins).toEqual([]);
   });
 });

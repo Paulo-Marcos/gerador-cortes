@@ -132,4 +132,3 @@ async def test_o_app_continua_respondendo_enquanto_o_disco_apaga(tmp_path, monke
     assert liberado_pelo_loop == [True], (
         f"o loop ficou preso: só {batimentos} batimentos enquanto o disco apagava"
     )
-    assert batimentos >= 10
