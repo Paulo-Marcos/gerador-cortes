@@ -267,11 +267,11 @@ function TemposDaPista({
 }
 
 /** O corte aberto em palavras: o estado vai num `Selo` (o mapa fala em luz, o selo em cor). */
-function ResumoDoAberto({ corte }: { corte: CorteDoMapa }) {
+function ResumoDoAberto({ corte, caixa }: { corte: CorteDoMapa; caixa: string }) {
   return (
     // D-1232: o tingido do selo pede um segundo painel sobre o do cartão (§8.1). Ele vai na
     // linha toda, porque o `Selo` é o primeiro filho dela; o inerte (`fg-3`) nem assim passa.
-    <p data-parte="aberto" className="flex h-full w-fit min-w-0 max-w-full items-center gap-2 rounded-pilula bg-painel py-0.5 pl-0.5 pr-3 text-corpo">
+    <p data-parte="aberto" className={`${caixa} flex w-fit min-w-0 max-w-full items-center gap-2 rounded-pilula bg-painel py-0.5 pl-0.5 pr-3 text-corpo`}>
       <Selo tom={TOM_DO_ESTADO[corte.estado]} className={corte.estado === 'riscado' ? '[--c:var(--cc-fg-2)]' : undefined}>
         {ROTULO_DO_ESTADO[corte.estado]}
       </Selo>
@@ -284,6 +284,20 @@ function ResumoDoAberto({ corte }: { corte: CorteDoMapa }) {
         {tempoDaLive(corte.inicioSeg)}–{tempoDaLive(corte.fimSeg)}
       </span>
     </p>
+  );
+}
+
+/**
+ * D-1245: onde o resumo mora. Com o lugar marcado, ele mede o mesmo cheio ou vazio, e abrir
+ * um corte não empurra a tela. Sem, a margem é do próprio resumo: quem o esconde por
+ * `data-parte` (o editor) não herda uma caixa vazia.
+ */
+function LugarDoResumo({ aberto, guardar }: { aberto?: CorteDoMapa; guardar?: boolean }) {
+  if (!guardar) return aberto ? <ResumoDoAberto corte={aberto} caixa="mt-3" /> : null;
+  return (
+    <div data-parte="lugar-do-aberto" className="mt-3 h-7">
+      {aberto && <ResumoDoAberto corte={aberto} caixa="h-full" />}
+    </div>
   );
 }
 
@@ -356,12 +370,7 @@ export const MapaDaLive = React.forwardRef<HTMLElement, MapaDaLiveProps>(functio
         marcas={marcas}
         larguraPx={t.larguraMinimaPx}
       />
-      {(aberto || guardaLugarDoAberto) && (
-        // A margem e a altura são do lugar, não do resumo: cheio ou vazio, mede o mesmo.
-        <div data-parte="lugar-do-aberto" className="mt-3 h-7">
-          {aberto && <ResumoDoAberto corte={aberto} />}
-        </div>
-      )}
+      <LugarDoResumo aberto={aberto} guardar={guardaLugarDoAberto} />
     </nav>
   );
 });

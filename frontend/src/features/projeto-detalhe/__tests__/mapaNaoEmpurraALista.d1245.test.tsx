@@ -56,6 +56,10 @@ describe('D-1245 · abrir um corte não empurra a lista', () => {
 
   it('o mapa das outras telas, sem pedir o lugar, segue sem espaço vazio', () => {
     expect(renderToStaticMarkup(<MapaDaLive duracaoSeg={7200} cortes={CORTES} />)).not.toContain('lugar-do-aberto');
-    expect(renderToStaticMarkup(<MapaDaLive duracaoSeg={7200} cortes={CORTES} abertoId="a" />)).toMatch(LUGAR);
+    const comAberto = renderToStaticMarkup(<MapaDaLive duracaoSeg={7200} cortes={CORTES} abertoId="a" />);
+    expect(comAberto).not.toContain('lugar-do-aberto');
+    // A margem é do resumo: quem o esconde (o editor) leva o espaço junto.
+    expect(classesDoResumo(comAberto)).toContain('mt-3');
+    expect(classesDoResumo(comAberto)).not.toContain('h-full');
   });
 });
