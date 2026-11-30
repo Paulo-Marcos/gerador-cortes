@@ -1,10 +1,10 @@
 // E-022 / D-310 / D-1176: aba "Proposta × Final". Telemetria interna que mede quanto o
 // editor mudou depois da proposta da IA (bordas, duração, desvios, título) por corte de uma
 // live. Nasce vazia: escolha uma live para carregar o diff (DIRECAO §7.8).
-import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { EstadoDeErro } from '@/components/ui/estado-de-erro';
 import { mensagemErro } from '@/lib/mensagemErro';
+import { useParametrosDaUrl } from '@/shared/url/useParametrosDaUrl';
 import { EstadoVazio } from '@/components/ui/estado-vazio';
 import { Field } from '@/components/ui/field';
 import { Select } from '@/components/ui/select';
@@ -208,9 +208,15 @@ function SeletorDeLive({
 }
 
 export function PropostaFinalTab() {
-  const [projetoId, setProjetoId] = useState<string | null>(null);
-  const telemetria = useTelemetriaCortes(projetoId);
+  // D-1202: a live escolhida mora em `?live=`; sobrevive à troca de aba e ao recarregar.
+  const [parametros, gravar] = useParametrosDaUrl();
+  const pedida = parametros.get('live') || null;
   const projetos = useProjetosAnalises();
+  // Fora da lista (apagada, ou o link é de outro canal) é valor desconhecido: vale o padrão.
+  // Sem a lista ainda não dá para saber, e o link segue.
+  const desconhecida = projetos.data?.every((p) => p.id !== pedida) ?? false;
+  const projetoId = desconhecida ? null : pedida;
+  const telemetria = useTelemetriaCortes(projetoId);
 
   // D-1204: sem a lista não há o que escolher; pedir "Escolha uma live" esconderia a falha.
   if (projetos.isError && !projetos.data) {
@@ -225,7 +231,7 @@ export function PropostaFinalTab() {
 
   return (
     <div className="grid content-start gap-5">
-      <SeletorDeLive projetoId={projetoId} onEscolher={setProjetoId} />
+      <SeletorDeLive projetoId={projetoId} onEscolher={(live) => gravar({ live })} />
 
       {!projetoId && (
         <EstadoVazio

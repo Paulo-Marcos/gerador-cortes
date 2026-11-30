@@ -4,11 +4,11 @@
 // abrem cada seção; na aplicação, Aparência (tema+paleta) + settings globais.
 // Container: orquestra o I/O (hooks em useChannels) e delega às seções.
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Modal } from '@/components/ui/modal';
 import { useToast } from '@/components/ui/toaster';
 import { cn } from '@/lib/utils';
+import { umDe, useParametrosDaUrl } from '@/shared/url/useParametrosDaUrl';
 import type { Canal, IdentidadeCanal } from '@/features/channels/api/canais';
 import { AppSettingsControls, ModelosDeIa, NomeDoOperador } from '@/features/settings';
 import { CapaChatgptSection } from '@/features/capa-chatgpt/CapaChatgptSection';
@@ -46,11 +46,14 @@ type Aba = 'canal' | 'aplicacao';
 
 /** D-1072: `?aba=aplicacao` abre direto na Aplicação, onde mora o filtro do canal. */
 export function abaDaBusca(busca: URLSearchParams): Aba {
-  return busca.get('aba') === 'aplicacao' ? 'aplicacao' : 'canal';
+  return umDe(busca.get('aba'), ['canal', 'aplicacao'], 'canal');
 }
 
-function useAbaInicial(): Aba {
-  return abaDaBusca(useSearchParams()[0]);
+/** D-1202: a URL é quem guarda a aba. */
+function useAbaDaUrl() {
+  const [parametros, gravar] = useParametrosDaUrl();
+  const trocar = (aba: Aba) => gravar({ aba: aba === 'canal' ? null : aba });
+  return [abaDaBusca(parametros), trocar] as const;
 }
 type SecaoCanal = null | 'skills' | 'scaffolds' | 'prompts' | 'pesos' | 'horarios';
 
@@ -168,7 +171,7 @@ export function ChannelsPage() {
   const desconectarYoutube = useDesconectarYoutube();
 
   const [selecionandoId, setSelecionandoId] = useState<string | null>(null);
-  const [aba, setAba] = useState<Aba>(useAbaInicial());
+  const [aba, trocarAba] = useAbaDaUrl();
   const [secao, setSecao] = useState<SecaoCanal>(null);
 
   const fecharDialogo = () => setDialogo(null);
@@ -248,7 +251,7 @@ export function ChannelsPage() {
       <Tabs
         value={aba}
         onValueChange={(v) => {
-          setAba(v as Aba);
+          trocarAba(v as Aba);
           setSecao(null);
         }}
         className="flex-none px-6"

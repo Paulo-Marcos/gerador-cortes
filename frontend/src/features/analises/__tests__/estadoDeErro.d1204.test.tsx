@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EstadoDeErroProps } from '@/components/ui/estado-de-erro';
 import { esperarEstadoDeErro, quedaDeRede } from '@/shared/qualidade/__tests__/estadoDeErroNaTela';
@@ -41,7 +42,11 @@ const consulta = (extra: object = {}) => ({
 });
 const caida = () => consulta({ isError: true, error: quedaDeRede() });
 const montar = (no: React.ReactNode) =>
-  renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}>{no}</QueryClientProvider>);
+  renderToStaticMarkup(
+    <MemoryRouter>
+      <QueryClientProvider client={new QueryClient()}>{no}</QueryClientProvider>
+    </MemoryRouter>,
+  );
 const erros = () => h.erros as EstadoDeErroProps[];
 const refetchDe = (nome: string) => (h.q[nome] as { refetch: () => void }).refetch;
 

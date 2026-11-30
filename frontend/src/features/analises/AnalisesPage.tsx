@@ -1,10 +1,11 @@
 // E-022 / D-1176 (E-069 H-22; DIRECAO §7.8): Análises na Sala escura. Faixa de quatro KPIs,
 // abas e, em cada aba, o resultado. Tela de leitura: nenhum botão primário (PRIMARIOS_POR_TELA).
 // O "Exportar CSV de todas as lives" mora no cabeçalho da casca, como secundária.
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { EstadoDeErro } from '@/components/ui/estado-de-erro';
 import { Kpi } from '@/components/ui/kpi';
 import { mensagemErro } from '@/lib/mensagemErro';
+import { umDe, useParametrosDaUrl } from '@/shared/url/useParametrosDaUrl';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { analisesApi } from './api';
 import { calcularKpis } from './kpisDasAnalises';
@@ -56,7 +57,10 @@ export function FaixaDeKpis() {
 }
 
 export function AnalisesPage() {
-  const [aba, setAba] = useState<AbaId>('proposta-final');
+  // D-1202: a aba mora em `?aba=`; a primeira é o padrão e não aparece na URL.
+  const [parametros, gravar] = useParametrosDaUrl();
+  const aba = umDe(parametros.get('aba'), ABAS.map((a) => a.id), ABAS[0].id);
+  const trocarAba = (id: string) => gravar({ aba: id === ABAS[0].id ? null : id });
   // D-994: a falha da sync do YouTube precisa ser vista sem abrir a aba.
   const syncFalhou = !!useYoutubeStatsStatus().data?.falha;
 
@@ -78,7 +82,7 @@ export function AnalisesPage() {
     <div className="flex h-full min-h-0 flex-col gap-6 overflow-auto px-7 py-6 text-fg">
       <FaixaDeKpis />
 
-      <Tabs value={aba} onValueChange={(v) => setAba(v as AbaId)} className="flex flex-col gap-5">
+      <Tabs value={aba} onValueChange={trocarAba} className="flex flex-col gap-5">
         <TabsList aria-label="Abas de análise">
           {ABAS.map(({ id, rotulo }) => (
             <TabsTrigger key={id} value={id}>
