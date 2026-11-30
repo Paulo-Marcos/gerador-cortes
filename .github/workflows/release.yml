@@ -14,6 +14,11 @@ jobs:
   release:
     name: Publish GitHub Release
     runs-on: ubuntu-latest
+    # D-1224: sem a chave, um job preso dura até 6 h, o teto do GitHub. Medido em
+    # 29/11/2026 nas 9 execuções verdes que existem: mediana 10 s, máximo 14 s.
+    # A folga é maior que a da auditoria porque a amostra é pequena. Se estourar,
+    # reexecute o job: não pede tag nova.
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

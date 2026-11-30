@@ -22,6 +22,10 @@ jobs:
       github.event.comment.author_association == 'OWNER' &&
       contains(github.event.comment.body, 'auditoria-aprovada')
     runs-on: ubuntu-latest
+    # D-1224: sem a chave, um job preso dura até 6 h, o teto do GitHub. Medido em
+    # 29/11/2026 nas 522 execuções verdes que existem: mediana 4 s, máximo 15 s.
+    # Se estourar, o status não é gravado e a main não aceita o merge.
+    timeout-minutes: 5
     permissions:
       pull-requests: read
       statuses: write
