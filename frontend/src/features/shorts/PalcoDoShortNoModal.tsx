@@ -30,7 +30,22 @@ export type PalcoDoShort = ReturnType<typeof usePalcoDoShort>;
 /** D-960: o palco do modal — o do preset em edição, ou o do corte (que grava sozinho). */
 export function usePalcoNoModal(corteId: string, aberto: boolean, doPreset?: PalcoDoShort): PalcoDoShort {
   const doCorte = usePalcoDoShort(corteId, aberto && !doPreset);
+  useGravarAoFechar(aberto, doCorte);
   return doPreset ?? doCorte;
+}
+
+/**
+ * D-1205: fechar dentro da folga cancelava a gravação e o rascunho sumia com a caixa. O
+ * "grava sozinho" vale também para quem fecha depressa: sai gravando, sem pergunta. No
+ * render em que a caixa fecha, o rascunho ainda está aqui. No preset em edição o palco do
+ * corte nem abre, e não há o que gravar nele.
+ */
+function useGravarAoFechar(aberto: boolean, palco: PalcoDoShort) {
+  useEffect(() => {
+    if (!aberto && palco.mudou) palco.aplicar();
+    // `palco` muda a cada render; o gatilho é a caixa fechar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aberto]);
 }
 
 export const tituloDoPalco = (estilo: 'atual' | 'limpo') =>
