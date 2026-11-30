@@ -14,7 +14,7 @@
  *   mais na página de Layout. Presets carregam fundo+placa no payload.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Tooltip } from '@/components/ui/tooltip';
@@ -153,22 +153,16 @@ export function PosicionamentoModal({
   const [renomearPresetOpen, setRenomearPresetOpen] = useState(false);
   const [nomeRenomear, setNomeRenomear] = useState('');
 
-  // Resync ao abrir o modal — initialConfig pode mudar entre opens.
+  // D-1250: o rascunho recomeça quando a caixa ABRE, e só aí. As props chegam como
+  // objetos novos a cada desenho do pai; reagir a elas zerava a edição em curso.
+  const recomecar = useEffectEvent(() => {
+    setConfig(initialConfig); setDraftFundo(fundo); setDraftPlaca(placa);
+    setRectKey(isFullMode ? 'crop_tela' : 'crop_facecam'); setPresetSelecionado(''); setDrawingEnabled(false); setGrupo('telas');
+    setSalvarPresetOpen(false); setNomePreset(''); setRenomearPresetOpen(false); setNomeRenomear('');
+  });
   useEffect(() => {
-    if (open) {
-      setConfig(initialConfig);
-      setDraftFundo(fundo);
-      setDraftPlaca(placa);
-      setRectKey(isFullMode ? 'crop_tela' : 'crop_facecam');
-      setPresetSelecionado('');
-      setSalvarPresetOpen(false);
-      setNomePreset('');
-      setRenomearPresetOpen(false);
-      setNomeRenomear('');
-      setDrawingEnabled(false);
-      setGrupo('telas');
-    }
-  }, [open, initialConfig, fundo, placa, isFullMode]);
+    if (open) recomecar();
+  }, [open]);
 
   const ajustou = posicionamentoMudou(
     { config, fundo: draftFundo, placa: draftPlaca },
