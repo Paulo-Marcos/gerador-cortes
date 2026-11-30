@@ -109,7 +109,7 @@ paralelo, a menor entra primeiro e a maior se atualiza sobre ela.
 2. Se aparecer, **o arquivo está travado**: pode ler, mas não pode editar, apagar, renomear, mover nem recriar em outro caminho.
 3. Antes de pedir desbloqueio, explique: o `id` da trava, o que ela protege, por que a mudança toca nela, o impacto esperado, o risco de regressão e a alternativa sem mexer no arquivo.
 4. **Peça autorização explícita ao desenvolvedor.** Não decida sozinho e não contorne (renomear, refazer noutro lugar, dividir em vários).
-5. Criar arquivo novo, inclusive teste, é livre. Desde a D-925 a trava `testes-sao-contrato` cobre só modificar, apagar ou renomear teste existente.
+5. Criar arquivo novo, inclusive teste, é livre. Desde a D-925 a trava `testes-sao-contrato` cobre só modificar, apagar ou renomear teste existente. A outra trava, `regras-das-travas`, cobre o próprio Lock Check (abaixo).
 
 As travas protegem **funcionalidades homologadas**, não contextos de arquitetura: um arquivo pode estar em várias, um contexto inteiro pode não ter nenhuma.
 
@@ -127,6 +127,18 @@ O hook `.githooks/commit-msg` e o workflow `.github/workflows/lock-check.yml` va
 git config core.hooksPath .githooks
 git config --get core.hooksPath   # deve responder .githooks
 ```
+
+### O juiz vem do base (D-1227)
+
+No PR, o CI não roda o verificador nem as regras que o próprio PR traz. O `lock-check.yml` tira do **base** (a ponta da `main`) o `bin/check-lock.py`, o `.guia/locks/registry.yaml` e o `.guia/locks/lock-ignore.txt`, copia para fora do checkout e roda essa cópia contra o diff do PR. No push da `main`, o base é a ponta anterior. Daí saem três consequências:
+
+- mexer num dos três pede `[unlock:regras-das-travas] motivo: ...`;
+- regra mudada **só vale depois do merge**: afrouxar a trava e mudar o teste no mesmo PR ainda pede a marca do teste. O hook local, ao contrário, lê as regras da sua árvore, e as duas respostas podem divergir nesse PR;
+- o PR que aperta uma regra não é julgado por ela no CI.
+
+**O que isto não fecha.** O `lock-check.yml` também vem do PR: quem edita o workflow, ou cria outro com um job de mesmo nome, decide o que roda. Esse resto depende da auditoria do PR (`pr-audit`), do ok do Paulo para tudo em `.github/` e da proteção da `main`. A marca também não prova autorização: quem escreve o commit escreve a marca.
+
+Se um verificador quebrado chegar à `main`, todo PR passa a ser julgado por ele, o conserto inclusive. Os testes do `check-lock.py` no `CI ok` rodam a cópia do PR e existem para barrar isso antes do merge.
 
 ---
 

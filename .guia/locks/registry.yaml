@@ -4,7 +4,7 @@
 
 version: 1
 locks:
-# D-925: so os testes ficam travados. Eles sao o contrato do comportamento:
+# D-925: de comportamento, so os testes ficam travados. Eles sao o contrato:
 # mudar ou apagar um teste exige autorizacao do dono; criar teste novo e livre.
 # Os padroes usam fnmatch, em que `*` atravessa pastas.
 - id: testes-sao-contrato
@@ -15,3 +15,13 @@ locks:
   - '*/__tests__/*'
   - '*.test.ts'
   - '*.test.tsx'
+# D-1227: o verificador e as regras do Lock Check. O CI roda os tres como estao
+# no base do PR, e mexer em qualquer um pede [unlock:regras-das-travas].
+# Sem `add`: criar arquivo segue livre (D-925).
+- id: regras-das-travas
+  description: Verificador e regras do Lock Check; afrouxar um deles solta os testes
+  operations: [modify, delete, rename]
+  files:
+  - bin/check-lock.py
+  - .guia/locks/registry.yaml
+  - .guia/locks/lock-ignore.txt
