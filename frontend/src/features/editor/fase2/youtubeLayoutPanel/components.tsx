@@ -129,9 +129,11 @@ export function ModoBlock({
   );
 }
 
-// Uma linha do ModoBlock. O rótulo (com a legenda embaixo) é quem encolhe; as
-// pílulas são `flex-none` e ficam sempre alcançáveis por mais estreito que o
-// painel esteja — a regressão que o D-423 corrige.
+// Uma linha do ModoBlock. O rótulo é quem encolhe; as pílulas são `flex-none` e
+// ficam sempre alcançáveis por mais estreito que o painel esteja — a regressão que
+// o D-423 corrige. D-1246: a legenda não divide a largura com as pílulas (no painel
+// de 274 px sobravam ~90 px e ela saía cortada): desce para a 2ª linha da grade,
+// da coluna do rótulo até o fim, e quebra linha em vez de cortar.
 function ModoRow({
   icon,
   tone,
@@ -156,27 +158,25 @@ function ModoRow({
   resetLabel?: string;
 }) {
   return (
-    <div className="flex items-center gap-1.5 py-1">
+    <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1.5 py-1">
       <Icon name={icon} className={cn('flex-none', TEXTO_DO_TOM[tone])} />
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-micro font-semibold text-fg">{label}</div>
-        <div className="truncate text-micro text-fg-3" title={caption}>
-          {caption}
-        </div>
+      <div className="truncate text-micro font-semibold text-fg">{label}</div>
+      <div className="flex flex-none items-center gap-1.5">
+        {onReset && resetLabel && (
+          <Tooltip label={resetLabel} side="left">
+            <button
+              type="button"
+              onClick={onReset}
+              aria-label={resetLabel}
+              className={FERRAMENTA_ICONE}
+            >
+              <Icon name="rotate-cw" />
+            </button>
+          </Tooltip>
+        )}
+        <ModePills value={value} onChange={onChange} herdando={herdando} pending={pending} />
       </div>
-      {onReset && resetLabel && (
-        <Tooltip label={resetLabel} side="left">
-          <button
-            type="button"
-            onClick={onReset}
-            aria-label={resetLabel}
-            className={FERRAMENTA_ICONE}
-          >
-            <Icon name="rotate-cw" />
-          </button>
-        </Tooltip>
-      )}
-      <ModePills value={value} onChange={onChange} herdando={herdando} pending={pending} />
+      <div className="col-span-2 col-start-2 text-micro text-fg-3">{caption}</div>
     </div>
   );
 }
