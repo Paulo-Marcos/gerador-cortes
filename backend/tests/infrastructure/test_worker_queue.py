@@ -22,6 +22,7 @@ import time
 from pathlib import Path
 
 import pytest
+from app.infrastructure import worker_queue
 from app.infrastructure.worker_queue import (
     RemotionWorkerQueue,
     WorkerJob,
@@ -93,6 +94,37 @@ class TestPollingExistencia:
 # ─────────────────────────────────────────────────────────────────────────────
 
 
+def _anotar_o_watcher(monkeypatch) -> dict:
+    """Anota COMO a espera terminou; o polling de reserva fica proibido (D-1243)."""
+    visto: dict = {"eventos": set(), "achados": [], "ritmo_ms": []}
+
+    def anotar(awatch):
+        async def vigiar(*caminhos, **opcoes):
+            parametros = inspect.signature(awatch).parameters
+            visto["ritmo_ms"] += [
+                opcoes.get(nome, parametros[nome].default)
+                for nome in ("debounce", "step", "poll_delay_ms")
+            ]
+            async for mudancas in awatch(*caminhos, **opcoes):
+                visto["eventos"].update(Path(caminho).name for _, caminho in mudancas)
+                yield mudancas
+
+        return vigiar
+
+    async def esperar_anotando(awatch, alvos, *, timeout):
+        # No estouro do prazo isto levanta TimeoutError e nada é anotado.
+        achado = await _watch_until_present(anotar(awatch), alvos, timeout=timeout)
+        visto["achados"].append(achado)
+        return achado
+
+    async def polling_proibido(*_args, **_kwargs):
+        raise AssertionError("caiu no polling de reserva: o watcher não detectou")
+
+    monkeypatch.setattr(worker_queue, "_watch_until_present", esperar_anotando)
+    monkeypatch.setattr(worker_queue, "_polling_existencia", polling_proibido)
+    return visto
+
+
 class TestAguardarArquivoDeResposta:
     def test_arquivo_existente_dispensa_watcher(self, tmp_path):
         f = tmp_path / "res_x.json"
@@ -107,9 +139,14 @@ class TestAguardarArquivoDeResposta:
         ok = asyncio.run(_aguardar_arquivo_de_resposta(f, tmp_path / "ack_x.json", timeout=1))
         assert ok is False
 
-    def test_detecta_arquivo_criado_apos_inicio(self, tmp_path):
-        """O watcher deve detectar arquivos novos dentro de uma janela
-        bem inferior a 2 s (era o intervalo do polling antigo)."""
+    def test_detecta_arquivo_criado_apos_inicio(self, tmp_path, monkeypatch):
+        """O arquivo novo encerra a espera pelo EVENTO do watcher, sem cair no
+        ritmo do polling antigo (2 s).
+
+        Sem cronômetro (D-1243): ele começava antes de o arquivo existir, e a
+        máquina sem memória passava de 2 s só no preparo do próprio teste.
+        """
+        visto = _anotar_o_watcher(monkeypatch)
         f = tmp_path / "res_x.json"
 
         async def cenario():
@@ -118,15 +155,14 @@ class TestAguardarArquivoDeResposta:
                 f.write_text("{}", encoding="utf-8")
 
             criar_task = asyncio.create_task(criar(0.15))
-            inicio = time.perf_counter()
             ok = await _aguardar_arquivo_de_resposta(f, tmp_path / "ack_x.json", timeout=10)
-            elapsed = time.perf_counter() - inicio
             await criar_task
-            return ok, elapsed
+            return ok
 
-        ok, elapsed = asyncio.run(cenario())
-        assert ok is True
-        assert elapsed < 2.0, f"Watcher demorou {elapsed:.2f}s, esperado < 2s"
+        assert asyncio.run(cenario()) is True
+        assert f.name in visto["eventos"], "o watcher não entregou o evento do arquivo"
+        assert visto["achados"] == [f], "quem achou foi a releitura que sobra no estouro do prazo"
+        assert max(visto["ritmo_ms"]) < 2000, f"watcher no ritmo antigo: {visto['ritmo_ms']}"
 
     def test_cai_para_polling_se_watchfiles_falha(self, tmp_path, monkeypatch):
         """Se `awatch` levanta exceção arbitrária (ex.: TypeError por API
