@@ -274,7 +274,7 @@ function DadosDaLive({ live }: { live: RankingLive }) {
     <div className="flex min-w-0 items-center gap-3">
       <div className="w-[116px] shrink-0 overflow-hidden rounded-etiqueta border border-fio bg-poco">
         {live.thumbnail_url ? (
-          <img src={live.thumbnail_url} alt="" className="aspect-video w-full object-cover" loading="lazy" />
+          <img src={live.thumbnail_url} alt="" width={1280} height={720} className="aspect-video w-full object-cover" loading="lazy" />
         ) : (
           <ThumbnailPlaceholder hue={hueFromId(live.video_id)} />
         )}

@@ -52,7 +52,7 @@ export const AvatarDoCanal = React.forwardRef<HTMLSpanElement, AvatarDoCanalProp
         aria-hidden
         className="grid size-full place-items-center overflow-hidden rounded-full bg-painel-solido text-micro font-bold text-fg-2"
       >
-        {imagem ? <img src={imagem} alt="" className="size-full object-cover" /> : iniciaisDoCanal(nome)}
+        {imagem ? <img src={imagem} alt="" width={tamanho} height={tamanho} loading="lazy" className="size-full object-cover" /> : iniciaisDoCanal(nome)}
       </span>
     </span>
   );

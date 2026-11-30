@@ -275,7 +275,7 @@ function FotoDoApresentador({
     >
       <ImagemAmpliavel
         src={fotoDoApresentadorUrl(nome, versao)}
-        alt={nome}
+        alt={nome} width={1024} height={1024}
         className="w-full"
         imgClassName="aspect-square w-full rounded-etiqueta object-cover"
       />

@@ -21,9 +21,12 @@ interface Props {
   /** Classes da miniatura em si. */
   imgClassName?: string;
   imgStyle?: React.CSSProperties;
+  /** Proporção da imagem (D-1199); sem dizer, é a capa deitada, 16:9. */
+  width?: number;
+  height?: number;
 }
 
-export function ImagemAmpliavel({ src, alt, className, imgClassName, imgStyle }: Props) {
+export function ImagemAmpliavel({ src, alt, className, imgClassName, imgStyle, width = 1280, height = 720 }: Props) {
   const [aberta, setAberta] = useState(false);
 
   return (
@@ -35,11 +38,11 @@ export function ImagemAmpliavel({ src, alt, className, imgClassName, imgStyle }:
         aria-label={`Ampliar: ${alt}`}
         className={cn('block cursor-zoom-in', className)}
       >
-        <img src={src} alt={alt} className={imgClassName} style={imgStyle} />
+        <img src={src} alt={alt} width={width} height={height} loading="lazy" className={imgClassName} style={imgStyle} />
       </button>
       {aberta &&
         createPortal(
-          <ImagemAmpliada src={src} alt={alt} onFechar={() => setAberta(false)} />,
+          <ImagemAmpliada src={src} alt={alt} width={width} height={height} onFechar={() => setAberta(false)} />,
           document.body,
         )}
     </>
@@ -50,10 +53,14 @@ export function ImagemAmpliavel({ src, alt, className, imgClassName, imgStyle }:
 export function ImagemAmpliada({
   src,
   alt,
+  width = 1280,
+  height = 720,
   onFechar,
 }: {
   src: string;
   alt: string;
+  width?: number;
+  height?: number;
   onFechar: () => void;
 }) {
   useEffect(() => {
@@ -79,7 +86,11 @@ export function ImagemAmpliada({
       <img
         src={src}
         alt={alt}
-        className="max-h-[92vh] max-w-[94vw] rounded-ladrilho object-contain shadow-[0_24px_64px_rgb(0_0_0/.45)]"
+        width={width}
+        height={height}
+        loading="lazy"
+        // D-1199: `h-auto w-auto` anulam o tamanho que o atributo daria; vale o da imagem.
+        className="h-auto w-auto max-h-[92vh] max-w-[94vw] rounded-ladrilho object-contain shadow-[0_24px_64px_rgb(0_0_0/.45)]"
       />
       <button
         type="button"

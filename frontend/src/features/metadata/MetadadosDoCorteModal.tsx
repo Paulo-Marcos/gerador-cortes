@@ -169,7 +169,7 @@ export function MetadadosDoCorteModal({
                 {capa && !capaErro ? (
                   <img
                     src={capa}
-                    alt=""
+                    alt="" width={1280} height={720} loading="lazy"
                     onError={() => setCapaErro(true)}
                     className="absolute inset-0 size-full object-cover"
                   />

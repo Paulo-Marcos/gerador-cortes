@@ -205,7 +205,7 @@ export function CapaTikTokSlot({
       <div className="flex items-start gap-3">
         <div className="aspect-[9/16] w-[112px] shrink-0 overflow-hidden rounded-capa border border-fio-2 bg-vidro-3">
           {capaUrl ? (
-            <ImagemAmpliavel src={capaUrl} alt="Capa do TikTok" className="h-full w-full" imgClassName="h-full w-full object-cover" />
+            <ImagemAmpliavel src={capaUrl} alt="Capa do TikTok" width={1080} height={1920} className="h-full w-full" imgClassName="h-full w-full object-cover" />
           ) : (
             <div className="grid h-full place-items-center px-1 text-center text-micro text-fg-3">sem capa</div>
           )}

@@ -35,7 +35,7 @@ export function CapaYoutubeDoModal({ card, cut }: { card: EstadoDoCard; cut: Cor
         className="aspect-video overflow-hidden rounded-capa border border-fio-2 bg-vidro-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco disabled:cursor-default"
       >
         {thumbnailUrl ? (
-          <img src={thumbnailUrl} alt="" className="h-full w-full object-cover" />
+          <img src={thumbnailUrl} alt="" width={1280} height={720} loading="lazy" className="h-full w-full object-cover" />
         ) : (
           <div className="grid h-full place-items-center text-corpo text-fg-3">
             Sem thumbnail

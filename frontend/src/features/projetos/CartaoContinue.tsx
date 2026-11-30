@@ -34,7 +34,7 @@ function CapaComLuz({ projeto }: { projeto: Projeto }) {
       {capa && (
         <img
           src={capa}
-          alt=""
+          alt="" width={1280} height={720} loading="lazy"
           aria-hidden
           className="pointer-events-none absolute inset-2 size-[calc(100%-16px)] rounded-capa object-cover opacity-60 blur-2xl [transform:translateZ(0)]"
         />
