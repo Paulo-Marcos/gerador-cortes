@@ -1,0 +1,423 @@
+"""Portão enxuto do re-ship: o que decide o modo e o que o delta roda (D-1264).
+
+Medido em 01/12: 9 re-ships depois de achado de auditoria, cada um com o portão
+completo (~19 min, um por vez na máquina). O 3º ship da D-1159 levou 19 min para
+provar um teste novo de 25 linhas. Se um head deste PR já passou pelo portão
+COMPLETO e a diferença dele até o HEAD é pequena, o que pode ter quebrado está
+nos arquivos tocados e em quem depende deles; o resto já foi provado naquele
+head. O CI do GitHub roda a suíte inteira e segue como juiz do merge.
+
+Contrato com o Guia (o plugin adota em paralelo; os nomes não mudam):
+- `GUIA_GATE_BASE=<sha>`: o último head deste PR que passou pelo portão completo.
+- `GUIA_GATE_MODE=delta|full`: `full` força o completo; `delta` (ou ausente) deixa
+  o portão decidir. Mesmo com `delta`, o que não é pequeno roda completo.
+- Sem `GUIA_GATE_BASE`, a base sai do `.guia/gate-passed.json` (o registro do
+  `_gate.record_pass` do Guia, na `.guia` da árvore principal): o head mais
+  recente DESTE PR (em `origin/<baseBranch>..HEAD`) que passou com os mesmos
+  comandos e não foi uma passagem enxuta. Sem base, completo.
+
+O Guia 0.12 grava toda saída 0 do portão sem dizer o modo. Para a passagem enxuta
+não virar base da próxima (deltas encadeados fugiriam do teto), o próprio portão
+anota os trees que passaram no delta em `.guia/gate-delta.json`; uma entrada do
+registro com `"mode": "delta"` também não serve.
+"""
+
+from __future__ import annotations
+
+import ast
+import hashlib
+import json
+import os
+import subprocess
+from collections.abc import Iterable, Mapping
+from datetime import datetime
+from pathlib import Path
+from typing import NamedTuple
+
+LIMITE_DE_ARQUIVOS = 12
+LIMITE_DE_LINHAS = 400
+# Acima disto (~20 mil caracteres), a linha de comando do pytest se aproxima
+# do limite do Windows (32 mil); roda o backend inteiro.
+LIMITE_DE_TESTES_POR_NOME = 400
+TIMEOUT_DO_GIT_S = 60
+REGISTRO_ENXUTO = "gate-delta.json"
+REGISTROS_GUARDADOS = 50
+
+# Nunca pequeno: o que muda o ambiente, a coleta, o próprio portão ou um contrato
+# que só o suíte inteiro confere.
+NOMES_SENSIVEIS = (
+    "package.json",
+    "package-lock.json",
+    "npm-shrinkwrap.json",
+    "yarn.lock",
+    "pnpm-lock.yaml",
+    "pyproject.toml",
+    "pytest.ini",
+    "setup.cfg",
+    "tox.ini",
+    "conftest.py",
+    ".importlinter",
+)
+PREFIXOS_DE_NOME_SENSIVEIS = (
+    "requirements",
+    "vitest.config.",
+    "vitest.workspace.",
+    "vite.config.",
+    "tsconfig",
+    "eslint.config.",
+    ".eslintrc",
+)
+PASTAS_SENSIVEIS = (".github/", "bin/", "backend/app/migrations/", ".guia/locks/")
+ARQUIVOS_SENSIVEIS = ("backend/openapi.json",)
+
+PASTA_DAS_CATRACAS_DO_FRONT = "src/shared/qualidade/__tests__"
+CATRACA_DE_FUNCAO_DO_FRONT = f"{PASTA_DAS_CATRACAS_DO_FRONT}/tamanhoDeFuncao.test.ts"
+
+
+class Mudanca(NamedTuple):
+    caminho: str  # relativo à raiz, com `/`
+    status: str  # a letra do `git diff --name-status` (A, M, D...)
+    linhas: int | None  # somadas e tiradas; None para binário
+
+
+class Veredito(NamedTuple):
+    pequeno: bool
+    motivo: str
+
+
+class Decisao(NamedTuple):
+    modo: str  # "delta" ou "completo"
+    motivo: str
+    base: str | None = None
+    origem_da_base: str = ""
+    mudancas: tuple[Mudanca, ...] = ()
+    raiz: Path | None = None
+    pasta_guia: Path | None = None
+    arvore: str | None = None  # HEAD^{tree} com a árvore limpa
+    head: str | None = None
+
+
+class PlanoDelta(NamedTuple):
+    backend_tocado: bool
+    frontend_tocado: bool
+    testes_python: tuple[str, ...]  # relativos a backend/; vazio = backend inteiro
+    arquivos_vitest: tuple[str, ...]  # relativos a frontend/, para o `vitest related`
+
+
+# --- o que é pequeno -----------------------------------------------------------------
+
+
+def eh_sensivel(caminho: str) -> bool:
+    nome = caminho.rsplit("/", 1)[-1]
+    return (
+        nome in NOMES_SENSIVEIS
+        or nome.startswith(PREFIXOS_DE_NOME_SENSIVEIS)
+        or nome.endswith(".lock")
+        or caminho.startswith(PASTAS_SENSIVEIS)
+        or caminho in ARQUIVOS_SENSIVEIS
+    )
+
+
+def _motivo_do_arquivo(mudanca: Mudanca) -> str | None:
+    """Por que este arquivo sozinho já tira o delta do enxuto; None se ele cabe."""
+    caminho = mudanca.caminho
+    if mudanca.status not in ("A", "M"):
+        return f"apaga ou renomeia {caminho}: quem o usava não aparece no diff"
+    if eh_sensivel(caminho):
+        return f"toca {caminho} (dependência, configuração, portão, migration ou contrato)"
+    if mudanca.linhas is None:
+        return f"toca o binário {caminho}"
+    if caminho.startswith("backend/") and not caminho.endswith(".py"):
+        return f"toca {caminho}, dado do backend que ninguém importa"
+    if caminho.startswith("frontend/") and not caminho.startswith("frontend/src/"):
+        return f"toca {caminho}, fora do frontend/src que o vitest related segue"
+    return None
+
+
+def classificar_delta(mudancas: Iterable[Mudanca]) -> Veredito:
+    """Pequeno = nenhum arquivo proibido, até 12 arquivos e até 400 linhas."""
+    mudancas = list(mudancas)
+    for mudanca in mudancas:
+        motivo = _motivo_do_arquivo(mudanca)
+        if motivo:
+            return Veredito(False, motivo)
+    if len(mudancas) > LIMITE_DE_ARQUIVOS:
+        return Veredito(False, f"{len(mudancas)} arquivos (teto do delta: {LIMITE_DE_ARQUIVOS})")
+    linhas = sum(m.linhas or 0 for m in mudancas)
+    if linhas > LIMITE_DE_LINHAS:
+        return Veredito(False, f"{linhas} linhas (teto do delta: {LIMITE_DE_LINHAS})")
+    return Veredito(True, f"{len(mudancas)} arquivos, {linhas} linhas")
+
+
+# --- de onde vem a base --------------------------------------------------------------
+
+
+def impressao_dos_comandos(comandos: list[str]) -> str:
+    """A mesma impressão do `_gate._fingerprint` do Guia: o registro vale para estes comandos."""
+    return hashlib.sha256("\n".join(comandos).encode("utf-8")).hexdigest()[:16]
+
+
+def _git(raiz: Path, ambiente: Mapping[str, str], *argumentos: str) -> str | None:
+    """Saída do git sem espaço nas pontas; None se falhou."""
+    try:
+        feito = subprocess.run(
+            ["git", *argumentos],
+            cwd=raiz,
+            env=dict(ambiente) or None,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=TIMEOUT_DO_GIT_S,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return feito.stdout.strip() if feito.returncode == 0 else None
+
+
+def _ler_json(arquivo: Path) -> dict:
+    try:
+        dados = json.loads(arquivo.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return dados if isinstance(dados, dict) else {}
+
+
+def _trees_enxutos(pasta_guia: Path) -> set[str]:
+    return {e.get("tree") for e in _ler_json(pasta_guia / REGISTRO_ENXUTO).get("delta") or []}
+
+
+def _base_do_registro(raiz: Path, ambiente: Mapping[str, str], pasta_guia: Path) -> str | None:
+    entrega = _ler_json(pasta_guia / "process.json").get("delivery") or {}
+    comandos = list((entrega.get("gate") or {}).get("full") or [])
+    commits_do_pr = _git(
+        raiz, ambiente, "rev-list", f"origin/{entrega.get('baseBranch') or 'main'}..HEAD"
+    )
+    if not comandos or not commits_do_pr:
+        return None
+    impressao, enxutos = impressao_dos_comandos(comandos), _trees_enxutos(pasta_guia)
+    completos = {
+        e.get("head")
+        for e in _ler_json(pasta_guia / "gate-passed.json").get("passed") or []
+        if e.get("gate") == impressao
+        and e.get("mode", "full") == "full"
+        and e.get("tree") not in enxutos
+    }
+    # O rev-list vem do mais novo para o mais velho: o primeiro aprovado é a base mais perto.
+    return next((sha for sha in commits_do_pr.split() if sha in completos), None)
+
+
+def _base_explicita(raiz: Path, ambiente: Mapping[str, str], pedida: str) -> str | None:
+    sha = _git(raiz, ambiente, "rev-parse", "--verify", "--quiet", f"{pedida}^{{commit}}")
+    if sha and _git(raiz, ambiente, "merge-base", "--is-ancestor", sha, "HEAD") is not None:
+        return sha
+    return None
+
+
+def _ler_mudancas(raiz: Path, ambiente: Mapping[str, str], base: str) -> tuple[Mudanca, ...]:
+    # --no-renames: renomear vira apagar + criar, e apagar nunca é pequeno.
+    faixa = (f"{base}..HEAD", "--no-renames", "--")
+    status = _git(raiz, ambiente, "diff", "--name-status", *faixa) or ""
+    numeros = _git(raiz, ambiente, "diff", "--numstat", *faixa) or ""
+    linhas: dict[str, int | None] = {}
+    for linha in numeros.splitlines():
+        somadas, tiradas, caminho = linha.split("\t", 2)
+        linhas[caminho] = None if "-" in (somadas, tiradas) else int(somadas) + int(tiradas)
+    mudancas = []
+    for linha in status.splitlines():
+        letra, caminho = linha.split("\t", 1)
+        mudancas.append(Mudanca(caminho, letra[0], linhas.get(caminho)))
+    return tuple(mudancas)
+
+
+def _pasta_guia(raiz: Path, ambiente: Mapping[str, str]) -> Path | None:
+    """A `.guia` da árvore principal: é lá que o Guia grava, mesmo rodando de um worktree."""
+    comum = _git(raiz, ambiente, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    return Path(comum).parent / ".guia" if comum else None
+
+
+def decidir_modo(raiz: Path, ambiente: Mapping[str, str]) -> Decisao:
+    """Completo, salvo quando há base confiável e o delta desde ela é pequeno."""
+    pedido = (ambiente.get("GUIA_GATE_MODE") or "").strip().lower()
+    if pedido == "full":
+        completo = Decisao("completo", "GUIA_GATE_MODE=full")
+    elif pedido not in ("", "delta"):
+        completo = Decisao(
+            "completo", f"GUIA_GATE_MODE={pedido!r} desconhecido (vale delta ou full)"
+        )
+    else:
+        completo = None
+    # Sem `.git` não há o que comparar, e nenhum git é chamado (os testes do D-1078
+    # trocam o subprocess por dublê numa pasta qualquer).
+    if not (raiz / ".git").exists():
+        return completo or Decisao("completo", "sem repositório git")
+    sujo = _git(raiz, ambiente, "status", "--porcelain")
+    pasta_guia = _pasta_guia(raiz, ambiente)
+    estado = {
+        "raiz": raiz,
+        "pasta_guia": pasta_guia,
+        "arvore": None if sujo else _git(raiz, ambiente, "rev-parse", "HEAD^{tree}"),
+        "head": _git(raiz, ambiente, "rev-parse", "HEAD"),
+    }
+    if completo:
+        return completo._replace(**estado)
+    if sujo is None or sujo:
+        return Decisao("completo", "árvore com mudança não commitada", **estado)
+    pedida = (ambiente.get("GUIA_GATE_BASE") or "").strip()
+    if pedida:
+        base, origem = _base_explicita(raiz, ambiente, pedida), "GUIA_GATE_BASE"
+        if base is None:
+            motivo = f"GUIA_GATE_BASE={pedida} não é um commit ancestral do HEAD"
+            return Decisao("completo", motivo, **estado)
+    else:
+        base = _base_do_registro(raiz, ambiente, pasta_guia) if pasta_guia else None
+        origem = ".guia/gate-passed.json"
+    if base is None:
+        return Decisao(
+            "completo", "nenhum portão completo verde neste PR para servir de base", **estado
+        )
+    mudancas = _ler_mudancas(raiz, ambiente, base)
+    veredito = classificar_delta(mudancas)
+    modo = "delta" if veredito.pequeno else "completo"
+    return Decisao(modo, veredito.motivo, base, origem, mudancas, **estado)
+
+
+def registrar_passagem(decisao: Decisao) -> None:
+    """Anota o tree que passou no delta (e desanota o que passou no completo)."""
+    if not (decisao.pasta_guia and decisao.arvore and decisao.pasta_guia.is_dir()):
+        return
+    arquivo = decisao.pasta_guia / REGISTRO_ENXUTO
+    entradas = [e for e in _ler_json(arquivo).get("delta") or [] if e.get("tree") != decisao.arvore]
+    if decisao.modo == "delta":
+        agora = datetime.now().astimezone().isoformat(timespec="seconds")
+        entradas.append(
+            {"tree": decisao.arvore, "head": decisao.head, "base": decisao.base, "at": agora}
+        )
+    temporario = arquivo.with_suffix(f".{os.getpid()}.tmp")
+    temporario.write_text(
+        json.dumps({"delta": entradas[-REGISTROS_GUARDADOS:]}, indent=2), encoding="utf-8"
+    )
+    os.replace(temporario, arquivo)
+
+
+# --- o que o delta roda --------------------------------------------------------------
+
+
+def _modulo_do_arquivo(relativo: Path) -> str:
+    """`app/services/caso.py` -> `app.services.caso`; `__init__.py` é o pacote."""
+    partes = list(relativo.with_suffix("").parts)
+    if partes[-1] == "__init__":
+        partes.pop()
+    return ".".join(partes)
+
+
+def _importados(arvore: ast.Module, modulo: str, eh_pacote: bool) -> set[str]:
+    """Os módulos que um arquivo importa, com os relativos resolvidos."""
+    pacote = modulo if eh_pacote else modulo.rpartition(".")[0]
+    nomes: set[str] = set()
+    for no in ast.walk(arvore):
+        if isinstance(no, ast.Import):
+            nomes.update(alias.name for alias in no.names)
+        elif isinstance(no, ast.ImportFrom):
+            origem = no.module or ""
+            if no.level:
+                subir = pacote.split(".")[: len(pacote.split(".")) - (no.level - 1)]
+                origem = ".".join([*subir, origem] if origem else subir)
+            nomes.add(origem)
+            # `from pacote import modulo`: o nome importado pode ser um submódulo.
+            nomes.update(f"{origem}.{alias.name}" for alias in no.names)
+    return nomes
+
+
+def _com_os_pacotes(modulo: str) -> set[str]:
+    """Importar `a.b.c` executa `a/__init__` e `a/b/__init__`."""
+    partes = modulo.split(".")
+    return {".".join(partes[:fim]) for fim in range(1, len(partes) + 1)}
+
+
+def _grafo_reverso(backend: Path) -> tuple[dict[str, set[str]], dict[str, Path]]:
+    """(quem importa cada módulo, o arquivo de cada módulo) de backend/app e backend/tests."""
+    arquivos: dict[str, Path] = {}
+    for pasta in ("app", "tests"):
+        for arquivo in (backend / pasta).rglob("*.py"):
+            arquivos[_modulo_do_arquivo(arquivo.relative_to(backend))] = arquivo
+    importadores: dict[str, set[str]] = {}
+    for modulo, arquivo in arquivos.items():
+        try:
+            arvore = ast.parse(arquivo.read_text(encoding="utf-8"))
+        except (SyntaxError, UnicodeDecodeError):
+            continue  # o ruff e o pytest acusam; aqui só não se segue o que ele importa
+        for importado in _importados(arvore, modulo, arquivo.name == "__init__.py"):
+            for alvo in _com_os_pacotes(importado):
+                if alvo in arquivos and alvo != modulo:
+                    importadores.setdefault(alvo, set()).add(modulo)
+    return importadores, arquivos
+
+
+def _eh_conftest(modulo: str) -> bool:
+    return modulo.rpartition(".")[2] == "conftest"
+
+
+def _alcance(importadores: dict[str, set[str]], inicio: list[str]) -> set[str]:
+    """Os módulos tocados e quem os importa, por tabela; o conftest não propaga (ver abaixo)."""
+    alcancados: set[str] = set()
+    pendentes = list(inicio)
+    while pendentes:
+        modulo = pendentes.pop()
+        if modulo not in alcancados:
+            alcancados.add(modulo)
+            pendentes.extend(m for m in importadores.get(modulo, ()) if not _eh_conftest(m))
+    return alcancados
+
+
+def selecionar_testes_python(raiz: Path, tocados: Iterable[str]) -> list[str]:
+    """Os test_*.py (relativos a backend/) tocados ou que importam um tocado, mesmo por tabela.
+
+    O conftest.py que importa DIRETAMENTE um tocado vale para toda a pasta dele: as
+    fixtures chegam aos testes sem import. Por tabela, não: o conftest da raiz importa
+    a `fabrica_de_shorts` para isolar o estado, e dela se chega a quase todo o backend
+    (medido: tocar `ciclo_corte.py` selecionava 553 de 559 arquivos). Quem usa o
+    comportamento do tocado aparece pelos próprios imports; o CI roda o resto.
+    """
+    backend = raiz / "backend"
+    importadores, arquivos = _grafo_reverso(backend)
+    inicio = [
+        _modulo_do_arquivo(Path(c).relative_to("backend"))
+        for c in tocados
+        if c.startswith("backend/") and c.endswith(".py")
+    ]
+    testes = {
+        arquivos[m]
+        for m in _alcance(importadores, inicio) & arquivos.keys()
+        if m.startswith("tests.") and arquivos[m].name.startswith("test_")
+    }
+    for modulo in inicio:
+        for conftest in filter(_eh_conftest, importadores.get(modulo, ())):
+            testes.update(arquivos[conftest].parent.rglob("test_*.py"))
+    return sorted(t.relative_to(backend).as_posix() for t in testes)
+
+
+def montar_plano(raiz: Path, decisao: Decisao) -> PlanoDelta:
+    caminhos = [m.caminho for m in decisao.mudancas]
+    backend_tocado = any(c.startswith("backend/") for c in caminhos)
+    frontend = [c.removeprefix("frontend/") for c in caminhos if c.startswith("frontend/src/")]
+    # A camada de varredura: os test_*.py da raiz de backend/tests leem o repositório
+    # inteiro (catracas de tamanho, docs, CI, travas, encoding) e não aparecem no grafo.
+    varredura = sorted(f"tests/{a.name}" for a in (raiz / "backend" / "tests").glob("test_*.py"))
+    testes = sorted({*varredura, *selecionar_testes_python(raiz, caminhos)})
+    if len(testes) > LIMITE_DE_TESTES_POR_NOME:
+        testes = []
+    catracas = sorted(
+        f"{PASTA_DAS_CATRACAS_DO_FRONT}/{a.name}"
+        for a in (raiz / "frontend" / PASTA_DAS_CATRACAS_DO_FRONT).glob("*.test.ts*")
+    )
+    vitest = tuple(sorted({*frontend, *catracas})) if frontend else ()
+    return PlanoDelta(backend_tocado, bool(frontend), tuple(testes), vitest)
+
+
+def anunciar(decisao: Decisao) -> str:
+    """A linha que diz, em voz alta, qual portão rodou e por quê."""
+    if decisao.modo == "completo":
+        return f"== Portão COMPLETO: {decisao.motivo}."
+    base = (decisao.base or "")[:12]
+    return f"== Portão DELTA desde {base} ({decisao.origem_da_base}): {decisao.motivo}."
