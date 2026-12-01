@@ -82,7 +82,7 @@ commit, e a melhoria fica travada.
 | Actions por SHA | `backend/tests/test_actions_por_sha_d780.py` | `uses:` por tag e workflow sem `permissions:` |
 | Camadas | `lint-imports` (`[tool.importlinter]`) | import na direção errada |
 | Contrato HTTP | `tests/test_contrato_openapi_d664.py` | rota que mudou sem atualizar `openapi.json` |
-| Dependências | `pip-audit` (lock) e `npm audit --audit-level=high` no CI | vulnerabilidade alta ou crítica conhecida |
+| Dependências | `pip-audit` (lock) e `bin/npm_audit_gate.py` no CI | vulnerabilidade alta ou crítica conhecida. No npm, só barra o PR que muda o `package.json` ou o `package-lock.json` da pasta; nos outros, avisa com os GHSA e deixa passar (D-1265). Alerta sem correção: exceção datada no script (D-872) |
 
 ## Dependências
 
