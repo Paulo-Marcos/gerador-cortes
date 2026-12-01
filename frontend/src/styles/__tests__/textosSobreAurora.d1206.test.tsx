@@ -10,8 +10,6 @@
 //
 // Piso de 4,5:1 em tudo, inclusive no título: a metade fina dele (22 px, peso 300) não é
 // "texto grande" para a WCAG, que pede 24 px sem negrito.
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -19,6 +17,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/components/ui/toaster';
 import type { Corte } from '@/types/models';
 import { ContextColumn } from '@/upgrade/ContextColumn';
+import { descrever, pior, TEMAS, textosDo, type Texto } from './pilhaSobreAurora';
 
 const h = vi.hoisted(() => ({ cortes: [] as unknown[], duracao: 3600 }));
 
@@ -60,118 +59,8 @@ vi.mock('@/features/projeto-detalhe/PublicarTiktokModal', () => ({ PublicarTikto
 
 const { default: WorkspaceProjetoPage } = await import('@/features/projeto-detalhe/WorkspaceProjetoPage');
 
-// ── as cores ─────────────────────────────────────────────────────
-const css = readFileSync(resolve(__dirname, '../tokens.css'), 'utf-8');
-
-type Rgb = [number, number, number];
-type Rgba = [number, number, number, number];
-
-function tema(seletor: string) {
-  const i = css.indexOf(seletor);
-  if (i < 0) throw new Error(`bloco ausente: ${seletor}`);
-  const corpo = css.slice(css.indexOf('{', i) + 1, css.indexOf('}', i));
-  const tokens = new Map([...corpo.matchAll(/(--cc-[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
-  const valor = (nome: string) => {
-    const v = tokens.get(`--cc-${nome}`);
-    if (!v) throw new Error(`token ausente: --cc-${nome}`);
-    return v;
-  };
-  const cor = (nome: string): Rgba => {
-    const v = valor(nome);
-    const hex = v.match(/^#([0-9a-f]{6})$/i);
-    if (hex) {
-      const n = parseInt(hex[1], 16);
-      return [(n >> 16) & 255, (n >> 8) & 255, n & 255, 1];
-    }
-    const [r, g, b, a = 1] = v.slice(v.indexOf('(') + 1, v.lastIndexOf(')')).split(',').map(Number);
-    return [r, g, b, a];
-  };
-  return { cor, numero: (nome: string) => Number(valor(nome)) };
-}
-
-const TEMAS = { escuro: tema(":root[data-theme='dark']"), claro: tema(":root[data-theme='light']") };
-
-const sobre = ([r, g, b, a]: Rgba, f: Rgb): Rgb => [r * a + f[0] * (1 - a), g * a + f[1] * (1 - a), b * a + f[2] * (1 - a)];
-
-function contraste(a: Rgb, b: Rgb): number {
-  const lum = (c: Rgb) => {
-    const [r, g, bl] = c.map((v) => {
-      const s = v / 255;
-      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
-  };
-  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
-  return (x + 0.05) / (y + 0.05);
-}
-
-/** Branca e preta são os extremos de luminância de uma capa: cobrem qualquer imagem (D-1196). */
-const CAPAS: Rgb[] = [
-  [255, 255, 255],
-  [0, 0, 0],
-];
-
-function fundosDaAurora(t: ReturnType<typeof tema>, capa: Rgb): Rgb[] {
-  const bg = t.cor('bg').slice(0, 3) as Rgb;
-  const comIris = sobre(t.cor('halo-iris'), bg);
-  const bases = [bg, comIris, sobre(t.cor('halo-menta'), bg), sobre(t.cor('halo-menta'), comIris)];
-  return bases.map((base) => sobre([...capa, t.numero('aurora-forca')], base));
-}
-
-// ── o HTML ───────────────────────────────────────────────────────
-type Texto = { texto: string; pais: string[][] };
-
-/** Cada texto do HTML com as classes de todos os pais, de fora para dentro. */
-function textosDo(html: string): Texto[] {
-  const achados: Texto[] = [];
-  const pilha: string[][] = [];
-  for (const m of html.replace(/<!-- -->/g, '').matchAll(/<(\/?)([a-zA-Z][\w-]*)([^>]*?)(\/?)>|([^<]+)/g)) {
-    const [, fecha, tag, atributos, sozinho, solto] = m;
-    if (solto !== undefined) {
-      if (solto.trim()) achados.push({ texto: solto.trim(), pais: [...pilha] });
-    } else if (fecha) pilha.pop();
-    else if (!sozinho && !/^(img|input|br|hr|meta|link)$/.test(tag))
-      pilha.push((/\sclass="([^"]*)"/.exec(atributos)?.[1] ?? '').split(/\s+/));
-  }
-  return achados;
-}
-
-const SUPERFICIE = /^bg-(painel-solido|painel|vidro-3|vidro-2|vidro|poco)$/;
-const COR_DO_TEXTO = /^text-(fg-3|fg-2|fg)$/;
-
-/** As superfícies de baixo para cima. `pairando`: o elemento com `hover:bg-*` troca a dele. */
-function superficies(pais: string[][], pairando: boolean): string[] {
-  return pais.flatMap((classes) => {
-    const acha = (prefixo: string) =>
-      classes.map((c) => (c.startsWith(prefixo) ? SUPERFICIE.exec(c.slice(prefixo.length))?.[1] : undefined)).find(Boolean);
-    const nome = (pairando ? acha('hover:') : undefined) ?? acha('');
-    return nome ? [nome] : [];
-  });
-}
-
-/** A cor do pai mais próximo que declara uma. */
-function corDe({ texto, pais }: Texto): string {
-  for (const classes of [...pais].reverse()) {
-    const cor = classes.map((c) => COR_DO_TEXTO.exec(c)?.[1]).find(Boolean);
-    if (cor) return cor;
-  }
-  throw new Error(`texto sem cor declarada: ${texto}`);
-}
-
-/** O pior contraste do texto com qualquer capa, em repouso e pairando. */
-function pior(t: ReturnType<typeof tema>, achado: Texto): number {
-  const cor = corDe(achado);
-  return Math.min(
-    ...[false, true].flatMap((pairando) =>
-      CAPAS.flatMap((capa) =>
-        fundosDaAurora(t, capa).map((aurora) => {
-          const fundo = superficies(achado.pais, pairando).reduce((f, nome) => sobre(t.cor(nome), f), aurora);
-          return contraste(sobre(t.cor(cor), fundo), fundo);
-        }),
-      ),
-    ),
-  );
-}
+// D-1233: o modelo de pilha mora em `pilhaSobreAurora.ts`, que reprova a classe que não conhece
+// (opacidade num pai, cor arbitrária, estado que não mede) em vez de pulá-la.
 
 function achar(textos: Texto[], quem: string | RegExp): Texto[] {
   const achados = textos.filter((t) => (typeof quem === 'string' ? t.texto === quem : quem.test(t.texto)));
@@ -183,8 +72,7 @@ function conferir(textos: Texto[], quem: (string | RegExp)[]) {
   describe.each(Object.entries(TEMAS))('tema %s', (_nome, t) => {
     it.each(quem.map((q) => [String(q), q] as const))('%s passa 4,5:1 com qualquer capa', (_rotulo, q) => {
       for (const achado of achar(textos, q)) {
-        const onde = `${achado.texto}: ${corDe(achado)} sobre ${superficies(achado.pais, false).join(' + ') || 'a aurora nua'}`;
-        expect(pior(t, achado), onde).toBeGreaterThanOrEqual(4.5);
+        expect(pior(t, achado), descrever(achado)).toBeGreaterThanOrEqual(4.5);
       }
     });
   });

@@ -169,10 +169,12 @@ export function LinhaDeLista({ item }: { item: ItemDeLista }) {
 }
 
 /** D-610: a coluna recolhida vira uma tira de 36 px. A lista continua a um
- *  clique no seletor da barra superior; a tira só devolve a coluna. */
+ *  clique no seletor da barra superior; a tira só devolve a coluna.
+ *  D-1233: no mesmo `painel` da coluna aberta. Em `vidro`, recolher mudava o tom e, com a
+ *  capa atrás, o ícone ficava abaixo de 3:1. */
 export function ColunaRecolhida({ titulo, onAbrir }: { titulo: string; onAbrir: () => void }) {
   return (
-    <aside className="flex w-9 flex-none flex-col items-center border-r border-fio bg-vidro pt-2">
+    <aside className="flex w-9 flex-none flex-col items-center border-r border-fio bg-painel pt-2">
       <IconButton
         variant="fantasma"
         size="pq"
