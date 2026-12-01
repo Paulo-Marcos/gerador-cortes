@@ -5,6 +5,7 @@
 import { EstadoDeErro } from '@/components/ui/estado-de-erro';
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
+import { useAlteracaoPendente } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { mensagemErro } from '@/lib/mensagemErro';
 import { cn } from '@/lib/utils';
@@ -15,10 +16,12 @@ export function MotivosDeExclusaoSection() {
   const query = useMotivosDeExclusao();
   const { acrescentar, mostrar } = useEditarMotivosDeExclusao();
   const [nome, setNome] = useState('');
+  const digitouMotivo = nome.trim() !== '';
+  useAlteracaoPendente(digitouMotivo); // D-1249: o motivo novo só entra no "Acrescentar".
 
   function aoAcrescentar(evento: FormEvent) {
     evento.preventDefault();
-    if (!nome.trim()) return;
+    if (!digitouMotivo) return;
     acrescentar.mutate(nome, { onSuccess: () => setNome('') });
   }
 
@@ -61,7 +64,7 @@ export function MotivosDeExclusaoSection() {
           aria-label="Nome do motivo novo"
           className="max-w-xs"
         />
-        <Button variant="secundario" type="submit" size="pq" disabled={!nome.trim() || acrescentar.isPending}>
+        <Button variant="secundario" type="submit" size="pq" disabled={!digitouMotivo || acrescentar.isPending}>
           Acrescentar
         </Button>
       </form>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { useAlteracaoPendente } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { ImagemAmpliavel } from '@/components/ui/imagem-ampliavel';
@@ -227,6 +228,7 @@ export function MetaDeClaridade({ estilo }: { estilo: EstiloDaCapa }) {
 
   const mudou =
     Number(luz) !== estilo.luminancia_minima || Number(escuros) !== estilo.escuros_maximo;
+  useAlteracaoPendente(mudou); // D-1249: a meta só grava no "Salvar".
 
   const aoSalvar = () =>
     gravar.mutate(

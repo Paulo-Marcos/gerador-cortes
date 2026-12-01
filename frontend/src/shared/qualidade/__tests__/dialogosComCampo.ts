@@ -4,6 +4,8 @@
 // campo editável lá dentro? a caixa declara pendência (o `pendente` de quem a desenha, ou
 // um `useAlteracaoPendente` no miolo)? O gancho em quem RENDERIZA o diálogo não conta:
 // ele só chega ao guarda de quem é descendente da caixa.
+// D-1255: o literal `false` não declara; o gancho vale para o componente que o chama e para
+// o que ele desenha (não para os vizinhos); e todo campo precisa de um desses no caminho.
 // Lê com o compilador do TypeScript: o campo costuma morar a dois arquivos de distância.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,7 +24,9 @@ export interface DialogoLido {
   guardada: boolean;
   campos: string[];
   declara: boolean;
-  /** `true` quando o miolo vem de `{children}`: quem tem o campo é quem chama. */
+  /** Os campos sem declaração no caminho até eles (sem o `pendente` na caixa). */
+  descobertos: string[];
+  /** `true` quando o miolo vem de `{children}` ou de outra prop de JSX: o campo é de quem chama. */
   repassaFilhos: boolean;
 }
 
@@ -46,6 +50,8 @@ interface Modulo {
   fonte: ts.SourceFile;
   /** Nome local → declaração de topo (função, const, classe). */
   locais: Map<string, ts.Node>;
+  /** Nome local → `interface` ou `type` do próprio arquivo. */
+  tipos: Map<string, ts.Node>;
   /** Nome local → de onde vem. */
   importados: Map<string, { de: string; nome: string }>;
   /** `export { a } from './b'` e `export * from './b'`. */
@@ -68,10 +74,19 @@ function resolver(leitor: LeitorDeFonte, de: string, especificador: string): str
 
 function lerModulo(arquivo: string, codigo: string): Modulo {
   const fonte = ts.createSourceFile(arquivo, codigo, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const modulo: Modulo = { arquivo, fonte, locais: new Map(), importados: new Map(), repasses: [] };
+  const modulo: Modulo = {
+    arquivo,
+    fonte,
+    locais: new Map(),
+    tipos: new Map(),
+    importados: new Map(),
+    repasses: [],
+  };
   for (const no of fonte.statements) {
     if (ts.isImportDeclaration(no)) anotarImport(modulo, no);
     else if (ts.isExportDeclaration(no)) anotarRepasse(modulo, no);
+    else if (ts.isInterfaceDeclaration(no)) modulo.tipos.set(no.name.text, no);
+    else if (ts.isTypeAliasDeclaration(no)) modulo.tipos.set(no.name.text, no.type);
     else if (ts.isFunctionDeclaration(no) || ts.isClassDeclaration(no)) {
       if (no.name) modulo.locais.set(no.name.text, no);
     } else if (ts.isVariableStatement(no)) {
@@ -123,12 +138,82 @@ function campoDaTag(tag: string, attrs: Map<string, string>): string | null {
   return `<${tag}${attrs.has('name') ? ` name=${attrs.get('name')}` : ''}>`;
 }
 
-const ehDialogo = (no: ts.Node): no is ts.JsxElement | ts.JsxSelfClosingElement =>
-  (ts.isJsxElement(no) && GUARDADAS.has(no.openingElement.tagName.getText())) ||
-  (ts.isJsxSelfClosingElement(no) && GUARDADAS.has(no.tagName.getText()));
+/** O nome que o símbolo tem em quem o exporta: `import { Modal as Caixa }` é o `Modal`. */
+const nomeDeOrigem = (m: Modulo, local: string) => {
+  const nome = m.importados.get(local)?.nome;
+  return nome && nome !== 'default' ? nome : local;
+};
 
 const abertura = (no: ts.Node): ts.JsxOpeningLikeElement | null =>
   ts.isJsxElement(no) ? no.openingElement : ts.isJsxSelfClosingElement(no) ? no : null;
+
+const ehDialogo = (no: ts.Node, m: Modulo) => {
+  const tag = abertura(no);
+  return !!tag && GUARDADAS.has(nomeDeOrigem(m, tag.tagName.getText()));
+};
+
+/** `false` escrito à mão (com ou sem chaves e parênteses): não declara nada. */
+const ehLiteralFalse = (texto: string) => texto.replace(/[\s{}()]/g, '') === 'false';
+
+const declaraNaCaixa = (attrs: Map<string, string>) =>
+  attrs.has('pendente') && !ehLiteralFalse(attrs.get('pendente')!);
+
+const ehGanchoDaGuarda = (no: ts.Node, m: Modulo) =>
+  ts.isCallExpression(no) &&
+  nomeDeOrigem(m, no.expression.getText()) === 'useAlteracaoPendente' &&
+  !ehLiteralFalse(no.arguments[0]?.getText() ?? 'false');
+
+const TIPO_DE_JSX = /\b(ReactNode|ReactElement|JSX\.Element)\b/;
+
+/** Os caminhos (`rodape`, `rascunho.rodape`) por onde o dono recebe JSX de quem o chama. */
+function propsDeJsx(m: Modulo, dono: ts.Node): Set<string> {
+  const caminhos = new Set<string>();
+  const funcao = ts.isVariableDeclaration(dono) ? dono.initializer : dono;
+  const parametro = funcao && ts.isFunctionLike(funcao) ? funcao.parameters[0] : undefined;
+  if (!parametro?.type) return caminhos;
+  const prefixo = ts.isIdentifier(parametro.name) ? `${parametro.name.text}.` : '';
+  const percorrer = (tipo: ts.Node, caminho: string, fundo: number) => {
+    if (fundo > 4) return;
+    if (ts.isIntersectionTypeNode(tipo) || ts.isUnionTypeNode(tipo)) {
+      tipo.types.forEach((t) => percorrer(t, caminho, fundo + 1));
+    } else if (ts.isTypeReferenceNode(tipo) && m.tipos.has(tipo.typeName.getText())) {
+      percorrer(m.tipos.get(tipo.typeName.getText())!, caminho, fundo + 1);
+    } else if (ts.isTypeLiteralNode(tipo) || ts.isInterfaceDeclaration(tipo)) {
+      for (const membro of tipo.members) {
+        if (!ts.isPropertySignature(membro) || !membro.type) continue;
+        const nome = `${caminho}${membro.name.getText()}`;
+        if (ts.isTypeLiteralNode(membro.type) || ts.isTypeReferenceNode(membro.type)) {
+          percorrer(membro.type, `${nome}.`, fundo + 1);
+        }
+        if (!ts.isTypeLiteralNode(membro.type) && TIPO_DE_JSX.test(membro.type.getText())) caminhos.add(nome);
+      }
+    }
+  };
+  percorrer(parametro.type, prefixo, 0);
+  // `{ rodape: base }`: no corpo, a prop atende pelo nome local.
+  if (ts.isObjectBindingPattern(parametro.name)) {
+    for (const e of parametro.name.elements) {
+      if (!e.propertyName || !ts.isIdentifier(e.name)) continue;
+      const nome = e.propertyName.getText();
+      for (const c of [...caminhos]) {
+        if (c === nome || c.startsWith(`${nome}.`)) caminhos.add(e.name.text + c.slice(nome.length));
+      }
+    }
+  }
+  return caminhos;
+}
+
+/** O que a expressão de `{…}` pode pôr na tela: os nomes, sem as condições. */
+function oQueSeDesenha(no: ts.Expression): string[] {
+  if (ts.isParenthesizedExpression(no) || ts.isNonNullExpression(no)) return oQueSeDesenha(no.expression);
+  if (ts.isCallExpression(no)) return oQueSeDesenha(no.expression);
+  if (ts.isConditionalExpression(no)) return [...oQueSeDesenha(no.whenTrue), ...oQueSeDesenha(no.whenFalse)];
+  if (ts.isBinaryExpression(no)) {
+    const e = no.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken;
+    return [...(e ? [] : oQueSeDesenha(no.left)), ...oQueSeDesenha(no.right)];
+  }
+  return [no.getText().replace(/\?\./g, '.')];
+}
 
 const ehCaixaPropria = (no: ts.Node) => {
   const tag = abertura(no);
@@ -194,34 +279,71 @@ export function criarLeitorDeDialogos(leitor: LeitorDeFonte) {
     return mapa;
   }
 
-  function seguirMiolo(origem: Modulo, dono: ts.Node, raiz: ts.Node, lido: DialogoLido) {
-    const vistos = new Set<ts.Node>([dono]);
-    const doDono = variaveisDe(dono);
-    const campos = new Set<string>();
-    const visitar = (no: ts.Node, m: Modulo, noDono: boolean) => {
-      // Outro diálogo tem o seu próprio guarda: o miolo dele não é deste.
-      if (no !== raiz && ehDialogo(no)) return;
-      const tag = abertura(no);
-      if (tag) {
-        const campo = campoDaTag(tag.tagName.getText(), atributos(tag));
-        if (campo) campos.add(`${m.arquivo} ${campo}`);
-      }
-      if (ts.isCallExpression(no) && no.expression.getText() === 'useAlteracaoPendente') lido.declara = true;
-      if (noDono && ts.isJsxExpression(no) && no.expression?.getText().endsWith('children')) {
-        lido.repassaFilhos = true;
-      }
-      if (ts.isIdentifier(no) && !ehSoNome(no) && !PRIMITIVOS_DE_CAMPO.has(no.text)) {
-        const variavel = noDono ? doDono.get(no.text) : undefined;
-        const alvo: [Modulo, ts.Node] | null = variavel ? [m, variavel] : declaracaoDe(m, no.text);
+  /** O componente chama o gancho, no corpo ou por um hook que ele chama? */
+  function declaraNoCorpo(m: Modulo, corpo: ts.Node, vistos = new Set<ts.Node>([corpo])): boolean {
+    const procurar = (no: ts.Node): boolean => {
+      if (ehGanchoDaGuarda(no, m)) return true;
+      if (ts.isCallExpression(no) && /^use[A-Z]/.test(no.expression.getText())) {
+        const alvo = declaracaoDe(m, no.expression.getText());
         if (alvo && !vistos.has(alvo[1])) {
           vistos.add(alvo[1]);
-          visitar(alvo[1], alvo[0], !!variavel);
+          if (declaraNoCorpo(alvo[0], alvo[1], vistos)) return true;
         }
       }
-      ts.forEachChild(no, (filho) => visitar(filho, m, noDono));
+      return ts.forEachChild(no, procurar) ?? false;
     };
-    visitar(raiz, origem, true);
+    return procurar(corpo);
+  }
+
+  function seguirMiolo(origem: Modulo, dono: ts.Node, raiz: ts.Node, lido: DialogoLido) {
+    // Por estado: o mesmo componente pode ser alcançado por um caminho coberto e por outro não.
+    const vistos = { coberto: new Set<ts.Node>([dono]), nu: new Set<ts.Node>([dono]) };
+    const doDono = variaveisDe(dono);
+    const deFora = propsDeJsx(origem, dono);
+    const campos = new Set<string>();
+    const descobertos = new Set<string>();
+    let alguemDeclara = false;
+
+    const anotarCampo = (no: ts.Node, m: Modulo, coberto: boolean) => {
+      const tag = abertura(no);
+      const campo = tag && campoDaTag(tag.tagName.getText(), atributos(tag));
+      if (!campo) return;
+      campos.add(`${m.arquivo} ${campo}`);
+      if (!coberto) descobertos.add(`${m.arquivo} ${campo}`);
+    };
+    const anotarRepasseDeJsx = (no: ts.Node) => {
+      if (!ts.isJsxExpression(no) || !no.expression) return;
+      if (no.expression.getText().endsWith('children')) lido.repassaFilhos = true;
+      if (oQueSeDesenha(no.expression).some((nome) => deFora.has(nome))) lido.repassaFilhos = true;
+    };
+
+    const visitar = (no: ts.Node, m: Modulo, noDono: boolean, coberto: boolean) => {
+      // Outro diálogo tem o seu próprio guarda: o miolo dele não é deste.
+      if (no !== raiz && ehDialogo(no, m)) return;
+      anotarCampo(no, m, coberto);
+      if (noDono) anotarRepasseDeJsx(no);
+      if (ts.isIdentifier(no) && !ehSoNome(no) && !PRIMITIVOS_DE_CAMPO.has(no.text)) seguir(no.text, m, noDono, coberto);
+      ts.forEachChild(no, (filho) => visitar(filho, m, noDono, coberto));
+    };
+    const seguir = (nome: string, m: Modulo, noDono: boolean, coberto: boolean) => {
+      const variavel = noDono ? doDono.get(nome) : undefined;
+      const alvo: [Modulo, ts.Node] | null = variavel ? [m, variavel] : declaracaoDe(m, nome);
+      if (!alvo) return;
+      // Só quem se DESENHA descende da caixa: o hook chamado pelo dono corre fora dela.
+      const declara = /^[A-Z]/.test(nome) && declaraNoCorpo(alvo[0], alvo[1]);
+      if (declara) alguemDeclara = true;
+      const dentro = coberto || declara;
+      const jaVistos = vistos[dentro ? 'coberto' : 'nu'];
+      if (jaVistos.has(alvo[1])) return;
+      jaVistos.add(alvo[1]);
+      visitar(alvo[1], alvo[0], !!variavel, dentro);
+    };
+
+    const naCaixa = lido.declara;
+    visitar(raiz, origem, true, naCaixa);
     lido.campos = [...campos].sort();
+    lido.descobertos = [...descobertos].sort();
+    lido.declara = naCaixa || (alguemDeclara && descobertos.size === 0);
   }
 
   return function dialogosDe(arquivo: string): DialogoLido[] {
@@ -231,15 +353,16 @@ export function criarLeitorDeDialogos(leitor: LeitorDeFonte) {
     for (const [nome, dono] of m.locais) {
       const procurar = (no: ts.Node) => {
         const proprio = ehCaixaPropria(no);
-        if (ehDialogo(no) || proprio) {
+        if (ehDialogo(no, m) || proprio) {
           const tag = abertura(no)!;
           const lido: DialogoLido = {
             arquivo,
             dono: nome,
             proprio,
-            guardada: tag.tagName.getText() === 'CaixaGuardada',
+            guardada: nomeDeOrigem(m, tag.tagName.getText()) === 'CaixaGuardada',
             campos: [],
-            declara: !proprio && atributos(tag).has('pendente'),
+            declara: !proprio && declaraNaCaixa(atributos(tag)),
+            descobertos: [],
             repassaFilhos: false,
           };
           seguirMiolo(m, dono, no, lido);
