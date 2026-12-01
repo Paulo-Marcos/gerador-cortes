@@ -93,3 +93,8 @@ commit, e a melhoria fica travada.
   npm que vem com o Node 24; um npm global mais antigo na frente do PATH quebra o
   `npm audit fix` (erro `edgesOut`).
 - Atualização em lote, nunca bump por bump: skill `pr-bump`.
+- **`scheduler` sobe junto com o `react-dom`** (D-1256): o frontend o declara exato,
+  porque o `assentar()` dos testes agenda na fila do React, e ela só é a mesma se
+  houver uma cópia só. O Dependabot agrupa `react`, `react-dom` e `scheduler`
+  (grupo `react-e-scheduler`); num lote à mão, ponha o `scheduler` na faixa que o
+  `react-dom` novo pede. Uma cópia aninhada reprova em `schedulerUnico.d1256.test.ts`.

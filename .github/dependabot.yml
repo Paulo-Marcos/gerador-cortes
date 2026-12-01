@@ -39,6 +39,15 @@ updates:
       prefix: "🧹 chore"
       include: "scope"
     groups:
+      # D-1256: o `scheduler` é a fila do React e o `assentar()` dos testes
+      # (D-1248) agenda nela; só funciona se for a MESMA cópia que o react-dom
+      # carrega. Bump isolado do `scheduler`, ou react-dom pedindo outra faixa,
+      # aninha uma segunda cópia e o teste espera numa fila vazia. Os três sobem
+      # juntos, em qualquer tipo de versão, e o grupo vem antes do de correções
+      # porque a dependência cai no primeiro grupo que casa.
+      react-e-scheduler:
+        patterns: ["react", "react-dom", "scheduler"]
+        update-types: ["major", "minor", "patch"]
       correcoes-frontend:
         update-types: ["minor", "patch"]
     ignore:
