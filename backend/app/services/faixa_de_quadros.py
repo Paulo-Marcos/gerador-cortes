@@ -20,18 +20,25 @@ faz (`_KeyedLocks`), em vez de rodar dois ffmpeg sobre a mesma live.
 O nome do sprite leva a janela e o plano (`versao`). Mexeu na borda do corte, a
 janela muda, a versão muda e a faixa é extraída de novo; a antiga sai do disco. Mora
 em `proxies/`, o cache regerável que o Limpar já apaga inteiro (`media_retention`).
+
+## O caminho sai só do banco
+
+Nada do pedido vira caminho: os ids são os do corte lido no banco, e a versão é a que
+a janela atual dá. A versão pedida só é comparada com ela (a auditoria da D-1159
+mostrou que uma regex na versão pedida deixava a travessia de pasta a um teste
+fraco de distância, e o CodeQL não a reconhece como saneamento).
 """
 
 from __future__ import annotations
 
 import hashlib
 import logging
-import re
+from dataclasses import dataclass
 from pathlib import Path
 
 from app.core.channel_paths import projetos_dir
 from app.database import AsyncSessionLocal
-from app.domain.compartilhado.erros import NaoEncontrado
+from app.domain.compartilhado.erros import NaoEncontrado, ServicoExternoFalhou
 from app.domain.corte.faixa_de_quadros import PlanoDaFaixa, planejar_faixa
 from app.infrastructure.quadros_da_faixa import extrair_faixa_de_quadros
 from app.models import Corte, Projeto
@@ -39,31 +46,53 @@ from app.services.media_proxy import MediaProxyService, _KeyedLocks
 
 logger = logging.getLogger(__name__)
 
-# A versão é o hash curto da janela e do plano: só ela entra no nome do arquivo que a
-# rota serve, e por isso só passa se tiver exatamente este formato.
-_FORMATO_DA_VERSAO = re.compile(r"[0-9a-f]{10}")
-
 _locks = _KeyedLocks()
 
 
-def _versao_da_faixa(inicio_seg: float, fim_seg: float, plano: PlanoDaFaixa) -> str:
-    assinatura = f"{inicio_seg}_{fim_seg}_{plano.quantidade}_{plano.largura}x{plano.altura}_v1"
-    return hashlib.md5(assinatura.encode()).hexdigest()[:10]
+@dataclass(frozen=True)
+class _FaixaDoCorte:
+    """A faixa da janela atual do corte, com os ids lidos no banco."""
+
+    corte_id: str
+    projeto_id: str
+    inicio: float
+    fim: float
+    plano: PlanoDaFaixa
+
+    @property
+    def duracao(self) -> float:
+        return self.fim - self.inicio
+
+    @property
+    def versao(self) -> str:
+        plano = self.plano
+        assinatura = (
+            f"{self.inicio}_{self.fim}_{plano.quantidade}_{plano.largura}x{plano.altura}_v1"
+        )
+        return hashlib.md5(assinatura.encode()).hexdigest()[:10]
+
+    @property
+    def sprite(self) -> Path:
+        pasta = projetos_dir() / self.projeto_id / "proxies"
+        return pasta / f"quadros_{self.corte_id}_{self.versao}.jpg"
 
 
-def _caminho_do_sprite(projeto_id: str, corte_id: str, versao: str) -> Path:
-    return projetos_dir() / projeto_id / "proxies" / f"quadros_{corte_id}_{versao}.jpg"
-
-
-def _apagar_faixas_antigas(sprite: Path, corte_id: str) -> None:
-    """A faixa de antes da borda nova não serve a mais ninguém."""
-    for antiga in sprite.parent.glob(f"quadros_{corte_id}_*.jpg"):
-        if antiga != sprite:
+def _apagar_faixas_antigas(faixa: _FaixaDoCorte) -> None:
+    """A faixa de antes da borda nova não serve a mais ninguém. Apagar é faxina: no
+    Windows um arquivo aberto por outro processo recusa, e a nova já está pronta."""
+    for antiga in faixa.sprite.parent.glob(f"quadros_{faixa.corte_id}_*.jpg"):
+        if antiga == faixa.sprite:
+            continue
+        try:
             antiga.unlink(missing_ok=True)
+        except OSError as exc:
+            logger.warning(
+                "[FaixaDeQuadros] faixa antiga ficou no disco (%s): %s", antiga.name, exc
+            )
 
 
-async def _janela_do_corte(corte_id: str) -> tuple[str, str, float, float]:
-    """O projeto, a live e a janela (início, fim) da onda deste corte."""
+async def _ler_faixa_do_corte(corte_id: str) -> tuple[_FaixaDoCorte, Projeto]:
+    """A faixa da janela da onda deste corte e o projeto dele."""
     async with AsyncSessionLocal() as db:
         corte = await db.get(Corte, corte_id)
         if not corte:
@@ -72,61 +101,59 @@ async def _janela_do_corte(corte_id: str) -> tuple[str, str, float, float]:
         if not projeto:
             raise NaoEncontrado("Projeto não encontrado")
         inicio, fim = MediaProxyService._calcular_janela_proxy(corte, projeto)
-        try:
-            video = MediaProxyService._resolver_video_path(projeto)
-        except ValueError as exc:
-            raise NaoEncontrado(str(exc)) from exc
-        return projeto.id, video, inicio, fim
+        faixa = _FaixaDoCorte(corte.id, projeto.id, inicio, fim, planejar_faixa(fim - inicio))
+        return faixa, projeto
+
+
+async def _extrair(faixa: _FaixaDoCorte, video: str) -> None:
+    faixa.sprite.parent.mkdir(parents=True, exist_ok=True)
+    plano = faixa.plano
+    try:
+        await extrair_faixa_de_quadros(
+            video,
+            faixa.inicio,
+            faixa.duracao,
+            quantidade=plano.quantidade,
+            largura=plano.largura,
+            altura=plano.altura,
+            destino=faixa.sprite,
+        )
+    except RuntimeError as exc:
+        # Live truncada, ainda sendo escrita, sem vídeo: condição do arquivo, que a
+        # tela mostra com o motivo, e não erro nosso.
+        raise ServicoExternoFalhou(str(exc)) from exc
+    _apagar_faixas_antigas(faixa)
+    logger.info("[FaixaDeQuadros] %s quadros para o corte %s", plano.quantidade, faixa.corte_id[:8])
 
 
 async def obter_faixa_de_quadros(corte_id: str) -> dict:
     """O que a tela precisa para desenhar a faixa, extraindo o sprite se ainda não houver."""
-    projeto_id, video, inicio, fim = await _janela_do_corte(corte_id)
-    duracao = fim - inicio
-    plano = planejar_faixa(duracao)
-    versao = _versao_da_faixa(inicio, fim, plano)
-    sprite = _caminho_do_sprite(projeto_id, corte_id, versao)
+    faixa, projeto = await _ler_faixa_do_corte(corte_id)
+    try:
+        video = MediaProxyService._resolver_video_path(projeto)
+    except ValueError as exc:
+        raise NaoEncontrado(str(exc)) from exc
 
-    if not sprite.is_file():
-        async with _locks.get(corte_id):
-            if not sprite.is_file():
-                sprite.parent.mkdir(parents=True, exist_ok=True)
-                await extrair_faixa_de_quadros(
-                    video,
-                    inicio,
-                    duracao,
-                    quantidade=plano.quantidade,
-                    largura=plano.largura,
-                    altura=plano.altura,
-                    destino=sprite,
-                )
-                _apagar_faixas_antigas(sprite, corte_id)
-                logger.info(
-                    "[FaixaDeQuadros] %s quadros para o corte %s", plano.quantidade, corte_id[:8]
-                )
+    if not faixa.sprite.is_file():
+        async with _locks.get(faixa.corte_id):
+            if not faixa.sprite.is_file():
+                await _extrair(faixa, video)
 
     return {
-        "corte_id": corte_id,
-        "versao": versao,
-        "offset_sec": inicio,
-        "duracao_seg": duracao,
-        "quantidade": plano.quantidade,
-        "passo_seg": plano.passo_seg,
-        "largura_quadro": plano.largura,
-        "altura_quadro": plano.altura,
+        "corte_id": faixa.corte_id,
+        "versao": faixa.versao,
+        "offset_sec": faixa.inicio,
+        "duracao_seg": faixa.duracao,
+        "quantidade": faixa.plano.quantidade,
+        "passo_seg": faixa.plano.passo_seg,
+        "largura_quadro": faixa.plano.largura,
+        "altura_quadro": faixa.plano.altura,
     }
 
 
 async def caminho_da_imagem(corte_id: str, versao: str) -> Path:
-    """O sprite já extraído desta versão. Versão fora do formato nunca vira caminho."""
-    if not _FORMATO_DA_VERSAO.fullmatch(versao):
+    """O sprite da janela atual, se é dele que a tela pede. Outra versão: não há."""
+    faixa, _ = await _ler_faixa_do_corte(corte_id)
+    if versao != faixa.versao or not faixa.sprite.is_file():
         raise NaoEncontrado("Faixa de quadros não encontrada")
-    async with AsyncSessionLocal() as db:
-        corte = await db.get(Corte, corte_id)
-        if not corte:
-            raise NaoEncontrado("Corte não encontrado")
-        projeto_id = corte.projeto_id
-    sprite = _caminho_do_sprite(projeto_id, corte_id, versao)
-    if not sprite.is_file():
-        raise NaoEncontrado("Faixa de quadros não encontrada")
-    return sprite
+    return faixa.sprite

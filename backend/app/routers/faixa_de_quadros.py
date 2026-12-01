@@ -3,7 +3,7 @@
 Endpoints:
   GET /{corte_id}/faixa-de-quadros — o plano da faixa (janela, passo, tamanho do
       quadro e a versão); extrai o sprite no primeiro pedido
-  GET /{corte_id}/faixa-de-quadros/{versao}.jpg — o sprite daquela versão
+  GET /{corte_id}/faixa-de-quadros/{versao}.jpg — o sprite, se a versão é a da janela atual
 
 A versão está no endereço da imagem: o mesmo endereço nunca muda de conteúdo, e o
 navegador pode guardá-la para sempre.
