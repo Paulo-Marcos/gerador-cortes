@@ -11,6 +11,10 @@ só `aprovado`. O render final move o corte para `processado`, e com o filtro
 antigo a live acabada zerava todas as colunas — o corte saía da conta por ter
 terminado. Os nomes públicos (`total_aprovados`) são contrato com a tela e
 ficaram como estavam; os internos passaram a dizer "entregue".
+
+D-1247: "está no YouTube" é `redes_do_projeto.esta_no_youtube` (o id OU a URL,
+RN-15), a mesma regra do mapa. Por isso os publicados saíram do `COUNT` do SQL:
+contados em Python, na passada pelos cortes, a regra tem uma cópia só.
 """
 
 from __future__ import annotations
@@ -26,6 +30,7 @@ from app.domain.corte.ciclo_corte import CONTAM_NA_PUBLICACAO
 from app.domain.projeto.redes_do_projeto import (
     TIKTOK_HORIZONTAL,
     YOUTUBE_HORIZONTAL,
+    esta_no_youtube,
     redes_do_projeto,
 )
 from app.domain.publicacao.agendamento import ja_esta_no_ar
@@ -66,16 +71,16 @@ async def listar_projetos() -> list[dict]:
         cortes = await _contagens_dos_cortes(db, ids)
         com_meta = await _entregues_com_metadado(db, ids)
         fires = await _fires_pendentes(db, ids)
-        entregues = await _cortes_entregues(db, ids)
+        da_live = await _cortes_da_live(db, ids)
 
-    publicacao = _situacao_da_publicacao(entregues)
+    publicacao = _situacao_da_publicacao(da_live)
     lista = []
     for p in projetos:
         stats = cortes.get(p.id)
         situacao = publicacao.get(p.id) or _SituacaoDoProjeto()
         item = {c: getattr(p, c) for c in _COLUNAS_DA_LISTAGEM}
         item["total_cortes"] = stats.total if stats else 0
-        item["total_publicados"] = stats.publicados if stats else 0
+        item["total_publicados"] = situacao.publicados
         item["total_aprovados"] = stats.aprovados if stats else 0
         item["total_com_raw"] = stats.com_raw if stats else 0
         item["total_com_meta"] = com_meta.get(p.id, 0)
@@ -95,18 +100,6 @@ async def _contagens_dos_cortes(db: AsyncSession, ids: list[str]) -> dict:
         select(
             Corte.projeto_id,
             func.count(case((Corte.status != StatusCorte.REJEITADO, 1))).label("total"),
-            func.count(
-                case(
-                    (
-                        and_(
-                            Corte.status != StatusCorte.REJEITADO,
-                            Corte.youtube_video_id.is_not(None),
-                            Corte.youtube_video_id != "",
-                        ),
-                        1,
-                    )
-                )
-            ).label("publicados"),
             func.count(case((Corte.status.in_(CONTAM_NA_PUBLICACAO), 1))).label("aprovados"),
             func.count(
                 case(
@@ -157,35 +150,41 @@ async def _fires_pendentes(db: AsyncSession, ids: list[str]) -> dict[str, int]:
     return {row.projeto_id: row.total for row in res.all()}
 
 
-async def _cortes_entregues(db: AsyncSession, ids: list[str]) -> list:
+async def _cortes_da_live(db: AsyncSession, ids: list[str]) -> list:
+    """Os cortes não riscados (RN-05): a população dos publicados e, dentro dela, a dos entregues."""
     res = await db.execute(
         select(
             Corte.projeto_id,
             Corte.id,
+            Corte.status,
             Corte.youtube_video_id,
+            Corte.youtube_url_publicado,
             Corte.youtube_scheduled_at,
             # D-987: a marca MANUAL do operador (D-512) é o único sinal de que o
             # 16:9 está no TikTok — e vem na mesma consulta, sem N+1.
             Corte.tiktok_publicado_em,
-        ).where(Corte.projeto_id.in_(ids), Corte.status.in_(CONTAM_NA_PUBLICACAO))
+        ).where(Corte.projeto_id.in_(ids), Corte.status != StatusCorte.REJEITADO)
     )
     return res.all()
 
 
 @dataclass
 class _SituacaoDoProjeto:
-    """O que uma passada pelos cortes entregues rende por projeto."""
+    """O que uma passada pelos cortes da live rende por projeto."""
 
+    publicados: int = 0
     video_pronto: int = 0
     no_ar: int = 0
     proxima: str = ""
     publicados_por_rede: dict[str, int] = field(default_factory=lambda: defaultdict(int))
 
 
-def _situacao_da_publicacao(entregues: list) -> dict[str, _SituacaoDoProjeto]:
-    """Por projeto: cortes com vídeo pronto, no ar, a próxima publicação e as redes.
+def _situacao_da_publicacao(da_live: list) -> dict[str, _SituacaoDoProjeto]:
+    """Por projeto: publicados, cortes com vídeo pronto, no ar, a próxima publicação e as redes.
 
-    Vídeo pronto é o que já subiu ao YouTube ou tem o `video.mp4` final no disco.
+    Publicado é o corte não riscado que está no YouTube (`esta_no_youtube`, RN-15).
+    Os outros números olham só os entregues (`CONTAM_NA_PUBLICACAO`): vídeo pronto
+    é o que já subiu ao YouTube ou tem o `video.mp4` final no disco.
     A próxima publicação é o agendamento futuro mais cedo, comparado como texto
     ISO, como sempre foi.
 
@@ -196,9 +195,12 @@ def _situacao_da_publicacao(entregues: list) -> dict[str, _SituacaoDoProjeto]:
     pasta = projetos_dir()
     agora = datetime.now(UTC)
     por_projeto: dict[str, _SituacaoDoProjeto] = defaultdict(_SituacaoDoProjeto)
-    for projeto_id, corte_id, youtube_id, agendado_para, tiktok_em in entregues:
+    for projeto_id, corte_id, status, youtube_id, url, agendado_para, tiktok_em in da_live:
         situacao = por_projeto[projeto_id]
-        no_youtube = bool(youtube_id)
+        no_youtube = esta_no_youtube(youtube_id, url)
+        situacao.publicados += int(no_youtube)
+        if status not in CONTAM_NA_PUBLICACAO:
+            continue
         if not (no_youtube or _video_no_disco(pasta, projeto_id, corte_id)):
             continue
         situacao.video_pronto += 1

@@ -26,6 +26,23 @@ TIKTOK_HORIZONTAL = Plataforma.TIKTOK_HORIZONTAL.value
 REDES_DO_HORIZONTAL: tuple[str, ...] = (YOUTUBE_HORIZONTAL, TIKTOK_HORIZONTAL)
 
 
+def esta_no_youtube(video_id: str | None, url_publicado: str | None) -> bool:
+    """O corte horizontal já subiu ao YouTube: tem o id do vídeo OU a URL publicada.
+
+    RN-15 (D-1223): "Pronto" é de quem tem o vídeo final ou já está no YouTube. O
+    mapa do Editor e da Biblioteca lê a URL (`statusDoCorte.ts`) e a listagem lia
+    só o id; uma linha com uma e sem o outro era "Pronto" no mapa e "Renderizar"
+    no cartão (D-1247). O upload grava os dois juntos, então aceitar qualquer um
+    só muda o caso em que eles divergem.
+
+    >>> esta_no_youtube("", "https://youtu.be/abc")
+    True
+    >>> esta_no_youtube(None, "")
+    False
+    """
+    return bool(video_id) or bool(url_publicado)
+
+
 def redes_do_projeto(prontos: int, publicados_por_rede: Mapping[str, int]) -> list[dict]:
     """Por rede, se TODOS os cortes com vídeo pronto da live já estão no ar.
 
