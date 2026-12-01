@@ -28,10 +28,9 @@ def test_caminho_com_acento_chega_sem_aspas(repo):  # noqa: F811
 
 
 def test_delta_no_renderer_roda_o_vitest_do_frontend(raiz_com_venv, monkeypatch, capsys):  # noqa: F811
-    repo = raiz_com_venv
-    _mudar(repo, "video-renderer/src/Cena.tsx", "export const cena = 1\n")
+    _mudar(raiz_com_venv, "video-renderer/src/Cena.tsx", "export const cena = 1\n")
 
-    codigo, comandos, _ = _rodar(repo, monkeypatch, capsys)
+    codigo, comandos, _ = _rodar(raiz_com_venv, monkeypatch, capsys)
 
     assert codigo == 0
     nomes = [" ".join(c[1][:3]) for c in comandos]
