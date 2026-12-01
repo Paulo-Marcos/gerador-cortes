@@ -7,6 +7,7 @@ import { findDesvioAtTime } from './desvioUtils';
 import { OuvirEmenda } from './OuvirEmenda';
 import type { Desvio } from '@/types/models';
 import { Icon } from '@/upgrade/Icon';
+import { PalcoSobreOQuadro } from './PalcoSobreOQuadro';
 
 /** O selo de canto do palco ("BRUTO · pronto", "sem cortes"): pílula escura sobre o quadro. */
 const SELO_DO_PALCO =
@@ -213,7 +214,7 @@ export const PlayerPanel = forwardRef<PlayerHandle, Props>(function PlayerPanel(
   // React e a fonte unica: o <video> segue a prop.
   useVelocidadeNoVideo(videoRef, playbackRate, src);
 
-  // ── D-599: o palco ────────────────────────────────────────────
+  // ── D-599: o palco · D-1157: sobre o próprio quadro parado e desfocado ──
   // O design tira a moldura e centraliza um retângulo de proporção
   // fixa. `container-type: inline-size` faz o palco medir em `cqw`.
   // D-1150 (§7.3): o motivo do trecho que sai vem numa legenda (vidro chapado,
@@ -222,7 +223,7 @@ export const PlayerPanel = forwardRef<PlayerHandle, Props>(function PlayerPanel(
   const geometria = { '--proporcao': proporcao } as CSSProperties;
   return (
     <section className="flex h-full min-h-0 flex-col gap-2">
-      <div className="grid min-h-[220px] min-w-0 flex-1 place-items-center">
+      <PalcoSobreOQuadro videoRef={videoRef} chave={`${src}|${inicioSeg}`}>
         <div
           style={geometria}
           className="relative h-full max-w-full overflow-hidden rounded-cartao bg-palco shadow-painel-luz [aspect-ratio:var(--proporcao)] [container-type:inline-size]"
@@ -259,7 +260,7 @@ export const PlayerPanel = forwardRef<PlayerHandle, Props>(function PlayerPanel(
             </div>
           ) : null}
         </div>
-      </div>
+      </PalcoSobreOQuadro>
 
       {podePreview ? (
         <audio
