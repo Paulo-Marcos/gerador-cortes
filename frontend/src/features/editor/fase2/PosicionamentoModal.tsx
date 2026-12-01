@@ -33,10 +33,11 @@ import {
 } from './posicionamentoControls';
 import { CaixaGuardada } from '@/components/ui/caixa-guardada';
 import { posicionamentoMudou, useSaidaDoPosicionamento } from './useSaidaDoPosicionamento';
+import { useRascunhoDoPosicionamento } from './useRascunhoDoPosicionamento';
 import { NomeDoPresetDialog } from './NomeDoPresetDialog';
 import { AbaixoDaPrevia, PainelDoPalco } from './PaineisDoPalco';
 import { PainelDasTelas } from './PainelDasTelas';
-import { MenuDoModal, gruposDoModal, type GrupoDoModal } from './MenuDoModal';
+import { MenuDoModal, gruposDoModal } from './MenuDoModal';
 import { PreviaQueCabe } from './PreviaQueCabe';
 import { CropPicker } from './CropPicker';
 import { SlotPreview } from './SlotPreview';
@@ -134,41 +135,19 @@ export function PosicionamentoModal({
   const updatePreset = useUpdateLayoutPreset();
   const deletePreset = useDeleteLayoutPreset();
 
-  const [config, setConfig] = useState<YoutubeSharedConfig>(initialConfig);
-  const [draftFundo, setDraftFundo] = useState<YoutubeBackgroundId>(fundo);
-  const [draftPlaca, setDraftPlaca] = useState<YoutubePlaca>(placa);
+  const rascunho = useRascunhoDoPosicionamento({ open, initialConfig, fundo, placa, isFullMode });
+  const { config, setConfig, draftFundo, setDraftFundo, draftPlaca, setDraftPlaca } = rascunho;
+  const { rectKey, setRectKey, grupo, setGrupo, drawingEnabled, setDrawingEnabled } = rascunho;
+  const { presetSelecionado, setPresetSelecionado, nomeRenomear, setNomeRenomear } = rascunho;
+  const { salvarPresetOpen, setSalvarPresetOpen, nomePreset, setNomePreset } = rascunho;
+  const { renomearPresetOpen, setRenomearPresetOpen } = rascunho;
   // D-923: o palco do horizontal deste corte (ou projeto) em rascunho; a prévia e
   // a lista de presets seguem ele, e o "Aplicar" grava só naquele escopo.
   const palco = usePalcoDoModal({ tipo: 'horizontal', projetoId, corteId, alvo: alvoDoEstilo, aberto: open });
   const estiloDoPalco = palco.estilo;
   const presets = presetsDoEstilo(todosOsPresets, estiloDoPalco);
-  const [rectKey, setRectKey] = useState<SharedRectKey>(isFullMode ? 'crop_tela' : 'crop_facecam');
-  // D-927: o grupo de ajustes aberto no menu da esquerda; D-928: o card de exemplo.
-  const [grupo, setGrupo] = useState<GrupoDoModal>('telas');
+  // D-928: o card de exemplo da prévia (não faz parte do rascunho).
   const [exemplo, setExemplo] = useState('definicao_termo');
-  const [drawingEnabled, setDrawingEnabled] = useState(false);
-  const [presetSelecionado, setPresetSelecionado] = useState<string>('');
-  const [salvarPresetOpen, setSalvarPresetOpen] = useState(false);
-  const [nomePreset, setNomePreset] = useState('');
-  const [renomearPresetOpen, setRenomearPresetOpen] = useState(false);
-  const [nomeRenomear, setNomeRenomear] = useState('');
-
-  // Resync ao abrir o modal — initialConfig pode mudar entre opens.
-  useEffect(() => {
-    if (open) {
-      setConfig(initialConfig);
-      setDraftFundo(fundo);
-      setDraftPlaca(placa);
-      setRectKey(isFullMode ? 'crop_tela' : 'crop_facecam');
-      setPresetSelecionado('');
-      setSalvarPresetOpen(false);
-      setNomePreset('');
-      setRenomearPresetOpen(false);
-      setNomeRenomear('');
-      setDrawingEnabled(false);
-      setGrupo('telas');
-    }
-  }, [open, initialConfig, fundo, placa, isFullMode]);
 
   const ajustou = posicionamentoMudou(
     { config, fundo: draftFundo, placa: draftPlaca },
@@ -191,7 +170,7 @@ export function PosicionamentoModal({
     if (sharedScreenCount === 1 && isFacecamRectKey(rectKey)) {
       setRectKey(rectKey === 'crop_facecam' ? 'crop_tela' : 'slot_tela');
     }
-  }, [sharedScreenCount, rectKey]);
+  }, [sharedScreenCount, rectKey, setRectKey]);
 
   // D-904: com a zona dos cards na regra automática o editor mostra onde ela
   // cai hoje; o operador só edita depois de passar para "Manual".

@@ -52,7 +52,7 @@ const EXCECOES: Record<string, number> = {
   "src/features/editor/fase2/CenasPanel.tsx::forwardRef": 352,
   "src/features/editor/fase2/CenasRemotionPreview.tsx::CenasRemotionPreview": 159,
   "src/features/editor/fase2/EditorFase2.tsx::EditorFase2": 327,
-  "src/features/editor/fase2/PosicionamentoModal.tsx::PosicionamentoModal": 485,
+  "src/features/editor/fase2/PosicionamentoModal.tsx::PosicionamentoModal": 463,
   "src/features/editor/fase2/SceneTimeline.tsx::SceneTimeline": 326,
   "src/features/editor/fase2/YoutubeLayoutPanel.tsx::forwardRef": 296,
   "src/features/editor/fase2/posicionamentoControls.tsx::SharedRectEditor": 138,

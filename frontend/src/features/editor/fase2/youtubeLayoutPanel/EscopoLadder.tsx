@@ -187,6 +187,10 @@ function CabecalhoDaEscada({
   );
 }
 
+// Um degrau da escada. D-1246: grade de duas linhas. Na 1ª, o título e os botões,
+// cada um na sua coluna (o título quebra linha em vez de passar por baixo do
+// Definir); na 2ª, a nota e o estado do escopo com a largura toda, inteiros: no
+// painel de 274 px a coluna do texto tinha ~100 px e eles saíam cortados.
 function DefinirScopeRow({
   title,
   hint,
@@ -228,7 +232,7 @@ function DefinirScopeRow({
   return (
     <div
       className={cn(
-        'mb-1 flex items-center gap-2 rounded-ladrilho border p-1.5 last:mb-0',
+        'mb-1 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 rounded-ladrilho border p-1.5 last:mb-0',
         ativo ? 'border-iris-fio bg-iris-suave' : 'border-fio bg-vidro',
       )}
     >
@@ -240,42 +244,42 @@ function DefinirScopeRow({
       >
         <Icon name={icon} />
       </span>
-      <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 items-baseline gap-1.5">
-          <span className="flex-none text-pequeno font-semibold text-fg">{title}</span>
-          {hint && <span className="truncate text-micro text-fg-3">{hint}</span>}
-          {ativo && (
-            <span
-              className="flex-none rounded-pilula bg-iris-suave px-1.5 text-micro text-iris"
-              title="É deste escopo que o corte está lendo agora"
-            >
-              em uso
-            </span>
-          )}
-        </div>
-        <div className="truncate text-micro text-fg-3" title={subtitulo}>
-          {subtitulo}
-        </div>
-      </div>
-      <DefinirSplitButton
-        label="Definir"
-        onOpenModal={onDefinir}
-        onApplyPreset={onPreset}
-        presetTipo={presetTipo}
-        pending={pendingDefinir}
-      />
-      {onReset && (
-        <Tooltip label="Remover este padrão (volta a herdar)" side="left">
-          <button
-            type="button"
-            onClick={onReset}
-            aria-label="Remover padrao"
-            className={cn(FERRAMENTA_ICONE, 'hover:bg-erro/[.13] hover:text-erro')}
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+        <span className="text-pequeno font-semibold text-fg">{title}</span>
+        {ativo && (
+          <span
+            className="flex-none rounded-pilula bg-iris-suave px-1.5 text-micro text-iris"
+            title="É deste escopo que o corte está lendo agora"
           >
-            <Icon name="trash-2" />
-          </button>
-        </Tooltip>
-      )}
+            em uso
+          </span>
+        )}
+      </div>
+      <div className="flex flex-none items-center gap-2">
+        <DefinirSplitButton
+          label="Definir"
+          onOpenModal={onDefinir}
+          onApplyPreset={onPreset}
+          presetTipo={presetTipo}
+          pending={pendingDefinir}
+        />
+        {onReset && (
+          <Tooltip label="Remover este padrão (volta a herdar)" side="left">
+            <button
+              type="button"
+              onClick={onReset}
+              aria-label="Remover padrao"
+              className={cn(FERRAMENTA_ICONE, 'hover:bg-erro/[.13] hover:text-erro')}
+            >
+              <Icon name="trash-2" />
+            </button>
+          </Tooltip>
+        )}
+      </div>
+      <div className="col-span-2 col-start-2 text-micro text-fg-3">
+        {hint && <div>{hint}</div>}
+        <div>{subtitulo}</div>
+      </div>
     </div>
   );
 }
