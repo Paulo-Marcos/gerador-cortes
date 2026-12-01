@@ -20,7 +20,8 @@ export const FILTERS: Array<{
   { key: 'todos', label: 'Todos', matches: () => true },
   {
     // F-059: backlog de trabalho — nenhum corte ainda foi para a nuvem/YouTube
-    // (total_publicados conta cortes com youtube_video_id preenchido).
+    // (total_publicados conta cortes com youtube_video_id OU a URL publicada: RN-15,
+    // regra `esta_no_youtube`, desde o D-1247).
     key: 'nao_publicados',
     label: 'Não publicados',
     matches: (projeto) => projeto.total_publicados === 0,
