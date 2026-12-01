@@ -72,10 +72,11 @@ const misturasLegiveis = (html: string) =>
     (_m, variantes: string, parte: string, token: string, pct: string) => `${variantes}${parte}-${token}/${pct}`,
   );
 
-/** O campo em foco (`focus-visible:bg-iris/5`) é um estado que o modelo não mede, e esta demanda
- *  mede a tela em repouso e pairando. Só a cor do foco sai; o resto da classe fica. */
-const semCorDeFoco = (html: string) =>
-  html.replace(/\s(?:focus|focus-visible|focus-within):(?:bg|text)-[^\s"]+/g, '');
+/** O campo em foco é um estado que o modelo não mede. Sai só a cor de foco que o teste conhece,
+ *  a do `Textarea` (`iris` a 5%: o fundo sobe 5% para o roxo, e o texto continua em `fg`); qualquer
+ *  outra cor de foco fica na classe e o modelo a reprova, como manda a D-1233. */
+const FOCO_CONHECIDO = ' focus-visible:bg-iris/5';
+const semCorDeFoco = (html: string) => html.split(FOCO_CONHECIDO).join('');
 
 const html = (conteudo: ReactElement, meta: MetadadoCorte | null = META) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
