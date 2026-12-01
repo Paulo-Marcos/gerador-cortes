@@ -56,12 +56,15 @@ export function MetadataCard(props: {
       {generated && (
         // As duas variantes declaram duas colunas desde `lg`, onde o rodapé já ocupa duas: sem
         // isso o CSS cria a segunda sozinho e o texto das capas decide a largura dela (D-1175).
+        // D-1244: na tela a aurora da capa passa por trás, e rótulo, contador e ajuda escritos
+        // direto nela davam 1,0 a 1,4 com capa branca no Escuro. O corpo é painel de trabalho,
+        // como a coluna e o mapa (§8.1). No modal o fundo já é o do diálogo.
         <section
           className={cn(
             'grid gap-6',
             modal
               ? 'lg:grid-cols-[minmax(0,1fr)_380px]'
-              : 'lg:grid-cols-[minmax(0,1fr)_352px] xl:grid-cols-[minmax(0,1fr)_420px]',
+              : 'rounded-bloco border border-fio bg-painel p-4 lg:grid-cols-[minmax(0,1fr)_352px] xl:grid-cols-[minmax(0,1fr)_420px]',
           )}
         >
           <div className="flex min-w-0 flex-col gap-4">
@@ -148,7 +151,8 @@ function SemMetadados({ card }: { card: ReturnType<typeof useMetadataCard> }) {
 /** A IA reescreveu tudo: desfazer ou manter (D-746). */
 function AvisoDoDesfazer({ card }: { card: ReturnType<typeof useMetadataCard> }) {
   return (
-    <div role="status" className="flex flex-wrap items-center gap-2 rounded-bloco border border-fio bg-vidro px-3 py-2 text-pequeno text-fg-2">
+    // D-1244: `vidro` não segura a luz da capa (§8.1); a faixa vai sobre o painel.
+    <div role="status" className="flex flex-wrap items-center gap-2 rounded-bloco border border-fio bg-painel px-3 py-2 text-pequeno text-fg-2">
       <span className="flex-1">A IA reescreveu título, texto da capa, descrição e tags.</span>
       <Button
         type="button"

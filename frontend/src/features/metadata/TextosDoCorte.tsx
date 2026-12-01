@@ -121,7 +121,7 @@ function CampoDoTextoDaCapa({ card, cut }: Props) {
         }}
         className="min-h-[64px] text-linha"
       />
-      <p id={idAjuda} className="mt-1.5 text-pequeno text-fg-3">
+      <p id={idAjuda} className="mt-1.5 text-pequeno text-fg-2">
         Curto e forte: é o que a capa do YouTube desenha e a etiqueta da capa do TikTok repete.
       </p>
       <SugestoesRecolhidas
@@ -157,9 +157,13 @@ function BlocoDeDescricao({ card }: { card: EstadoDoCard }) {
         <span className="text-linha text-fg">Descrição, capítulos e tags</span>
         <span className="ml-auto flex flex-wrap items-center gap-1.5">
           {partes.map((parte) => (
-            <Selo key={parte.chave} tom={parte.preenchida ? 'ok' : 'convite'}>
-              {`${parte.rotulo} ${parte.preenchida ? 'preenchida' : 'falta'}`}
-            </Selo>
+            // D-1244: o tingido de 13% sobre painel e vidro deixa o âmbar a 4,3 com a capa atrás.
+            // Atrás dele vai o painel sólido, como no selo da lista (§8.1).
+            <span key={parte.chave} className="inline-flex rounded-pilula bg-painel-solido">
+              <Selo tom={parte.preenchida ? 'ok' : 'convite'}>
+                {`${parte.rotulo} ${parte.preenchida ? 'preenchida' : 'falta'}`}
+              </Selo>
+            </span>
           ))}
         </span>
       </button>
@@ -205,7 +209,7 @@ export function RodapeDosTextos({
   const { title, coverText, description, tagsText, lastSavedAt, saveMutation } = card;
   return (
     <footer className="flex flex-wrap items-center gap-2 border-t border-fio pt-3 lg:col-span-2">
-      <span className="num text-fg-3">
+      <span className="num text-fg-2">
         {lastSavedAt ? `salvo há ${minutosDesde(lastSavedAt)}` : 'alterações salvam ao sair do campo'}
       </span>
       <span className="flex-1" />

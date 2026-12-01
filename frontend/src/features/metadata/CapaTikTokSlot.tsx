@@ -199,7 +199,7 @@ export function CapaTikTokSlot({
     <section aria-label="Capa do TikTok" className="grid gap-3 rounded-bloco border border-fio bg-vidro p-3">
       <header className="flex items-baseline justify-between gap-2">
         <h4 className="text-linha text-fg">Capa do TikTok</h4>
-        <span className="num text-fg-3">9:16</span>
+        <span className="num text-fg-2">9:16</span>
       </header>
 
       <div className="flex items-start gap-3">
@@ -207,7 +207,7 @@ export function CapaTikTokSlot({
           {capaUrl ? (
             <ImagemAmpliavel src={capaUrl} alt="Capa do TikTok" width={1080} height={1920} className="h-full w-full" imgClassName="h-full w-full object-cover" />
           ) : (
-            <div className="grid h-full place-items-center px-1 text-center text-micro text-fg-3">sem capa</div>
+            <div className="grid h-full place-items-center px-1 text-center text-micro text-fg-2">sem capa</div>
           )}
         </div>
 
@@ -216,7 +216,7 @@ export function CapaTikTokSlot({
               ("Refazer com o Claude/Gemini"). O rótulo vivo diz o que está rodando. */}
           {!promptArte && (
             <div className="grid gap-1">
-              <span aria-live="polite" className="text-pequeno text-fg-3">
+              <span aria-live="polite" className="text-pequeno text-fg-2">
                 {promptEmVoo ? 'escrevendo…' : 'Gerar prompt'}
               </span>
               <AcaoDeIa
@@ -257,7 +257,7 @@ export function CapaTikTokSlot({
             </Button>
             <MaisDaCapa rotulo="Mais da capa do TikTok" grupos={grupos} desabilitado={ocupado} />
           </div>
-          {etiqueta && <p className="truncate text-micro text-fg-3">{etiqueta}</p>}
+          {etiqueta && <p className="truncate text-micro text-fg-2">{etiqueta}</p>}
         </div>
       </div>
 

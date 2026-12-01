@@ -33,7 +33,7 @@ export function ModalFieldLabel({
         {label}
       </label>
       {counter && (
-        <span className={cn('num ml-auto', over ? 'text-erro' : 'text-fg-3')} aria-live="polite">
+        <span className={cn('num ml-auto', over ? 'text-erro' : 'text-fg-2')} aria-live="polite">
           {counter}
         </span>
       )}
@@ -69,7 +69,7 @@ export function SugestoesRecolhidas({
         type="button"
         onClick={onAlternar}
         aria-expanded={aberto}
-        className="inline-flex w-fit items-center gap-1 rounded-etiqueta text-pequeno text-fg-3 transition-colors hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco motion-reduce:transition-none"
+        className="inline-flex w-fit items-center gap-1 rounded-etiqueta text-pequeno text-fg-2 transition-colors hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco motion-reduce:transition-none"
       >
         <Icon name="chevron-down" className={aberto ? 'rotate-180' : ''} />
         sugestões ({quantidade})
@@ -131,7 +131,7 @@ export function ModalChip({
 
 export function SemSugestoes() {
   return (
-    <span className="text-pequeno text-fg-3">
+    <span className="text-pequeno text-fg-2">
       A IA ainda não sugeriu — gere os metadados para ver opções.
     </span>
   );
