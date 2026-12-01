@@ -30,7 +30,7 @@ export function PalcoSobreOQuadro({
         <canvas
           ref={telaRef}
           data-pronto={estado === 'pronto' ? '' : undefined}
-          className="size-full scale-110 transform-gpu object-cover opacity-0 blur-2xl brightness-50 transition-opacity duration-200 data-[pronto]:opacity-100"
+          className="size-full scale-110 transform-gpu object-cover opacity-0 blur-2xl brightness-50 transition-opacity duration-200 motion-reduce:transition-none data-[pronto]:opacity-100"
         />
       </div>
       {children}
