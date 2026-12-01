@@ -22,37 +22,47 @@ const SEM_PENDENCIA: Record<string, string> = {
 
 const SALVA_AO_SAIR = 'grava ao sair do campo, e a caixa tira o foco dele antes de fechar (D-1208)';
 const GRAVA_NA_ESCOLHA = 'grava no próprio gesto: não há rascunho';
-const PALCO_DO_ESTILO = 'o palco do estilo grava sozinho, inclusive ao fechar (D-1205)';
-const FICA_GUARDADO = 'o intervalo e o JSON colado ficam na caixa fechada e voltam ao reabrir (D-746)';
+const PALCO_DO_ESTILO =
+  'nesta caixa o palco do estilo do corte grava ao fechar (useGravarAoFechar, D-1205); no preset, quem declara é o RodapeDoPreset';
+const FICA_GUARDADO = 'o intervalo e o JSON colado ficam nesta caixa fechada e voltam ao reabrir (D-746)';
 
 /**
- * D-1255: `arquivo <campo>` → por que este campo não precisa de declaração no caminho. A
- * declaração de um vizinho não o cobre: cada um que não declara está aqui com o motivo.
+ * D-1255: `arquivo::dono` → `arquivo <campo>` → por que, NESTA caixa, o campo não precisa
+ * de declaração no caminho. O motivo depende de quem desenha: o mesmo campo noutra caixa
+ * reprova. E a declaração de um vizinho não o cobre.
  */
-const CAMPO_SEM_DECLARACAO: Record<string, string> = {
-  'features/metadata/TextosDoCorte.tsx <Input name="titulo_youtube">': SALVA_AO_SAIR,
-  'features/metadata/TextosDoCorte.tsx <Textarea name="descricao_youtube">': SALVA_AO_SAIR,
-  'features/metadata/TextosDoCorte.tsx <Textarea name="tags_youtube">': SALVA_AO_SAIR,
-  'features/metadata/TextosDoCorte.tsx <Textarea name="texto_capa">': SALVA_AO_SAIR,
-  'features/metadata/CapaTikTokSlot.tsx <input name="arquivo">': GRAVA_NA_ESCOLHA,
-  'features/metadata/CapaYoutubeDoModal.tsx <input name="file">': GRAVA_NA_ESCOLHA,
-  'features/shorts/CapaModal.tsx <input name="arquivo">': GRAVA_NA_ESCOLHA,
-  'components/PromptManualPanel.tsx <textarea name="resposta">': FICA_GUARDADO,
-  'features/projeto-detalhe/AnaliseIaModal.tsx <Input name="blocos">': FICA_GUARDADO,
-  'features/projeto-detalhe/AnaliseIaModal.tsx <Input name="fim_hms">': FICA_GUARDADO,
-  'features/projeto-detalhe/AnaliseIaModal.tsx <Input name="inicio_hms">': FICA_GUARDADO,
-  'features/shorts/DefinirPalcoModal.tsx <select name="moldura">': GRAVA_NA_ESCOLHA,
-  'features/shorts/DefinirPalcoModal.tsx <select name="palco_preset">': GRAVA_NA_ESCOLHA,
-  'features/shorts/PalcoDoCorte.tsx <select name="preset">': GRAVA_NA_ESCOLHA,
-  'features/shorts/EditorDePalco.tsx <input name={lado}>': SALVA_AO_SAIR,
-  'features/channels/CardsDoCanal.tsx <input name="ocultos">': PALCO_DO_ESTILO,
-  'features/channels/ControlesDoPalco.tsx <Input name={campo}>': PALCO_DO_ESTILO,
-  'features/channels/ControlesDoPalco.tsx <input name="automatica">': PALCO_DO_ESTILO,
-  'features/channels/PalcoComponentesSection.tsx <input name={item.chave}>': PALCO_DO_ESTILO,
-  'features/channels/PalcoDoTipoNoModal.tsx <Input name="handle">': PALCO_DO_ESTILO,
-  'features/channels/PalcoDoTipoNoModal.tsx <Input name="nome">': PALCO_DO_ESTILO,
-  'features/channels/PalcoDoTipoNoModal.tsx <input name="cabecalhoAtivo">': PALCO_DO_ESTILO,
-  'features/channels/PalcoDoTipoNoModal.tsx <input name="placaAtiva">': PALCO_DO_ESTILO,
+const CAMPO_SEM_DECLARACAO: Record<string, Record<string, string>> = {
+  'features/metadata/MetadataModal.tsx::MetadataModal': {
+    'features/metadata/TextosDoCorte.tsx <Input name="titulo_youtube">': SALVA_AO_SAIR,
+    'features/metadata/TextosDoCorte.tsx <Textarea name="descricao_youtube">': SALVA_AO_SAIR,
+    'features/metadata/TextosDoCorte.tsx <Textarea name="tags_youtube">': SALVA_AO_SAIR,
+    'features/metadata/TextosDoCorte.tsx <Textarea name="texto_capa">': SALVA_AO_SAIR,
+    'features/metadata/CapaTikTokSlot.tsx <input name="arquivo">': GRAVA_NA_ESCOLHA,
+    'features/metadata/CapaYoutubeDoModal.tsx <input name="file">': GRAVA_NA_ESCOLHA,
+  },
+  'features/shorts/CapaModal.tsx::CapaModal': {
+    'features/shorts/CapaModal.tsx <input name="arquivo">': GRAVA_NA_ESCOLHA,
+  },
+  'features/projeto-detalhe/AnaliseIaModal.tsx::AnaliseIaModalDaLive': {
+    'components/PromptManualPanel.tsx <textarea name="resposta">': FICA_GUARDADO,
+    'features/projeto-detalhe/AnaliseIaModal.tsx <Input name="blocos">': FICA_GUARDADO,
+    'features/projeto-detalhe/AnaliseIaModal.tsx <Input name="fim_hms">': FICA_GUARDADO,
+    'features/projeto-detalhe/AnaliseIaModal.tsx <Input name="inicio_hms">': FICA_GUARDADO,
+  },
+  'features/shorts/DefinirPalcoModal.tsx::DefinirPalcoModal': {
+    'features/shorts/DefinirPalcoModal.tsx <select name="moldura">': GRAVA_NA_ESCOLHA,
+    'features/shorts/DefinirPalcoModal.tsx <select name="palco_preset">': GRAVA_NA_ESCOLHA,
+    'features/shorts/PalcoDoCorte.tsx <select name="preset">': GRAVA_NA_ESCOLHA,
+    'features/shorts/EditorDePalco.tsx <input name={lado}>': SALVA_AO_SAIR,
+    'features/channels/CardsDoCanal.tsx <input name="ocultos">': PALCO_DO_ESTILO,
+    'features/channels/ControlesDoPalco.tsx <Input name={campo}>': PALCO_DO_ESTILO,
+    'features/channels/ControlesDoPalco.tsx <input name="automatica">': PALCO_DO_ESTILO,
+    'features/channels/PalcoComponentesSection.tsx <input name={item.chave}>': PALCO_DO_ESTILO,
+    'features/channels/PalcoDoTipoNoModal.tsx <Input name="handle">': PALCO_DO_ESTILO,
+    'features/channels/PalcoDoTipoNoModal.tsx <Input name="nome">': PALCO_DO_ESTILO,
+    'features/channels/PalcoDoTipoNoModal.tsx <input name="cabecalhoAtivo">': PALCO_DO_ESTILO,
+    'features/channels/PalcoDoTipoNoModal.tsx <input name="placaAtiva">': PALCO_DO_ESTILO,
+  },
 };
 
 /** `arquivo::dono` → de onde vem o miolo repassado, e quem responde por ele. */
@@ -80,7 +90,7 @@ const pergunta = (d: DialogoLido) => (d.proprio ? d.guardada : d.declara);
 /** O que a caixa calada deixa sem pergunta. Na própria, a declaração não conta: tudo. */
 const semPergunta = (d: DialogoLido) => {
   if (pergunta(d)) return [];
-  return d.proprio ? d.campos : d.descobertos.filter((c) => !(c in CAMPO_SEM_DECLARACAO));
+  return d.proprio ? d.campos : d.descobertos.filter((c) => !CAMPO_SEM_DECLARACAO[chave(d)]?.[c]);
 };
 
 describe('o leitor dos diálogos (D-1208)', () => {
@@ -208,6 +218,16 @@ describe('o leitor dos diálogos (D-1208)', () => {
     expect(caixa('<><Nome /><Vizinho /></>', 'pendente={x}')).toMatchObject({ declara: true, descobertos: [] });
   });
 
+  it('a isenção de um campo vale só na caixa listada (D-1255)', () => {
+    const arquivo = 'features/shorts/CapaModal.tsx';
+    const desenhada = (dono: string) =>
+      criarLeitorDeDialogos((a) =>
+        a === arquivo ? `export function ${dono}() { return <Modal><input name="arquivo" /></Modal>; }` : null,
+      )(arquivo)[0];
+    expect(semPergunta(desenhada('CapaModal'))).toEqual([]);
+    expect(semPergunta(desenhada('CaixaNova'))).toEqual([`${arquivo} <input name="arquivo">`]);
+  });
+
   it('a caixa própria só pergunta quando é a CaixaGuardada', () => {
     const caixa = (tag: string) => ler({ 'tela.tsx': `export function T() { return <${tag} role="dialog"><input /></${tag}>; }` })[0];
     expect(pergunta(caixa('div'))).toBe(false);
@@ -235,8 +255,15 @@ describe('todo diálogo com campo pede confirmação ao sair (D-1208)', () => {
   it('a lista de isentos só tem quem ainda precisa dela', () => {
     const calados = new Set(comCampo.filter((d) => !pergunta(d)).map(chave));
     expect(Object.keys(SEM_PENDENCIA).filter((c) => !calados.has(c))).toEqual([]);
-    const nus = new Set(comCampo.filter((d) => !d.proprio && !pergunta(d)).flatMap((d) => d.descobertos));
-    expect(Object.keys(CAMPO_SEM_DECLARACAO).filter((c) => !nus.has(c))).toEqual([]);
+    const nus = new Set(
+      comCampo
+        .filter((d) => !d.proprio && !pergunta(d))
+        .flatMap((d) => d.descobertos.map((c) => `${chave(d)} → ${c}`)),
+    );
+    const isentos = Object.entries(CAMPO_SEM_DECLARACAO).flatMap(([caixa, campos]) =>
+      Object.keys(campos).map((c) => `${caixa} → ${c}`),
+    );
+    expect(isentos.filter((i) => !nus.has(i))).toEqual([]);
   });
 
   it('caixa que passa o miolo adiante teria o campo em quem chama: só as da lista', () => {
