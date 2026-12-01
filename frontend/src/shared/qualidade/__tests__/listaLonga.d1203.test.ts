@@ -174,10 +174,15 @@ describe('lista longa com content-visibility (D-1203)', () => {
   it('item com foco, menu ou diálogo aberto sai da contenção', () => {
     // O menu "⋯" abre por baixo do item e o diálogo do app não tem portal: contidos, um
     // sai recortado e o outro fica preso no cartão (medido no navegador na D-1203).
-    const soltura = /\.cc-lista-longa > :is\(([^)]*\([^)]*\))*[^)]*\) \{\s*content-visibility: visible;/.exec(indexCss);
-    expect(soltura?.[0]).toBeDefined();
+    // Recorte por `indexOf`, sem regex: o seletor tem parênteses aninhados (`:is(… :has(…))`).
+    const inicio = indexCss.indexOf('.cc-lista-longa > :is(');
+    expect(inicio).toBeGreaterThanOrEqual(0);
+    const abre = indexCss.indexOf('{', inicio);
+    const seletor = indexCss.slice(inicio, abre);
+    const corpo = indexCss.slice(abre, indexCss.indexOf('}', abre));
     for (const parte of [':focus-within', "[role='menu']", "[role='dialog']", "[role='alertdialog']"]) {
-      expect(soltura?.[0]).toContain(parte);
+      expect(seletor).toContain(parte);
     }
+    expect(corpo).toContain('content-visibility: visible;');
   });
 });
