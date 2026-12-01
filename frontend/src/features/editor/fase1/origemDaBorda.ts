@@ -1,5 +1,5 @@
 import type { Desvio } from '@/types/models';
-import { janelaDo } from './legendaDoTrecho';
+import { janelaDo, type JanelaDoTrecho } from './janelaDoTrecho';
 
 // D-1091 (E3 da D-1082): o que a linha do tempo diz de cada trecho que sai.
 //
@@ -64,10 +64,13 @@ export function bordaAjustadaPorVoce(desvio: Desvio): boolean {
 
 /**
  * A classe de cada trecho, na ordem da lista. Dois trechos iguais: o primeiro
- * conta e o segundo fica "dentro", senão os dois se anulariam.
+ * conta e o segundo fica "dentro", senão os dois se anulariam. `janelas` evita
+ * converter de novo quem já as tem (a agulha, que pergunta a cada quadro).
  */
-export function classificarTrechos(desvios: Desvio[]): ClasseDoTrecho[] {
-  const janelas = desvios.map(janelaDo);
+export function classificarTrechos(
+  desvios: readonly Desvio[],
+  janelas: readonly JanelaDoTrecho[] = desvios.map(janelaDo),
+): ClasseDoTrecho[] {
   return desvios.map((desvio, i) => {
     const { inicio, fim } = janelas[i];
     const dentro = janelas.some((outra, j) => {

@@ -1,5 +1,7 @@
-import { hmsParaSeg } from '../timeUtils';
 import type { Desvio } from '@/types/models';
+import { janelaDo } from './janelaDoTrecho';
+
+export { janelaDo, type JanelaDoTrecho } from './janelaDoTrecho';
 
 // D-511/D-514: a JUSTIFICATIVA do trecho que vai ser removido, sobre o vídeo.
 //
@@ -13,21 +15,6 @@ import type { Desvio } from '@/types/models';
 // aquele pedaço foi marcado. Menos texto sobre o vídeo é mais vídeo visível.
 //
 // Funções puras: recebem o desvio, devolvem texto. Nada de I/O.
-
-export interface JanelaDoTrecho {
-  inicio: number;
-  fim: number;
-}
-
-/**
- * Os segundos de início e fim do desvio.
- *
- * Existe para o resto do módulo não repetir a conversão de `hms`, que é o tipo
- * de detalhe que se escreve certo nove vezes e errado na décima.
- */
-export function janelaDo(desvio: Desvio): JanelaDoTrecho {
-  return { inicio: hmsParaSeg(desvio.inicio_hms), fim: hmsParaSeg(desvio.fim_hms) };
-}
 
 /**
  * O trecho que contém este instante, ou `null`.
