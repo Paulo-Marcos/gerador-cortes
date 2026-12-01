@@ -216,9 +216,11 @@ def _base_explicita(raiz: Path, ambiente: Mapping[str, str], pedida: str) -> str
 
 def _ler_mudancas(raiz: Path, ambiente: Mapping[str, str], base: str) -> tuple[Mudanca, ...]:
     # --no-renames: renomear vira apagar + criar, e apagar nunca é pequeno.
+    # quotePath desligado: caminho com acento sairia entre aspas e em octal.
+    diff = ("-c", "core.quotePath=false", "diff")
     faixa = (f"{base}..HEAD", "--no-renames", "--")
-    status = _git(raiz, ambiente, "diff", "--name-status", *faixa) or ""
-    numeros = _git(raiz, ambiente, "diff", "--numstat", *faixa) or ""
+    status = _git(raiz, ambiente, *diff, "--name-status", *faixa) or ""
+    numeros = _git(raiz, ambiente, *diff, "--numstat", *faixa) or ""
     linhas: dict[str, int | None] = {}
     for linha in numeros.splitlines():
         somadas, tiradas, caminho = linha.split("\t", 2)
@@ -401,6 +403,9 @@ def montar_plano(raiz: Path, decisao: Decisao) -> PlanoDelta:
     caminhos = [m.caminho for m in decisao.mudancas]
     backend_tocado = any(c.startswith("backend/") for c in caminhos)
     frontend = [c.removeprefix("frontend/") for c in caminhos if c.startswith("frontend/src/")]
+    # O vitest do frontend importa o renderer pelo alias `@video-renderer`: o `related`
+    # recebe o arquivo pelo caminho visto de frontend/.
+    frontend += [f"../{c}" for c in caminhos if c.startswith("video-renderer/src/")]
     # A camada de varredura: os test_*.py da raiz de backend/tests leem o repositório
     # inteiro (catracas de tamanho, docs, CI, travas, encoding) e não aparecem no grafo.
     varredura = sorted(f"tests/{a.name}" for a in (raiz / "backend" / "tests").glob("test_*.py"))

@@ -49,7 +49,7 @@ Medido em 01/12: 9 re-ships depois de achado de auditoria, cada um com o portão
 |---|---|
 | `ruff check`, `ruff format --check`, `lint-imports` | o delta toca `backend/` |
 | `pytest -m "not integration" -n 6` com a **camada de varredura** (todos os `test_*.py` da raiz de `backend/tests`: catracas de tamanho, docs, CI, travas) + os testes tocados + os que importam um arquivo tocado, por tabela (grafo de imports de `backend/app` e `backend/tests`) | sempre |
-| `npm run lint`, `npx tsc --noEmit`, `npx vitest related --run <tocados> <catracas de design>` | o delta toca `frontend/src/` |
+| `npm run lint`, `npx tsc --noEmit`, `npx vitest related --run <tocados> <catracas de design>` | o delta toca `frontend/src/` ou `video-renderer/src/` (que o vitest do frontend importa pelo alias `@video-renderer`) |
 | `npx vitest run …/tamanhoDeFuncao.test.ts` | o delta não toca o frontend |
 
 - Não roda o `npm run build` nem o lado que não foi tocado: ele não muda de resultado desde a base.
