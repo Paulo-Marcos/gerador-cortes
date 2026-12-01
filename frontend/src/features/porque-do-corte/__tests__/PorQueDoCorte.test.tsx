@@ -81,8 +81,8 @@ describe('SeloDaNota', () => {
     const abrir = vi.fn();
     const html = renderToStaticMarkup(<SeloDaNota score={SCORE} onAbrir={abrir} />);
     expect(html).toMatch(/^<button type="button" title="Nota da IA 21\/30 \(Gancho 7 · Fluxo 6 · Valor 8\)/);
-    expect(html).toContain('aria-label="Nota da IA 21/30. Ver por que a IA escolheu este corte"');
-    expect(html).toContain('IA 21/30</span></button>');
+    expect(html).toContain('role="img" aria-label="Nota da IA 21 de 30"');
+    expect(html).toContain('Por quê</span></button>');
     const botao = SeloDaNota({ score: SCORE, onAbrir: abrir }) as ReactElement<{ onClick: () => void }>;
     botao.props.onClick();
     expect(abrir).toHaveBeenCalledOnce();
