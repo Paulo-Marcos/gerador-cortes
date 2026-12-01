@@ -7,7 +7,9 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { resolveThumbUrl } from '@/lib/api';
 import { filaGlobalApi } from './api';
+import { migrarFilaV1 } from './migracaoDaFila';
 import { rotuloCurtoProjeto } from './rotulo';
 import { useConsultaDaFila, useSituacaoDaFila, type SituacaoDaFila } from './useConsultaDaFila';
 
@@ -97,6 +99,8 @@ export interface QueueJob {
    * null. Passada a tolerância, ele vira `perdido`.
    */
   ausenteDesde: number | null;
+  /** D-1146: URL da capa do corte (linha "Agora" da gaveta); ausente ou null sem capa. */
+  capa?: string | null;
 }
 
 /** Quanto tempo um job terminado continua visível antes de sumir (D-425). */
@@ -133,6 +137,7 @@ interface JobRemoto {
   progresso: number;
   etapa: string;
   erro: string;
+  thumbnail_path?: string | null;
 }
 
 export const QUEUE_STORAGE_KEY = 'workbench-queue-v2';
@@ -163,6 +168,7 @@ export function jobDeRemoto(remoto: JobRemoto, agora: number = Date.now()): Queu
     atualizadoEm: agora,
     historico: [],
     ausenteDesde: null,
+    capa: resolveThumbUrl(remoto.projeto_id, remoto.thumbnail_path),
   };
 }
 
@@ -359,8 +365,11 @@ function parseJob(item: unknown): QueueJob | null {
     atualizadoEm: typeof candidato.atualizadoEm === 'number' ? candidato.atualizadoEm : Date.now(),
     historico: parseMarcos(candidato.historico),
     ausenteDesde: typeof candidato.ausenteDesde === 'number' ? candidato.ausenteDesde : null,
+    capa: typeof candidato.capa === 'string' ? candidato.capa : null,
   };
 }
+
+export { migrarFilaV1 };
 
 export function parseStoredQueue(raw: string | null): EstadoFila | null {
   if (!raw) return null;
@@ -377,45 +386,6 @@ export function parseStoredQueue(raw: string | null): EstadoFila | null {
     jobs: jobs.map(parseJob).filter((job): job is QueueJob => job !== null),
     dispensados: Array.isArray(dispensados) ? dispensados.filter((id) => typeof id === 'string') : [],
   };
-}
-
-/** Migração da fila v1 (só render, sem estado): vira job de render rodando. */
-export function migrarFilaV1(raw: string | null, agora: number = Date.now()): EstadoFila | null {
-  if (!raw) return null;
-  let data: unknown;
-  try {
-    data = JSON.parse(raw);
-  } catch {
-    return null;
-  }
-  if (!Array.isArray(data)) return null;
-  const jobs: QueueJob[] = [];
-  for (const item of data) {
-    if (typeof item !== 'object' || item === null) continue;
-    const { corteId, projetoId, rotulo } = item as Record<string, unknown>;
-    if (typeof corteId !== 'string' || corteId.length === 0) continue;
-    const texto = typeof rotulo === 'string' ? rotulo : corteId;
-    jobs.push({
-      id: `render:${corteId}`,
-      tipo: 'render',
-      familia: 'midia',
-      corteId,
-      projetoId: typeof projetoId === 'string' ? projetoId : '',
-      alvo: texto,
-      rotuloTipo: 'render',
-      rotulo: texto,
-      estado: 'rodando',
-      progresso: 0,
-      etapa: 'Render final',
-      erro: '',
-      terminalDesde: null,
-      iniciadoEm: agora,
-      atualizadoEm: agora,
-      historico: [],
-      ausenteDesde: null,
-    });
-  }
-  return { jobs, dispensados: [] };
 }
 
 /** Registro otimista disparado no clique, antes do backend publicar o job. */

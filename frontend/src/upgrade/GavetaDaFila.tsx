@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { IconButton } from '@/components/ui/icon-button';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/menu';
+import { Miniatura } from '@/components/ui/miniatura';
 import { Progresso } from '@/components/ui/progresso';
 import { Selo, type TomDoSelo } from '@/components/ui/selo';
 import {
@@ -180,7 +181,10 @@ function TituloDoGrupo({ grupo, aberta, aoAlternar }: { grupo: GrupoFila; aberta
 
 const CARTAO_DA_LINHA = 'flex list-none flex-col gap-2 rounded-cartao border border-fio bg-vidro p-3';
 
-/** Agora: o selo em curso, a barra com o percentual, a etapa e "Cancelar". */
+/** D-1146: a capa de qualquer job do alvo (o render, a capa, os metadados são do mesmo corte). */
+const capaDoGrupo = (grupo: GrupoFila) => grupo.jobs.find((j) => j.capa)?.capa ?? undefined;
+
+/** Agora: a capa, o selo em curso, a barra com o percentual, a etapa e "Cancelar". */
 function LinhaAgora({ grupo }: { grupo: GrupoFila }) {
   const [aberta, setAberta] = useState(false);
   const { encerrar } = useEncerrarGrupo(grupo);
@@ -188,6 +192,7 @@ function LinhaAgora({ grupo }: { grupo: GrupoFila }) {
   return (
     <li className={CARTAO_DA_LINHA}>
       <div className="flex items-center gap-2">
+        <Miniatura src={capaDoGrupo(grupo)} className="w-16" />
         <TituloDoGrupo grupo={grupo} aberta={aberta} aoAlternar={() => setAberta((v) => !v)} />
         <Selo tom={TOM_DO_JOB[grupo.estado]}>{TEXTO_DO_JOB[grupo.estado]}</Selo>
       </div>

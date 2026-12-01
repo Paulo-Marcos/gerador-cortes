@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from app.core.tarefas_ativas import TIPO_DESCONHECIDO, TIPOS, TarefasAtivas
-from app.models import Corte, Projeto
+from app.models import Corte, MetadadoCorte, Projeto
 from app.services.bruto_progress import BrutoProgress
 from app.services.render.render_progress import RenderProgressStore
 from app.services.shorts_progress import ShortsProgress
@@ -450,10 +450,13 @@ async def _resolver_cortes(db: AsyncSession, jobs: list[JobGlobal]) -> dict[str,
     chaves = {chave for chave in (_chave_corte(job) for job in jobs) if chave}
     if not chaves:
         return {}
+    # D-1146: a capa do corte vai para a linha "Agora" da gaveta (DIRECAO §7.11).
+    capa = MetadadoCorte.thumbnail_path
     linhas = (
         await db.execute(
-            select(Corte.id, Corte.numero, Corte.projeto_id, Projeto.titulo_live)
+            select(Corte.id, Corte.numero, Corte.projeto_id, Projeto.titulo_live, capa)
             .join(Projeto, Projeto.id == Corte.projeto_id)
+            .outerjoin(MetadadoCorte, MetadadoCorte.corte_id == Corte.id)
             .where(or_(*(Corte.id.like(f"{chave}%") for chave in chaves)))
         )
     ).all()
@@ -463,8 +466,9 @@ async def _resolver_cortes(db: AsyncSession, jobs: list[JobGlobal]) -> dict[str,
             "corte_numero": numero,
             "projeto_id": projeto_id,
             "projeto_titulo": titulo_live,
+            "thumbnail_path": thumbnail_path or None,
         }
-        for corte_id, numero, projeto_id, titulo_live in linhas
+        for corte_id, numero, projeto_id, titulo_live, thumbnail_path in linhas
     }
     return _indexar(contextos, chaves)
 
@@ -486,6 +490,7 @@ async def _resolver_projetos(db: AsyncSession, jobs: list[JobGlobal]) -> dict[st
             "corte_numero": None,
             "projeto_id": projeto_id,
             "projeto_titulo": titulo_live,
+            "thumbnail_path": None,
         }
         for projeto_id, titulo_live in linhas
     }
