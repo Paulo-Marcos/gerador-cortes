@@ -38,12 +38,12 @@ export function ComoApareceNoYouTube({
         <Miniatura src={capaUrl ?? undefined} alt="" proporcao="16/9" className="w-[168px] flex-none" />
         <div className="min-w-0 flex-1">
           <p
-            className={cn('line-clamp-2 text-linha', texto ? 'text-fg' : 'text-fg-3')}
+            className={cn('line-clamp-2 text-linha', texto ? 'text-fg' : 'text-fg-2')}
             title={texto || undefined}
           >
             {texto || 'O título aparece aqui.'}
           </p>
-          {canal && <p className="mt-1 truncate text-pequeno text-fg-3">{canal}</p>}
+          {canal && <p className="mt-1 truncate text-pequeno text-fg-2">{canal}</p>}
         </div>
       </div>
       {cortado && (

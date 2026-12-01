@@ -22,6 +22,11 @@ const PLACEHOLDER =
   'Ex.: Quero que apareça o Fulano em destaque. O tema sobre X é o mais ' +
   'importante. Relacionar Fulano e Cicrano. Clima de tensão.';
 
+// D-1244: em Metadados a capa passa por trás. `iris` não passa sobre o painel e `iris-2` passa;
+// aceso, o `iris-suave` clareia o fundo e nem o `iris-2` passa: ali o texto vai em `fg` (§8.1).
+const BOTAO_ACESO = 'border-iris bg-iris-suave text-fg';
+const BOTAO_APAGADO = 'border-dashed border-iris text-iris-2 hover:bg-iris-suave hover:text-fg';
+
 interface ThumbnailHintsEditorProps {
   corteId: string;
   /** Valor persistido atual (`corte.hints_thumbnail`). */
@@ -81,9 +86,7 @@ export function ThumbnailHintsEditor({
         onClick={() => setOpen((current) => !current)}
         className={cn(
           'group inline-flex items-center gap-2 rounded-campo border px-3 py-2 text-pequeno font-semibold transition-colors',
-          hasHints
-            ? 'border-iris bg-iris-suave text-iris'
-            : 'border-dashed border-iris text-iris hover:bg-iris-suave',
+          hasHints ? BOTAO_ACESO : BOTAO_APAGADO,
         )}
         aria-expanded={open}
       >

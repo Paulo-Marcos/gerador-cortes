@@ -25,7 +25,7 @@ export function CapasDoModal({
       <section aria-label="Capa do YouTube" className="grid gap-2">
         <div className="flex items-baseline justify-between gap-2">
           <h3 className="text-linha text-fg">Capa do YouTube</h3>
-          <span className="num text-fg-3">16:9</span>
+          <span className="num text-fg-2">16:9</span>
         </div>
         <CapaYoutubeDoModal card={card} cut={cut} />
       </section>

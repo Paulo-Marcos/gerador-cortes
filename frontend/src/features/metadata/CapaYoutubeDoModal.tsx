@@ -37,7 +37,7 @@ export function CapaYoutubeDoModal({ card, cut }: { card: EstadoDoCard; cut: Cor
         {thumbnailUrl ? (
           <img src={thumbnailUrl} alt="" width={1280} height={720} loading="lazy" className="h-full w-full object-cover" />
         ) : (
-          <div className="grid h-full place-items-center text-corpo text-fg-3">
+          <div className="grid h-full place-items-center text-corpo text-fg-2">
             Sem thumbnail
           </div>
         )}
@@ -88,7 +88,7 @@ export function CapaYoutubeDoModal({ card, cut }: { card: EstadoDoCard; cut: Cor
           <TrocarThumbnail onArquivo={(file) => card.uploadThumbnail.mutate(file)} />
         </div>
         {/* D-413: copiar continua à vista — é o caminho de quem usa outro gerador. */}
-        <div className="flex items-center justify-center gap-1.5 text-pequeno text-fg-3">
+        <div className="flex items-center justify-center gap-1.5 text-pequeno text-fg-2">
           <span>ou cole com Ctrl+V ·</span>
           <Button
             type="button"

@@ -18,16 +18,20 @@ const FOCO = 'focus-visible:outline focus-visible:outline-2 focus-visible:outlin
 export function BotaoDeBusca({ larga, onAbrir }: { larga: boolean; onAbrir?: () => void }) {
   if (!larga) {
     return (
-      <button
-        type="button"
-        title={`${ROTULO_DA_BUSCA} · Ctrl K`}
-        aria-label={ROTULO_DA_BUSCA}
-        aria-keyshortcuts="Control+K"
-        onClick={onAbrir}
-        className={`inline-grid size-[38px] flex-none place-items-center rounded-pilula border border-fio-2 bg-vidro-2 text-fg-2 shadow-topo hover:bg-vidro-3 hover:text-fg ${FOCO}`}
-      >
-        <Icon name="search" size={16} />
-      </button>
+      // D-1244: o `vidro-2` não segura a luz da capa (o ícone dava 1,3 com capa branca no
+      // Escuro, piso 3:1). Atrás dele vai o painel, como nas ações da linha do topo (§8.1).
+      <span className="inline-flex flex-none rounded-pilula bg-painel">
+        <button
+          type="button"
+          title={`${ROTULO_DA_BUSCA} · Ctrl K`}
+          aria-label={ROTULO_DA_BUSCA}
+          aria-keyshortcuts="Control+K"
+          onClick={onAbrir}
+          className={`inline-grid size-[38px] flex-none place-items-center rounded-pilula border border-fio-2 bg-vidro-2 text-fg-2 shadow-topo hover:bg-vidro-3 hover:text-fg ${FOCO}`}
+        >
+          <Icon name="search" size={16} />
+        </button>
+      </span>
     );
   }
   return (
