@@ -19,6 +19,9 @@ locks:
   - '*.test.cjs'
   - '*.test.mjs'
   - 'scripts/test-*.mjs'
+  # D-1253: qualquer extensao e o `.spec`, que o Vitest tambem coleta.
+  - '*.test.*'
+  - '*.spec.*'
 # D-1241, D-1228: o que decide quais testes rodam. Um conftest.py novo pula a
 # coleta e um pytest.toml novo passa na frente do pytest.ini, entao `add` entra.
 # O backend/pyproject.toml fica de fora: com o pytest.ini presente o pytest

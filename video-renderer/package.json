@@ -31,7 +31,7 @@
   "scripts": {
     "dev": "remotion studio",
     "build": "remotion bundle",
-    "test:cards": "node ../scripts/test-remotion-card-contracts.mjs",
+    "test:cards": "node ../scripts/test-remotion-card-contracts.mjs && node worker_time.test.cjs",
     "upgrade": "remotion upgrade",
     "lint": "eslint src && tsc"
   },
