@@ -1,19 +1,25 @@
 import { hmsParaSeg } from '../timeUtils';
 import type { Desvio } from '@/types/models';
+import { trechoSobAgulha } from './agulhaDaOnda';
+import { blocoQueSaiEm } from './avisoDoTrecho';
 
-/** Retorna o tempo de fim do desvio se `time` cair dentro dele, ou `null` caso contrário. */
+/**
+ * O salto do "sem cortes": o trecho sob `time` e para onde o vídeo pula, ou `null`.
+ *
+ * D-1238: `desvio` é o trecho sob a agulha, o mesmo do contorno e da legenda. `endSec`
+ * é o fim do BLOCO que sai, os trechos que se tocam fundidos, porque é onde o render
+ * volta (`mesclar_desvios_sobrepostos` junta os sobrepostos e os que se encostam).
+ * Pular para o fim do primeiro trecho da lista caía, com o de dentro listado antes,
+ * dentro do de fora, e tocava o que vai ser cortado até o próximo `timeupdate`.
+ */
 export function findDesvioAtTime(
   desvios: Desvio[],
   time: number,
 ): { desvio: Desvio; endSec: number } | null {
-  for (const d of desvios) {
-    const start = hmsParaSeg(d.inicio_hms);
-    const end = hmsParaSeg(d.fim_hms);
-    if (time >= start && time < end) {
-      return { desvio: d, endSec: end };
-    }
-  }
-  return null;
+  const indice = trechoSobAgulha(desvios, time);
+  const bloco = blocoQueSaiEm(desvios, time);
+  if (indice < 0 || !bloco) return null;
+  return { desvio: desvios[indice], endSec: bloco.fim };
 }
 
 /** Ordena desvios por tempo de início (não muta o array original). */

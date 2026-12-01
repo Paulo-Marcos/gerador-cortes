@@ -1,5 +1,7 @@
-import { hmsParaSeg } from '../timeUtils';
 import type { Desvio } from '@/types/models';
+import { trechoSobAgulha } from './agulhaDaOnda';
+
+export { janelaDo, type JanelaDoTrecho } from './janelaDoTrecho';
 
 // D-511/D-514: a JUSTIFICATIVA do trecho que vai ser removido, sobre o vídeo.
 //
@@ -14,34 +16,18 @@ import type { Desvio } from '@/types/models';
 //
 // Funções puras: recebem o desvio, devolvem texto. Nada de I/O.
 
-export interface JanelaDoTrecho {
-  inicio: number;
-  fim: number;
-}
-
-/**
- * Os segundos de início e fim do desvio.
- *
- * Existe para o resto do módulo não repetir a conversão de `hms`, que é o tipo
- * de detalhe que se escreve certo nove vezes e errado na décima.
- */
-export function janelaDo(desvio: Desvio): JanelaDoTrecho {
-  return { inicio: hmsParaSeg(desvio.inicio_hms), fim: hmsParaSeg(desvio.fim_hms) };
-}
-
 /**
  * O trecho que contém este instante, ou `null`.
  *
- * Espelha `findDesvioAtTime` no critério (início inclusivo, fim exclusivo) — dois
- * critérios diferentes fariam a legenda piscar meio quadro depois do salto
- * automático que o player já faz.
+ * D-1238: é o trecho sob a agulha (`trechoSobAgulha`), o que leva o contorno na
+ * onda. Com um dentro de outro, a legenda pegava o primeiro da lista — o de fora —
+ * e explicava um trecho enquanto a onda destacava outro. O de dentro é também o
+ * motivo mais específico daquele instante; o tamanho do que sai e a emenda, no
+ * aviso, seguem sendo os do bloco fundido (`blocoQueSaiEm`).
  */
 export function trechoEm(desvios: Desvio[], segundo: number): Desvio | null {
-  for (const desvio of desvios) {
-    const { inicio, fim } = janelaDo(desvio);
-    if (segundo >= inicio && segundo < fim) return desvio;
-  }
-  return null;
+  const indice = trechoSobAgulha(desvios, segundo);
+  return indice >= 0 ? desvios[indice] : null;
 }
 
 /**

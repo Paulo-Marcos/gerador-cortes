@@ -1,9 +1,9 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type CSSProperties } from 'react';
-import { hmsParaSeg } from '../timeUtils';
 import { useVideoPlayer, type PlayerHandle } from '@/hooks/useVideoPlayer';
 import { useVelocidadeNoVideo } from '@/hooks/useVelocidadeNoVideo';
 import { useLipSyncPreview, type EstadoLipSync } from '@/hooks/useLipSyncPreview';
 import { avisoDoTrechoEm } from './avisoDoTrecho';
+import { findDesvioAtTime } from './desvioUtils';
 import { OuvirEmenda } from './OuvirEmenda';
 import type { Desvio } from '@/types/models';
 import { Icon } from '@/upgrade/Icon';
@@ -183,14 +183,9 @@ export const PlayerPanel = forwardRef<PlayerHandle, Props>(function PlayerPanel(
       }
 
       if (smartPlay && desvios?.length && !video.paused) {
-        for (const d of desvios) {
-          const ds = hmsParaSeg(d.inicio_hms);
-          const de = hmsParaSeg(d.fim_hms);
-          if (video.currentTime >= ds && video.currentTime < de) {
-            video.currentTime = de;
-            break;
-          }
-        }
+        // D-1238: pula até onde o render volta, o fim do bloco que sai.
+        const salto = findDesvioAtTime(desvios, video.currentTime);
+        if (salto) video.currentTime = salto.endSec;
       }
     };
     const onLoaded = () => {
