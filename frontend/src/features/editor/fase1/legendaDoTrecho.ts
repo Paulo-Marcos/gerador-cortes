@@ -1,5 +1,5 @@
 import type { Desvio } from '@/types/models';
-import { janelaDo } from './janelaDoTrecho';
+import { trechoSobAgulha } from './agulhaDaOnda';
 
 export { janelaDo, type JanelaDoTrecho } from './janelaDoTrecho';
 
@@ -19,16 +19,15 @@ export { janelaDo, type JanelaDoTrecho } from './janelaDoTrecho';
 /**
  * O trecho que contém este instante, ou `null`.
  *
- * Espelha `findDesvioAtTime` no critério (início inclusivo, fim exclusivo) — dois
- * critérios diferentes fariam a legenda piscar meio quadro depois do salto
- * automático que o player já faz.
+ * D-1238: é o trecho sob a agulha (`trechoSobAgulha`), o que leva o contorno na
+ * onda. Com um dentro de outro, a legenda pegava o primeiro da lista — o de fora —
+ * e explicava um trecho enquanto a onda destacava outro. O de dentro é também o
+ * motivo mais específico daquele instante; o tamanho do que sai e a emenda, no
+ * aviso, seguem sendo os do bloco fundido (`blocoQueSaiEm`).
  */
 export function trechoEm(desvios: Desvio[], segundo: number): Desvio | null {
-  for (const desvio of desvios) {
-    const { inicio, fim } = janelaDo(desvio);
-    if (segundo >= inicio && segundo < fim) return desvio;
-  }
-  return null;
+  const indice = trechoSobAgulha(desvios, segundo);
+  return indice >= 0 ? desvios[indice] : null;
 }
 
 /**
