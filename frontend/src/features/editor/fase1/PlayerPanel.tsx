@@ -223,7 +223,7 @@ export const PlayerPanel = forwardRef<PlayerHandle, Props>(function PlayerPanel(
   const geometria = { '--proporcao': proporcao } as CSSProperties;
   return (
     <section className="flex h-full min-h-0 flex-col gap-2">
-      <PalcoSobreOQuadro videoRef={videoRef} chave={`${src}|${inicioSeg}`}>
+      <PalcoSobreOQuadro videoRef={videoRef} chave={src}>
         <div
           style={geometria}
           className="relative h-full max-w-full overflow-hidden rounded-cartao bg-palco shadow-painel-luz [aspect-ratio:var(--proporcao)] [container-type:inline-size]"

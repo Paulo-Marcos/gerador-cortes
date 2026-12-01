@@ -14,7 +14,8 @@ export function PalcoSobreOQuadro({
   children,
 }: {
   videoRef: RefObject<HTMLVideoElement | null>;
-  /** O corte: trocar de corte captura de novo. */
+  /** O vídeo do corte, nunca o rascunho de início e fim: "Início aqui" e Ctrl+Z não
+   *  recapturam. Trocar de corte recria a tela (UmaTelaPorCorte, D-1033). */
   chave: string;
   children: ReactNode;
 }) {
