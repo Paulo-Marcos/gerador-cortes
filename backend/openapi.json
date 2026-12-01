@@ -4905,6 +4905,55 @@
         "title": "FaixaDaMoldura",
         "type": "object"
       },
+      "FaixaDeQuadrosResponse": {
+        "description": "O quadro `i` do sprite mostra o instante `offset_sec + i * passo_seg` da live.",
+        "properties": {
+          "altura_quadro": {
+            "title": "Altura Quadro",
+            "type": "integer"
+          },
+          "corte_id": {
+            "title": "Corte Id",
+            "type": "string"
+          },
+          "duracao_seg": {
+            "title": "Duracao Seg",
+            "type": "number"
+          },
+          "largura_quadro": {
+            "title": "Largura Quadro",
+            "type": "integer"
+          },
+          "offset_sec": {
+            "title": "Offset Sec",
+            "type": "number"
+          },
+          "passo_seg": {
+            "title": "Passo Seg",
+            "type": "number"
+          },
+          "quantidade": {
+            "title": "Quantidade",
+            "type": "integer"
+          },
+          "versao": {
+            "title": "Versao",
+            "type": "string"
+          }
+        },
+        "required": [
+          "corte_id",
+          "versao",
+          "offset_sec",
+          "duracao_seg",
+          "quantidade",
+          "passo_seg",
+          "largura_quadro",
+          "altura_quadro"
+        ],
+        "title": "FaixaDeQuadrosResponse",
+        "type": "object"
+      },
       "FaixaDoPublicoModel": {
         "description": "Uma faixa de horas de um dia da semana (0 = segunda) e a força do público.",
         "properties": {
@@ -18627,6 +18676,92 @@
           }
         },
         "summary": "Dividir Corte",
+        "tags": [
+          "Cortes"
+        ]
+      }
+    },
+    "/api/cortes/{corte_id}/faixa-de-quadros": {
+      "get": {
+        "operationId": "obter_faixa_de_quadros_api_cortes__corte_id__faixa_de_quadros_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "corte_id",
+            "required": true,
+            "schema": {
+              "title": "Corte Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FaixaDeQuadrosResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Obter Faixa De Quadros",
+        "tags": [
+          "Cortes"
+        ]
+      }
+    },
+    "/api/cortes/{corte_id}/faixa-de-quadros/{versao}.jpg": {
+      "get": {
+        "operationId": "obter_imagem_da_faixa_api_cortes__corte_id__faixa_de_quadros__versao__jpg_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "corte_id",
+            "required": true,
+            "schema": {
+              "title": "Corte Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "versao",
+            "required": true,
+            "schema": {
+              "title": "Versao",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Obter Imagem Da Faixa",
         "tags": [
           "Cortes"
         ]
