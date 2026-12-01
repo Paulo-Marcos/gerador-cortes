@@ -144,6 +144,7 @@ def test_a_fila_global_passa_inteira_com_job_de_projeto_e_de_corte():
         "progresso": 42.5,
         "etapa": "Overlays",
         "erro": "",
+        "thumbnail_path": "cortes/c1/thumb.jpg",
     }
     fila = {
         "pos_producao": {
@@ -163,7 +164,14 @@ def test_a_fila_global_passa_inteira_com_job_de_projeto_e_de_corte():
         },
         "jobs": [
             job,
-            {**job, "id": "ingestao:p1", "tipo": "ingestao", "corte_id": "", "corte_numero": None},
+            {
+                **job,
+                "id": "ingestao:p1",
+                "tipo": "ingestao",
+                "corte_id": "",
+                "corte_numero": None,
+                "thumbnail_path": None,
+            },
         ],
     }
 
