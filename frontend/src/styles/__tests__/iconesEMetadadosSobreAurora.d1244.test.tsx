@@ -64,7 +64,8 @@ const selosLegiveis = (html: string) =>
     return `class="${[...limpas, `bg-${cor}/13`, `text-${cor}`].join(' ')}"`;
   });
 
-/** `bg-[color-mix(in_srgb,var(--cc-erro)_7%,transparent)]` (o botão de perigo) é `bg-erro/7`. */
+/** `bg-[color-mix(in_srgb,var(--cc-erro)_7%,transparent)]` (o botão de perigo) é o token `erro`
+ *  com alfa de 7%, que o modelo lê como a classe `bg-` com o modificador de barra. */
 const misturasLegiveis = (html: string) =>
   html.replace(
     /((?:[\w-]+:)*)(bg|text|border)-\[color-mix\(in_srgb,var\(--cc-([\w-]+)\)_(\d+)%,transparent\)\]/g,
