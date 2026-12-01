@@ -102,7 +102,7 @@ describe('D-1202 · a aba das Análises na URL', () => {
 describe('D-1202 · a live de "Proposta × Final" na URL', () => {
   it('sem parâmetro nenhuma live está escolhida', () => {
     const html = abrir('');
-    expect(h.select?.value).toBeUndefined();
+    expect(h.select?.value).toBe('');
     expect(h.telemetriaDe).toEqual([null]);
     expect(html).toContain('Escolha uma live para comparar');
   });

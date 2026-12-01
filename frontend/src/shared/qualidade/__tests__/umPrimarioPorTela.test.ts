@@ -20,6 +20,7 @@ describe('catraca de design: umPrimarioPorTela', () => {
       Shorts: 0,
       Configuracoes: 0,
       Analises: 0,
+      Ranking: 0,
       Fila: 0,
     });
   });

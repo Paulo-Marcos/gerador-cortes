@@ -49,7 +49,7 @@ describe('D-1202 · ?live= que o canal não tem', () => {
   it('cai no padrão: pede para escolher, sem buscar telemetria e sem erro', () => {
     const html = abrir('/analises?live=apagada');
     expect(h.telemetriaDe).toEqual([null]);
-    expect(h.escolhida).toBeUndefined();
+    expect(h.escolhida).toBe('');
     expect(html).toContain('Escolha uma live para comparar');
     expect(html).not.toContain('Não foi possível carregar a telemetria');
   });

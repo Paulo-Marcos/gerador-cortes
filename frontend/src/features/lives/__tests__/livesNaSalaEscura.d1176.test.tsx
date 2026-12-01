@@ -76,7 +76,7 @@ describe('Ranking (§7.8)', () => {
   });
 
   it('leitura: nenhum botão primário (Baixar é secundário)', () => {
-    esperarPrimarios(html, 'Analises');
+    esperarPrimarios(html, 'Ranking');
     expect(html).toContain('Baixar');
   });
 

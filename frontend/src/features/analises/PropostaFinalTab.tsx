@@ -192,7 +192,9 @@ function SeletorDeLive({
       <Field rotulo="Live" className="w-full max-w-[420px]">
         <Select name="projeto_id"
           opcoes={opcoes}
-          value={projetoId ?? undefined}
+          // D-1177: sempre controlado. Com `undefined` o Radix lê o estado interno, que guardou
+          // a primeira live escolhida, e não volta ao placeholder quando a escolha some.
+          value={projetoId ?? ''}
           onValueChange={onEscolher}
           placeholder="Selecione uma live…"
           carregando={carregando ? 'Carregando lives…' : false}
