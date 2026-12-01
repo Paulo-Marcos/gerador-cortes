@@ -539,8 +539,7 @@ function Waveform({
       {corteId && (
         <FaixaDeQuadros
           corteId={corteId}
-          inicioSeg={inicioSeg}
-          fimSeg={fimSeg}
+          janelaDaOnda={waveformPeaksSrc}
           audioOffsetSec={audioOffsetSec}
           desvios={desvios}
           currentTime={currentTime}

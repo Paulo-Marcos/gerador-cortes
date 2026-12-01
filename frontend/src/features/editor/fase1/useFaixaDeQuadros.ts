@@ -8,13 +8,16 @@ import type { VistaDaOnda } from './posicoesDaFaixa';
 // (wavesurfer). Ficam fora do `Waveform`, que está no teto da catraca de função.
 
 /**
- * O plano da faixa do corte. A borda entra na chave: mexeu nela, a janela muda e o
- * backend extrai a faixa nova. Enquanto ela vem, a anterior continua na tela; cada
- * plano traz o próprio `offset_sec`, então a anterior segue no lugar certo.
+ * O plano da faixa do corte, na versão da janela GRAVADA que a onda está mostrando
+ * (`janelaDaOnda` é o endereço dos picos, com a versão da janela). O backend calcula a
+ * janela pela borda gravada: chavear pela borda da tela, que muda antes de salvar,
+ * guardava o plano antigo sob a chave nova, e salvar não pedia a faixa de novo.
+ * Enquanto a nova vem, a anterior continua na tela; cada plano traz o próprio
+ * `offset_sec`, então a anterior segue no lugar certo.
  */
-export function useFaixaDeQuadros(corteId: string, inicioSeg: number, fimSeg: number) {
+export function useFaixaDeQuadros(corteId: string, janelaDaOnda: string) {
   return useQuery({
-    queryKey: ['faixa-de-quadros', corteId, inicioSeg, fimSeg],
+    queryKey: ['faixa-de-quadros', corteId, janelaDaOnda],
     queryFn: () => faixaDeQuadrosApi.obter(corteId),
     staleTime: Infinity,
     retry: 1,

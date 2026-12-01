@@ -11,8 +11,8 @@ import { useFaixaDeQuadros, useVistaDaOnda } from './useFaixaDeQuadros';
 
 interface Props {
   corteId: string;
-  inicioSeg: number;
-  fimSeg: number;
+  /** A versão da janela gravada que a onda mostra (o endereço dos picos). */
+  janelaDaOnda: string;
   audioOffsetSec: number;
   desvios: Desvio[];
   currentTime: number;
@@ -24,8 +24,7 @@ interface Props {
 
 export function FaixaDeQuadros({
   corteId,
-  inicioSeg,
-  fimSeg,
+  janelaDaOnda,
   audioOffsetSec,
   desvios,
   currentTime,
@@ -33,7 +32,7 @@ export function FaixaDeQuadros({
   ondaPronta,
   onSeek,
 }: Props) {
-  const faixa = useFaixaDeQuadros(corteId, inicioSeg, fimSeg);
+  const faixa = useFaixaDeQuadros(corteId, janelaDaOnda);
   const vista = useVistaDaOnda(ondaRef, ondaPronta);
   const plano = faixa.data;
   const estado: EstadoDaFaixa = plano ? 'pronta' : faixa.isError ? 'erro' : 'carregando';
