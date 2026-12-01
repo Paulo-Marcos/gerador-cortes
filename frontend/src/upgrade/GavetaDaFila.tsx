@@ -14,6 +14,7 @@ import {
   type MarcoJob,
   type QueueJob,
 } from '@/shared/filaGlobal/useWorkbenchQueue';
+import { usePausaDaFila } from '@/shared/filaGlobal/usePausaDaFila';
 import { dividirNosTresGrupos, posicaoNaFila, resumoDaFila } from './cartaoDaFila';
 import { Icon } from './Icon';
 import { LoteNaFila, useLoteDaFila } from './LoteNaFila';
@@ -323,6 +324,36 @@ function useFecharComCtrlJ(aberta: boolean, aoFechar: () => void) {
   }, [aberta, aoFechar]);
 }
 
+/**
+ * O pé (§7.11): a frase do que acontece com a gaveta fechada, "Pausar a fila" e "Tela cheia",
+ * todos secundários. D-1145: pausada, a frase explica a pausa e o botão vira "Retomar a fila".
+ */
+function PeDaGaveta({ pausa, aoAbrirTelaCheia }: { pausa: ReturnType<typeof usePausaDaFila>; aoAbrirTelaCheia: () => void }) {
+  const { pausada } = pausa;
+  return (
+    <div className="flex w-full flex-wrap items-center gap-3">
+      <p className="m-0 min-w-0 flex-1 text-pequeno text-fg-3">
+        {pausada ? 'Fila pausada: o render em curso termina e o próximo espera.' : 'Os renders seguem com a gaveta fechada.'}
+      </p>
+      <Button
+        variant="secundario"
+        size="pq"
+        onClick={pausa.alternar}
+        disabled={pausada === undefined}
+        carregando={pausa.mudando}
+        title={pausada ? 'Soltar a fila: o próximo render começa' : 'O render em curso termina; nenhum render novo começa até você retomar'}
+      >
+        <Icon name={pausada ? 'play' : 'pause'} />
+        {pausada ? 'Retomar a fila' : 'Pausar a fila'}
+      </Button>
+      <Button variant="secundario" size="pq" onClick={aoAbrirTelaCheia} title="Abrir a fila em tela cheia (/fila)">
+        <Icon name="maximize" />
+        Tela cheia
+      </Button>
+    </div>
+  );
+}
+
 export function GavetaDaFila({
   aberta,
   aoFechar,
@@ -337,6 +368,7 @@ export function GavetaDaFila({
 }) {
   const { grupos, falha, tentarDeNovo } = useWorkbenchQueue();
   const lote = useLoteDaFila();
+  const pausa = usePausaDaFila(aberta);
   useFecharComCtrlJ(aberta, aoFechar);
 
   // Sempre montada: o `Dialog` fechado não desenha nada, e é ele que devolve o foco a quem a
@@ -347,16 +379,8 @@ export function GavetaDaFila({
       onClose={aoFechar}
       tamanho="lateral"
       title="Fila de processamento"
-      description={falha ? 'sem resposta do backend' : resumoDaFila(grupos, Boolean(lote))}
-      footer={
-        <div className="flex w-full items-center gap-3">
-          <p className="m-0 min-w-0 flex-1 text-pequeno text-fg-3">Os renders seguem com a gaveta fechada.</p>
-          <Button variant="secundario" size="pq" onClick={aoAbrirTelaCheia} title="Abrir a fila em tela cheia (/fila)">
-            <Icon name="maximize" />
-            Tela cheia
-          </Button>
-        </div>
-      }
+      description={falha ? 'sem resposta do backend' : resumoDaFila(grupos, Boolean(lote), pausa.pausada)}
+      footer={<PeDaGaveta pausa={pausa} aoAbrirTelaCheia={aoAbrirTelaCheia} />}
     >
       {children ?? <ConteudoDaFila grupos={grupos} falha={falha} aoTentar={tentarDeNovo} />}
     </Dialog>

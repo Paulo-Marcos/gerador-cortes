@@ -2719,6 +2719,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fila-de-render/pausa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consultar Pausa */
+        get: operations["consultar_pausa_api_fila_de_render_pausa_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fila-de-render/pausar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pausar
+         * @description O render em curso termina; nenhum render novo começa até o "Retomar".
+         */
+        post: operations["pausar_api_fila_de_render_pausar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fila-de-render/retomar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retomar */
+        post: operations["retomar_api_fila_de_render_retomar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -7784,6 +7838,8 @@ export interface components {
             projeto_titulo: string;
             /** Rotulo Tipo */
             rotulo_tipo: string;
+            /** Thumbnail Path */
+            thumbnail_path: string | null;
             /** Tipo */
             tipo: string;
         };
@@ -8826,6 +8882,11 @@ export interface components {
             dir_path: string;
             /** Status */
             status: string;
+        };
+        /** PausaDaFilaResponse */
+        PausaDaFilaResponse: {
+            /** Pausada */
+            pausada: boolean;
         };
         /** PedidoCapaChatgpt */
         PedidoCapaChatgpt: {
@@ -15743,6 +15804,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    consultar_pausa_api_fila_de_render_pausa_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PausaDaFilaResponse"];
+                };
+            };
+        };
+    };
+    pausar_api_fila_de_render_pausar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PausaDaFilaResponse"];
+                };
+            };
+        };
+    };
+    retomar_api_fila_de_render_retomar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PausaDaFilaResponse"];
                 };
             };
         };

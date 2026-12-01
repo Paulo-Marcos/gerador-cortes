@@ -6116,6 +6116,17 @@
             "title": "Rotulo Tipo",
             "type": "string"
           },
+          "thumbnail_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail Path"
+          },
           "tipo": {
             "title": "Tipo",
             "type": "string"
@@ -6133,7 +6144,8 @@
           "estado",
           "progresso",
           "etapa",
-          "erro"
+          "erro",
+          "thumbnail_path"
         ],
         "title": "JobDaFila",
         "type": "object"
@@ -8814,6 +8826,19 @@
           "dir_path"
         ],
         "title": "PastaAbertaResponse",
+        "type": "object"
+      },
+      "PausaDaFilaResponse": {
+        "properties": {
+          "pausada": {
+            "title": "Pausada",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "pausada"
+        ],
+        "title": "PausaDaFilaResponse",
         "type": "object"
       },
       "PedidoCapaChatgpt": {
@@ -21154,6 +21179,70 @@
         "summary": "Status Export",
         "tags": [
           "Export"
+        ]
+      }
+    },
+    "/api/fila-de-render/pausa": {
+      "get": {
+        "operationId": "consultar_pausa_api_fila_de_render_pausa_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PausaDaFilaResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Consultar Pausa",
+        "tags": [
+          "Fila de render"
+        ]
+      }
+    },
+    "/api/fila-de-render/pausar": {
+      "post": {
+        "description": "O render em curso termina; nenhum render novo começa até o \"Retomar\".",
+        "operationId": "pausar_api_fila_de_render_pausar_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PausaDaFilaResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Pausar",
+        "tags": [
+          "Fila de render"
+        ]
+      }
+    },
+    "/api/fila-de-render/retomar": {
+      "post": {
+        "operationId": "retomar_api_fila_de_render_retomar_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PausaDaFilaResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Retomar",
+        "tags": [
+          "Fila de render"
         ]
       }
     },

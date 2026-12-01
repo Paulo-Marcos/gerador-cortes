@@ -11,4 +11,9 @@ export const filaGlobalApi = {
   /** D-426: interrompe um job da fila sem derrubar a aplicação. */
   cancelarJob: (jobId: string) =>
     dados(api.POST('/api/export/fila-global/cancelar', { body: { job_id: jobId } })),
+
+  /** D-1145: a pausa da fila de render. O render em curso termina; o próximo espera o retomar. */
+  pausaDaFila: () => dados(api.GET('/api/fila-de-render/pausa')),
+  pausarFila: () => dados(api.POST('/api/fila-de-render/pausar')),
+  retomarFila: () => dados(api.POST('/api/fila-de-render/retomar')),
 };
