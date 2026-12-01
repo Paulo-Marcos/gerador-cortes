@@ -6,7 +6,6 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -26,6 +25,8 @@ import {
 } from './agulhaDaOnda';
 import { AlertasConferir } from './AlertasConferir';
 import { LegendaDaTimeline } from './LegendaDaTimeline';
+import { FaixaDeQuadros } from './FaixaDeQuadros';
+import { queryShadow, useArrastoDaOnda } from './arrastoDaOnda';
 import type { PlayerHandle } from '@/hooks/useVideoPlayer';
 import { Tooltip } from '@/components/ui/tooltip';
 import { fetchWaveformPeaks } from '@/lib/api';
@@ -107,11 +108,6 @@ const SPEED_OPTIONS = [0.5, 1, 1.5, 2] as const;
 // WaveSurfer aceita 'auto' para preencher o container, e a onda ocupa a altura
 // do painel sem faixa cinza embaixo. O container precisa de altura pelo flex.
 
-function queryShadow(container: HTMLElement | null, selector: string): HTMLElement | null {
-  const host = container?.firstElementChild as HTMLElement | undefined;
-  return (host?.shadowRoot?.querySelector(selector) as HTMLElement | null) ?? null;
-}
-
 // D-412 — marca do inicio do proximo corte na onda.
 const ATRIBUTO_MARCA_PROXIMO = 'data-proximo-corte';
 
@@ -170,6 +166,8 @@ export function withAlpha(cor: string, alpha: number): string {
 }
 
 interface WaveformProps {
+  /** D-1159: sem corte não há filmstrip (a onda solta dos testes e das prévias). */
+  corteId?: string;
   audioSrc: string;
   waveformPeaksSrc: string;
   audioOffsetSec: number;
@@ -197,6 +195,7 @@ interface WaveformProps {
 }
 
 function Waveform({
+  corteId,
   audioSrc,
   waveformPeaksSrc,
   audioOffsetSec,
@@ -527,47 +526,7 @@ function Waveform({
 
   const timecodes = useMemo(() => buildTimecodes(inicioSeg, fimSeg), [inicioSeg, fimSeg]);
 
-  const panStateRef = useRef<{ startX: number; startScroll: number } | null>(null);
-  const [dragging, setDragging] = useState(false);
-
-  function readScroll(): number {
-    const ws = wsRef.current as unknown as { getScroll?: () => number } | null;
-    if (ws?.getScroll) return ws.getScroll();
-    return queryShadow(containerRef.current, '.scroll')?.scrollLeft ?? 0;
-  }
-
-  function writeScroll(px: number) {
-    const ws = wsRef.current as unknown as { setScroll?: (px: number) => void } | null;
-    if (ws?.setScroll) {
-      ws.setScroll(Math.max(0, px));
-      return;
-    }
-    const scroller = queryShadow(containerRef.current, '.scroll');
-    if (scroller) scroller.scrollLeft = Math.max(0, px);
-  }
-
-  function onPanDown(e: ReactPointerEvent<HTMLDivElement>) {
-    if (e.button !== 0) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    panStateRef.current = { startX: e.clientX, startScroll: readScroll() };
-    setDragging(true);
-  }
-
-  function onPanMove(e: ReactPointerEvent<HTMLDivElement>) {
-    const state = panStateRef.current;
-    if (!state) return;
-    writeScroll(state.startScroll - (e.clientX - state.startX));
-  }
-
-  function onPanUp(e: ReactPointerEvent<HTMLDivElement>) {
-    panStateRef.current = null;
-    setDragging(false);
-    try {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    } catch {
-      // ignore
-    }
-  }
+  const arrasto = useArrastoDaOnda(wsRef, containerRef);
 
   return (
     <div ref={wrapperRef} className="relative flex h-full flex-col overflow-hidden rounded-campo border border-fio bg-poco">
@@ -577,18 +536,30 @@ function Waveform({
         </div>
       )}
 
+      {corteId && (
+        <FaixaDeQuadros
+          corteId={corteId}
+          janelaDaOnda={waveformPeaksSrc}
+          audioOffsetSec={audioOffsetSec}
+          desvios={desvios}
+          currentTime={currentTime}
+          ondaRef={wsRef}
+          ondaPronta={!isLoading}
+          onSeek={onSeek}
+        />
+      )}
       <div className="relative min-h-0 flex-1">
         <div
           ref={containerRef}
-          className={cn('onda-com-foco absolute inset-0', pointer ? 'cursor-crosshair' : dragging ? 'cursor-grabbing' : 'cursor-grab')}
+          className={cn('onda-com-foco absolute inset-0', pointer ? 'cursor-crosshair' : arrasto.arrastando ? 'cursor-grabbing' : 'cursor-grab')}
         />
         {!pointer && (
           <div
-            onPointerDown={onPanDown}
-            onPointerMove={onPanMove}
-            onPointerUp={onPanUp}
-            onPointerCancel={onPanUp}
-            className={cn('absolute inset-0 z-[5] touch-none bg-transparent', dragging ? 'cursor-grabbing' : 'cursor-grab')}
+            onPointerDown={arrasto.aoApertar}
+            onPointerMove={arrasto.aoMover}
+            onPointerUp={arrasto.aoSoltar}
+            onPointerCancel={arrasto.aoSoltar}
+            className={cn('absolute inset-0 z-[5] touch-none bg-transparent', arrasto.arrastando ? 'cursor-grabbing' : 'cursor-grab')}
           />
         )}
       </div>
@@ -1156,8 +1127,7 @@ export function TimelinePanel({
   return (
     <section className="flex h-full flex-col overflow-visible rounded-cartao border border-fio bg-painel-solido">
       {/* Header — v2_bruto.jsx:209-329 (Panel + toolbar) */}
-      {/* Em coluna estreita o cabecalho quebra em duas linhas em vez de
-          esconder o ⚙. */}
+      {/* Em coluna estreita o cabecalho quebra em duas linhas em vez de esconder o ⚙. */}
       <header className="m-2 flex flex-shrink-0 flex-wrap items-center gap-2 rounded-pilula border border-fio bg-poco px-2 py-1">
         {/* AUDITORIA-v2 §7 (CP7): tempo, transporte, In/Out, cadeado e o menu ⚙.
             Velocidade/dividir/trecho/onda foram para o AdvancedMenu; o badge de
@@ -1246,6 +1216,7 @@ export function TimelinePanel({
 
       <div className="flex min-h-0 flex-1 flex-col px-3 pb-3">
         <Waveform
+          corteId={corteId}
           audioSrc={audioSrc}
           waveformPeaksSrc={_waveformPeaksSrc}
           audioOffsetSec={audioOffsetSec}

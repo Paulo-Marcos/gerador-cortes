@@ -1677,6 +1677,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cortes/{corte_id}/faixa-de-quadros": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Obter Faixa De Quadros */
+        get: operations["obter_faixa_de_quadros_api_cortes__corte_id__faixa_de_quadros_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cortes/{corte_id}/faixa-de-quadros/{versao}.jpg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Obter Imagem Da Faixa */
+        get: operations["obter_imagem_da_faixa_api_cortes__corte_id__faixa_de_quadros__versao__jpg_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cortes/{corte_id}/gerar-bruto": {
         parameters: {
             query?: never;
@@ -7227,6 +7261,28 @@ export interface components {
             x: number;
             /** Y */
             y: number;
+        };
+        /**
+         * FaixaDeQuadrosResponse
+         * @description O quadro `i` do sprite mostra o instante `offset_sec + i * passo_seg` da live.
+         */
+        FaixaDeQuadrosResponse: {
+            /** Altura Quadro */
+            altura_quadro: number;
+            /** Corte Id */
+            corte_id: string;
+            /** Duracao Seg */
+            duracao_seg: number;
+            /** Largura Quadro */
+            largura_quadro: number;
+            /** Offset Sec */
+            offset_sec: number;
+            /** Passo Seg */
+            passo_seg: number;
+            /** Quantidade */
+            quantidade: number;
+            /** Versao */
+            versao: string;
         };
         /**
          * FaixaDoPublicoModel
@@ -13930,6 +13986,67 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CorteResponse"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    obter_faixa_de_quadros_api_cortes__corte_id__faixa_de_quadros_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                corte_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FaixaDeQuadrosResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    obter_imagem_da_faixa_api_cortes__corte_id__faixa_de_quadros__versao__jpg_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                corte_id: string;
+                versao: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
