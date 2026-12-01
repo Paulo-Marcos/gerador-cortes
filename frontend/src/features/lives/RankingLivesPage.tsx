@@ -291,10 +291,15 @@ function DadosDaLive({ live }: { live: RankingLive }) {
             {formatDuration(live.duracao_iso)}
           </span>
         </span>
+        {/* D-1177: dois destaques, como antes do redesenho; cada um é uma linha cortada. */}
         {live.sentimento_destaques.length > 0 && (
-          <span className="line-clamp-1 border-l-2 border-iris-fio pl-2 text-pequeno italic text-fg-2">
-            “{live.sentimento_destaques[0]}”
-          </span>
+          <ul className="grid gap-0.5 text-pequeno italic text-fg-2">
+            {live.sentimento_destaques.slice(0, 2).map((destaque, i) => (
+              <li key={i} className="line-clamp-1 border-l-2 border-iris-fio pl-2">
+                “{destaque}”
+              </li>
+            ))}
+          </ul>
         )}
       </div>
     </div>
