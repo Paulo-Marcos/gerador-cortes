@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { notifyManager, useQueryClient } from '@tanstack/react-query';
 import { ErroDaApi } from '@/shared/api/problem';
 
 // D-1160 · O estado de sincronização do app inteiro, lido do cache de consultas.
@@ -27,7 +27,12 @@ export function useSincroniaBruta(): Sincronia {
     if (consultas.some((q) => q.getObserversCount() > 0 && q.state.status === 'error' && q.state.fetchStatus !== 'fetching' && falhaDeSincronia(q.state.error))) return 'erro';
     return consultas.some((q) => q.state.fetchStatus === 'fetching') ? 'atualizando' : 'sincronizado';
   };
-  return useSyncExternalStore((avisar) => cache.subscribe(avisar), ler, ler);
+  // D-1235: o cache avisa na hora, e criar uma consulta (um `useQuery` com chave nova)
+  // é um aviso que nasce DURANTE o render de outro componente. Avisado ali, o React
+  // mandava redesenhar este aviso no meio daquele render ("Cannot update a component
+  // while rendering a different component"). O `batchCalls` entrega depois, fora do
+  // render, como o próprio `useQuery` faz com os seus observadores.
+  return useSyncExternalStore((avisar) => cache.subscribe(notifyManager.batchCalls(avisar)), ler, ler);
 }
 
 /** Decide o que mostrar quando o estado bruto muda: erro e "em dia" valem na hora;
