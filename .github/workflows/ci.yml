@@ -143,6 +143,9 @@ jobs:
       # informativo (ex.: react-router, que só se corrige na versão 7).
       # D-872: o portão aceita só os GHSA sem correção listados no script,
       # cada um com motivo e data para rever.
+      # D-1265: no PR, só barra se ele muda o package.json ou o lock desta
+      # pasta; nos outros, avisa com os GHSA (o script lê o diff sozinho). Quem
+      # pede o hotfix é o npm-audit-alerta.yml.
       - name: npm audit (bloqueia em CVE alto ou critico)
         run: python3 ../bin/npm_audit_gate.py
 
@@ -195,6 +198,9 @@ jobs:
       # informativo (ex.: react-router, que só se corrige na versão 7).
       # D-872: o portão aceita só os GHSA sem correção listados no script,
       # cada um com motivo e data para rever.
+      # D-1265: no PR, só barra se ele muda o package.json ou o lock desta
+      # pasta; nos outros, avisa com os GHSA (o script lê o diff sozinho). Quem
+      # pede o hotfix é o npm-audit-alerta.yml.
       - name: npm audit (bloqueia em CVE alto ou critico)
         run: python3 ../bin/npm_audit_gate.py
 
