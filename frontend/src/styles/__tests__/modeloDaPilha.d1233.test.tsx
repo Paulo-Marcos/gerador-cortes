@@ -14,6 +14,7 @@ import {
   COR_DA_CASCA,
   corDe,
   descrever,
+  escaparRegex,
   pior,
   REGRAS_QUE_O_MODELO_CONHECE,
   regrasQuePintam,
@@ -90,6 +91,18 @@ describe('D-1233 · o que o modelo conhece é medido como a tela pinta', () => {
   it('o vidro da casca é painel; o pseudo-elemento e o desativado não pintam o texto', () => {
     expect(superficies(em('header class="cc-vidro-casca"', 'p class="text-fg"')).map((s) => s.tokens)).toEqual([['painel']]);
     expect(superficies(em('span class="before:bg-iris disabled:text-fg-off text-fg"'))).toEqual([]);
+  });
+
+  // O CodeQL (js/incomplete-sanitization) apontou o escape antigo, que só cobria `.` e `*`.
+  it.each(['.ap kbd', '.a\\:b', 'a\\', '[x=1] (y)', '^$.*+?()[]{}|/-'])('o seletor %s vira literal na RegExp', (seletor) => {
+    const exato = new RegExp(`^${escaparRegex(seletor)}$`);
+    expect(exato.test(seletor)).toBe(true);
+    expect(exato.test(`${seletor}x`)).toBe(false);
+  });
+
+  it('a barra invertida do seletor é escapada, e não engole o caractere seguinte', () => {
+    expect(escaparRegex('a\\b')).toBe('a\\\\b');
+    expect(new RegExp(escaparRegex('a\\b')).test('ab')).toBe(false);
   });
 
   it('cada regra do index.css que pinta é uma que o modelo conhece', () => {

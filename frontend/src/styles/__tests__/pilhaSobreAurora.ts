@@ -85,10 +85,16 @@ export function fundosDaAurora(t: Tema, capa: Rgb): Rgb[] {
   return bases.map((base) => sobre([...capa, t.numero('aurora-forca')], base));
 }
 
+/** O texto como literal dentro de uma RegExp: todo caractere especial escapado, a barra
+ *  invertida também (um seletor como `.a\:b` a tem). */
+export function escaparRegex(texto: string): string {
+  return texto.replace(/[\\^$.*+?()[\]{}|/-]/g, '\\$&');
+}
+
 /** O miolo de uma regra do `index.css`, sem os comentários. */
 function regra(seletor: string): string {
   const css = indexCss.replace(/\/\*[\s\S]*?\*\//g, '');
-  const i = css.search(new RegExp(`(?:^|[{}])\\s*${seletor.replace(/[.*]/g, '\\$&')}\\s*\\{`));
+  const i = css.search(new RegExp(`(?:^|[{}])\\s*${escaparRegex(seletor)}\\s*\\{`));
   if (i < 0) throw new Error(`regra ausente no index.css: ${seletor}`);
   const inicio = css.indexOf('{', css.indexOf(seletor, i)) + 1;
   return css.slice(inicio, css.indexOf('}', inicio));
