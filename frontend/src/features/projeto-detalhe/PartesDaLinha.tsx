@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { Anel, type CorDoAnel } from '@/components/ui/anel';
+import { Anel } from '@/components/ui/anel';
 import { Icon } from '@/components/ui/icon';
 import { IconButton } from '@/components/ui/icon-button';
 import { Miniatura } from '@/components/ui/miniatura';
 import { Selo } from '@/components/ui/selo';
-import { lerNotaDoCorte, NOTA_MAXIMA } from '@/features/porque-do-corte/notaDoCorte';
+import { COR_DO_ANEL_DA_NOTA, lerNotaDoCorte, NOTA_MAXIMA } from '@/features/porque-do-corte/notaDoCorte';
 import { cn } from '@/lib/utils';
-import type { TomDoSelo } from '@/upgrade/SeloDeEstado';
 import type { SELO_DO_CORTE } from './leituraDoMapa';
 
 // D-1149 (E-069 H-16) · As células da linha do corte que não decidem nada: o número com a
@@ -127,8 +126,6 @@ export function useCapaQueCarrega(src: string | undefined) {
   return { src: src && src !== quebrada ? src : undefined, aoFalhar: () => setQuebrada(src) };
 }
 
-const COR_DA_NOTA: Partial<Record<TomDoSelo, CorDoAnel>> = { ok: 'ok', info: 'info', aviso: 'aviso' };
-
 /**
  * D-886: a nota que a IA deu ao corte, agora num anel (DIRECAO §7.2: "Nota em anel"). É
  * botão: abre o porquê, como a tecla W. Sem nota, nada — um anel vazio pareceria nota zero.
@@ -148,7 +145,7 @@ export function NotaDaLinha({ score, onAbrir }: { score: Record<string, number> 
       <Anel
         valor={(nota.total / NOTA_MAXIMA) * 100}
         rotulo={`Nota da IA: ${nota.total} de ${NOTA_MAXIMA}`}
-        cor={COR_DA_NOTA[nota.tom] ?? 'iris'}
+        cor={COR_DO_ANEL_DA_NOTA[nota.tom] ?? 'iris'}
         tamanho={34}
         espessura={3}
       >
