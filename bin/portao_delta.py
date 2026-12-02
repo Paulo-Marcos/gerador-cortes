@@ -105,6 +105,8 @@ class Decisao(NamedTuple):
     pasta_guia: Path | None = None
     arvore: str | None = None  # HEAD^{tree} com a árvore limpa
     head: str | None = None
+    # base^{tree}: um commit vazio sobre a base tem outro SHA e o mesmo tree (D-1267)
+    arvore_da_base: str | None = None
 
 
 class PlanoDelta(NamedTuple):
@@ -333,6 +335,7 @@ def decidir_modo(raiz: Path, ambiente: Mapping[str, str]) -> Decisao:
         return Decisao("completo", f"não consegui ler o diff desde {base[:12]}", **estado)
     veredito = classificar_delta(mudancas)
     modo = "delta" if veredito.pequeno else "completo"
+    estado["arvore_da_base"] = _git(raiz, ambiente, "rev-parse", f"{base}^{{tree}}")
     return Decisao(modo, veredito.motivo, base, origem, mudancas, **estado)
 
 
@@ -340,13 +343,15 @@ def registrar_passagem(decisao: Decisao) -> None:
     """Acrescenta uma linha com o modo em que o tree passou; vale a última de cada tree.
 
     Só acrescentar (nunca reescrever) deixa dois worktrees passarem juntos sem um
-    apagar a anotação do outro. Base igual ao HEAD não anota: o tree já passou no
-    completo e o delta vazio não o rebaixa. Levanta OSError se não gravou: o portão
+    apagar a anotação do outro. Base com o mesmo tree do HEAD não anota: o tree já
+    passou no completo e o delta vazio não o rebaixa. Compara o tree, não o commit:
+    um commit vazio sobre a base anotaria o tree dela como enxuto, e o próximo ship
+    perderia a base sem motivo (D-1267). Levanta OSError se não gravou: o portão
     reprova o delta, que sem a anotação poderia virar base.
     """
     if not (decisao.pasta_guia and decisao.arvore and decisao.pasta_guia.is_dir()):
         return
-    if decisao.modo == "delta" and decisao.base == decisao.head:
+    if decisao.modo == "delta" and decisao.arvore_da_base == decisao.arvore:
         return
     agora = datetime.now().astimezone().isoformat(timespec="seconds")
     entrada = {"tree": decisao.arvore, "modo": decisao.modo, "head": decisao.head}
