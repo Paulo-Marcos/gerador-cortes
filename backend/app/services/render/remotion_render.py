@@ -17,6 +17,7 @@ from app.domain.corte.render_etapas import eh_render_parcial, exigir_plano_valid
 from app.models import Corte
 from app.services.cancelamento_jobs import TrabalhoEmVoo
 from app.services.render.finalizacao_do_corte import finalizar_corte_com_sucesso
+from app.services.render.pausa_da_fila import aguardar_fila_retomada
 from app.services.render.pipeline_render import renderizar_pipeline_otimizado
 from app.services.render.render_progress import RenderProgressStore
 
@@ -78,6 +79,9 @@ async def vaga_de_render(avisar: Callable[[str], None]) -> AsyncIterator[None]:
     if gate.locked():
         avisar("Aguardando vez na fila de render")
     async with gate:
+        # D-1145: a pausa é conferida DEPOIS de pegar a vaga, para valer também a quem
+        # já esperava na porta quando o operador pausou.
+        await aguardar_fila_retomada(avisar)
         await _aguardar_folga_de_ram(avisar)
         _renders_ativos += 1
         try:

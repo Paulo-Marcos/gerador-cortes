@@ -31,6 +31,7 @@ from app.routers import (
     editorial_skills,
     export,
     faixa_de_quadros,
+    fila_de_render,
     mascot,
     metadados,
     miniaturas,
@@ -152,6 +153,7 @@ app.include_router(
 )
 app.include_router(metadados.router, prefix="/api/metadados", tags=["Metadados"])
 app.include_router(export.router, prefix="/api/export", tags=["Export"])
+app.include_router(fila_de_render.router, prefix="/api/fila-de-render", tags=["Fila de render"])
 app.include_router(youtube_browser.router, prefix="/api/youtube", tags=["YouTube Browser"])
 app.include_router(app_settings.router, prefix="/api/settings", tags=["Settings"])
 app.include_router(mascot.router, prefix="/api/mascot", tags=["Mascote"])

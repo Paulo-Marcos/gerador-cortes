@@ -193,6 +193,9 @@ class JobDaFila(RespostaApi):
     progresso: int | float
     etapa: str
     erro: str
+    # D-1146: a capa do corte (relativa à pasta do projeto, servida em `/videos/…`).
+    # Nula sem capa ainda ou em job do projeto inteiro.
+    thumbnail_path: str | None
 
 
 class FilaGlobalResponse(RespostaApi):
