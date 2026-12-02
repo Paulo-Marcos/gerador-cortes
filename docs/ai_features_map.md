@@ -105,7 +105,7 @@ O router (`backend/app/routers/claude_ia.py`, montado em `/api/claude`) valida `
 - **UI**: `ProjetoDetalhePage.tsx` (barra de utilitários, `<MenuDeIa />`)
 
 ### Fora da escolha
-O **sentimento do ranking de lives** (`services/ranking_lives.py`) roda em lote, no fundo, sem tela onde escolher — segue no Claude.
+O **sentimento do ranking de lives** (`services/sentimento_do_ranking.py`) roda em lote, no fundo, sem tela onde escolher — segue no Claude.
 
 ---
 

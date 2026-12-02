@@ -2,12 +2,13 @@
 
 Combina três fontes:
   1. YouTube Data API (search + statistics + commentThreads).
-  2. Claude CLI para análise de sentimento dos comentários.
+  2. Claude CLI para análise de sentimento dos comentários (`sentimento_do_ranking`).
   3. Domain puro `ranking_lives` para a pontuação final.
 
 Cache: o serviço regenera o ranking quando o `fetched_at` mais recente em
 `live_candidatas` for mais antigo que `settings.ranking_cache_horas` (ou
-quando o GET pedir `forcar_refresh=True`).
+quando o GET pedir `forcar_refresh=True`). O lote que parou no limite do Claude
+vale só `VALIDADE_DO_LOTE_PARADO`, e os pedidos simultâneos esperam o mesmo lote.
 """
 
 from __future__ import annotations
@@ -19,29 +20,30 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 from app.config import settings
+from app.core.por_loop import PorLoop
 from app.database import AsyncSessionLocal
 from app.domain.compartilhado.erros import NaoEncontrado
 from app.domain.live_candidata.ranking_lives import (
-    SENTIMENTO_NEUTRO,
     PesosRanking,
     SinaisLive,
     pontuar_lote,
 )
-from app.infrastructure import claude_cli_client
 from app.infrastructure.youtube_data_api import (
-    ComentarioTopo,
     VideoResumo,
     VideoStats,
     YoutubeDataApiError,
     buscar_stats_videos,
-    buscar_top_comentarios,
     buscar_videos_do_canal,
     resolver_canal_id,
 )
 from app.models import LiveCandidata, Projeto, StatusLiveCandidata
 from app.services import channels
-from app.services.canal import prompts_utilitarios, ranking_settings
+from app.services.canal import ranking_settings
 from app.services.ingestao import IngestaoService
+from app.services.sentimento_do_ranking import LoteDeSentimentos, notas_gravadas
+from app.services.sentimento_do_ranking import (
+    avaliar_sentimento_dos_comentarios as avaliar_sentimento_dos_comentarios,
+)
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -51,6 +53,13 @@ logger = logging.getLogger(__name__)
 # Janelas de fallback quando o lote inicial não fecha 20 candidatas elegíveis.
 # Começa em 3m (regra do operador) e expande até 24m antes de desistir.
 _JANELAS_FALLBACK_MESES = [3, 6, 12, 24]
+
+# O lote que parou no limite do Claude não vale as 24 h do completo (D-1270). Alguma
+# espera ele tem: sem ela, cada abertura da tela refaria a busca no YouTube.
+VALIDADE_DO_LOTE_PARADO = timedelta(hours=1)
+
+# O lote em andamento de cada canal-fonte, para o segundo pedido esperar o primeiro.
+_lotes_em_voo: PorLoop[dict[str, asyncio.Task[dict]]] = PorLoop(dict)
 
 
 def _pesos_atuais() -> PesosRanking:
@@ -127,60 +136,16 @@ def _extrair_video_id_de_url(url: str) -> str | None:
     return None
 
 
-def _ranking_esta_atualizado(mais_recente: datetime | None) -> bool:
+def _ranking_esta_atualizado(cache: list[LiveCandidata]) -> bool:
+    mais_recente = max((c.fetched_at for c in cache if c.fetched_at), default=None)
     if not mais_recente:
         return False
+    validade = timedelta(hours=settings.ranking_cache_horas)
+    if any(c.sentimento_pendente for c in cache if c.fetched_at == mais_recente):
+        validade = min(validade, VALIDADE_DO_LOTE_PARADO)
     if mais_recente.tzinfo is None:
         mais_recente = mais_recente.replace(tzinfo=UTC)
-    agora = datetime.now(UTC)
-    return (agora - mais_recente) < timedelta(hours=settings.ranking_cache_horas)
-
-
-# ─── Sentimento via Claude CLI ────────────────────────────────────────────────
-
-
-async def avaliar_sentimento_dos_comentarios(
-    comentarios: list[ComentarioTopo],
-) -> tuple[float | None, list[str]]:
-    """Manda os comentários para o Claude e devolve (score 0-10, destaques).
-
-    Sem comentários, ou com o Claude falhando, devolve `None`: sem sinal (D-1000)."""
-    if not comentarios:
-        return None, []
-
-    linhas = []
-    for idx, c in enumerate(comentarios, start=1):
-        texto = (c.texto or "").replace("\n", " ").strip()
-        if not texto:
-            continue
-        linhas.append(f"[{idx}] (👍 {c.likes}) {texto[:280]}")
-    if not linhas:
-        return None, []
-
-    prompt = prompts_utilitarios.resolver_prompt("sentimento-ranking").format(
-        comentarios="\n".join(linhas)
-    )
-
-    try:
-        bruto = await claude_cli_client.generate_json(
-            prompt,
-            model=prompts_utilitarios.modelos_do_prompt("sentimento-ranking")[0],
-            contexto=claude_cli_client.LlmCallContext(
-                etapa="sentimento-ranking",
-                # Varredura de fundo: cede a vez para o editor na fila do CLI.
-                # Sem isso o lote inteiro (25 chamadas no mesmo segundo, medido
-                # em 29/08) entra na frente de quem esta trabalhando.
-                background=True,
-            ),
-        )
-    except claude_cli_client.ClaudeCliError as exc:
-        logger.warning("[Ranking] Sentimento via Claude falhou (%s) — sem sinal", exc)
-        return None, []
-
-    score = float(bruto.get("score") or 5)
-    score = max(0.0, min(10.0, score))
-    destaques = [str(d).strip() for d in (bruto.get("destaques") or []) if str(d).strip()]
-    return score, destaques[:3]
+    return (datetime.now(UTC) - mais_recente) < validade
 
 
 # ─── Geração do ranking ───────────────────────────────────────────────────────
@@ -234,14 +199,29 @@ async def _gerar_ranking(*, forcar_refresh: bool = False) -> dict:
                 .order_by(LiveCandidata.pontuacao_total.desc())
             )
             cache = list(res.scalars().all())
-            if cache:
-                mais_recente = max(c.fetched_at for c in cache if c.fetched_at)
-                if _ranking_esta_atualizado(mais_recente):
-                    return _empacotar_resposta(cache[: settings.ranking_top])
+            if _ranking_esta_atualizado(cache):
+                return _empacotar_resposta(cache[: settings.ranking_top])
 
+    return await _rodar_um_lote_por_vez(canal_fonte)
+
+
+async def _rodar_um_lote_por_vez(canal_fonte: str) -> dict:
+    """Quem pede com um lote em andamento espera por ele, em vez de rodar outro (D-1270)."""
+    em_voo = _lotes_em_voo.obter()
+    lote = em_voo.get(canal_fonte)
+    if lote is None:
+        lote = asyncio.create_task(_rodar_lote(canal_fonte))
+        em_voo[canal_fonte] = lote
+        lote.add_done_callback(lambda _: em_voo.pop(canal_fonte, None))
+    # shield: quem desiste de esperar não derruba o lote dos outros.
+    return await asyncio.shield(lote)
+
+
+async def _rodar_lote(canal_fonte: str) -> dict:
+    """Busca as lives, avalia e grava, abrindo a janela até fechar `ranking_top`."""
     canal_id_resolvido = await resolver_canal_id(canal_fonte)
 
-    # Tenta janelas crescentes até fechar `ranking_top` candidatos elegíveis.
+    sentimentos = LoteDeSentimentos()
     candidatas_persistidas: list[LiveCandidata] = []
     janela_usada = settings.ranking_janela_meses_inicial
     for janela in _janelas_a_tentar():
@@ -252,7 +232,7 @@ async def _gerar_ranking(*, forcar_refresh: bool = False) -> dict:
         if not elegiveis:
             continue
 
-        candidatas_persistidas = await _avaliar_e_persistir(elegiveis)
+        candidatas_persistidas = await _avaliar_e_persistir(elegiveis, sentimentos)
         janela_usada = janela
         if len(candidatas_persistidas) >= settings.ranking_top:
             break
@@ -295,7 +275,9 @@ async def _coletar_videos(channel_id: str, *, janela_meses: int) -> list[VideoRe
     )
 
 
-async def _avaliar_e_persistir(videos: list[VideoResumo]) -> list[LiveCandidata]:
+async def _avaliar_e_persistir(
+    videos: list[VideoResumo], sentimentos: LoteDeSentimentos
+) -> list[LiveCandidata]:
     """Pipeline completo de uma rodada de avaliação."""
     if not videos:
         return []
@@ -303,20 +285,20 @@ async def _avaliar_e_persistir(videos: list[VideoResumo]) -> list[LiveCandidata]
     video_ids = [v.video_id for v in videos]
     stats_map = await buscar_stats_videos(video_ids)
 
-    # Comentários + sentimento em paralelo (respeita o semáforo interno do CLI).
-    sentimentos = await _avaliar_sentimentos_em_paralelo(video_ids)
+    async with AsyncSessionLocal() as db:
+        gravadas = await notas_gravadas(db, video_ids)
+    notas = await sentimentos.avaliar(video_ids, gravadas, stats_map)
 
     sinais: list[SinaisLive] = []
     for video in videos:
         stats = stats_map.get(video.video_id) or VideoStats(video.video_id, 0, 0, 0)
-        score_sent, _ = sentimentos.get(video.video_id, (None, []))
         sinais.append(
             SinaisLive(
                 video_id=video.video_id,
                 views=stats.views,
                 likes=stats.likes,
                 comentarios=stats.comentarios,
-                sentimento_0a10=score_sent,
+                sentimento_0a10=notas[video.video_id].score,
                 data_publicacao=video.publicado_em,
             )
         )
@@ -330,7 +312,6 @@ async def _avaliar_e_persistir(videos: list[VideoResumo]) -> list[LiveCandidata]
         for video in videos:
             ponto = pontuadas_map.get(video.video_id)
             stats = stats_map.get(video.video_id) or VideoStats(video.video_id, 0, 0, 0)
-            score_sent, destaques = sentimentos.get(video.video_id, (None, []))
 
             existente = await _carregar_por_video_id(db, video.video_id)
             if existente and existente.status != StatusLiveCandidata.PENDENTE:
@@ -351,8 +332,7 @@ async def _avaliar_e_persistir(videos: list[VideoResumo]) -> list[LiveCandidata]
             destino.views = stats.views
             destino.likes = stats.likes
             destino.comentarios = stats.comentarios
-            destino.sentimento_score = SENTIMENTO_NEUTRO if score_sent is None else score_sent
-            destino.sentimento_destaques = json.dumps(destaques, ensure_ascii=False)
+            notas[video.video_id].gravar_em(destino)
             destino.pontuacao_total = ponto.pontuacao_total if ponto else 0.0
             destino.componentes_pontuacao = json.dumps(
                 [_detalhe_para_dict(d) for d in ponto.detalhes] if ponto else [],
@@ -365,24 +345,6 @@ async def _avaliar_e_persistir(videos: list[VideoResumo]) -> list[LiveCandidata]
             persistidas.append(destino)
         await db.commit()
     return persistidas
-
-
-async def _avaliar_sentimentos_em_paralelo(
-    video_ids: list[str],
-) -> dict[str, tuple[float | None, list[str]]]:
-    async def _avaliar(vid: str) -> tuple[str, tuple[float | None, list[str]]]:
-        try:
-            comentarios = await buscar_top_comentarios(
-                vid, max_comentarios=settings.ranking_max_comentarios_por_live
-            )
-        except YoutubeDataApiError as exc:
-            logger.warning("[Ranking] falha ao buscar comentários de %s: %s", vid, exc)
-            return vid, (None, [])
-        score, destaques = await avaliar_sentimento_dos_comentarios(comentarios)
-        return vid, (score, destaques)
-
-    resultados = await asyncio.gather(*(_avaliar(v) for v in video_ids))
-    return dict(resultados)
 
 
 async def _carregar_por_video_id(db: AsyncSession, video_id: str) -> LiveCandidata | None:

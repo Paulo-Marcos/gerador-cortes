@@ -3,7 +3,7 @@
 from datetime import datetime
 
 from app.models.base import Base, StatusLiveCandidata
-from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -159,6 +159,14 @@ class LiveCandidata(Base):
     comentarios: Mapped[int] = mapped_column(Integer, default=0)
     sentimento_score: Mapped[float] = mapped_column(Float, default=0.0)
     sentimento_destaques: Mapped[str] = mapped_column(Text, default="[]")
+    # Quando o Claude deu esta nota; None = sem sinal, e a nota é a neutra (D-1000, D-1270).
+    sentimento_avaliado_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Likes e comentários no momento da nota (RN-45): `likes` e `comentarios` são
+    # regravados a cada busca, e a comparação com eles esconderia o crescimento lento.
+    sentimento_likes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    sentimento_comentarios: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # O lote parou no limite do Claude antes de avaliar esta live (D-1270).
+    sentimento_pendente: Mapped[bool] = mapped_column(Boolean, default=False)
     pontuacao_total: Mapped[float] = mapped_column(Float, default=0.0)
     componentes_pontuacao: Mapped[str] = mapped_column(Text, default="{}")
     status: Mapped[str] = mapped_column(String(20), default=StatusLiveCandidata.PENDENTE)
