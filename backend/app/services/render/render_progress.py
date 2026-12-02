@@ -6,7 +6,10 @@ import time
 from dataclasses import dataclass
 from typing import Literal
 
-RenderState = Literal["idle", "running", "done", "parcial", "error", "cancelled"]
+RenderState = Literal["idle", "waiting", "running", "done", "parcial", "error", "cancelled"]
+
+# D-1262: em voo é quem já foi disparado e não terminou, esperando a vez ou rodando.
+EM_VOO: frozenset[str] = frozenset({"waiting", "running"})
 
 
 @dataclass
@@ -27,7 +30,9 @@ class RenderProgress:
             "state": self.state,
             "progress": self.progress,
             "stage": self.stage,
-            "running": self.state == "running",
+            # D-1262: `running` diz "em voo", como sempre disse para o editor, que segue
+            # lendo o progresso e travando o botão enquanto o render espera a vez.
+            "running": self.state in EM_VOO,
             "elapsed_seconds": round(elapsed, 1),
             "error": self.error,
         }
@@ -48,10 +53,28 @@ class RenderProgressStore:
         )
 
     @classmethod
+    def esperar(cls, corte_id: str, motivo: str) -> None:
+        """O render disparado ainda não começou: espera a vaga, a RAM ou o "Retomar" (D-1262).
+
+        Estado próprio, não `running`: a fila global publica a espera como
+        "aguardando", e a gaveta põe o render em "Esperando", não em "Agora"
+        (DIRECAO §7.11). O relógio segue o do disparo.
+        """
+        current = cls._progress.get(corte_id)
+        now = time.time()
+        cls._progress[corte_id] = RenderProgress(
+            state="waiting",
+            progress=current.progress if current else 0,
+            stage=motivo,
+            started_at=current.started_at if current else now,
+            updated_at=now,
+        )
+
+    @classmethod
     def update(cls, corte_id: str, progress: int, stage: str) -> None:
         current = cls._progress.get(corte_id)
         now = time.time()
-        if current is None or current.state != "running":
+        if current is None or current.state not in EM_VOO:
             current = RenderProgress(
                 state="running",
                 progress=0,
@@ -59,6 +82,8 @@ class RenderProgressStore:
                 started_at=now,
             )
 
+        # D-1262: o primeiro avanço depois da espera é o render começando.
+        current.state = "running"
         current.progress = max(current.progress, min(99, progress))
         current.stage = stage
         current.updated_at = now
@@ -125,8 +150,12 @@ class RenderProgressStore:
 
     @classmethod
     def is_running(cls, corte_id: str) -> bool:
+        """Se o corte tem render em voo: rodando ou esperando a vez (D-1262).
+
+        É o que recusa o segundo disparo e o risco do corte; esperar não libera nenhum dos dois.
+        """
         current = cls._progress.get(corte_id)
-        return current is not None and current.state == "running"
+        return current is not None and current.state in EM_VOO
 
     @classmethod
     def todos(cls) -> dict[str, RenderProgress]:

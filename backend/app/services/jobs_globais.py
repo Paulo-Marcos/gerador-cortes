@@ -212,7 +212,9 @@ def _jobs_pos() -> list[JobGlobal]:
 
 # ── Render final ────────────────────────────────────────────────────────────
 
+# D-1262: a espera no portão das vagas (vaga, RAM ou fila pausada) é "aguardando".
 _RENDER_ESTADO: dict[str, EstadoJob] = {
+    "waiting": "aguardando",
     "running": "rodando",
     "done": "concluido",
     "parcial": "concluido",
