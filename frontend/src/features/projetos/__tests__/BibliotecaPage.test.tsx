@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { ToastProvider } from '@/components/ui/toaster';
 import { ScreenHeader } from '@/upgrade/ScreenHeader';
 import { ConteudoDaBiblioteca, type EstadoDaBiblioteca } from '../BibliotecaPage';
-import { cortesDoMapa, diasDaRegua, esperandoVoce, noArHaPouco, saudacao } from '../regrasDaBiblioteca';
+import { comFirePendente, cortesDoMapa, diasDaRegua, esperandoVoce, prontasParaLimpar, saudacao } from '../regrasDaBiblioteca';
 import { consultaDoOperador, useNomeDoOperador } from '../useSalaDaBiblioteca';
 import { corte, projeto } from './fixtures/projetoDaSala';
 
@@ -53,7 +53,8 @@ function cheio(verTodas = false): EstadoDaBiblioteca {
       destino: '@sapo',
       dias: diasDaRegua(CASA, HOJE),
       esperando: esperandoVoce(CASA, destaque.id),
-      noAr: noArHaPouco(CASA),
+      comFire: comFirePendente(CASA, destaque.id),
+      paraLimpar: prontasParaLimpar(CASA, destaque.id),
       ir: nada,
       onVerTodas: nada,
     },
@@ -92,16 +93,17 @@ describe('Biblioteca cheia (§7.1)', () => {
     expect(html).not.toContain('data-tem-live="nao"');
   });
 
-  it('"Esperando você" e "No ar há pouco", e o caminho para a lista inteira', () => {
+  it('"Esperando você", "Com Fire pendente" e "Prontas para limpar", e o caminho para a lista inteira', () => {
     expect(html).toContain('Esperando você');
     expect(html).toContain('Outra live');
-    expect(html).toContain('No ar há pouco');
+    expect(html).toContain('Com Fire pendente');
+    expect(html).toContain('Prontas para limpar');
     expect(html).toContain('A que subiu');
     expect(html).toContain('Ver as 3 lives');
   });
 
   it('cada cartão tem um selo e uma ação de texto; o resto mora no ⋯', () => {
-    const cartao = html.slice(html.indexOf('aria-label="Outra live"'), html.indexOf('No ar há pouco'));
+    const cartao = html.slice(html.indexOf('aria-label="Outra live"'), html.indexOf('Prontas para limpar'));
     expect((cartao.match(/data-tom="/g) ?? []).length).toBe(1);
     expect((cartao.match(/data-variant="link-de-acao"/g) ?? []).length).toBe(1);
     expect(cartao).toContain('Mais ações da live Outra live');

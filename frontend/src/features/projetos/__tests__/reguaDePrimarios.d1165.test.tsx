@@ -5,7 +5,7 @@ import { describe, it } from 'vitest';
 import { ToastProvider } from '@/components/ui/toaster';
 import { esperarPrimarios } from '@/shared/qualidade/__tests__/primariosDaTela';
 import { ConteudoDaBiblioteca, type EstadoDaBiblioteca } from '../BibliotecaPage';
-import { cortesDoMapa, diasDaRegua, esperandoVoce, noArHaPouco } from '../regrasDaBiblioteca';
+import { comFirePendente, cortesDoMapa, diasDaRegua, esperandoVoce, prontasParaLimpar } from '../regrasDaBiblioteca';
 import { corte, projeto } from './fixtures/projetoDaSala';
 
 // D-1165 (E-069 H-06): a Biblioteca passa pela régua `esperarPrimarios` (DIRECAO §5), a
@@ -42,7 +42,8 @@ const cheio: EstadoDaBiblioteca = {
     destino: '@sapo',
     dias: diasDaRegua(CASA, new Date(2026, 10, 20, 21)),
     esperando: esperandoVoce(CASA, CASA[0].id),
-    noAr: noArHaPouco(CASA),
+    comFire: comFirePendente(CASA, CASA[0].id),
+    paraLimpar: prontasParaLimpar(CASA, CASA[0].id),
     ir: nada,
     onVerTodas: nada,
   },

@@ -9,9 +9,10 @@ import type { Projeto } from '@/types/models';
 // live em que o operador mexeu por último. Duas perguntas, duas funções:
 //
 // - QUAL live: a mais recente do histórico da casca (`historicoDaCasca`, o
-//   mesmo "Onde eu estava" do ⌘K) que ainda tem trabalho. Live toda no ar não
-//   pede nada, então não vira destaque. Sem histórico (navegador novo), vale a
-//   mais recente das que não foram publicadas; com todas no ar, a mais recente.
+//   mesmo "Onde eu estava" do ⌘K) que ainda tem trabalho. Live toda no ar e sem
+//   Fire pendente não pede nada, então não vira destaque. Sem histórico (navegador
+//   novo), vale a mais recente das que têm trabalho; sem nenhuma, a mais recente.
+//   Quem chama já passa só as lives da sala (`livesDaSala`, D-1271).
 // - QUE passo: o primeiro buraco na ordem do fluxo (RN do ciclo da live:
 //   baixar → analisar → aprovar → renderizar → metadados → publicar), lido das
 //   contagens que a listagem já traz. Nenhuma busca a mais.
@@ -26,6 +27,8 @@ function idDaRota(to: string): string | null {
   return /^\/projetos\/([^/?#]+)/.exec(to)?.[1] ?? null;
 }
 
+const temTrabalho = (p: Projeto) => !estaProntoPraYoutube(p) || p.fires_pendentes > 0;
+
 /** A live do "Continue": a última em que mexeu e que ainda tem trabalho. */
 export function liveDoDestaque(projetos: Projeto[], lugares: Array<{ to: string }>): Projeto | undefined {
   if (projetos.length === 0) return undefined;
@@ -33,10 +36,10 @@ export function liveDoDestaque(projetos: Projeto[], lugares: Array<{ to: string 
   for (const lugar of lugares) {
     const id = idDaRota(lugar.to);
     const projeto = id ? porId.get(id) : undefined;
-    if (projeto && !estaProntoPraYoutube(projeto)) return projeto;
+    if (projeto && temTrabalho(projeto)) return projeto;
   }
   const recentes = projetos.slice().sort(sortProjetosPorPublicacao);
-  return recentes.find((p) => !estaProntoPraYoutube(p)) ?? recentes[0];
+  return recentes.find(temTrabalho) ?? recentes[0];
 }
 
 /** O próximo passo da live, no verbo do operador e com o destino na casca. */
@@ -46,6 +49,11 @@ export function proximoPasso(p: Projeto): ProximoPasso {
   if (p.status === 'pendente' || p.status === 'baixando') return { texto: 'Acompanhar o download', to: live };
   if (p.status === 'transcrevendo') return { texto: 'Acompanhar a transcrição', to: live };
   if (p.status === 'pronto' || p.status === 'analisando') return { texto: 'Acompanhar a análise', to: live };
+
+  // RN-15: publicada ou limpa, o que resta é o Fire que espera shorts (D-1271).
+  if (p.fires_pendentes > 0 && (estaProntoPraYoutube(p) || p.arquivos_limpos)) {
+    return { texto: `Fazer os shorts de ${p.fires_pendentes} ${p.fires_pendentes === 1 ? 'Fire' : 'Fires'}`, to: '/shorts' };
+  }
 
   // Daqui para baixo a live está analisada: as contagens dizem onde ela parou.
   if (p.total_cortes === 0) return { texto: 'Propor os cortes', to: `${live}/cortes` };

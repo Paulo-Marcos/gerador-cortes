@@ -2,6 +2,7 @@ import { SEM_BACKEND } from '@/lib/mensagemErro';
 import type { CorteDoMapa } from '@/components/ui/mapa-da-live';
 import type { DiaDaRegua } from '@/components/ui/regua-de-dias';
 import { sortProjetosPorPublicacao } from '@/features/projetos/bibliotecaFiltros';
+import { limpaSemFire, limpezaDoProjeto } from '@/features/projetos/limpezaDoProjeto';
 import { estadoDoProjeto, ROTULO_DO_SELO, TOM_DO_ESTADO } from '@/features/projetos/statusMaps';
 import { estaProntoPraYoutube } from '@/features/projetos/useProjetos';
 import { estaAprovado, lerEstadoNoMapa } from '@/lib/statusDoCorte';
@@ -25,12 +26,18 @@ export function saudacao(hora: number, nome: string): string {
   return primeiro ? `${periodo}, ${primeiro}.` : `${periodo}.`;
 }
 
+/** D-1271: as lives da sala. A limpa sem Fire pendente fica só na lista completa. */
+export function livesDaSala(projetos: Projeto[]): Projeto[] {
+  return projetos.filter((p) => !limpaSemFire(p));
+}
+
 const EM_CURSO = new Set(['aguardando', 'baixando', 'transcrevendo', 'analise']);
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 /** A segunda linha da saudação: o que a casa pede agora, com número (nunca decorativa). */
-export function estadoDaCasa(projetos: Projeto[]): string {
-  if (projetos.length === 0) return 'A sala está pronta. Falta a primeira live.';
+export function estadoDaCasa(todas: Projeto[]): string {
+  if (todas.length === 0) return 'A sala está pronta. Falta a primeira live.';
+  const projetos = livesDaSala(todas);
   const estados = projetos.map((p) => ({ p, e: estadoDoProjeto(p).key }));
   const esperamOk = estados
     .filter(({ e }) => e === 'analisado')
@@ -40,9 +47,11 @@ export function estadoDaCasa(projetos: Projeto[]): string {
   if (prontas > 0) return `${plural(prontas, 'live está pronta', 'lives estão prontas')} para publicar.`;
   const emCurso = estados.filter(({ e }) => EM_CURSO.has(e)).length;
   if (emCurso > 0) return `${plural(emCurso, 'live está', 'lives estão')} a caminho.`;
-  const pendentes = projetos.filter((p) => !estaProntoPraYoutube(p)).length;
+  const pendentes = projetos.filter((p) => !estaProntoPraYoutube(p) && !p.arquivos_limpos).length;
   if (pendentes > 0) return `${plural(pendentes, 'live espera', 'lives esperam')} você.`;
-  return 'Tudo no ar.';
+  const comFire = projetos.filter((p) => p.fires_pendentes > 0).length;
+  if (comFire > 0) return `${plural(comFire, 'live tem', 'lives têm')} Fire pendente.`;
+  return todas.every(estaProntoPraYoutube) ? 'Tudo no ar.' : 'Nenhuma live espera você.';
 }
 
 /** `AAAA-MM-DD` da data da live (`20260701`, `20260701153000` ou ISO). Vazio se não lê. */
@@ -76,9 +85,13 @@ export function cabecalhoDaBiblioteca(agora: Date, nome: string, projetos: Proje
   };
 }
 
+/** A data da casa. A live colada por link só ganha a data dela no download: até lá, é a de quando
+ *  entrou no app (D-1271), senão a que acabou de chegar ficaria fora da sala. */
+const diaDaCasa = (p: Projeto) => diaDaLive(p.data_live) || diaDaLive(p.criado_em);
+
 /** A casa de uma live na régua: a data dela, a capa, o título e o ponto de estado. */
 function casaDaLive(p: Projeto, hoje: string): DiaDaRegua {
-  const data = diaDaLive(p.data_live);
+  const data = diaDaCasa(p);
   const estado = estadoDoProjeto(p).key;
   return {
     data,
@@ -96,15 +109,21 @@ function casaDaLive(p: Projeto, hoje: string): DiaDaRegua {
   };
 }
 
+/** A última baixada primeiro (D-1271); no empate, a data da live decide. */
+function sortPorDownload(a: Projeto, b: Projeto): number {
+  return (b.criado_em || '').localeCompare(a.criado_em || '') || sortProjetosPorPublicacao(a, b);
+}
+
 /**
- * "As últimas 8 lives" (D-1153): uma casa por live, da mais antiga para a mais nova. Com menos
- * lives, menos casas; live sem data legível fica fora, porque a casa é identificada pela data.
+ * "As últimas 8 lives" (D-1153): uma casa por live, as 8 baixadas por último (D-1271), da
+ * baixada há mais tempo para a mais recente. Com menos lives, menos casas; live sem data
+ * nenhuma fica fora, porque a casa é identificada pela data.
  */
 export function diasDaRegua(projetos: Projeto[], hoje: Date, quantas = 8): DiaDaRegua[] {
   const hojeLocal = diaLocal(hoje);
   return projetos
-    .filter((p) => diaDaLive(p.data_live))
-    .sort(sortProjetosPorPublicacao)
+    .filter(diaDaCasa)
+    .sort(sortPorDownload)
     .slice(0, quantas)
     .reverse()
     .map((p) => casaDaLive(p, hojeLocal));
@@ -116,17 +135,32 @@ export function tituloDaRegua(quantas: number): string {
   return quantas === 1 ? 'A última live' : `As últimas ${quantas} lives`;
 }
 
-/** "Esperando você": as que não estão todas no ar, menos a do destaque. */
+/** Trabalho começado (um corte aprovado ou já no ar), que ainda falta publicar e tem a mídia. */
+const comecadaEParada = (p: Projeto) =>
+  p.total_aprovados + p.total_publicados > 0 && !estaProntoPraYoutube(p) && !p.arquivos_limpos;
+
+/** "Esperando você" (D-1271): as começadas que falta publicar, menos a do destaque. */
 export function esperandoVoce(projetos: Projeto[], destaqueId: string | undefined, limite = 4): Projeto[] {
   return projetos
-    .filter((p) => p.id !== destaqueId && !estaProntoPraYoutube(p))
+    .filter((p) => p.id !== destaqueId && comecadaEParada(p))
     .sort(sortProjetosPorPublicacao)
     .slice(0, limite);
 }
 
-/** "No ar há pouco": as publicadas inteiras, da mais recente para trás. */
-export function noArHaPouco(projetos: Projeto[], limite = 4): Projeto[] {
-  return projetos.filter(estaProntoPraYoutube).sort(sortProjetosPorPublicacao).slice(0, limite);
+/** "Com Fire pendente" (D-1271): publicadas ou limpas com Fire esperando shorts. Todas: é o
+ *  motivo de ainda estarem na sala. */
+export function comFirePendente(projetos: Projeto[], destaqueId: string | undefined): Projeto[] {
+  return projetos
+    .filter((p) => p.id !== destaqueId && p.fires_pendentes > 0 && !comecadaEParada(p))
+    .sort(sortProjetosPorPublicacao);
+}
+
+/** "Prontas para limpar" (D-1271): no ar inteiras, sem Fire, com a mídia ainda no disco. */
+export function prontasParaLimpar(projetos: Projeto[], destaqueId: string | undefined, limite = 4): Projeto[] {
+  return projetos
+    .filter((p) => p.id !== destaqueId && estaProntoPraYoutube(p) && limpezaDoProjeto(p)?.chave === 'pronto')
+    .sort(sortProjetosPorPublicacao)
+    .slice(0, limite);
 }
 
 /** Os cortes no mini-mapa do "Continue": aprovado aceso, rejeitado riscado (§3.3). */
