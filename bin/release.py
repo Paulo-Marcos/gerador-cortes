@@ -319,7 +319,8 @@ def rodar_portao() -> None:
         [py, "-c", lint_imports],
         [py, "-m", "pytest", "-q", "-p", "no:randomly"],
     ):
-        rodar(comando, backend, timeout=3600)
+        # Um PYTEST_ADDOPTS no terminal filtraria a suíte em silêncio (D-1269).
+        rodar(comando, backend, env={"PYTEST_ADDOPTS": ""}, timeout=3600)
     npm, npx = executavel("npm"), executavel("npx")
     frontend, renderer = RAIZ / "frontend", RAIZ / "video-renderer"
     for comando in (

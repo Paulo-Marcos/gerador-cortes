@@ -20,7 +20,9 @@ worktree d-NNN-slug ──PR──▶ CI + pr-audit ──squash──▶ main �
    uma da outra. A pasta `C:\DEV\gerador-cortes` fica na `main`, para puxar,
    ler e rodar o Guia (o estado do Guia mora nela). Sessão na nuvem já trabalha
    numa branch própria: vale como worktree (regras dela no fim desta seção).
-2. **Na branch:** commits no padrão abaixo, portão local, entrada no
+2. **Na branch:** commits no padrão abaixo, portão local (`python bin/portao.py`,
+   que roda só o que o PR pode ter quebrado; o completo é do CI e da release,
+   [qualidade](qualidade.md#portão-enxuto-d-1264-d-1269)), entrada no
    `CHANGELOG` em `[Unreleased]`. Quebra de compatibilidade abre a entrada com
    `**BREAKING**` (valem também `BREAKING:`, `**BREAKING:**` e
    `BREAKING CHANGE:`): o `bin/release.py` sugere o major quando uma linha
@@ -63,7 +65,8 @@ quando o Paulo quer usar o que entrou. A release é a decisão de dizer "este lo
 está bom". O `bin\release.ps1` faz em dois atos, com o PR no meio (D-823):
 
 1. Num worktree na branch `release-vX.Y.Z`, criada da `origin/main`:
-   `.\bin\release.ps1 X.Y.Z -Resumo "..."` roda o portão, sobe a versão, fecha o
+   `.\bin\release.ps1 X.Y.Z -Resumo "..."` roda o portão **completo** (backend com
+   os `integration`, frontend e renderer; nunca o enxuto), sobe a versão, fecha o
    `[Unreleased]` e commita. O PR segue o fluxo acima.
 2. Depois do merge: `.\bin\release.ps1 X.Y.Z -Taguear` acha o commit da release
    na `origin/main` pelo assunto, com ou sem o ` (#N)` que o squash acrescenta

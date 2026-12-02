@@ -56,7 +56,7 @@ Detalhe em [`docs/processo-de-trabalho.md`](docs/processo-de-trabalho.md). O ess
 
 ## Portão de qualidade
 
-Detalhe e o que fazer quando uma catraca reprova: [`docs/qualidade.md`](docs/qualidade.md).
+Detalhe e o que fazer quando uma catraca reprova: [`docs/qualidade.md`](docs/qualidade.md). O ship roda `python bin/portao.py`, que confere só o que o PR pode ter quebrado (lint e tipos do lado tocado, catracas, testes ligados e os que leem o repositório) e passa ao completo quando o PR toca arquivo sensível ou é grande. **O CI roda tudo e é o juiz do merge; a release roda tudo no PC** (D-1269). O completo, à mão:
 
 ```bash
 # backend (pelo backend/.venv)

@@ -135,14 +135,14 @@ def test_falha_do_git_diff_roda_completo(repo, monkeypatch):  # noqa: F811
     assert "diff" in decisao.motivo
 
 
-def test_guia_gate_base_da_main_roda_completo(repo):  # noqa: F811
-    """Ancestral, mas de fora do PR: o primeiro ship é sempre completo."""
+def test_guia_gate_base_no_ponto_da_main_e_aceita(repo):  # noqa: F811
+    """De fora do PR, mas provado pelo CI: é a base do primeiro ship (D-1269)."""
     _mudar(repo, "backend/app/a.py")
 
     decisao = repo.decidir(GUIA_GATE_BASE=repo.main)
 
-    assert decisao.modo == "completo"
-    assert "GUIA_GATE_BASE" in decisao.motivo
+    assert (decisao.modo, decisao.base) == ("delta", repo.main)
+    assert "GUIA_GATE_BASE" in decisao.origem_da_base
 
 
 def test_guia_gate_base_que_passou_so_no_delta_roda_completo(repo):  # noqa: F811

@@ -5,10 +5,18 @@ dessas conferências reprova. A regra por trás de todas: **o que pode ser medid
 por máquina não fica a cargo da palavra do agente** (o portão consultivo do
 `guia finish` teve 557 "ok" com 61 arquivos acima do limite; D-771).
 
-## Portão de qualidade (o mesmo do CI)
+## Portão de qualidade
 
-Antes de declarar pronto, rode exatamente o que o CI roda, **pelo `backend/.venv`**
-(sincronizado com `bin\bootstrap.ps1 -Dev`):
+Três lugares rodam o portão, e cada um roda um tanto (D-1269):
+
+| Quando | Quem roda | O quê |
+|---|---|---|
+| Ship do PR | `python bin/portao.py`, no PC | só o que o PR pode ter quebrado: lint e tipos do lado tocado, catracas, testes ligados aos arquivos tocados e os que leem o repositório. Arquivo sensível ou PR grande: os oito passos abaixo |
+| PR e `main` | CI do GitHub, **o juiz do merge** | tudo: o backend inteiro em Linux (3.11 e 3.13) e Windows, o frontend, o renderer e o npm audit |
+| Release | `bin/release.py` (`rodar_portao`), no PC | tudo: o backend com os `integration`, o frontend e o renderer. `test_release_portao_completo_d1269.py` prende a lista |
+
+"Pronto" é o portão do ship verde **e** o CI verde no head. O portão completo à mão, pelo
+`backend/.venv` (sincronizado com `bin\bootstrap.ps1 -Dev`):
 
 ```bash
 # backend
@@ -17,26 +25,30 @@ ruff check . && ruff format --check . && lint-imports && pytest
 npm run lint && npx tsc --noEmit && npx vitest run && npm run build
 ```
 
-- **O portão num comando só: `python bin/portao.py`** (da raiz de qualquer worktree, que ele confere). Roda os oito passos acima pelo `backend/.venv`, com o pytest no nível antes do commit (`-m "not integration" -n 6`), para no primeiro que falhar e sai com o código dele; é o comando feito para o `delivery.gate.full` do `.guia/process.json`, que o `guia ship` roda sobre a árvore já commitada (D-1078).
-- **Re-ship enxuto (D-1264):** quando um head deste PR já passou pelo portão completo e o delta até o HEAD é pequeno, `bin/portao.py` roda só o que o delta pode quebrar. A primeira linha diz qual rodou e por quê (`== Portão DELTA desde <sha> ...` ou `== Portão COMPLETO: <motivo>`), repetida antes da linha de reprovação; o código de saída segue igual. O CI roda a suíte inteira e segue juiz do merge. Detalhe em [Re-ship enxuto](#re-ship-enxuto-d-1264).
+- **O portão num comando só: `python bin/portao.py`** (da raiz de qualquer worktree, que ele confere). É o comando do `delivery.gate.full` do `.guia/process.json`, que o `guia ship` roda sobre a árvore já commitada (D-1078). Decide sozinho entre o enxuto e o completo (os oito passos acima, com o pytest em `-m "not integration" -n 6`), para no primeiro que falhar e sai com o código dele. A primeira linha diz qual rodou e por quê (`== Portão DELTA desde <sha> ...` ou `== Portão COMPLETO: <motivo>`), repetida antes da linha de reprovação. Detalhe em [Portão enxuto](#portão-enxuto-d-1264-d-1269).
+- **O que se perde:** o CI roda o frontend só no Linux. Uma falha do frontend que só acontece no Windows (caminho, fim de linha, relógio) aparece no PC só se estiver num dos testes envolvidos; fora deles, passa pelo ship e pelo CI e só reprova na release. O backend não tem esse ponto cego: o CI o roda inteiro no Windows. Os testes `integration` (pyright, encoding, caminhos citados, coleta e boa parte do Lock Check) ficam fora do portão do ship nos dois modos, como desde a D-1078: só o CI e a release os rodam. São 142 testes na raiz de `backend/tests`, 6 min medidos com a máquina ocupada; no PR desta regra, a varredura da D-1253 reprovou no CI um nome que o portão completo tinha deixado passar.
 - **Não rode `npm run format`** (prettier `--write`): o CI não usa prettier e o comando reescreve o repositório inteiro.
 - **Nunca declare verde pelo código de saída de um pipe** (`cmd | tail; echo $?` mostra o código do `tail`). Grave a saída num arquivo e leia, em `.guia/tmp/<D-NNN>/` (fora do git), nunca fora do worktree: o log fica órfão quando ele some (já sobraram 5 em `C:\DEV`).
 - No Windows, `lint-imports > NUL` sai com 1 mesmo com todos os contratos KEPT (a impressão do `rich` em cp1252). Rode com `PYTHONUTF8=1` ou grave a saída em arquivo (em `.guia/tmp/<D-NNN>/`).
 - **Confira o encoding depois de uma edição feita por agente**: tsc, eslint e vitest não pegam mojibake. O teste `tests/test_sem_mojibake_d668.py` pega — e, por ser pesado, fica fora do ciclo rápido: rode-o explicitamente (`pytest tests/test_sem_mojibake_d668.py`).
 
-### Re-ship enxuto (D-1264)
+### Portão enxuto (D-1264, D-1269)
 
-Medido em 01/12: 9 re-ships depois de achado de auditoria, cada um com o portão completo (~19 min, um por vez nesta máquina). Regra e contrato em `bin/portao_delta.py`; testes em `backend/tests/test_portao_delta_*_d1264.py`.
+O portão completo leva de 7 a 21 min, um por vez nesta máquina; o CI roda mais do que ele em ~8 min (mediana de 100 pushes na `main`). A D-1262 gastou 42 min de ships num commit que o CI já tinha provado em 7. O enxuto de um PR que toca os dois lados levou 3,6 min (159 de 576 arquivos de teste do backend e 123 de 644 do frontend). Regra e contrato em `bin/portao_delta.py`; quem roda sempre, em `bin/portao_leitores.py`; testes em `backend/tests/test_portao_*_d1264.py` e `*_d1269.py`.
 
-**A base** é o último head **deste PR** que passou pelo portão completo:
+**A base** é algo que já passou por um portão completo, e o delta se mede dela até o HEAD:
 
 1. `GUIA_GATE_MODE=full` → completo. Valor que não seja `delta` nem `full` → completo.
-2. `GUIA_GATE_BASE=<sha>` (o Guia informa) → a base, se for um commit deste PR (`origin/main..HEAD`) que não passou só no delta; se não for, completo.
-3. Sem a variável: o commit mais recente de `origin/main..HEAD` que está no `.guia/gate-passed.json` da árvore principal, com a mesma impressão dos comandos do `delivery.gate.full`. Passagem na `main` não serve: o primeiro ship do PR é sempre completo.
-4. Passagem enxuta **não** vira base (deltas não se encadeiam; o teto vale para o acumulado desde o completo): o portão anota o modo de cada passagem em `.guia/gate-modos.jsonl` (só acrescenta linha, para dois worktrees não apagarem a anotação um do outro; vale a última de cada tree), e uma entrada com `"mode": "delta"` também não serve. Se a anotação de um delta verde falhar, o portão reprova. Base com o mesmo tree do HEAD não anota: o tree já passou no completo. Compara o tree (`<sha>^{tree}`), não o commit: um commit vazio sobre a base anotaria o tree dela como enxuto e o próximo ship rodaria completo sem precisar (D-1267).
-5. Sem base, com a árvore suja (o diff não vê o que não foi commitado) ou com o `git diff` falhando → completo.
+2. `GUIA_GATE_BASE=<sha>` (o Guia informa) → a base, se for um commit deste PR (`origin/main..HEAD`) que não passou só no delta, ou o ponto da `main` de onde o PR saiu; se não for, completo.
+3. Sem a variável: o commit mais recente de `origin/main..HEAD` que está no `.guia/gate-passed.json` da árvore principal, com a mesma impressão dos comandos do `delivery.gate.full` e que não passou só no delta.
+4. Sem nenhum (o primeiro ship): **o ponto da `main` de onde o PR saiu**, `git merge-base HEAD origin/main`. O delta é o PR inteiro.
+5. Sem base (o HEAD não está à frente da `main`, ou não há `origin/main`), com a árvore suja (o diff não vê o que não foi commitado) ou com uma chamada do git falhando (o diff, o tree do HEAD, a pasta do Guia) → completo.
 
-**Pequeno** é, desde a base: até **12 arquivos** e **400 linhas** (somadas + tiradas), só criados ou alterados, e nenhum destes:
+- **Deltas não se encadeiam.** Passagem enxuta não vira base, e o teto vale para o acumulado: o portão anota o modo de cada passagem em `.guia/gate-modos.jsonl` (só acrescenta linha, para dois worktrees não apagarem a anotação um do outro; vale a última de cada tree), e uma entrada com `"mode": "delta"` também não serve. Se a anotação de um delta verde falhar, o portão reprova. Base achada pelo portão com o mesmo tree do HEAD não anota: o tree já passou no completo (a informada por `GUIA_GATE_BASE` anota sempre, porque não traz essa prova); compara-se o tree (`<sha>^{tree}`), não o commit (D-1267).
+- **O CI do commit da `main` não é lido.** A proteção da `main` exige `CI ok` e a branch em dia, vale para administradores, e o merge é squash: o tree que entra já passou pela suíte inteira. Ler o estado traria a rede para o portão e faria o PR saído de uma `main` recém-mergeada rodar completo durante os ~8 min do CI dela. Se a `main` estiver vermelha por fora (um alerta novo de npm), o CI do próprio PR acusa.
+- **Com o Guia 0.12**, que não manda variável, o enxuto vale já no primeiro ship. **O 0.13** manda `GUIA_GATE_MODE=full` no primeiro ship, e aí ele roda completo.
+
+**Pequeno** é, desde a base: até **25 arquivos** e **1000 linhas** (somadas + tiradas), só criados ou alterados, e nenhum destes:
 
 - dependência: `package.json`, lockfile (`package-lock.json`, `*.lock`, `pnpm-lock.yaml`), `requirements*`, `pyproject.toml`;
 - coleta e config de teste, lint ou build: `conftest.py`, `pytest.ini`, `setup.cfg`, `tox.ini`, `vitest.config.*`, `vite.config.*`, `tsconfig*`, `.eslintrc*`, `eslint.config.*`, `.importlinter`, `tailwind.config.*`, `postcss.config.*`;
@@ -45,32 +57,35 @@ Medido em 01/12: 9 re-ships depois de achado de auditoria, cada um com o portão
 - arquivo apagado ou renomeado (quem o importava não aparece no diff) ou binário;
 - qualquer arquivo fora do que o delta sabe seguir: `.py` de `backend/app` e `backend/tests`, `frontend/src/`, `video-renderer/src/`, `docs/`, `changelog.d/` e os `.md` da raiz. O resto (ex.: `video-renderer/protocol/`, o worker Node, `theme.config.json`, scripts) roda completo.
 
+O teto era 12 e 400 (D-1264), pensado para o re-ship. Ele não protege a escolha dos testes: a do conjunto é a soma da de cada arquivo, e por arquivo ela bate com o que executa (medido com cobertura por teste: dos 3.247 pares "arquivo do app, teste que o executa", 3 ficaram de fora, todos dos `test_timeline_math*`, que não importam a configuração que executaram: pelo que parece, resto de outro teste no mesmo processo). Nos 150 últimos commits da `main`, 98 não tocam nada da lista acima: 12/400 cobre 57 deles, 25/1000 cobre 78, 30/1500 só mais 5. Fica um teto porque o PR grande é o que mais perde com uma volta de CI vermelho, e o completo pesa menos nele.
+
 **O que o delta roda**, na ordem do completo:
 
 | Passo | Quando |
 |---|---|
 | `ruff check`, `ruff format --check`, `lint-imports` | o delta toca `backend/` |
-| `pytest -m "not integration" -n 6` com a **camada de varredura** (todos os `test_*.py` da raiz de `backend/tests`: catracas de tamanho, docs, CI, travas) + os testes tocados + os que importam um arquivo tocado, por tabela (grafo de imports de `backend/app` e `backend/tests`) + os que **citam o nome** de um arquivo tocado | sempre |
-| `npm run lint`, `npx tsc --noEmit`, `npx vitest related --run <tocados> <catracas de design>` | o delta toca `frontend/src/` ou `video-renderer/src/` (que o vitest do frontend importa pelo alias `@video-renderer`) |
-| `npx vitest related --run …/tamanhoDeFuncao.test.ts <testes que citam um tocado>` | o delta não toca o frontend, mas um teste do frontend cita um arquivo tocado |
-| `npx vitest run …/tamanhoDeFuncao.test.ts` | o delta não toca o frontend e nenhum teste dele cita um tocado |
+| `pytest -m "not integration" -n 6` com a **camada de varredura** (todos os `test_*.py` da raiz de `backend/tests`: catracas de tamanho, docs, CI, travas), os **leitores** das subpastas, os testes tocados, os que importam um arquivo tocado, por tabela (grafo de imports de `backend/app` e `backend/tests`), e os que **citam o nome** de um arquivo tocado | sempre |
+| `npm run lint`, `npx tsc --noEmit` | o delta toca `frontend/src/` ou `video-renderer/src/` (que o vitest do frontend importa pelo alias `@video-renderer`) |
+| `npx vitest related --run <leitores> <testes que citam um tocado>`, e, se o delta toca o frontend ou o renderer, também os tocados e as catracas de design | sempre |
 
-- Não roda o lado que não foi tocado: ele não muda de resultado desde a base.
+- **Leitor** é o teste que lê o repositório como dado: varre pastas, chama o `git ls-files` ou abre um arquivo pelo caminho. Ele não importa ninguém, e nem o grafo nem o `vitest related` o acham (a `opacidadeArbitraria` barrou a D-1244 no completo). Roda sempre, dos dois lados (menos o que tem a marca `integration`). Não há lista: a marca é o meio de ler. No frontend, um módulo do Node (`node:fs`, `child_process`...), `import.meta.glob` ou `?raw`; no backend, `__file__`, a raiz do repositório, a pasta corrente ou `getsource`. São 102 arquivos no frontend e 109 no backend (65 deles já na camada de varredura). Um gancho de auditoria do Python na suíte inteira não achou outro teste que abra arquivo seguido pelo delta.
+- Não roda lint nem tipos do lado que não foi tocado: eles não mudam de resultado desde a base.
 - Não roda o `npm run build`, que **pode** mudar de resultado com o delta: é o único passo que processa a CSS (um `@apply` inválido no `index.css` passa no lint, nos tipos e no vitest). Por isso CSS de `frontend/src/` e a config do Tailwind e do PostCSS rodam completo (D-1266). O que só o build ainda pegaria, o CI pega.
 - Um `conftest.py` que importa **diretamente** um arquivo tocado leva a pasta inteira; por tabela, não (o da raiz importa a `fabrica_de_shorts`, e dela se chega a quase tudo: tocar `ciclo_corte.py` selecionava 553 de 559 arquivos; com a regra, 225).
-- Acima de 400 arquivos de teste selecionados, o pytest roda o backend inteiro (a linha de comando passaria do limite do Windows).
-- **Testes de acordo** leem o arquivo do outro lado pelo caminho, sem importá-lo (`ganchoDoShort.test.ts` lê `gancho_short.py`; `test_instrucao_json_d1018.py` lê `manualPrompt.ts`). Por isso entram os testes, dos dois lados, cujo texto cita o nome (com extensão) de um arquivo tocado.
-- O que ainda escapar (um teste que monta o caminho sem escrever o nome do arquivo) o CI pega. Para forçar o completo: `GUIA_GATE_MODE=full`. Com o Guia 0.12, o ship pula o portão num tree que já passou (inclusive no delta): use `guia ship --rerun-gate`.
+- Acima de 400 arquivos de teste selecionados, o pytest roda o backend inteiro (a linha de comando passaria do limite do Windows). O `npx` é um `.cmd`, e o cmd.exe corta em 8191 caracteres: o vitest se divide em lotes de 7000.
+- Um teste que cita o arquivo do outro lado (`ganchoDoShort.test.ts` lê `gancho_short.py`; `test_instrucao_json_d1018.py` lê `manualPrompt.ts`) já é leitor; a citação do nome, com extensão, ainda pega o apoio que os testes importam.
+- O que escapar, o CI pega: um teste que só reprova junto com outro não escolhido, o que só o build vê, o `integration`. Para forçar o completo: `GUIA_GATE_MODE=full`. Com o Guia 0.12, o ship pula o portão num tree que já passou (inclusive no delta): use `guia ship --rerun-gate`.
 
 ### Níveis de teste do backend (D-751)
 
-O portão acima é o **suíte completo**: obrigatório antes de declarar pronto e o que o CI roda sempre. No dia a dia há níveis mais rápidos. Tempos medidos em 23-24/09/2026 nesta máquina (variam com a carga):
+O **suíte completo** (`pytest` sem filtro) roda no CI, em todo PR, e na release; "pronto" é o portão do ship mais o CI verde, e ninguém precisa rodá-lo à mão (D-1269). No dia a dia há níveis mais rápidos. Tempos medidos em 23-24/09/2026 nesta máquina (variam com a carga):
 
 | Momento | Comando (em `backend/`) | Custo medido |
 |---|---|---|
 | Enquanto edita | `pytest --testmon` | 2 s sem mudança; 13 s mudando `hms_to_seg` (132 testes) |
 | Antes de cada commit | `pytest -m "not integration" -n 6` | ~50 s (3.474 testes; ~2 min em série) |
-| Ao fechar uma demanda e antes do push | `pytest` (em série) | ~5 min (3.516 testes) |
+| Ao fechar uma demanda | `python bin/portao.py` (o ship o roda) | o enxuto, ou 7 a 21 min no completo |
+| Na release (e no CI) | `pytest` (em série no PC) | ~5 min (3.516 testes) |
 
 - **`integration` marca o teste pesado pelo recurso que ele usa**, não pelo nome: processo externo real (ffmpeg, worker Node, OpenCV), codificação de imagem, ou uma varredura que custa segundos. Teste novo com esse perfil nasce marcado. **Varredura rápida não se marca** (D-805): as catracas de tamanho custam menos de 1 s e, marcadas, ficavam fora do ciclo antes do commit.
 - **O testmon só enxerga código Python executado.** Mudou `pyproject.toml` (contratos), `openapi.json`, script Node ou JSON de fixture: rode o suíte completo.

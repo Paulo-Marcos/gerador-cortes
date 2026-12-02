@@ -1,39 +1,42 @@
-"""Portão enxuto do re-ship: o que decide o modo e o que o delta roda (D-1264).
+"""Portão enxuto: o que decide o modo e o que o delta roda (D-1264, D-1269).
 
-Medido em 01/12: 9 re-ships depois de achado de auditoria, cada um com o portão
-completo (~19 min, um por vez na máquina). O 3º ship da D-1159 levou 19 min para
-provar um teste novo de 25 linhas. Se um head deste PR já passou pelo portão
-COMPLETO e a diferença dele até o HEAD é pequena, o que pode ter quebrado está
-nos arquivos tocados e em quem depende deles; o resto já foi provado naquele
-head. O CI do GitHub roda a suíte inteira e segue como juiz do merge.
+O portão completo leva de 7 a 21 min, um por vez nesta máquina, e o CI do GitHub roda
+mais do que ele (a suíte inteira em Linux e Windows, o renderer, o npm audit) em ~8 min.
+A D-1262 gastou 42 min de portão num commit que o CI já tinha provado em 7. Por isso o
+ship roda só o que o delta pode ter quebrado: o CI é o juiz do merge, e a release roda
+tudo (`rodar_portao` do `bin/release.py`, que não passa por aqui).
 
 Contrato com o Guia (o plugin adota em paralelo; os nomes não mudam):
-- `GUIA_GATE_BASE=<sha>`: o último head deste PR que passou pelo portão completo.
-- `GUIA_GATE_MODE=delta|full`: `full` força o completo; `delta` (ou ausente) deixa
-  o portão decidir. Mesmo com `delta`, o que não é pequeno roda completo.
-- Sem `GUIA_GATE_BASE`, a base sai do `.guia/gate-passed.json` (o registro do
-  `_gate.record_pass` do Guia, na `.guia` da árvore principal): o head mais
-  recente DESTE PR (em `origin/<baseBranch>..HEAD`) que passou com os mesmos
-  comandos e não foi uma passagem enxuta. Sem base, completo.
+- `GUIA_GATE_MODE=full` força o completo; `delta` (ou ausente) deixa o portão decidir.
+  Mesmo com `delta`, o que não é pequeno roda completo.
+- `GUIA_GATE_BASE=<sha>`: o último head deste PR que passou pelo portão completo, ou o
+  ponto da main de onde o PR saiu. Outro commit: completo.
+- Sem `GUIA_GATE_BASE`, a base é o head mais recente DESTE PR (em
+  `origin/<baseBranch>..HEAD`) que o `.guia/gate-passed.json` (o registro do
+  `_gate.record_pass` do Guia, na `.guia` da árvore principal) diz que passou com os
+  mesmos comandos e que não foi uma passagem enxuta. Sem nenhum, o ponto da main
+  (`git merge-base HEAD origin/<baseBranch>`): é o primeiro ship. HEAD que não está à
+  frente da main: completo.
 
-O Guia 0.12 grava toda saída 0 do portão sem dizer o modo. Para a passagem enxuta
-não virar base da próxima (deltas encadeados fugiriam do teto), o próprio portão
-anota o modo de cada passagem em `.guia/gate-modos.jsonl` (uma linha por passagem,
-só acrescentada; vale a última de cada tree); uma entrada do registro com
+Deltas não se encadeiam: a base é sempre algo que passou pelo COMPLETO (local, neste PR,
+ou o CI, na main), e o teto vale para o acumulado desde ela. O Guia 0.12 grava toda
+saída 0 do portão sem dizer o modo; para a passagem enxuta não virar base da próxima, o
+próprio portão anota o modo de cada passagem em `.guia/gate-modos.jsonl` (uma linha por
+passagem, só acrescentada; vale a última de cada tree); uma entrada do registro com
 `"mode": "delta"` também não serve.
 
-O delta só aceita o que sabe seguir: Python do backend (grafo de imports), o `src`
-do frontend (menos a CSS, que só o build confere) e do renderer (`vitest related`)
-e texto (docs, changelog). Os testes
-de acordo leem o arquivo do outro lado pelo caminho, sem importá-lo
-(`ganchoDoShort.test.ts` lê `gancho_short.py`): entram também os testes cujo texto
-cita o nome de um arquivo tocado. O que ainda escapar, o CI pega.
+O delta só aceita o que sabe seguir: Python do backend (grafo de imports), o `src` do
+frontend (menos a CSS, que só o build confere) e do renderer (`vitest related`) e texto
+(docs, changelog). Quem lê o repositório como dado não aparece em grafo nenhum: esses
+testes rodam sempre (`portao_leitores.py`), e entram também os que citam o nome de um
+arquivo tocado. O que ainda escapar, o CI pega.
 """
 
 from __future__ import annotations
 
 import ast
 import hashlib
+import importlib.util
 import json
 import subprocess
 from collections.abc import Iterable, Mapping
@@ -41,8 +44,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import NamedTuple
 
-LIMITE_DE_ARQUIVOS = 12
-LIMITE_DE_LINHAS = 400
+# O teto é do tamanho do PR, não da escolha dos testes: a do conjunto é a soma da de cada
+# arquivo. Medido nos 150 últimos commits da main: 98 não tocam nada proibido; 12/400
+# cobre 57, 25/1000 cobre 78, e 30/1500 só mais 5 (D-1269).
+LIMITE_DE_ARQUIVOS = 25
+LIMITE_DE_LINHAS = 1000
 # Acima disto (~20 mil caracteres), a linha de comando do pytest se aproxima
 # do limite do Windows (32 mil); roda o backend inteiro.
 LIMITE_DE_TESTES_POR_NOME = 400
@@ -159,7 +165,7 @@ def _delta_segue(caminho: str) -> bool:
 
 
 def classificar_delta(mudancas: Iterable[Mudanca]) -> Veredito:
-    """Pequeno = nenhum arquivo proibido, até 12 arquivos e até 400 linhas."""
+    """Pequeno = nenhum arquivo proibido e dentro dos dois tetos."""
     mudancas = list(mudancas)
     for mudanca in mudancas:
         motivo = _motivo_do_arquivo(mudanca)
@@ -251,16 +257,41 @@ def _base_do_registro(raiz: Path, ambiente: Mapping[str, str], pasta_guia: Path)
     return next((sha for sha in commits if sha in completos), None)
 
 
+def _base_da_main(raiz: Path, ambiente: Mapping[str, str], entrega: dict) -> str | None:
+    """O ponto da main de onde o PR saiu; None se o HEAD não está à frente dela (D-1269).
+
+    A main só recebe PR com o `CI ok` verde e a branch em dia (a proteção exige os dois,
+    e o merge é squash): o tree de cada commit dela já passou pela suíte inteira, e o
+    diff desde ali é o PR inteiro. O estado do CI daquele commit não é lido: o portão
+    não depende da rede, e quem decide o merge é o CI do próprio PR.
+    """
+    ramo = f"origin/{entrega.get('baseBranch') or 'main'}"
+    base = _git(raiz, ambiente, "merge-base", "HEAD", ramo)
+    head = _git(raiz, ambiente, "rev-parse", "HEAD")
+    return base if base and head and base != head else None
+
+
+def _base_mais_perto(
+    raiz: Path, ambiente: Mapping[str, str], pasta_guia: Path | None
+) -> tuple[str | None, str]:
+    """(a base, de onde ela veio): o último completo deste PR; sem ele, o ponto da main."""
+    do_pr = _base_do_registro(raiz, ambiente, pasta_guia) if pasta_guia else None
+    if do_pr:
+        return do_pr, ".guia/gate-passed.json"
+    return _base_da_main(raiz, ambiente, _entrega(pasta_guia)), "ponto da main"
+
+
 def _base_explicita(
     raiz: Path, ambiente: Mapping[str, str], pedida: str, pasta_guia: Path | None
 ) -> str | None:
-    """A base informada, se for um commit deste PR que não passou só no delta."""
+    """A base informada, se for o ponto da main ou um commit deste PR que não passou só no delta."""
     sha = _git(raiz, ambiente, "rev-parse", "--verify", "--quiet", f"{pedida}^{{commit}}")
+    if sha and sha == _base_da_main(raiz, ambiente, _entrega(pasta_guia)):
+        return sha
     if not sha or sha not in _commits_do_pr(raiz, ambiente, _entrega(pasta_guia)):
         return None
-    if _git(raiz, ambiente, "rev-parse", f"{sha}^{{tree}}") in _trees_enxutos(pasta_guia):
-        return None
-    return sha
+    arvore = _git(raiz, ambiente, "rev-parse", f"{sha}^{{tree}}")
+    return sha if arvore and arvore not in _trees_enxutos(pasta_guia) else None
 
 
 def _ler_mudancas(raiz: Path, ambiente: Mapping[str, str], base: str) -> tuple[Mudanca, ...] | None:
@@ -317,19 +348,22 @@ def decidir_modo(raiz: Path, ambiente: Mapping[str, str]) -> Decisao:
         return completo._replace(**estado)
     if sujo is None or sujo:
         return Decisao("completo", "árvore com mudança não commitada", **estado)
+    if not (pasta_guia and estado["arvore"]):
+        # O enxuto que não se pode anotar viraria base do próximo.
+        return Decisao("completo", "o git não disse o tree do HEAD ou a pasta do Guia", **estado)
     pedida = (ambiente.get("GUIA_GATE_BASE") or "").strip()
     if pedida:
         base, origem = _base_explicita(raiz, ambiente, pedida, pasta_guia), "GUIA_GATE_BASE"
         if base is None:
-            motivo = f"GUIA_GATE_BASE={pedida} não é um commit deste PR que passou no completo"
+            motivo = (
+                f"GUIA_GATE_BASE={pedida} não é um commit deste PR que passou no completo "
+                "nem o ponto da main de onde ele saiu"
+            )
             return Decisao("completo", motivo, **estado)
     else:
-        base = _base_do_registro(raiz, ambiente, pasta_guia) if pasta_guia else None
-        origem = ".guia/gate-passed.json"
+        base, origem = _base_mais_perto(raiz, ambiente, pasta_guia)
     if base is None:
-        return Decisao(
-            "completo", "nenhum portão completo verde neste PR para servir de base", **estado
-        )
+        return Decisao("completo", "sem base: o HEAD não está à frente da main remota", **estado)
     mudancas = _ler_mudancas(raiz, ambiente, base)
     if mudancas is None:
         return Decisao("completo", f"não consegui ler o diff desde {base[:12]}", **estado)
@@ -351,7 +385,9 @@ def registrar_passagem(decisao: Decisao) -> None:
     """
     if not (decisao.pasta_guia and decisao.arvore and decisao.pasta_guia.is_dir()):
         return
-    if decisao.modo == "delta" and decisao.arvore_da_base == decisao.arvore:
+    # A base informada não traz prova de que passou no completo: essa sempre se anota.
+    informada = decisao.origem_da_base == "GUIA_GATE_BASE"
+    if decisao.modo == "delta" and not informada and decisao.arvore_da_base == decisao.arvore:
         return
     agora = datetime.now().astimezone().isoformat(timespec="seconds")
     entrada = {"tree": decisao.arvore, "modo": decisao.modo, "head": decisao.head}
@@ -491,9 +527,22 @@ def citantes(raiz: Path, tocados: Iterable[str]) -> tuple[list[str], list[str]]:
     return quem_cita((raiz / "backend" / "tests").rglob("*.py")), quem_cita(testes_do_front)
 
 
+def _carregar_leitores():
+    """O `portao_leitores.py` ao lado: quem carrega este arquivo pelo caminho não tem
+    `bin/` no `sys.path` (o mesmo motivo do `carregar_delta` do `portao.py`)."""
+    arquivo = Path(__file__).with_name("portao_leitores.py")
+    spec = importlib.util.spec_from_file_location("portao_leitores", arquivo)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
 def montar_plano(raiz: Path, decisao: Decisao) -> PlanoDelta:
     caminhos = [m.caminho for m in decisao.mudancas]
     cita_backend, cita_frontend = citantes(raiz, caminhos)
+    leitores = _carregar_leitores()
+    sempre_backend = leitores.leitores_do_backend(raiz)
+    sempre_frontend = leitores.leitores_do_frontend(raiz)
     backend_tocado = any(c.startswith("backend/") for c in caminhos)
     frontend = [c.removeprefix("frontend/") for c in caminhos if c.startswith("frontend/src/")]
     # O vitest do frontend importa o renderer pelo alias `@video-renderer`: o `related`
@@ -502,18 +551,19 @@ def montar_plano(raiz: Path, decisao: Decisao) -> PlanoDelta:
     # A camada de varredura: os test_*.py da raiz de backend/tests leem o repositório
     # inteiro (catracas de tamanho, docs, CI, travas, encoding) e não aparecem no grafo.
     varredura = sorted(f"tests/{a.name}" for a in (raiz / "backend" / "tests").glob("test_*.py"))
-    testes = sorted({*varredura, *selecionar_testes_python(raiz, [*caminhos, *cita_backend])})
+    partida = [*caminhos, *cita_backend, *sempre_backend]
+    testes = sorted({*varredura, *selecionar_testes_python(raiz, partida)})
     if len(testes) > LIMITE_DE_TESTES_POR_NOME:
         testes = []
     catracas = sorted(
         f"{PASTA_DAS_CATRACAS_DO_FRONT}/{a.name}"
         for a in (raiz / "frontend" / PASTA_DAS_CATRACAS_DO_FRONT).glob("*.test.ts*")
     )
-    citados = [c.removeprefix("frontend/") for c in cita_frontend]
+    ligados = [c.removeprefix("frontend/") for c in (*cita_frontend, *sempre_frontend)]
     if frontend:
-        vitest = {*frontend, *catracas, *citados}
-    else:  # frontend intocado: a catraca de função, e os testes de acordo que citam o tocado
-        vitest = {CATRACA_DE_FUNCAO_DO_FRONT, *citados} if citados else set()
+        vitest = {*frontend, *catracas, *ligados}
+    else:  # frontend intocado: a catraca de função, quem lê o repositório e quem cita o tocado
+        vitest = {CATRACA_DE_FUNCAO_DO_FRONT, *ligados} if ligados else set()
     return PlanoDelta(backend_tocado, bool(frontend), tuple(testes), tuple(sorted(vitest)))
 
 
