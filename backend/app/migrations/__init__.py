@@ -44,6 +44,7 @@ from app.migrations import (
     migration_008_modo_do_corte_e_global_vivo,
     migration_009_snapshot_sobrevive_ao_corte,
     migration_010_sinal_do_video_final,
+    migration_011_marca_da_nota_de_sentimento,
     reconciliacao,
 )
 from app.models import Base
@@ -112,6 +113,11 @@ MIGRATIONS: tuple[Migration, ...] = (
         version=10,
         description="D-1223 — is_pos_producao zerado onde o vídeo final não existe",
         upgrade=migration_010_sinal_do_video_final.upgrade,
+    ),
+    Migration(
+        version=11,
+        description="D-1270 — marca as notas de sentimento que o Claude já deu",
+        upgrade=migration_011_marca_da_nota_de_sentimento.upgrade,
     ),
 )
 

@@ -85,6 +85,20 @@ def validar_pesos(valores: dict) -> None:
 # Nota mostrada quando não há sentimento (sem comentários ou o haiku falhou).
 SENTIMENTO_NEUTRO = 5.0
 
+# Quanto likes ou comentários precisam mudar, desde a nota, para ela ser refeita (RN-45).
+VARIACAO_RELEVANTE_PCT = 20
+
+
+def mudou_de_forma_relevante(antes: int | None, agora: int) -> bool:
+    """Likes (ou comentários) mudaram o bastante desde a avaliação? (RN-45)
+
+    Para mais ou para menos. Sem o número da avaliação não há com o que comparar.
+    """
+    if antes is None:
+        return True
+    diferenca = abs(agora - antes)
+    return diferenca > 0 and diferenca * 100 >= antes * VARIACAO_RELEVANTE_PCT
+
 
 @dataclass(frozen=True)
 class SinaisLive:

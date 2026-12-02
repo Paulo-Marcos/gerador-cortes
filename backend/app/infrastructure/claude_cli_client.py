@@ -30,6 +30,8 @@ from dataclasses import dataclass
 from app.config import settings
 from app.core.por_loop import PorLoop
 from app.infrastructure import fila_ia, processos_em_voo
+from app.infrastructure.claude_cli_erros import ClaudeCliError, erro_do_envelope
+from app.infrastructure.claude_cli_erros import LimiteDoClaude as LimiteDoClaude
 from app.infrastructure.json_da_ia import RespostaSemJson
 from app.infrastructure.json_da_ia import extract_json as _extract_json
 
@@ -57,18 +59,6 @@ class LlmCallContext:
     # Trabalho de fundo (varredura de ranking, jobs em lote) cede a vez para o
     # interativo na fila do CLI. Ver `_GateClaudeCli`.
     background: bool = False
-
-
-class ClaudeCliError(RuntimeError):
-    """Falha ao invocar o Claude CLI.
-
-    `transient=True` marca falhas que valem retry (overload, limite de
-    concorrência, error_during_execution) — vs. erros de config (não-retryable).
-    """
-
-    def __init__(self, message: str, *, transient: bool = False):
-        super().__init__(message)
-        self.transient = transient
 
 
 class _GateClaudeCli:
@@ -336,12 +326,7 @@ def _run_sync(
     # Sem resultado utilizável. Diagnóstico mais específico primeiro: erro do
     # modelo (envelope is_error, ex.: 401/overload) > exit code != 0 > não-JSON.
     if envelope is not None and envelope.get("is_error"):
-        subtype = envelope.get("subtype", "?")
-        # is_error costuma ser transitório (overload/concorrência/error_during_execution).
-        raise ClaudeCliError(
-            f"Claude CLI erro (subtype={subtype}): {str(envelope.get('result'))[:300]}",
-            transient=True,
-        )
+        raise erro_do_envelope(envelope)
 
     if proc.returncode != 0:
         raise ClaudeCliError(
