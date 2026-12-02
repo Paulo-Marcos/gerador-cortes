@@ -10109,7 +10109,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "idle" | "running" | "done" | "parcial" | "error" | "cancelled";
+            state: "idle" | "waiting" | "running" | "done" | "parcial" | "error" | "cancelled";
             /** Tem Etapas Concluidas */
             tem_etapas_concluidas: boolean;
         };
