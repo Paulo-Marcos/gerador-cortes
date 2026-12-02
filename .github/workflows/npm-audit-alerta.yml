@@ -1,0 +1,56 @@
+name: Alerta do npm audit
+
+# D-1265: desde que o portão do npm audit só barra o PR que mexe nas
+# dependências da pasta, um aviso novo numa biblioteca intacta não congela mais
+# a fila: o CI só avisa. Este job transforma o aviso em pedido de hotfix. Todo
+# dia ele roda o portão na main e abre uma issue por GHSA alto ou crítico novo
+# (fecha a do GHSA que sumiu). Não precisa de `npm ci`: o `npm audit` lê o lock.
+on:
+  schedule:
+    - cron: '0 10 * * *' # todo dia, 07:00 em Brasília
+  workflow_dispatch: # botão "Run workflow" na aba Actions
+
+# D-809: o token só lê; o job pede o que precisa.
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-audit-alerta
+  cancel-in-progress: false
+
+jobs:
+  alerta:
+    name: npm audit na main, uma issue por GHSA
+    runs-on: ubuntu-latest
+    # D-1218: sem medida ainda; o npm audit de duas pastas leva segundos.
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write # abrir e fechar a issue do GHSA
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+
+      # Na rodada agendada o portão é estrito e sai 1 quando há alerta: aqui o
+      # que vale é o JSON. Sem ele o portão quebrou de verdade, e o passo falha.
+      - name: npm audit das duas pastas
+        run: |
+          for pasta in frontend video-renderer; do
+            (cd "$pasta" && python3 ../bin/npm_audit_gate.py --json-barram "$RUNNER_TEMP/$pasta.json") \
+              || test -f "$RUNNER_TEMP/$pasta.json"
+          done
+
+      - name: Abrir ou fechar as issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 bin/npm_audit_issues.py \
+            "frontend=$RUNNER_TEMP/frontend.json" \
+            "video-renderer=$RUNNER_TEMP/video-renderer.json"
