@@ -519,8 +519,8 @@ def test_delta_so_do_backend_roda_lint_varredura_e_quem_importa(raiz_com_venv, m
         ["ruff", "format", "--check"],
         ["lint-imports"],
     ]
-    pasta, pytest_ = comandos[3]
-    assert pasta == "backend" and pytest_[:6] == [
+    pasta, chamada = comandos[3]
+    assert pasta == "backend" and chamada[:6] == [
         "python",
         "-m",
         "pytest",
@@ -528,9 +528,9 @@ def test_delta_so_do_backend_roda_lint_varredura_e_quem_importa(raiz_com_venv, m
         "not integration",
         "-n",
     ]
-    assert "tests/test_tamanho_de_arquivo_d771.py" in pytest_, "a camada de varredura roda sempre"
-    assert "tests/services/test_caso.py" in pytest_
-    assert "tests/services/test_solto.py" not in pytest_
+    assert "tests/test_tamanho_de_arquivo_d771.py" in chamada, "a camada de varredura roda sempre"
+    assert "tests/services/test_caso.py" in chamada
+    assert "tests/services/test_solto.py" not in chamada
     assert comandos[4] == (
         "frontend",
         ["npx", "vitest", "run", "src/shared/qualidade/__tests__/tamanhoDeFuncao.test.ts"],
