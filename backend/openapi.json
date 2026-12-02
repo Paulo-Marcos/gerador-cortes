@@ -11808,6 +11808,7 @@
           "state": {
             "enum": [
               "idle",
+              "waiting",
               "running",
               "done",
               "parcial",

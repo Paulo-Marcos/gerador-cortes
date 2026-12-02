@@ -23,6 +23,8 @@ from app.services.render.render_progress import RenderProgressStore
 
 logger = logging.getLogger(__name__)
 
+ETAPA_INICIAL = "Iniciando render final"
+
 
 # D-440: gate global do pipeline. Sem ele, N cliques de render disparam N
 # pipelines concorrentes disputando o worker serial — em PRD a razão
@@ -140,10 +142,12 @@ class RemotionRenderService:
 
             filtro = AppSettingsService.get().filtro_global_padrao
 
-        RenderProgressStore.start(corte_id)
+        RenderProgressStore.start(corte_id, ETAPA_INICIAL)
 
         async def _rodar_com_gate():
-            async with vaga_de_render(lambda etapa: RenderProgressStore.update(corte_id, 1, etapa)):
+            # D-1262: a espera no portão é estado próprio; pegar a vaga é começar.
+            async with vaga_de_render(lambda motivo: RenderProgressStore.esperar(corte_id, motivo)):
+                RenderProgressStore.update(corte_id, 1, ETAPA_INICIAL)
                 return await _rodar_pipeline()
 
         async def _rodar_pipeline():
