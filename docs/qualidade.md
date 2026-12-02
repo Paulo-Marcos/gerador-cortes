@@ -126,6 +126,16 @@ commit, e a melhoria fica travada.
 - **Python:** `requirements.in` é a intenção; `requirements.txt` é o lock gerado
   (versão exata e hash de cada arquivo). Não edite o `.txt` à mão: edite o `.in` e
   regenere com o comando do cabeçalho do lock (precisa do `uv`). Ver `docs/SETUP.md`.
+- **`backend/.python-version` é o Python do Dependabot** (D-1261): o piso do
+  projeto (3.11), o mesmo `--python-version` dos três locks e a menor versão da
+  matriz do CI. Sem ele, o Dependabot resolve no Python mais novo que tem; lá o
+  matplotlib da diarização não tem wheel, o build do fonte não consegue baixar o
+  freetype e o job do Dependabot fica vermelho na `main`. Subiu o piso? Mude os
+  três juntos; `test_python_do_dependabot_d1261.py` cobra. O PR do Dependabot
+  segue sendo só o sinal: ele recompila com `pip-compile` no Linux, que perde os
+  marcadores de plataforma do lock `--universal` (o `colorama` do Windows some, o
+  `uvloop` perde o `sys_platform != 'win32'`), e por isso o job Windows reprova
+  nele. O lote se refaz com a skill `pr-bump`.
 - **Node:** `package-lock.json` por pacote (`frontend/`, `video-renderer/`). Use o
   npm que vem com o Node 24; um npm global mais antigo na frente do PATH quebra o
   `npm audit fix` (erro `edgesOut`).

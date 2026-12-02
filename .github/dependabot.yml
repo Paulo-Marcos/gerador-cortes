@@ -25,6 +25,12 @@ updates:
     # `uv pip compile` (comando no cabeçalho do lock). O PR do Dependabot é o
     # sinal; o lote se refaz localmente regenerando o lock (skill pr-bump), e o
     # teste do ambiente confere que o que roda é o que está no lock.
+    #
+    # D-1261: o Python com que o Dependabot recompila os locks vem do
+    # `backend/.python-version` (3.11, o piso). Sem ele era o mais novo dele
+    # (3.15), onde o matplotlib da diarização não tem wheel: o build do fonte
+    # tentava baixar o freetype de um host bloqueado e o job ficava vermelho na
+    # `main`, travando a fila de merge.
     ignore:
       # O 5.0 removeu os Haar cascades que o detector de rosto usa (D-583,
       # comentário no requirements.in). Subir é demanda, não atualização.
