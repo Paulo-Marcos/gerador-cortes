@@ -7,10 +7,12 @@ menos os GHSA listados em `EXCECOES`, cada um com o motivo e a data para rever.
 Exceção vencida volta a barrar: a lista não vira um esquecimento.
 
 D-1265: alerta alto só barra o PR que mexe nas dependências desta pasta
-(`package.json` ou `package-lock.json`). Em 01/12 a fila congelou duas vezes
-porque um aviso NOVO numa biblioteca que nenhum PR tocou deixou vermelho todo
-PR, e o conserto teve de esperar na mesma fila. Sem mexer no lock, o PR não
-trouxe o alerta nem consegue tirá-lo: o CI avisa com os GHSA e deixa passar.
+(`package.json`, `package-lock.json` ou `npm-shrinkwrap.json`). Em 01/12 a fila
+congelou duas vezes porque um aviso NOVO numa biblioteca que nenhum PR tocou
+deixou vermelho todo PR, e o conserto teve de esperar na mesma fila. Sem mexer
+no lock, o PR não trouxe o alerta nem consegue tirá-lo: o CI avisa com os GHSA
+e deixa passar. Vale também para a exceção vencida: ela volta a barrar no PR que
+mexe nas dependências e na rodada agendada, e nos outros PR vira aviso.
 Quando não dá para saber o diff, o portão continua estrito.
 
 Uso (na pasta do pacote): python3 ../bin/npm_audit_gate.py [--base REF] [--json-barram ARQ]
@@ -29,7 +31,8 @@ from datetime import UTC, date, datetime
 from typing import NamedTuple
 
 SEVERIDADES_QUE_BARRAM = {"high", "critical"}
-ARQUIVOS_DE_DEPENDENCIA = ("package.json", "package-lock.json")
+# O shrinkwrap, quando existe, é o que o `npm ci` e o `npm audit` leem no lugar do lock.
+ARQUIVOS_DE_DEPENDENCIA = ("package.json", "package-lock.json", "npm-shrinkwrap.json")
 
 
 class Excecao(NamedTuple):
@@ -156,7 +159,7 @@ def rodar_git(*args: str) -> str:
 
 
 def decidir_pelo_diff(base: str, git: Git) -> Decisao:
-    """Barra se o `package.json` ou o lock desta pasta mudou desde `base`.
+    """Barra se algum `ARQUIVOS_DE_DEPENDENCIA` desta pasta mudou desde `base`.
 
     Compara com a árvore de trabalho: localmente, a mudança ainda não commitada conta.
     """

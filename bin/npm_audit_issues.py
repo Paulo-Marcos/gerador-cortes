@@ -18,6 +18,7 @@ import subprocess
 import sys
 
 PREFIXO = "npm audit: "
+AUTOR_DO_JOB = "app/github-actions"
 
 
 def titulo(alerta: dict) -> str:
@@ -112,6 +113,9 @@ def main(pares: list[str]) -> int:
             "200",
             "--search",
             busca,
+            # O repositório é público: só conta a issue que o próprio job abriu.
+            "--author",
+            AUTOR_DO_JOB,
             "--json",
             "number,title",
         )
