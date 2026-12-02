@@ -26,9 +26,10 @@ export function saudacao(hora: number, nome: string): string {
   return primeiro ? `${periodo}, ${primeiro}.` : `${periodo}.`;
 }
 
-/** D-1271: as lives da sala. A limpa sem Fire pendente fica só na lista completa. */
+/** D-1271: as lives da sala. A limpa sem Fire pendente fica só na lista completa, até o
+ *  operador mandar baixar o vídeo de novo. */
 export function livesDaSala(projetos: Projeto[]): Projeto[] {
-  return projetos.filter((p) => !limpaSemFire(p));
+  return projetos.filter((p) => p.rebaixando_video || !limpaSemFire(p));
 }
 
 const EM_CURSO = new Set(['aguardando', 'baixando', 'transcrevendo', 'analise']);
@@ -47,7 +48,7 @@ export function estadoDaCasa(todas: Projeto[]): string {
   if (prontas > 0) return `${plural(prontas, 'live está pronta', 'lives estão prontas')} para publicar.`;
   const emCurso = estados.filter(({ e }) => EM_CURSO.has(e)).length;
   if (emCurso > 0) return `${plural(emCurso, 'live está', 'lives estão')} a caminho.`;
-  const pendentes = projetos.filter((p) => !estaProntoPraYoutube(p) && !p.arquivos_limpos).length;
+  const pendentes = projetos.filter((p) => p.rebaixando_video || (!estaProntoPraYoutube(p) && !p.arquivos_limpos)).length;
   if (pendentes > 0) return `${plural(pendentes, 'live espera', 'lives esperam')} você.`;
   const comFire = projetos.filter((p) => p.fires_pendentes > 0).length;
   if (comFire > 0) return `${plural(comFire, 'live tem', 'lives têm')} Fire pendente.`;
@@ -145,19 +146,23 @@ export function tituloDaRegua(quantas: number): string {
 const comecadaEParada = (p: Projeto) =>
   p.total_aprovados + p.total_publicados > 0 && !estaProntoPraYoutube(p) && !p.arquivos_limpos;
 
-/** "Esperando você" (D-1271): as começadas que falta publicar, menos a do destaque. */
+/** As que pedem atenção agora: o vídeo voltando ao disco, ou o download que falhou. */
+const pedeAtencao = (p: Projeto) =>
+  p.rebaixando_video || (p.status === 'erro' && !estaProntoPraYoutube(p) && !p.arquivos_limpos);
+
+/** "Esperando você" (D-1271), menos a do destaque: as que pedem atenção, todas, e depois as
+ *  começadas que falta publicar, até o limite. */
 export function esperandoVoce(projetos: Projeto[], destaqueId: string | undefined, limite = 4): Projeto[] {
-  return projetos
-    .filter((p) => p.id !== destaqueId && comecadaEParada(p))
-    .sort(sortProjetosPorPublicacao)
-    .slice(0, limite);
+  const lives = projetos.filter((p) => p.id !== destaqueId).sort(sortProjetosPorPublicacao);
+  const comecadas = lives.filter((p) => comecadaEParada(p) && !pedeAtencao(p));
+  return [...lives.filter(pedeAtencao), ...comecadas.slice(0, limite)];
 }
 
 /** "Com Fire pendente" (D-1271): as publicadas ou limpas com Fire esperando shorts, menos a do
  *  destaque e as que já estão em "Esperando você". Sem limite: o Fire é o motivo de estarem na sala. */
 export function comFirePendente(projetos: Projeto[], destaqueId: string | undefined): Projeto[] {
   return projetos
-    .filter((p) => p.id !== destaqueId && p.fires_pendentes > 0 && !comecadaEParada(p))
+    .filter((p) => p.id !== destaqueId && p.fires_pendentes > 0 && !comecadaEParada(p) && !pedeAtencao(p))
     .sort(sortProjetosPorPublicacao);
 }
 
