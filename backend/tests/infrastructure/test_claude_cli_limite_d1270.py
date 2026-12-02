@@ -32,6 +32,8 @@ def cli_que_responde(monkeypatch):
             aberturas.append(argv)
             return _ProcessoDoCli(resultado)
 
+        # O argv real procura o binário `claude`, que o CI (Linux) não tem.
+        monkeypatch.setattr(claude_cli_client, "_montar_argv", lambda *_args: ["claude"])
         monkeypatch.setattr(processos_em_voo.ProcessoCancelavel, "abrir", _abrir)
         monkeypatch.setattr(claude_cli_client, "_backoff", lambda _tentativa: 0.0)
         monkeypatch.setattr(claude_cli_client, "_registrar_telemetria", lambda **_kw: None)
