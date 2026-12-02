@@ -23,7 +23,8 @@ só acrescentada; vale a última de cada tree); uma entrada do registro com
 `"mode": "delta"` também não serve.
 
 O delta só aceita o que sabe seguir: Python do backend (grafo de imports), o `src`
-do frontend e do renderer (`vitest related`) e texto (docs, changelog). Os testes
+do frontend (menos a CSS, que só o build confere) e do renderer (`vitest related`)
+e texto (docs, changelog). Os testes
 de acordo leem o arquivo do outro lado pelo caminho, sem importá-lo
 (`ganchoDoShort.test.ts` lê `gancho_short.py`): entram também os testes cujo texto
 cita o nome de um arquivo tocado. O que ainda escapar, o CI pega.
@@ -71,6 +72,8 @@ PREFIXOS_DE_NOME_SENSIVEIS = (
     "tsconfig",
     "eslint.config.",
     ".eslintrc",
+    "tailwind.config.",
+    "postcss.config.",
 )
 PASTAS_SENSIVEIS = (".github/", "bin/", "backend/app/migrations/", ".guia/locks/")
 ARQUIVOS_SENSIVEIS = ("backend/openapi.json",)
@@ -135,6 +138,10 @@ def _motivo_do_arquivo(mudanca: Mudanca) -> str | None:
         return f"toca {caminho} (dependência, configuração, portão, migration ou contrato)"
     if mudanca.linhas is None:
         return f"toca o binário {caminho}"
+    if caminho.startswith("frontend/src/") and caminho.endswith(".css"):
+        # O Tailwind e o PostCSS só processam a CSS no `vite build`, que o delta não
+        # roda: um `@apply` inválido passaria no lint, nos tipos e no vitest (D-1266).
+        return f"toca a CSS {caminho}: só o `npm run build` a confere"
     if not _delta_segue(caminho):
         return f"toca {caminho}, fora do que o delta sabe seguir"
     return None

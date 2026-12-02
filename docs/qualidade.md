@@ -39,7 +39,8 @@ Medido em 01/12: 9 re-ships depois de achado de auditoria, cada um com o portão
 **Pequeno** é, desde a base: até **12 arquivos** e **400 linhas** (somadas + tiradas), só criados ou alterados, e nenhum destes:
 
 - dependência: `package.json`, lockfile (`package-lock.json`, `*.lock`, `pnpm-lock.yaml`), `requirements*`, `pyproject.toml`;
-- coleta e config de teste ou lint: `conftest.py`, `pytest.ini`, `setup.cfg`, `tox.ini`, `vitest.config.*`, `vite.config.*`, `tsconfig*`, `.eslintrc*`, `eslint.config.*`, `.importlinter`;
+- coleta e config de teste, lint ou build: `conftest.py`, `pytest.ini`, `setup.cfg`, `tox.ini`, `vitest.config.*`, `vite.config.*`, `tsconfig*`, `.eslintrc*`, `eslint.config.*`, `.importlinter`, `tailwind.config.*`, `postcss.config.*`;
+- CSS de `frontend/src/` (D-1266): só o `npm run build` a passa pelo Tailwind e pelo PostCSS, e o delta não o roda;
 - `.github/`, `bin/` (o próprio portão), `backend/app/migrations/`, `backend/openapi.json`, `.guia/locks/`;
 - arquivo apagado ou renomeado (quem o importava não aparece no diff) ou binário;
 - qualquer arquivo fora do que o delta sabe seguir: `.py` de `backend/app` e `backend/tests`, `frontend/src/`, `video-renderer/src/`, `docs/`, `changelog.d/` e os `.md` da raiz. O resto (ex.: `video-renderer/protocol/`, o worker Node, `theme.config.json`, scripts) roda completo.
@@ -54,7 +55,8 @@ Medido em 01/12: 9 re-ships depois de achado de auditoria, cada um com o portão
 | `npx vitest related --run …/tamanhoDeFuncao.test.ts <testes que citam um tocado>` | o delta não toca o frontend, mas um teste do frontend cita um arquivo tocado |
 | `npx vitest run …/tamanhoDeFuncao.test.ts` | o delta não toca o frontend e nenhum teste dele cita um tocado |
 
-- Não roda o `npm run build` nem o lado que não foi tocado: ele não muda de resultado desde a base.
+- Não roda o lado que não foi tocado: ele não muda de resultado desde a base.
+- Não roda o `npm run build`, que **pode** mudar de resultado com o delta: é o único passo que processa a CSS (um `@apply` inválido no `index.css` passa no lint, nos tipos e no vitest). Por isso CSS de `frontend/src/` e a config do Tailwind e do PostCSS rodam completo (D-1266). O que só o build ainda pegaria, o CI pega.
 - Um `conftest.py` que importa **diretamente** um arquivo tocado leva a pasta inteira; por tabela, não (o da raiz importa a `fabrica_de_shorts`, e dela se chega a quase tudo: tocar `ciclo_corte.py` selecionava 553 de 559 arquivos; com a regra, 225).
 - Acima de 400 arquivos de teste selecionados, o pytest roda o backend inteiro (a linha de comando passaria do limite do Windows).
 - **Testes de acordo** leem o arquivo do outro lado pelo caminho, sem importá-lo (`ganchoDoShort.test.ts` lê `gancho_short.py`; `test_instrucao_json_d1018.py` lê `manualPrompt.ts`). Por isso entram os testes, dos dois lados, cujo texto cita o nome (com extensão) de um arquivo tocado.
