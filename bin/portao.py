@@ -13,10 +13,11 @@ nem por pipe, que mentem o código de saída.
 O `frontend/.env.local` não faz falta aqui: lint, tipos, vitest e build não
 falam com backend nenhum (os testes de API usam `vi.stubEnv`).
 
-Re-ship enxuto (D-1264): quando um head deste PR já passou pelo portão completo e
-a diferença até o HEAD é pequena, roda só o que o delta pode quebrar. A regra, o
-contrato com o Guia (`GUIA_GATE_BASE`, `GUIA_GATE_MODE`) e o que é "pequeno" moram
-no `bin/portao_delta.py`; a primeira linha da saída diz qual portão rodou e por quê.
+Portão enxuto (D-1264, D-1269): quando a diferença desde a base (o último head deste PR
+que passou no completo ou, no primeiro ship, o ponto da main de onde ele saiu) é
+pequena, roda só o que o delta pode quebrar; o CI do PR roda tudo, e a release também.
+A regra, o contrato com o Guia (`GUIA_GATE_BASE`, `GUIA_GATE_MODE`) e o que é "pequeno"
+moram no `bin/portao_delta.py`; a primeira linha da saída diz qual portão rodou e por quê.
 
 Uso (de qualquer worktree, que confere o próprio worktree): python bin/portao.py
 """
@@ -29,12 +30,14 @@ import shutil
 import subprocess
 import sys
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
 RAIZ = Path(__file__).resolve().parents[1]
 TIMEOUT_DO_PASSO_S = 20 * 60
+# O npx é um .cmd: a linha passa pelo cmd.exe, que corta em 8191 caracteres.
+LIMITE_DA_LINHA_DO_NPX = 7000
 
 
 class Passo(NamedTuple):
@@ -87,9 +90,9 @@ def montar_passos(raiz: Path) -> list[Passo]:
 def montar_passos_delta(raiz: Path, plano) -> list[Passo]:
     """Os passos do portão enxuto: lint e tipos só do lado tocado, sem o build.
 
-    O pytest roda sempre (a camada de varredura, que traz as catracas de tamanho, e os
-    testes ligados ao delta); a catraca de função do frontend também. O lado não tocado
-    não muda de resultado desde a base, que passou pelo completo.
+    O pytest e o vitest rodam sempre: quem lê o repositório como dado (varreduras,
+    catracas, testes de acordo) não sabe de que lado veio a mudança. Lint e tipos do
+    lado não tocado não mudam de resultado desde a base, que passou pelo completo.
     """
     scripts = localizar_scripts_da_venv(raiz)
     npm, npx = localizar_no_path("npm"), localizar_no_path("npx")
@@ -106,16 +109,29 @@ def montar_passos_delta(raiz: Path, plano) -> list[Passo]:
         passos += [
             Passo("frontend", [npm, "run", "lint"]),
             Passo("frontend", [npx, "tsc", "--noEmit"]),
-            Passo("frontend", [npx, "vitest", "related", "--run", *plano.arquivos_vitest]),
         ]
-    elif plano.arquivos_vitest:  # testes de acordo do frontend que citam um tocado
-        passos.append(
-            Passo("frontend", [npx, "vitest", "related", "--run", *plano.arquivos_vitest])
-        )
+    if plano.arquivos_vitest:
+        passos += [
+            Passo("frontend", [npx, "vitest", "related", "--run", *lote])
+            for lote in em_lotes(plano.arquivos_vitest, LIMITE_DA_LINHA_DO_NPX)
+        ]
     else:
         catraca = carregar_delta().CATRACA_DE_FUNCAO_DO_FRONT
         passos.append(Passo("frontend", [npx, "vitest", "run", catraca]))
     return passos
+
+
+def em_lotes(arquivos: Sequence[str], limite: int) -> list[list[str]]:
+    """Os arquivos em grupos cuja linha de comando (um espaço entre eles) cabe no limite."""
+    lotes: list[list[str]] = [[]]
+    tamanho = 0
+    for arquivo in arquivos:
+        if lotes[-1] and tamanho + len(arquivo) + 1 > limite:
+            lotes.append([])
+            tamanho = 0
+        lotes[-1].append(arquivo)
+        tamanho += len(arquivo) + 1
+    return lotes
 
 
 def carregar_delta():

@@ -215,13 +215,14 @@ def _mudar(repo: Repo, caminho: str, texto: str = "x = 1\n") -> str:
     return repo.commit(f"muda {caminho}")
 
 
-def test_sem_portao_completo_neste_pr_roda_completo(repo):
+def test_sem_portao_completo_neste_pr_a_base_e_o_ponto_da_main(repo):
+    """Desde a D-1269, o primeiro ship mede o PR inteiro a partir da main."""
     _mudar(repo, "backend/app/a.py")
 
     decisao = repo.decidir()
 
-    assert decisao.modo == "completo"
-    assert "nenhum portão completo" in decisao.motivo
+    assert decisao.modo == "delta", decisao.motivo
+    assert decisao.base == repo.main
 
 
 def test_a_base_e_o_ultimo_head_do_pr_que_passou_no_completo(repo):
@@ -239,12 +240,15 @@ def test_a_base_e_o_ultimo_head_do_pr_que_passou_no_completo(repo):
     assert [m.caminho for m in decisao.mudancas] == ["backend/tests/test_b.py"]
 
 
-def test_passagem_num_commit_da_main_nao_serve_de_base(repo):
-    """O primeiro ship do PR é sempre completo, mesmo que alguém tenha passado na main."""
+def test_passagem_num_commit_da_main_nao_vem_do_registro(repo):
+    """O registro só vale para commit deste PR; a main serve de base pelo CI (D-1269)."""
     repo.passou(repo.main)
     _mudar(repo, "backend/app/a.py")
 
-    assert repo.decidir().modo == "completo"
+    decisao = repo.decidir()
+
+    assert decisao.base == repo.main
+    assert "gate-passed.json" not in decisao.origem_da_base
 
 
 def test_passagem_com_outros_comandos_no_portao_nao_serve(repo):
@@ -252,7 +256,7 @@ def test_passagem_com_outros_comandos_no_portao_nao_serve(repo):
     repo.passou(head, comandos=["python bin/outro.py"])
     _mudar(repo, "backend/app/b.py")
 
-    assert repo.decidir().modo == "completo"
+    assert repo.decidir().base == repo.main
 
 
 def test_passagem_enxuta_nao_vira_base(repo):

@@ -41,7 +41,8 @@ As regras de trabalho vivem no [AGENTS.md](AGENTS.md). O essencial:
   imperativo, escopo `(D-NNN)`, um commit por funcionalidade, sempre com pathspec.
 - **Camadas:** routers → services → domain (puro) / infrastructure, verificadas
   pelo import-linter; toda mudança vem com teste que cobre o pedido.
-- **Portão de qualidade**, o mesmo do CI:
+- **Portão de qualidade:** `python bin/portao.py` confere o que o PR pode ter quebrado;
+  o CI roda tudo (`docs/qualidade.md`). O completo, à mão:
   - backend: `ruff check .`, `ruff format --check .`, `lint-imports`, `pytest`;
   - frontend: `npm run lint`, `npx tsc --noEmit`, `npx vitest run`, `npm run build`;
   - video-renderer: `npm run lint`.
