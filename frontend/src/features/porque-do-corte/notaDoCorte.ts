@@ -1,3 +1,4 @@
+import type { CorDoAnel } from '@/components/ui/anel';
 import type { TomDoSelo } from '@/upgrade/SeloDeEstado';
 
 // ─────────────────────────────────────────────────────────────────
@@ -62,6 +63,9 @@ export function tomDaNota(total: number): TomDoSelo {
   if (total >= 20) return 'info';
   return 'aviso';
 }
+
+/** D-1158: a cor do anel da nota, a mesma faixa do `tomDaNota` (lista de cortes e barra de ação). */
+export const COR_DO_ANEL_DA_NOTA: Partial<Record<TomDoSelo, CorDoAnel>> = { ok: 'ok', info: 'info', aviso: 'aviso' };
 
 /** A dica do selo: as três notas numa linha, para ler sem abrir o modal. */
 export function dicaDaNota(nota: NotaDoCorte): string {
