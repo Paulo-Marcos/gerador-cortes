@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import math
 from dataclasses import dataclass, replace
 from datetime import datetime
 
@@ -22,7 +23,6 @@ from app.infrastructure import claude_cli_client
 from app.infrastructure.youtube_data_api import (
     ComentarioTopo,
     VideoStats,
-    YoutubeDataApiError,
     buscar_top_comentarios,
 )
 from app.models import LiveCandidata
@@ -125,17 +125,25 @@ async def avaliar_sentimento_dos_comentarios(
                 background=True,
             ),
         )
+        return _nota_da_resposta(bruto)
     except claude_cli_client.LimiteDoClaude:
         raise
-    # ValueError: a resposta veio sem JSON (`RespostaSemJson`) ou com outro formato.
+    # ValueError: a resposta veio sem JSON (`RespostaSemJson`) ou sem nota válida.
     except (claude_cli_client.ClaudeCliError, ValueError) as exc:
         logger.warning("[Ranking] Sentimento via Claude falhou (%s) — sem sinal", exc)
         return None, []
 
-    score = float(bruto.get("score") or 5)
-    score = max(0.0, min(10.0, score))
-    destaques = [str(d).strip() for d in (bruto.get("destaques") or []) if str(d).strip()]
-    return score, destaques[:3]
+
+def _nota_da_resposta(bruto: dict) -> tuple[float, list[str]]:
+    """(score 0-10, destaques) da resposta do Claude; `ValueError` sem nota válida."""
+    try:
+        score = float(bruto["score"])
+        destaques = [str(d).strip() for d in (bruto.get("destaques") or []) if str(d).strip()]
+    except (KeyError, TypeError) as exc:
+        raise ValueError(f"resposta sem nota válida: {exc!r}") from exc
+    if not math.isfinite(score):
+        raise ValueError(f"resposta sem nota válida: {score}")
+    return max(0.0, min(10.0, score)), destaques[:3]
 
 
 class LoteDeSentimentos:
@@ -176,12 +184,19 @@ class LoteDeSentimentos:
         if self.parou_no_limite:
             return replace(gravada, pendente=True)
         try:
-            comentarios = await buscar_top_comentarios(
-                video_id, max_comentarios=settings.ranking_max_comentarios_por_live
-            )
-        except YoutubeDataApiError as exc:
-            logger.warning("[Ranking] falha ao buscar comentários de %s: %s", video_id, exc)
+            return await self._refazer(video_id, gravada, stats)
+        # Qualquer erro (rede inclusive) fica nesta live: o `gather` não cancela as
+        # outras, que seguiriam chamando o Claude para um lote que já morreu.
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("[Ranking] falha ao avaliar %s: %r", video_id, exc)
             return gravada
+
+    async def _refazer(
+        self, video_id: str, gravada: NotaDeSentimento, stats: VideoStats | None
+    ) -> NotaDeSentimento:
+        comentarios = await buscar_top_comentarios(
+            video_id, max_comentarios=settings.ranking_max_comentarios_por_live
+        )
         if not comentarios:
             return SEM_SINAL
 

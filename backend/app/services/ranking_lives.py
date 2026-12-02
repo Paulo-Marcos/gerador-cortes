@@ -42,7 +42,7 @@ from app.services.canal import ranking_settings
 from app.services.ingestao import IngestaoService
 from app.services.sentimento_do_ranking import LoteDeSentimentos, notas_gravadas
 from app.services.sentimento_do_ranking import (
-    avaliar_sentimento_dos_comentarios as avaliar_sentimento_dos_comentarios,
+    avaliar_sentimento_dos_comentarios as avaliar_sentimento_dos_comentarios,  # teste da D-1000
 )
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession

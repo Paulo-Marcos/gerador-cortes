@@ -6,9 +6,15 @@ import re
 
 # O CLI devolve o limite como um envelope de erro comum (`subtype=success`), então
 # só o texto o distingue. Medido em 02/12/2026: "You've hit your 5-hour limit ·
-# resets 3:10pm" e "You've hit your session limit". Não casa com o "rate limit" do
-# 429, que é sobrecarga e cede esperando.
-_AVISO_DE_LIMITE = re.compile(r"\bhit your .{0,40}\blimit\b|\busage limit reached\b", re.IGNORECASE)
+# resets 3:10pm" e "You've hit your session limit". "reached your … limit" e "out of
+# usage credits/extra usage" vêm dos textos do CLI 2.1.330. Não casa com o "rate
+# limit" do 429, que é sobrecarga e cede esperando.
+_AVISO_DE_LIMITE = re.compile(
+    r"\b(hit|reached) your .{0,40}\blimit\b"
+    r"|\busage limit reached\b"
+    r"|\bout of (usage credits|extra usage)\b",
+    re.IGNORECASE,
+)
 
 
 class ClaudeCliError(RuntimeError):
