@@ -13,16 +13,23 @@ nem por pipe, que mentem o código de saída.
 O `frontend/.env.local` não faz falta aqui: lint, tipos, vitest e build não
 falam com backend nenhum (os testes de API usam `vi.stubEnv`).
 
+Re-ship enxuto (D-1264): quando um head deste PR já passou pelo portão completo e
+a diferença até o HEAD é pequena, roda só o que o delta pode quebrar. A regra, o
+contrato com o Guia (`GUIA_GATE_BASE`, `GUIA_GATE_MODE`) e o que é "pequeno" moram
+no `bin/portao_delta.py`; a primeira linha da saída diz qual portão rodou e por quê.
+
 Uso (de qualquer worktree, que confere o próprio worktree): python bin/portao.py
 """
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import shutil
 import subprocess
 import sys
 import time
+from collections.abc import Mapping
 from pathlib import Path
 from typing import NamedTuple
 
@@ -77,6 +84,56 @@ def montar_passos(raiz: Path) -> list[Passo]:
     ]
 
 
+def montar_passos_delta(raiz: Path, plano) -> list[Passo]:
+    """Os passos do portão enxuto: lint e tipos só do lado tocado, sem o build.
+
+    O pytest roda sempre (a camada de varredura, que traz as catracas de tamanho, e os
+    testes ligados ao delta); a catraca de função do frontend também. O lado não tocado
+    não muda de resultado desde a base, que passou pelo completo.
+    """
+    scripts = localizar_scripts_da_venv(raiz)
+    npm, npx = localizar_no_path("npm"), localizar_no_path("npx")
+    passos = []
+    if plano.backend_tocado:
+        passos += [
+            Passo("backend", [str(scripts / "ruff.exe"), "check", "."]),
+            Passo("backend", [str(scripts / "ruff.exe"), "format", "--check", "."]),
+            Passo("backend", [str(scripts / "lint-imports.exe")]),
+        ]
+    pytest = [str(scripts / "python.exe"), "-m", "pytest", "-m", "not integration", "-n", "6"]
+    passos.append(Passo("backend", [*pytest, *plano.testes_python]))
+    if plano.frontend_tocado:
+        passos += [
+            Passo("frontend", [npm, "run", "lint"]),
+            Passo("frontend", [npx, "tsc", "--noEmit"]),
+            Passo("frontend", [npx, "vitest", "related", "--run", *plano.arquivos_vitest]),
+        ]
+    elif plano.arquivos_vitest:  # testes de acordo do frontend que citam um tocado
+        passos.append(
+            Passo("frontend", [npx, "vitest", "related", "--run", *plano.arquivos_vitest])
+        )
+    else:
+        catraca = carregar_delta().CATRACA_DE_FUNCAO_DO_FRONT
+        passos.append(Passo("frontend", [npx, "vitest", "run", catraca]))
+    return passos
+
+
+def carregar_delta():
+    """O `portao_delta.py` ao lado, carregado uma vez e só depois de achar a venv.
+
+    Não vem no topo por import: quem carrega este arquivo pelo caminho (o ship, os
+    testes) não tem `bin/` no `sys.path`, e o teste de ponta a ponta do D-1078 copia
+    só este arquivo e espera a mensagem da venv ausente.
+    """
+    if "portao_delta" not in sys.modules:
+        arquivo = Path(__file__).with_name("portao_delta.py")
+        spec = importlib.util.spec_from_file_location("portao_delta", arquivo)
+        modulo = importlib.util.module_from_spec(spec)
+        sys.modules["portao_delta"] = modulo
+        spec.loader.exec_module(modulo)
+    return sys.modules["portao_delta"]
+
+
 def descrever(passo: Passo) -> str:
     """O comando como está no AGENTS.md, sem a pasta do executável."""
     return " ".join([Path(passo.comando[0]).stem, *passo.comando[1:]])
@@ -120,21 +177,37 @@ def executar(passo: Passo, raiz: Path) -> int:
         return 1
 
 
-def rodar_portao(raiz: Path = RAIZ) -> int:
+def rodar_portao(raiz: Path = RAIZ, ambiente: Mapping[str, str] | None = None) -> int:
     try:
         passos = montar_passos(raiz)
     except PortaoNaoRoda as erro:
         print(f"Portão NÃO rodou: {erro}")
         return 2
+    delta = carregar_delta()
+    decisao = delta.decidir_modo(raiz, os.environ if ambiente is None else ambiente)
+    if decisao.modo == "delta":
+        passos = montar_passos_delta(raiz, delta.montar_plano(raiz, decisao))
+    anuncio = delta.anunciar(decisao)
+    print(anuncio, flush=True)
     inicio = time.monotonic()
     for numero, passo in enumerate(passos, start=1):
         rotulo = f"passo {numero}/{len(passos)} ({passo.pasta}): {descrever(passo)}"
         print(f"== {rotulo}", flush=True)
         codigo = executar(passo, raiz)
         if codigo != 0:
+            # O ship mostra só o fim: o modo se repete antes da linha do passo reprovado.
+            print(anuncio)
             print(f"Portão REPROVADO no {rotulo} — código {codigo}.")
             return codigo
-    print(f"Portão verde: {len(passos)} passos em {time.monotonic() - inicio:.0f} s.")
+    try:
+        delta.registrar_passagem(decisao)
+    except OSError as erro:
+        if decisao.modo == "delta":
+            # Sem a anotação, esta passagem enxuta poderia virar a base da próxima.
+            print(f"Portão REPROVADO: verde no delta, mas a anotação do modo falhou ({erro}).")
+            return 1
+    duracao = time.monotonic() - inicio
+    print(f"Portão verde ({decisao.modo}): {len(passos)} passos em {duracao:.0f} s.")
     return 0
 
 
