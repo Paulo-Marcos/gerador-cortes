@@ -43,7 +43,7 @@ const cheio: EstadoDaBiblioteca = {
     dias: diasDaRegua(CASA, new Date(2026, 10, 20, 21)),
     esperando: esperandoVoce(CASA, CASA[0].id),
     comFire: comFirePendente(CASA, CASA[0].id),
-    paraLimpar: prontasParaLimpar(CASA, CASA[0].id),
+    paraLimpar: prontasParaLimpar(CASA),
     ir: nada,
     onVerTodas: nada,
   },

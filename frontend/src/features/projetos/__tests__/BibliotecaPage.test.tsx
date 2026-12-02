@@ -54,7 +54,7 @@ function cheio(verTodas = false): EstadoDaBiblioteca {
       dias: diasDaRegua(CASA, HOJE),
       esperando: esperandoVoce(CASA, destaque.id),
       comFire: comFirePendente(CASA, destaque.id),
-      paraLimpar: prontasParaLimpar(CASA, destaque.id),
+      paraLimpar: prontasParaLimpar(CASA),
       ir: nada,
       onVerTodas: nada,
     },

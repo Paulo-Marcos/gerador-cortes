@@ -66,6 +66,12 @@ export function diaDaLive(dataLive: string): string {
 const doisDigitos = (n: number) => String(n).padStart(2, '0');
 const diaLocal = (d: Date) => `${d.getFullYear()}-${doisDigitos(d.getMonth() + 1)}-${doisDigitos(d.getDate())}`;
 
+/** O dia local de um instante que o backend manda em UTC e sem fuso (`criado_em`). Vazio se não lê. */
+function diaLocalDoUtc(instante: string): string {
+  const d = new Date(`${instante}Z`);
+  return Number.isNaN(d.getTime()) ? '' : diaLocal(d);
+}
+
 const DATA_DO_SOBRETITULO = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' });
 
 /** "sex, 20 de nov": o pt-BR abrevia com ponto ("sex.", "nov."), que o desenho não tem. */
@@ -87,7 +93,7 @@ export function cabecalhoDaBiblioteca(agora: Date, nome: string, projetos: Proje
 
 /** A data da casa. A live colada por link só ganha a data dela no download: até lá, é a de quando
  *  entrou no app (D-1271), senão a que acabou de chegar ficaria fora da sala. */
-const diaDaCasa = (p: Projeto) => diaDaLive(p.data_live) || diaDaLive(p.criado_em);
+const diaDaCasa = (p: Projeto) => diaDaLive(p.data_live) || diaLocalDoUtc(p.criado_em);
 
 /** A casa de uma live na régua: a data dela, a capa, o título e o ponto de estado. */
 function casaDaLive(p: Projeto, hoje: string): DiaDaRegua {
@@ -147,18 +153,19 @@ export function esperandoVoce(projetos: Projeto[], destaqueId: string | undefine
     .slice(0, limite);
 }
 
-/** "Com Fire pendente" (D-1271): publicadas ou limpas com Fire esperando shorts. Todas: é o
- *  motivo de ainda estarem na sala. */
+/** "Com Fire pendente" (D-1271): as publicadas ou limpas com Fire esperando shorts, menos a do
+ *  destaque e as que já estão em "Esperando você". Sem limite: o Fire é o motivo de estarem na sala. */
 export function comFirePendente(projetos: Projeto[], destaqueId: string | undefined): Projeto[] {
   return projetos
     .filter((p) => p.id !== destaqueId && p.fires_pendentes > 0 && !comecadaEParada(p))
     .sort(sortProjetosPorPublicacao);
 }
 
-/** "Prontas para limpar" (D-1271): no ar inteiras, sem Fire, com a mídia ainda no disco. */
-export function prontasParaLimpar(projetos: Projeto[], destaqueId: string | undefined, limite = 4): Projeto[] {
+/** "Prontas para limpar" (D-1271): no ar inteiras, sem Fire, com a mídia ainda no disco. A do
+ *  destaque não sai: o "Continue" não tem o Limpar. */
+export function prontasParaLimpar(projetos: Projeto[], limite = 4): Projeto[] {
   return projetos
-    .filter((p) => p.id !== destaqueId && estaProntoPraYoutube(p) && limpezaDoProjeto(p)?.chave === 'pronto')
+    .filter((p) => estaProntoPraYoutube(p) && limpezaDoProjeto(p)?.chave === 'pronto')
     .sort(sortProjetosPorPublicacao)
     .slice(0, limite);
 }

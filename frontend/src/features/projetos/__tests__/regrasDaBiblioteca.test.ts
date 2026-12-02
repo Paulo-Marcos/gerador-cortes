@@ -114,7 +114,7 @@ describe('as duas colunas', () => {
   });
 
   it('as publicadas sem Fire são "Prontas para limpar", da mais recente para trás; com Fire, "Com Fire pendente"', () => {
-    expect(prontasParaLimpar(casa, 'destaque').map((p) => p.id)).toEqual(['noar-nova', 'noar-velha']);
+    expect(prontasParaLimpar(casa).map((p) => p.id)).toEqual(['noar-nova', 'noar-velha']);
     expect(comFirePendente(casa, 'destaque')).toEqual([]);
   });
 });

@@ -151,7 +151,7 @@ export default function BibliotecaPage() {
               dias: diasDaRegua(daSala, new Date()),
               esperando: esperandoVoce(daSala, destaque?.id),
               comFire: comFirePendente(daSala, destaque?.id),
-              paraLimpar: prontasParaLimpar(daSala, destaque?.id),
+              paraLimpar: prontasParaLimpar(daSala),
               ir: navigate,
               onVerTodas: () => setParams({ ver: 'todas' }),
             },

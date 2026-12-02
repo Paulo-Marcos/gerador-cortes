@@ -50,8 +50,13 @@ export function proximoPasso(p: Projeto): ProximoPasso {
   if (p.status === 'transcrevendo') return { texto: 'Acompanhar a transcrição', to: live };
   if (p.status === 'pronto' || p.status === 'analisando') return { texto: 'Acompanhar a análise', to: live };
 
-  // RN-15: publicada ou limpa, o que resta é o Fire que espera shorts (D-1271).
+  // RN-15 (D-1271): na publicada ou limpa com Fire, o que resta é publicar o vídeo que o Fire
+  // guardou e, depois, fazer os shorts. Renderizar não: a mídia da limpa já saiu.
   if (p.fires_pendentes > 0 && (estaProntoPraYoutube(p) || p.arquivos_limpos)) {
+    const prontosParaSubir = p.total_video_pronto - p.total_publicados;
+    if (prontosParaSubir > 0 && p.total_com_meta >= p.total_video_pronto) {
+      return { texto: `Publicar ${cortes(prontosParaSubir)}`, to: `${live}/final-review` };
+    }
     return { texto: `Fazer os shorts de ${p.fires_pendentes} ${p.fires_pendentes === 1 ? 'Fire' : 'Fires'}`, to: '/shorts' };
   }
 
