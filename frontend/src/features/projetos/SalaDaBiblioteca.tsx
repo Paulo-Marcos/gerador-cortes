@@ -10,7 +10,8 @@ import type { Projeto } from '@/types/models';
 
 // D-1148 (E-069 H-15; DIRECAO §7.1) · A Biblioteca com lives, de cima para baixo: o
 // "Continue" (a primária), "As últimas 8 lives" e, lado a lado, "Esperando você"
-// (cartões deitados) e "No ar há pouco" (em pé). "Ver as N lives" abre a lista inteira.
+// (cartões deitados) e "Com Fire pendente" (em pé). Sob a primeira, "Prontas para limpar",
+// quando há (D-1271). "Ver as N lives" abre a lista inteira.
 // A saudação é o cabeçalho da casca (`ScreenHeader`), dono do único feixe do h1.
 
 export type SalaDaBibliotecaProps = {
@@ -20,7 +21,8 @@ export type SalaDaBibliotecaProps = {
   destino?: string;
   dias: DiaDaRegua[];
   esperando: Projeto[];
-  noAr: Projeto[];
+  comFire: Projeto[];
+  paraLimpar: Projeto[];
   ir: (to: string) => void;
   onVerTodas: () => void;
 };
@@ -31,6 +33,16 @@ function Secao({ titulo, vazio, children }: { titulo: string; vazio?: string; ch
       <h2 className="text-secao text-fg">{titulo}</h2>
       {vazio ? <p className="text-corpo text-fg-3">{vazio}</p> : children}
     </section>
+  );
+}
+
+function CartoesDeitados({ lives }: { lives: Projeto[] }) {
+  return (
+    <div className="flex flex-col gap-3">
+      {lives.map((p) => (
+        <ProjetoCardAp key={p.id} projeto={p} deitado />
+      ))}
+    </div>
   );
 }
 
@@ -52,7 +64,8 @@ export function SalaDaBiblioteca({
   destino,
   dias,
   esperando,
-  noAr,
+  comFire,
+  paraLimpar,
   ir,
   onVerTodas,
 }: SalaDaBibliotecaProps) {
@@ -75,16 +88,19 @@ export function SalaDaBiblioteca({
       </Secao>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-        <Secao titulo="Esperando você" vazio={esperando.length === 0 ? 'Nenhuma outra live espera você.' : undefined}>
-          <div className="flex flex-col gap-3">
-            {esperando.map((p) => (
-              <ProjetoCardAp key={p.id} projeto={p} deitado />
-            ))}
-          </div>
-        </Secao>
-        <Secao titulo="No ar há pouco" vazio={noAr.length === 0 ? 'Nenhuma live inteira no ar ainda.' : undefined}>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {noAr.map((p) => (
+        <div className="flex min-w-0 flex-col gap-8">
+          <Secao titulo="Esperando você" vazio={esperando.length === 0 ? 'Nenhuma outra live espera você.' : undefined}>
+            <CartoesDeitados lives={esperando} />
+          </Secao>
+          {paraLimpar.length > 0 && (
+            <Secao titulo="Prontas para limpar">
+              <CartoesDeitados lives={paraLimpar} />
+            </Secao>
+          )}
+        </div>
+        <Secao titulo="Com Fire pendente" vazio={comFire.length === 0 ? 'Nenhum Fire espera shorts.' : undefined}>
+          <div className="grid content-start gap-3 sm:grid-cols-2">
+            {comFire.map((p) => (
               <ProjetoCardAp key={p.id} projeto={p} />
             ))}
           </div>

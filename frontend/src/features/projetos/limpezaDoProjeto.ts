@@ -16,6 +16,11 @@ export type LimpezaDoProjeto = {
   dica: string;
 };
 
+/** RN-15: a live limpa que já não guarda Fire. Nada mais a fazer nela (D-1271). */
+export function limpaSemFire(projeto: Pick<Projeto, 'arquivos_limpos' | 'fires_pendentes'>): boolean {
+  return projeto.arquivos_limpos && projeto.fires_pendentes === 0;
+}
+
 export function limpezaDoProjeto(
   projeto: Pick<Projeto, 'arquivos_limpos' | 'fires_pendentes' | 'status'>,
 ): LimpezaDoProjeto | null {

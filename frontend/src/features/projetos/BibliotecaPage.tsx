@@ -2,20 +2,23 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { EstadoDeErro } from '@/components/ui/estado-de-erro';
-import { EstadoCarregando } from '@/components/ui/estado-vazio';
+import { EstadoCarregando, EstadoVazio } from '@/components/ui/estado-vazio';
 import { useToast } from '@/components/ui/toaster';
 import { useCanais } from '@/features/channels/useChannels';
+import { Button } from '@/components/ui/button';
 import { CanalNovo } from '@/features/projetos/CanalNovo';
 import { ListaCompleta } from '@/features/projetos/ListaCompleta';
 import { NovoProjetoForm } from '@/features/projetos/NovoProjetoForm';
 import { liveDoDestaque } from '@/features/projetos/proximoPasso';
 import {
   cabecalhoDaBiblioteca,
+  comFirePendente,
   cortesDoMapa,
   diasDaRegua,
   esperandoVoce,
+  livesDaSala,
   motivoDoErro,
-  noArHaPouco,
+  prontasParaLimpar,
 } from '@/features/projetos/regrasDaBiblioteca';
 import { SalaDaBiblioteca, type SalaDaBibliotecaProps } from '@/features/projetos/SalaDaBiblioteca';
 import { useCortesDoDestaque, useNomeDoOperador } from '@/features/projetos/useSalaDaBiblioteca';
@@ -42,6 +45,25 @@ export type EstadoDaBiblioteca =
   | { tipo: 'vazio'; destino?: string; onBuscarLives: () => void; onLigarCanal: () => void }
   | { tipo: 'cheio'; sala: SalaDaBibliotecaProps; verTodas: boolean; projetos: Projeto[]; onVoltar: () => void };
 
+/** Há lives no canal, mas nenhuma para mexer agora (D-1271): não é o canal novo. */
+function SalaSemLives({ total, ir, onVerTodas }: Pick<SalaDaBibliotecaProps, 'total' | 'ir' | 'onVerTodas'>) {
+  return (
+    <div className="flex flex-col items-center gap-3">
+      <EstadoVazio
+        titulo="Nenhuma live para mexer agora"
+        descricao="As que você já limpou, sem Fire pendente, estão na lista completa. Baixe uma live para começar outra."
+        acao="Buscar lives"
+        aoAgir={() => ir('/buscar-lives')}
+        acaoPrimaria
+        className="pb-0"
+      />
+      <Button variant="secundario" onClick={onVerTodas}>
+        Ver as {total} lives
+      </Button>
+    </div>
+  );
+}
+
 /** O que a tela mostra em cada um dos quatro estados (DIRECAO §3.4). O status de
  *  sincronização mora no pé do trilho (D-1160), não aqui. */
 export function ConteudoDaBiblioteca({ estado }: { estado: EstadoDaBiblioteca }) {
@@ -53,11 +75,9 @@ export function ConteudoDaBiblioteca({ estado }: { estado: EstadoDaBiblioteca })
     case 'vazio':
       return <CanalNovo destino={estado.destino} onBuscarLives={estado.onBuscarLives} onLigarCanal={estado.onLigarCanal} />;
     default:
-      return estado.verTodas ? (
-        <ListaCompleta projetos={estado.projetos} onVoltar={estado.onVoltar} />
-      ) : (
-        <SalaDaBiblioteca {...estado.sala} />
-      );
+      if (estado.verTodas) return <ListaCompleta projetos={estado.projetos} onVoltar={estado.onVoltar} />;
+      // Só não há destaque quando nenhuma live entra na sala.
+      return estado.sala.destaque ? <SalaDaBiblioteca {...estado.sala} /> : <SalaSemLives {...estado.sala} />;
   }
 }
 
@@ -93,7 +113,8 @@ export default function BibliotecaPage() {
   const reiniciarFalhados = useReiniciarFalhadosComAviso();
 
   const projetos = useMemo(() => data ?? [], [data]);
-  const destaque = useMemo(() => liveDoDestaque(projetos, lugares), [projetos, lugares]);
+  const daSala = useMemo(() => livesDaSala(projetos), [projetos]);
+  const destaque = useMemo(() => liveDoDestaque(daSala, lugares), [daSala, lugares]);
   const { data: cortes } = useCortesDoDestaque(destaque?.id);
   const cabecalho = cabecalhoDaBiblioteca(new Date(), nome, data);
   const vazia = !isLoading && !isError && projetos.length === 0;
@@ -127,9 +148,10 @@ export default function BibliotecaPage() {
               destaque,
               cortesDoDestaque: destaque && cortes ? cortesDoMapa(cortes, destaque.id) : [],
               destino,
-              dias: diasDaRegua(projetos, new Date()),
-              esperando: esperandoVoce(projetos, destaque?.id),
-              noAr: noArHaPouco(projetos),
+              dias: diasDaRegua(daSala, new Date()),
+              esperando: esperandoVoce(daSala, destaque?.id),
+              comFire: comFirePendente(daSala, destaque?.id),
+              paraLimpar: prontasParaLimpar(daSala),
               ir: navigate,
               onVerTodas: () => setParams({ ver: 'todas' }),
             },

@@ -34,7 +34,8 @@ function desenhar(lives: ReturnType<typeof semanais>) {
             cortesDoDestaque={[]}
             dias={diasDaRegua(lives, HOJE)}
             esperando={[]}
-            noAr={[]}
+            comFire={[]}
+            paraLimpar={[]}
             ir={nada}
             onVerTodas={nada}
           />
@@ -102,7 +103,7 @@ describe('régua das últimas 8 lives', () => {
   });
 
   it('live sem data legível fica fora; sem nenhuma, a seção diz isso', () => {
-    const semData = [projeto({ id: 's', data_live: '' })];
+    const semData = [projeto({ id: 's', data_live: '', criado_em: '' })];
     expect(diasDaRegua(semData, HOJE)).toEqual([]);
     const html = desenhar(semData);
     expect(casas(html)).toEqual([]);

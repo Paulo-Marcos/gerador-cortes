@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   cabecalhoDaBiblioteca,
+  comFirePendente,
   cortesDoMapa,
   diaDaLive,
   diasDaRegua,
   esperandoVoce,
   estadoDaCasa,
   motivoDoErro,
-  noArHaPouco,
+  prontasParaLimpar,
   saudacao,
 } from '../regrasDaBiblioteca';
 import { corte, projeto } from './fixtures/projetoDaSala';
@@ -103,17 +104,18 @@ describe('régua das últimas 8 lives', () => {
 describe('as duas colunas', () => {
   const casa = [
     projeto({ id: 'destaque', data_live: '20261120', total_cortes: 3 }),
-    projeto({ id: 'espera', data_live: '20261119', total_cortes: 3 }),
+    projeto({ id: 'espera', data_live: '20261119', total_cortes: 3, total_aprovados: 1 }),
     projeto({ id: 'noar-velha', data_live: '20261110', total_cortes: 1, total_publicados: 1 }),
     projeto({ id: 'noar-nova', data_live: '20261118', total_cortes: 1, total_publicados: 1 }),
   ];
 
-  it('"Esperando você" = não publicadas menos a do destaque (§7.1)', () => {
+  it('"Esperando você" = começadas que falta publicar, menos a do destaque (§7.1)', () => {
     expect(esperandoVoce(casa, 'destaque').map((p) => p.id)).toEqual(['espera']);
   });
 
-  it('"No ar há pouco" = as publicadas, da mais recente para trás', () => {
-    expect(noArHaPouco(casa).map((p) => p.id)).toEqual(['noar-nova', 'noar-velha']);
+  it('as publicadas sem Fire são "Prontas para limpar", da mais recente para trás; com Fire, "Com Fire pendente"', () => {
+    expect(prontasParaLimpar(casa).map((p) => p.id)).toEqual(['noar-nova', 'noar-velha']);
+    expect(comFirePendente(casa, 'destaque')).toEqual([]);
   });
 });
 

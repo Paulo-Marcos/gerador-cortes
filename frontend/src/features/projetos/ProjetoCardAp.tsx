@@ -18,7 +18,8 @@ import type { Projeto } from '@/types/models';
 
 // ─────────────────────────────────────────────────────────────────
 // D-599 · O card da Biblioteca. D-1148 (E-069 H-15; DIRECAO §5, §6 e §7.1): a roupa da
-// Sala escura, em pé ("No ar há pouco", a lista completa) e deitado ("Esperando você").
+// Sala escura, em pé ("Com Fire pendente", a lista completa) e deitado ("Esperando você" e
+// "Prontas para limpar").
 //
 // UM selo e UMA ação de texto por cartão (§7.1). A ação é o próximo passo da live
 // (`proximoPasso`), a mesma frase da primária do "Continue". As três utilidades de
