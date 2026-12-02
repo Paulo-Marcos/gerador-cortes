@@ -44,6 +44,8 @@ def comandos(monkeypatch) -> list[tuple[str, str]]:
 
     def anotar(comando, pasta=None, env=None, timeout=1800):
         pasta = (pasta or release.RAIZ).name
+        if "pytest" in comando:
+            assert (env or {}).get("PYTEST_ADDOPTS") == "", "o ambiente filtraria a suíte"
         rodados.append((pasta, " ".join([Path(comando[0]).stem, *comando[1:]])))
         return ""
 
@@ -92,7 +94,9 @@ def test_portao_reprovado_para_a_release_antes_de_escrever(comandos, monkeypatch
     assert escritos == []
 
 
-def test_release_verde_roda_o_portao_antes_de_escrever(comandos, monkeypatch):
+@pytest.mark.parametrize("modo", ["", "delta", "full"])
+def test_release_verde_roda_o_portao_antes_de_escrever(comandos, monkeypatch, modo):
+    monkeypatch.setenv("GUIA_GATE_MODE", modo)
     ordem = []
     for nome in ("conferir_arvore", "conferir_versao_pedida", "imprimir_como_abrir_o_pr"):
         monkeypatch.setattr(release, nome, lambda *a: None)

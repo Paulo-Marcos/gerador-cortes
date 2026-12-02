@@ -385,7 +385,9 @@ def registrar_passagem(decisao: Decisao) -> None:
     """
     if not (decisao.pasta_guia and decisao.arvore and decisao.pasta_guia.is_dir()):
         return
-    if decisao.modo == "delta" and decisao.arvore_da_base == decisao.arvore:
+    # A base informada não traz prova de que passou no completo: essa sempre se anota.
+    informada = decisao.origem_da_base == "GUIA_GATE_BASE"
+    if decisao.modo == "delta" and not informada and decisao.arvore_da_base == decisao.arvore:
         return
     agora = datetime.now().astimezone().isoformat(timespec="seconds")
     entrada = {"tree": decisao.arvore, "modo": decisao.modo, "head": decisao.head}

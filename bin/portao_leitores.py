@@ -3,7 +3,8 @@
 O portão enxuto escolhe os testes por quem importa o arquivo tocado. Um teste que varre
 pastas ou abre arquivo do projeto não importa ninguém: a `opacidadeArbitraria` barrou a
 D-1244 no portão completo, e nem o `vitest related` nem o grafo do Python a escolhem.
-Esses testes rodam SEMPRE, dos dois lados.
+Esses testes rodam SEMPRE, dos dois lados. Os marcados `integration` são a exceção: o
+portão os deixa para o CI e a release (`-m "not integration"`), nos dois modos.
 
 Nada de lista à mão, que envelhece no primeiro teste novo: a marca é o meio de ler.
 

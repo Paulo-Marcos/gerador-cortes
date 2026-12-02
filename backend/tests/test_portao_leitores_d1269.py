@@ -3,8 +3,8 @@
 A `opacidadeArbitraria` barrou a D-1244 no portão completo; o `vitest related` não a
 escolheria, porque ela varre o `git ls-files` sem importar ninguém. O portão acha esses
 testes pelo meio de ler, sem lista à mão. Os dois primeiros testes conferem a marca contra
-o repositório de verdade, por um critério independente do dela: um teste novo que leia por
-um caminho que a marca não vê reprova aqui.
+o repositório de verdade, por um critério independente do dela (a chamada que lê, ou subir
+da própria pasta). Leitura por caminho relativo à pasta corrente escapa dos dois.
 """
 
 import importlib.util
@@ -152,10 +152,10 @@ def test_varreduras_dos_dois_lados_rodam_em_qualquer_delta(
     assert codigo == 0
     assert "Portão DELTA" in saida
     assert VARREDURA in _chamada(comandos, "npx", "vitest", "related", "--run")
-    pytest_rodado = _chamada(comandos, "python", "-m", "pytest")
-    assert "tests/domain/test_varre.py" in pytest_rodado
-    assert "tests/domain/test_usa_apoio_que_le.py" in pytest_rodado, "o apoio lê por ele"
-    assert "tests/services/test_solto.py" not in pytest_rodado
+    chamada_do_pytest = _chamada(comandos, "python", "-m", "pytest")
+    assert "tests/domain/test_varre.py" in chamada_do_pytest
+    assert "tests/domain/test_usa_apoio_que_le.py" in chamada_do_pytest, "o apoio lê por ele"
+    assert "tests/services/test_solto.py" not in chamada_do_pytest
 
 
 def test_delta_so_do_backend_nao_paga_lint_nem_tipos_do_frontend(com_leitores, monkeypatch, capsys):

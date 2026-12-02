@@ -232,6 +232,20 @@ def test_o_ship_enxuto_nao_vira_base_do_seguinte(repo):  # noqa: F811
     assert _caminhos(decisao) == ["backend/app/a.py", "backend/app/b.py"]
 
 
+def test_base_explicita_no_proprio_head_nao_faz_dele_uma_base(repo):  # noqa: F811
+    """Um commit do PR que ninguém provou, dado como base de si mesmo: 0 arquivos, verde.
+    Sem a anotação, o ship seguinte partiria dele como se tivesse passado no completo."""
+    head = _mudar(repo, "backend/app/a.py")
+    delta.registrar_passagem(repo.decidir(GUIA_GATE_BASE=head))
+    repo.passou(head)
+    _mudar(repo, "backend/app/b.py")
+
+    decisao = repo.decidir()
+
+    assert decisao.base == repo.main
+    assert _caminhos(decisao) == ["backend/app/a.py", "backend/app/b.py"]
+
+
 def test_o_teto_vale_para_o_acumulado_de_varios_ships_enxutos(repo):  # noqa: F811
     metade = "x = 1\n" * (delta.LIMITE_DE_LINHAS // 2)
     _mudar(repo, "backend/app/a.py", metade)

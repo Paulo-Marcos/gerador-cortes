@@ -26,7 +26,7 @@ npm run lint && npx tsc --noEmit && npx vitest run && npm run build
 ```
 
 - **O portão num comando só: `python bin/portao.py`** (da raiz de qualquer worktree, que ele confere). É o comando do `delivery.gate.full` do `.guia/process.json`, que o `guia ship` roda sobre a árvore já commitada (D-1078). Decide sozinho entre o enxuto e o completo (os oito passos acima, com o pytest em `-m "not integration" -n 6`), para no primeiro que falhar e sai com o código dele. A primeira linha diz qual rodou e por quê (`== Portão DELTA desde <sha> ...` ou `== Portão COMPLETO: <motivo>`), repetida antes da linha de reprovação. Detalhe em [Portão enxuto](#portão-enxuto-d-1264-d-1269).
-- **O que se perde:** o CI roda o frontend só no Linux. Uma falha do frontend que só acontece no Windows (caminho, fim de linha, relógio) aparece no PC só se estiver num dos testes envolvidos; fora deles, passa pelo ship e pelo CI e só reprova na release. O backend não tem esse ponto cego: o CI o roda inteiro no Windows.
+- **O que se perde:** o CI roda o frontend só no Linux. Uma falha do frontend que só acontece no Windows (caminho, fim de linha, relógio) aparece no PC só se estiver num dos testes envolvidos; fora deles, passa pelo ship e pelo CI e só reprova na release. O backend não tem esse ponto cego: o CI o roda inteiro no Windows. Os testes `integration` (pyright, encoding, caminhos citados, coleta e boa parte do Lock Check) ficam fora do portão do ship nos dois modos, como desde a D-1078: só o CI e a release os rodam. São 142 testes na raiz de `backend/tests`, 6 min medidos com a máquina ocupada; no PR desta regra, a varredura da D-1253 reprovou no CI um nome que o portão completo tinha deixado passar.
 - **Não rode `npm run format`** (prettier `--write`): o CI não usa prettier e o comando reescreve o repositório inteiro.
 - **Nunca declare verde pelo código de saída de um pipe** (`cmd | tail; echo $?` mostra o código do `tail`). Grave a saída num arquivo e leia, em `.guia/tmp/<D-NNN>/` (fora do git), nunca fora do worktree: o log fica órfão quando ele some (já sobraram 5 em `C:\DEV`).
 - No Windows, `lint-imports > NUL` sai com 1 mesmo com todos os contratos KEPT (a impressão do `rich` em cp1252). Rode com `PYTHONUTF8=1` ou grave a saída em arquivo (em `.guia/tmp/<D-NNN>/`).
@@ -34,7 +34,7 @@ npm run lint && npx tsc --noEmit && npx vitest run && npm run build
 
 ### Portão enxuto (D-1264, D-1269)
 
-O portão completo leva de 7 a 21 min, um por vez nesta máquina; o CI roda mais do que ele em ~8 min (mediana de 100 pushes na `main`). A D-1262 gastou 42 min de ships num commit que o CI já tinha provado em 7. O enxuto de um PR que toca os dois lados levou 3,6 min (159 de 573 arquivos de teste do backend e 123 de 644 do frontend). Regra e contrato em `bin/portao_delta.py`; quem roda sempre, em `bin/portao_leitores.py`; testes em `backend/tests/test_portao_*_d1264.py` e `*_d1269.py`.
+O portão completo leva de 7 a 21 min, um por vez nesta máquina; o CI roda mais do que ele em ~8 min (mediana de 100 pushes na `main`). A D-1262 gastou 42 min de ships num commit que o CI já tinha provado em 7. O enxuto de um PR que toca os dois lados levou 3,6 min (159 de 576 arquivos de teste do backend e 123 de 644 do frontend). Regra e contrato em `bin/portao_delta.py`; quem roda sempre, em `bin/portao_leitores.py`; testes em `backend/tests/test_portao_*_d1264.py` e `*_d1269.py`.
 
 **A base** é algo que já passou por um portão completo, e o delta se mede dela até o HEAD:
 
@@ -44,7 +44,7 @@ O portão completo leva de 7 a 21 min, um por vez nesta máquina; o CI roda mais
 4. Sem nenhum (o primeiro ship): **o ponto da `main` de onde o PR saiu**, `git merge-base HEAD origin/main`. O delta é o PR inteiro.
 5. Sem base (o HEAD não está à frente da `main`, ou não há `origin/main`), com a árvore suja (o diff não vê o que não foi commitado) ou com uma chamada do git falhando (o diff, o tree do HEAD, a pasta do Guia) → completo.
 
-- **Deltas não se encadeiam.** Passagem enxuta não vira base, e o teto vale para o acumulado: o portão anota o modo de cada passagem em `.guia/gate-modos.jsonl` (só acrescenta linha, para dois worktrees não apagarem a anotação um do outro; vale a última de cada tree), e uma entrada com `"mode": "delta"` também não serve. Se a anotação de um delta verde falhar, o portão reprova. Base com o mesmo tree do HEAD não anota: o tree já passou no completo; compara-se o tree (`<sha>^{tree}`), não o commit (D-1267).
+- **Deltas não se encadeiam.** Passagem enxuta não vira base, e o teto vale para o acumulado: o portão anota o modo de cada passagem em `.guia/gate-modos.jsonl` (só acrescenta linha, para dois worktrees não apagarem a anotação um do outro; vale a última de cada tree), e uma entrada com `"mode": "delta"` também não serve. Se a anotação de um delta verde falhar, o portão reprova. Base achada pelo portão com o mesmo tree do HEAD não anota: o tree já passou no completo (a informada por `GUIA_GATE_BASE` anota sempre, porque não traz essa prova); compara-se o tree (`<sha>^{tree}`), não o commit (D-1267).
 - **O CI do commit da `main` não é lido.** A proteção da `main` exige `CI ok` e a branch em dia, vale para administradores, e o merge é squash: o tree que entra já passou pela suíte inteira. Ler o estado traria a rede para o portão e faria o PR saído de uma `main` recém-mergeada rodar completo durante os ~8 min do CI dela. Se a `main` estiver vermelha por fora (um alerta novo de npm), o CI do próprio PR acusa.
 - **Com o Guia 0.12**, que não manda variável, o enxuto vale já no primeiro ship. **O 0.13** manda `GUIA_GATE_MODE=full` no primeiro ship, e aí ele roda completo.
 
@@ -68,7 +68,7 @@ O teto era 12 e 400 (D-1264), pensado para o re-ship. Ele não protege a escolha
 | `npm run lint`, `npx tsc --noEmit` | o delta toca `frontend/src/` ou `video-renderer/src/` (que o vitest do frontend importa pelo alias `@video-renderer`) |
 | `npx vitest related --run <leitores> <testes que citam um tocado>`, e, se o delta toca o frontend ou o renderer, também os tocados e as catracas de design | sempre |
 
-- **Leitor** é o teste que lê o repositório como dado: varre pastas, chama o `git ls-files` ou abre um arquivo pelo caminho. Ele não importa ninguém, e nem o grafo nem o `vitest related` o acham (a `opacidadeArbitraria` barrou a D-1244 no completo). Roda sempre, dos dois lados. Não há lista: a marca é o meio de ler. No frontend, um módulo do Node (`node:fs`, `child_process`...), `import.meta.glob` ou `?raw`; no backend, `__file__`, a raiz do repositório, a pasta corrente ou `getsource`. São 102 arquivos no frontend e 109 no backend (65 deles já na camada de varredura). Um gancho de auditoria do Python na suíte inteira não achou outro teste que abra arquivo seguido pelo delta.
+- **Leitor** é o teste que lê o repositório como dado: varre pastas, chama o `git ls-files` ou abre um arquivo pelo caminho. Ele não importa ninguém, e nem o grafo nem o `vitest related` o acham (a `opacidadeArbitraria` barrou a D-1244 no completo). Roda sempre, dos dois lados (menos o que tem a marca `integration`). Não há lista: a marca é o meio de ler. No frontend, um módulo do Node (`node:fs`, `child_process`...), `import.meta.glob` ou `?raw`; no backend, `__file__`, a raiz do repositório, a pasta corrente ou `getsource`. São 102 arquivos no frontend e 109 no backend (65 deles já na camada de varredura). Um gancho de auditoria do Python na suíte inteira não achou outro teste que abra arquivo seguido pelo delta.
 - Não roda lint nem tipos do lado que não foi tocado: eles não mudam de resultado desde a base.
 - Não roda o `npm run build`, que **pode** mudar de resultado com o delta: é o único passo que processa a CSS (um `@apply` inválido no `index.css` passa no lint, nos tipos e no vitest). Por isso CSS de `frontend/src/` e a config do Tailwind e do PostCSS rodam completo (D-1266). O que só o build ainda pegaria, o CI pega.
 - Um `conftest.py` que importa **diretamente** um arquivo tocado leva a pasta inteira; por tabela, não (o da raiz importa a `fabrica_de_shorts`, e dela se chega a quase tudo: tocar `ciclo_corte.py` selecionava 553 de 559 arquivos; com a regra, 225).
@@ -78,7 +78,7 @@ O teto era 12 e 400 (D-1264), pensado para o re-ship. Ele não protege a escolha
 
 ### Níveis de teste do backend (D-751)
 
-O **suíte completo** (`pytest` sem filtro) roda no CI, em todo PR, e na release; antes de declarar pronto, basta o portão do ship (D-1269). No dia a dia há níveis mais rápidos. Tempos medidos em 23-24/09/2026 nesta máquina (variam com a carga):
+O **suíte completo** (`pytest` sem filtro) roda no CI, em todo PR, e na release; "pronto" é o portão do ship mais o CI verde, e ninguém precisa rodá-lo à mão (D-1269). No dia a dia há níveis mais rápidos. Tempos medidos em 23-24/09/2026 nesta máquina (variam com a carga):
 
 | Momento | Comando (em `backend/`) | Custo medido |
 |---|---|---|
