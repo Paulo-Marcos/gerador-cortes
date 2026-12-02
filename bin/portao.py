@@ -108,6 +108,10 @@ def montar_passos_delta(raiz: Path, plano) -> list[Passo]:
             Passo("frontend", [npx, "tsc", "--noEmit"]),
             Passo("frontend", [npx, "vitest", "related", "--run", *plano.arquivos_vitest]),
         ]
+    elif plano.arquivos_vitest:  # testes de acordo do frontend que citam um tocado
+        passos.append(
+            Passo("frontend", [npx, "vitest", "related", "--run", *plano.arquivos_vitest])
+        )
     else:
         catraca = carregar_delta().CATRACA_DE_FUNCAO_DO_FRONT
         passos.append(Passo("frontend", [npx, "vitest", "run", catraca]))
@@ -195,7 +199,13 @@ def rodar_portao(raiz: Path = RAIZ, ambiente: Mapping[str, str] | None = None) -
             print(anuncio)
             print(f"Portão REPROVADO no {rotulo} — código {codigo}.")
             return codigo
-    delta.registrar_passagem(decisao)
+    try:
+        delta.registrar_passagem(decisao)
+    except OSError as erro:
+        if decisao.modo == "delta":
+            # Sem a anotação, esta passagem enxuta poderia virar a base da próxima.
+            print(f"Portão REPROVADO: verde no delta, mas a anotação do modo falhou ({erro}).")
+            return 1
     duracao = time.monotonic() - inicio
     print(f"Portão verde ({decisao.modo}): {len(passos)} passos em {duracao:.0f} s.")
     return 0

@@ -26,36 +26,39 @@ npm run lint && npx tsc --noEmit && npx vitest run && npm run build
 
 ### Re-ship enxuto (D-1264)
 
-Medido em 01/12: 9 re-ships depois de achado de auditoria, cada um com o portão completo (~19 min, um por vez nesta máquina). Regra e contrato em `bin/portao_delta.py`; testes em `backend/tests/test_portao_delta_d1264.py`.
+Medido em 01/12: 9 re-ships depois de achado de auditoria, cada um com o portão completo (~19 min, um por vez nesta máquina). Regra e contrato em `bin/portao_delta.py`; testes em `backend/tests/test_portao_delta_*_d1264.py`.
 
 **A base** é o último head **deste PR** que passou pelo portão completo:
 
 1. `GUIA_GATE_MODE=full` → completo. Valor que não seja `delta` nem `full` → completo.
-2. `GUIA_GATE_BASE=<sha>` (o Guia informa) → a base, se for ancestral do HEAD; se não for, completo.
+2. `GUIA_GATE_BASE=<sha>` (o Guia informa) → a base, se for um commit deste PR (`origin/main..HEAD`) que não passou só no delta; se não for, completo.
 3. Sem a variável: o commit mais recente de `origin/main..HEAD` que está no `.guia/gate-passed.json` da árvore principal, com a mesma impressão dos comandos do `delivery.gate.full`. Passagem na `main` não serve: o primeiro ship do PR é sempre completo.
-4. Passagem enxuta **não** vira base (deltas não se encadeiam; o teto vale para o acumulado desde o completo): o portão anota os trees que passaram no delta em `.guia/gate-delta.json`, e uma entrada com `"mode": "delta"` também não serve.
-5. Sem base, ou com a árvore suja (o diff não vê o que não foi commitado) → completo.
+4. Passagem enxuta **não** vira base (deltas não se encadeiam; o teto vale para o acumulado desde o completo): o portão anota o modo de cada passagem em `.guia/gate-modos.jsonl` (só acrescenta linha, para dois worktrees não apagarem a anotação um do outro; vale a última de cada tree), e uma entrada com `"mode": "delta"` também não serve. Se a anotação de um delta verde falhar, o portão reprova. Base igual ao HEAD não anota: o tree já passou no completo.
+5. Sem base, com a árvore suja (o diff não vê o que não foi commitado) ou com o `git diff` falhando → completo.
 
 **Pequeno** é, desde a base: até **12 arquivos** e **400 linhas** (somadas + tiradas), só criados ou alterados, e nenhum destes:
 
 - dependência: `package.json`, lockfile (`package-lock.json`, `*.lock`, `pnpm-lock.yaml`), `requirements*`, `pyproject.toml`;
 - coleta e config de teste ou lint: `conftest.py`, `pytest.ini`, `setup.cfg`, `tox.ini`, `vitest.config.*`, `vite.config.*`, `tsconfig*`, `.eslintrc*`, `eslint.config.*`, `.importlinter`;
 - `.github/`, `bin/` (o próprio portão), `backend/app/migrations/`, `backend/openapi.json`, `.guia/locks/`;
-- arquivo apagado ou renomeado (quem o importava não aparece no diff), binário, dado do backend que não é `.py`, arquivo do frontend fora de `frontend/src/`.
+- arquivo apagado ou renomeado (quem o importava não aparece no diff) ou binário;
+- qualquer arquivo fora do que o delta sabe seguir: `.py` de `backend/app` e `backend/tests`, `frontend/src/`, `video-renderer/src/`, `docs/`, `changelog.d/` e os `.md` da raiz. O resto (ex.: `video-renderer/protocol/`, o worker Node, `theme.config.json`, scripts) roda completo.
 
 **O que o delta roda**, na ordem do completo:
 
 | Passo | Quando |
 |---|---|
 | `ruff check`, `ruff format --check`, `lint-imports` | o delta toca `backend/` |
-| `pytest -m "not integration" -n 6` com a **camada de varredura** (todos os `test_*.py` da raiz de `backend/tests`: catracas de tamanho, docs, CI, travas) + os testes tocados + os que importam um arquivo tocado, por tabela (grafo de imports de `backend/app` e `backend/tests`) | sempre |
+| `pytest -m "not integration" -n 6` com a **camada de varredura** (todos os `test_*.py` da raiz de `backend/tests`: catracas de tamanho, docs, CI, travas) + os testes tocados + os que importam um arquivo tocado, por tabela (grafo de imports de `backend/app` e `backend/tests`) + os que **citam o nome** de um arquivo tocado | sempre |
 | `npm run lint`, `npx tsc --noEmit`, `npx vitest related --run <tocados> <catracas de design>` | o delta toca `frontend/src/` ou `video-renderer/src/` (que o vitest do frontend importa pelo alias `@video-renderer`) |
-| `npx vitest run …/tamanhoDeFuncao.test.ts` | o delta não toca o frontend |
+| `npx vitest related --run …/tamanhoDeFuncao.test.ts <testes que citam um tocado>` | o delta não toca o frontend, mas um teste do frontend cita um arquivo tocado |
+| `npx vitest run …/tamanhoDeFuncao.test.ts` | o delta não toca o frontend e nenhum teste dele cita um tocado |
 
 - Não roda o `npm run build` nem o lado que não foi tocado: ele não muda de resultado desde a base.
 - Um `conftest.py` que importa **diretamente** um arquivo tocado leva a pasta inteira; por tabela, não (o da raiz importa a `fabrica_de_shorts`, e dela se chega a quase tudo: tocar `ciclo_corte.py` selecionava 553 de 559 arquivos; com a regra, 225).
 - Acima de 400 arquivos de teste selecionados, o pytest roda o backend inteiro (a linha de comando passaria do limite do Windows).
-- Teste que lê arquivo sem importá-lo e não mora na raiz de `backend/tests` escapa do delta: o CI o pega. Se acontecer, mova a varredura para a raiz ou force `GUIA_GATE_MODE=full`.
+- **Testes de acordo** leem o arquivo do outro lado pelo caminho, sem importá-lo (`ganchoDoShort.test.ts` lê `gancho_short.py`; `test_instrucao_json_d1018.py` lê `manualPrompt.ts`). Por isso entram os testes, dos dois lados, cujo texto cita o nome (com extensão) de um arquivo tocado.
+- O que ainda escapar (um teste que monta o caminho sem escrever o nome do arquivo) o CI pega. Para forçar o completo: `GUIA_GATE_MODE=full`. Com o Guia 0.12, o ship pula o portão num tree que já passou (inclusive no delta): use `guia ship --rerun-gate`.
 
 ### Níveis de teste do backend (D-751)
 

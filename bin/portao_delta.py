@@ -18,8 +18,15 @@ Contrato com o Guia (o plugin adota em paralelo; os nomes não mudam):
 
 O Guia 0.12 grava toda saída 0 do portão sem dizer o modo. Para a passagem enxuta
 não virar base da próxima (deltas encadeados fugiriam do teto), o próprio portão
-anota os trees que passaram no delta em `.guia/gate-delta.json`; uma entrada do
-registro com `"mode": "delta"` também não serve.
+anota o modo de cada passagem em `.guia/gate-modos.jsonl` (uma linha por passagem,
+só acrescentada; vale a última de cada tree); uma entrada do registro com
+`"mode": "delta"` também não serve.
+
+O delta só aceita o que sabe seguir: Python do backend (grafo de imports), o `src`
+do frontend e do renderer (`vitest related`) e texto (docs, changelog). Os testes
+de acordo leem o arquivo do outro lado pelo caminho, sem importá-lo
+(`ganchoDoShort.test.ts` lê `gancho_short.py`): entram também os testes cujo texto
+cita o nome de um arquivo tocado. O que ainda escapar, o CI pega.
 """
 
 from __future__ import annotations
@@ -27,7 +34,6 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
-import os
 import subprocess
 from collections.abc import Iterable, Mapping
 from datetime import datetime
@@ -40,8 +46,7 @@ LIMITE_DE_LINHAS = 400
 # do limite do Windows (32 mil); roda o backend inteiro.
 LIMITE_DE_TESTES_POR_NOME = 400
 TIMEOUT_DO_GIT_S = 60
-REGISTRO_ENXUTO = "gate-delta.json"
-REGISTROS_GUARDADOS = 50
+REGISTRO_DE_MODOS = "gate-modos.jsonl"
 
 # Nunca pequeno: o que muda o ambiente, a coleta, o próprio portão ou um contrato
 # que só o suíte inteiro confere.
@@ -69,6 +74,8 @@ PREFIXOS_DE_NOME_SENSIVEIS = (
 )
 PASTAS_SENSIVEIS = (".github/", "bin/", "backend/app/migrations/", ".guia/locks/")
 ARQUIVOS_SENSIVEIS = ("backend/openapi.json",)
+# Fora daqui (ex.: video-renderer/protocol, o worker Node, scripts), completo.
+PASTAS_QUE_O_DELTA_SEGUE = ("frontend/src/", "video-renderer/src/", "docs/", "changelog.d/")
 
 PASTA_DAS_CATRACAS_DO_FRONT = "src/shared/qualidade/__tests__"
 CATRACA_DE_FUNCAO_DO_FRONT = f"{PASTA_DAS_CATRACAS_DO_FRONT}/tamanhoDeFuncao.test.ts"
@@ -101,7 +108,8 @@ class PlanoDelta(NamedTuple):
     backend_tocado: bool
     frontend_tocado: bool
     testes_python: tuple[str, ...]  # relativos a backend/; vazio = backend inteiro
-    arquivos_vitest: tuple[str, ...]  # relativos a frontend/, para o `vitest related`
+    # relativos a frontend/, para o `vitest related`; vazio = só a catraca de função
+    arquivos_vitest: tuple[str, ...]
 
 
 # --- o que é pequeno -----------------------------------------------------------------
@@ -127,11 +135,18 @@ def _motivo_do_arquivo(mudanca: Mudanca) -> str | None:
         return f"toca {caminho} (dependência, configuração, portão, migration ou contrato)"
     if mudanca.linhas is None:
         return f"toca o binário {caminho}"
-    if caminho.startswith("backend/") and not caminho.endswith(".py"):
-        return f"toca {caminho}, dado do backend que ninguém importa"
-    if caminho.startswith("frontend/") and not caminho.startswith("frontend/src/"):
-        return f"toca {caminho}, fora do frontend/src que o vitest related segue"
+    if not _delta_segue(caminho):
+        return f"toca {caminho}, fora do que o delta sabe seguir"
     return None
+
+
+def _delta_segue(caminho: str) -> bool:
+    """Python do backend, src do frontend e do renderer, docs, changelog e .md da raiz."""
+    if caminho.startswith(("backend/app/", "backend/tests/")):
+        return caminho.endswith(".py")
+    return caminho.startswith(PASTAS_QUE_O_DELTA_SEGUE) or (
+        "/" not in caminho and caminho.endswith(".md")
+    )
 
 
 def classificar_delta(mudancas: Iterable[Mudanca]) -> Veredito:
@@ -183,17 +198,36 @@ def _ler_json(arquivo: Path) -> dict:
     return dados if isinstance(dados, dict) else {}
 
 
-def _trees_enxutos(pasta_guia: Path) -> set[str]:
-    return {e.get("tree") for e in _ler_json(pasta_guia / REGISTRO_ENXUTO).get("delta") or []}
+def _trees_enxutos(pasta_guia: Path | None) -> set[str]:
+    """Os trees cuja última passagem anotada foi no delta."""
+    try:
+        linhas = (pasta_guia / REGISTRO_DE_MODOS).read_text(encoding="utf-8").splitlines()
+    except (OSError, TypeError):
+        return set()
+    ultimo: dict[str, str] = {}
+    for linha in linhas:
+        try:
+            entrada = json.loads(linha)
+            ultimo[entrada["tree"]] = entrada["modo"]
+        except (ValueError, KeyError, TypeError):
+            continue  # linha cortada por uma escrita interrompida
+    return {tree for tree, modo in ultimo.items() if modo == "delta"}
+
+
+def _entrega(pasta_guia: Path | None) -> dict:
+    return _ler_json(pasta_guia / "process.json").get("delivery") or {} if pasta_guia else {}
+
+
+def _commits_do_pr(raiz: Path, ambiente: Mapping[str, str], entrega: dict) -> list[str]:
+    """Do mais novo para o mais velho; vazio se a base remota não existe."""
+    faixa = f"origin/{entrega.get('baseBranch') or 'main'}..HEAD"
+    return (_git(raiz, ambiente, "rev-list", faixa) or "").split()
 
 
 def _base_do_registro(raiz: Path, ambiente: Mapping[str, str], pasta_guia: Path) -> str | None:
-    entrega = _ler_json(pasta_guia / "process.json").get("delivery") or {}
+    entrega = _entrega(pasta_guia)
     comandos = list((entrega.get("gate") or {}).get("full") or [])
-    commits_do_pr = _git(
-        raiz, ambiente, "rev-list", f"origin/{entrega.get('baseBranch') or 'main'}..HEAD"
-    )
-    if not comandos or not commits_do_pr:
+    if not comandos:
         return None
     impressao, enxutos = impressao_dos_comandos(comandos), _trees_enxutos(pasta_guia)
     completos = {
@@ -204,23 +238,32 @@ def _base_do_registro(raiz: Path, ambiente: Mapping[str, str], pasta_guia: Path)
         and e.get("tree") not in enxutos
     }
     # O rev-list vem do mais novo para o mais velho: o primeiro aprovado é a base mais perto.
-    return next((sha for sha in commits_do_pr.split() if sha in completos), None)
+    commits = _commits_do_pr(raiz, ambiente, entrega)
+    return next((sha for sha in commits if sha in completos), None)
 
 
-def _base_explicita(raiz: Path, ambiente: Mapping[str, str], pedida: str) -> str | None:
+def _base_explicita(
+    raiz: Path, ambiente: Mapping[str, str], pedida: str, pasta_guia: Path | None
+) -> str | None:
+    """A base informada, se for um commit deste PR que não passou só no delta."""
     sha = _git(raiz, ambiente, "rev-parse", "--verify", "--quiet", f"{pedida}^{{commit}}")
-    if sha and _git(raiz, ambiente, "merge-base", "--is-ancestor", sha, "HEAD") is not None:
-        return sha
-    return None
+    if not sha or sha not in _commits_do_pr(raiz, ambiente, _entrega(pasta_guia)):
+        return None
+    if _git(raiz, ambiente, "rev-parse", f"{sha}^{{tree}}") in _trees_enxutos(pasta_guia):
+        return None
+    return sha
 
 
-def _ler_mudancas(raiz: Path, ambiente: Mapping[str, str], base: str) -> tuple[Mudanca, ...]:
+def _ler_mudancas(raiz: Path, ambiente: Mapping[str, str], base: str) -> tuple[Mudanca, ...] | None:
+    """O diff base..HEAD; None se o git falhou (falha não pode virar "0 arquivos")."""
     # --no-renames: renomear vira apagar + criar, e apagar nunca é pequeno.
     # quotePath desligado: caminho com acento sairia entre aspas e em octal.
     diff = ("-c", "core.quotePath=false", "diff")
     faixa = (f"{base}..HEAD", "--no-renames", "--")
-    status = _git(raiz, ambiente, *diff, "--name-status", *faixa) or ""
-    numeros = _git(raiz, ambiente, *diff, "--numstat", *faixa) or ""
+    status = _git(raiz, ambiente, *diff, "--name-status", *faixa)
+    numeros = _git(raiz, ambiente, *diff, "--numstat", *faixa)
+    if status is None or numeros is None:
+        return None
     linhas: dict[str, int | None] = {}
     for linha in numeros.splitlines():
         somadas, tiradas, caminho = linha.split("\t", 2)
@@ -267,9 +310,9 @@ def decidir_modo(raiz: Path, ambiente: Mapping[str, str]) -> Decisao:
         return Decisao("completo", "árvore com mudança não commitada", **estado)
     pedida = (ambiente.get("GUIA_GATE_BASE") or "").strip()
     if pedida:
-        base, origem = _base_explicita(raiz, ambiente, pedida), "GUIA_GATE_BASE"
+        base, origem = _base_explicita(raiz, ambiente, pedida, pasta_guia), "GUIA_GATE_BASE"
         if base is None:
-            motivo = f"GUIA_GATE_BASE={pedida} não é um commit ancestral do HEAD"
+            motivo = f"GUIA_GATE_BASE={pedida} não é um commit deste PR que passou no completo"
             return Decisao("completo", motivo, **estado)
     else:
         base = _base_do_registro(raiz, ambiente, pasta_guia) if pasta_guia else None
@@ -279,27 +322,30 @@ def decidir_modo(raiz: Path, ambiente: Mapping[str, str]) -> Decisao:
             "completo", "nenhum portão completo verde neste PR para servir de base", **estado
         )
     mudancas = _ler_mudancas(raiz, ambiente, base)
+    if mudancas is None:
+        return Decisao("completo", f"não consegui ler o diff desde {base[:12]}", **estado)
     veredito = classificar_delta(mudancas)
     modo = "delta" if veredito.pequeno else "completo"
     return Decisao(modo, veredito.motivo, base, origem, mudancas, **estado)
 
 
 def registrar_passagem(decisao: Decisao) -> None:
-    """Anota o tree que passou no delta (e desanota o que passou no completo)."""
+    """Acrescenta uma linha com o modo em que o tree passou; vale a última de cada tree.
+
+    Só acrescentar (nunca reescrever) deixa dois worktrees passarem juntos sem um
+    apagar a anotação do outro. Base igual ao HEAD não anota: o tree já passou no
+    completo e o delta vazio não o rebaixa. Levanta OSError se não gravou: o portão
+    reprova o delta, que sem a anotação poderia virar base.
+    """
     if not (decisao.pasta_guia and decisao.arvore and decisao.pasta_guia.is_dir()):
         return
-    arquivo = decisao.pasta_guia / REGISTRO_ENXUTO
-    entradas = [e for e in _ler_json(arquivo).get("delta") or [] if e.get("tree") != decisao.arvore]
-    if decisao.modo == "delta":
-        agora = datetime.now().astimezone().isoformat(timespec="seconds")
-        entradas.append(
-            {"tree": decisao.arvore, "head": decisao.head, "base": decisao.base, "at": agora}
-        )
-    temporario = arquivo.with_suffix(f".{os.getpid()}.tmp")
-    temporario.write_text(
-        json.dumps({"delta": entradas[-REGISTROS_GUARDADOS:]}, indent=2), encoding="utf-8"
-    )
-    os.replace(temporario, arquivo)
+    if decisao.modo == "delta" and decisao.base == decisao.head:
+        return
+    agora = datetime.now().astimezone().isoformat(timespec="seconds")
+    entrada = {"tree": decisao.arvore, "modo": decisao.modo, "head": decisao.head}
+    linha = json.dumps({**entrada, "base": decisao.base, "at": agora}) + "\n"
+    with open(decisao.pasta_guia / REGISTRO_DE_MODOS, "a", encoding="utf-8") as registro:
+        registro.write(linha)
 
 
 # --- o que o delta roda --------------------------------------------------------------
@@ -399,8 +445,43 @@ def selecionar_testes_python(raiz: Path, tocados: Iterable[str]) -> list[str]:
     return sorted(t.relative_to(backend).as_posix() for t in testes)
 
 
+def _ler_texto(arquivo: Path) -> str:
+    try:
+        return arquivo.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+def citantes(raiz: Path, tocados: Iterable[str]) -> tuple[list[str], list[str]]:
+    """(backend, frontend): arquivos de teste cujo texto cita o nome de um tocado.
+
+    Os testes de acordo leem o arquivo do outro lado pelo caminho, sem importá-lo
+    (`ganchoDoShort.test.ts` lê `backend/app/domain/short/gancho_short.py`;
+    `test_instrucao_json_d1018.py` lê `frontend/src/lib/manualPrompt.ts`): nem o grafo
+    nem o `vitest related` os acham. Caminhos relativos à raiz.
+    """
+    nomes = {c.rsplit("/", 1)[-1] for c in tocados}
+    if not nomes:
+        return [], []
+
+    def quem_cita(arquivos: Iterable[Path]) -> list[str]:
+        return sorted(
+            a.relative_to(raiz).as_posix()
+            for a in arquivos
+            if any(nome in _ler_texto(a) for nome in nomes)
+        )
+
+    testes_do_front = (
+        a
+        for a in (raiz / "frontend" / "src").rglob("*")
+        if a.is_file() and (".test." in a.name or "__tests__" in a.parts)
+    )
+    return quem_cita((raiz / "backend" / "tests").rglob("*.py")), quem_cita(testes_do_front)
+
+
 def montar_plano(raiz: Path, decisao: Decisao) -> PlanoDelta:
     caminhos = [m.caminho for m in decisao.mudancas]
+    cita_backend, cita_frontend = citantes(raiz, caminhos)
     backend_tocado = any(c.startswith("backend/") for c in caminhos)
     frontend = [c.removeprefix("frontend/") for c in caminhos if c.startswith("frontend/src/")]
     # O vitest do frontend importa o renderer pelo alias `@video-renderer`: o `related`
@@ -409,15 +490,19 @@ def montar_plano(raiz: Path, decisao: Decisao) -> PlanoDelta:
     # A camada de varredura: os test_*.py da raiz de backend/tests leem o repositório
     # inteiro (catracas de tamanho, docs, CI, travas, encoding) e não aparecem no grafo.
     varredura = sorted(f"tests/{a.name}" for a in (raiz / "backend" / "tests").glob("test_*.py"))
-    testes = sorted({*varredura, *selecionar_testes_python(raiz, caminhos)})
+    testes = sorted({*varredura, *selecionar_testes_python(raiz, [*caminhos, *cita_backend])})
     if len(testes) > LIMITE_DE_TESTES_POR_NOME:
         testes = []
     catracas = sorted(
         f"{PASTA_DAS_CATRACAS_DO_FRONT}/{a.name}"
         for a in (raiz / "frontend" / PASTA_DAS_CATRACAS_DO_FRONT).glob("*.test.ts*")
     )
-    vitest = tuple(sorted({*frontend, *catracas})) if frontend else ()
-    return PlanoDelta(backend_tocado, bool(frontend), tuple(testes), vitest)
+    citados = [c.removeprefix("frontend/") for c in cita_frontend]
+    if frontend:
+        vitest = {*frontend, *catracas, *citados}
+    else:  # frontend intocado: a catraca de função, e os testes de acordo que citam o tocado
+        vitest = {CATRACA_DE_FUNCAO_DO_FRONT, *citados} if citados else set()
+    return PlanoDelta(backend_tocado, bool(frontend), tuple(testes), tuple(sorted(vitest)))
 
 
 def anunciar(decisao: Decisao) -> str:
