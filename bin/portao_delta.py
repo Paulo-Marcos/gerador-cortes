@@ -23,7 +23,8 @@ só acrescentada; vale a última de cada tree); uma entrada do registro com
 `"mode": "delta"` também não serve.
 
 O delta só aceita o que sabe seguir: Python do backend (grafo de imports), o `src`
-do frontend e do renderer (`vitest related`) e texto (docs, changelog). Os testes
+do frontend (menos a CSS, que só o build confere) e do renderer (`vitest related`)
+e texto (docs, changelog). Os testes
 de acordo leem o arquivo do outro lado pelo caminho, sem importá-lo
 (`ganchoDoShort.test.ts` lê `gancho_short.py`): entram também os testes cujo texto
 cita o nome de um arquivo tocado. O que ainda escapar, o CI pega.
@@ -71,6 +72,8 @@ PREFIXOS_DE_NOME_SENSIVEIS = (
     "tsconfig",
     "eslint.config.",
     ".eslintrc",
+    "tailwind.config.",
+    "postcss.config.",
 )
 PASTAS_SENSIVEIS = (".github/", "bin/", "backend/app/migrations/", ".guia/locks/")
 ARQUIVOS_SENSIVEIS = ("backend/openapi.json",)
@@ -102,6 +105,8 @@ class Decisao(NamedTuple):
     pasta_guia: Path | None = None
     arvore: str | None = None  # HEAD^{tree} com a árvore limpa
     head: str | None = None
+    # base^{tree}: um commit vazio sobre a base tem outro SHA e o mesmo tree (D-1267)
+    arvore_da_base: str | None = None
 
 
 class PlanoDelta(NamedTuple):
@@ -135,6 +140,10 @@ def _motivo_do_arquivo(mudanca: Mudanca) -> str | None:
         return f"toca {caminho} (dependência, configuração, portão, migration ou contrato)"
     if mudanca.linhas is None:
         return f"toca o binário {caminho}"
+    if caminho.startswith("frontend/src/") and caminho.endswith(".css"):
+        # O Tailwind e o PostCSS só processam a CSS no `vite build`, que o delta não
+        # roda: um `@apply` inválido passaria no lint, nos tipos e no vitest (D-1266).
+        return f"toca a CSS {caminho}: só o `npm run build` a confere"
     if not _delta_segue(caminho):
         return f"toca {caminho}, fora do que o delta sabe seguir"
     return None
@@ -326,6 +335,7 @@ def decidir_modo(raiz: Path, ambiente: Mapping[str, str]) -> Decisao:
         return Decisao("completo", f"não consegui ler o diff desde {base[:12]}", **estado)
     veredito = classificar_delta(mudancas)
     modo = "delta" if veredito.pequeno else "completo"
+    estado["arvore_da_base"] = _git(raiz, ambiente, "rev-parse", f"{base}^{{tree}}")
     return Decisao(modo, veredito.motivo, base, origem, mudancas, **estado)
 
 
@@ -333,13 +343,15 @@ def registrar_passagem(decisao: Decisao) -> None:
     """Acrescenta uma linha com o modo em que o tree passou; vale a última de cada tree.
 
     Só acrescentar (nunca reescrever) deixa dois worktrees passarem juntos sem um
-    apagar a anotação do outro. Base igual ao HEAD não anota: o tree já passou no
-    completo e o delta vazio não o rebaixa. Levanta OSError se não gravou: o portão
+    apagar a anotação do outro. Base com o mesmo tree do HEAD não anota: o tree já
+    passou no completo e o delta vazio não o rebaixa. Compara o tree, não o commit:
+    um commit vazio sobre a base anotaria o tree dela como enxuto, e o próximo ship
+    perderia a base sem motivo (D-1267). Levanta OSError se não gravou: o portão
     reprova o delta, que sem a anotação poderia virar base.
     """
     if not (decisao.pasta_guia and decisao.arvore and decisao.pasta_guia.is_dir()):
         return
-    if decisao.modo == "delta" and decisao.base == decisao.head:
+    if decisao.modo == "delta" and decisao.arvore_da_base == decisao.arvore:
         return
     agora = datetime.now().astimezone().isoformat(timespec="seconds")
     entrada = {"tree": decisao.arvore, "modo": decisao.modo, "head": decisao.head}
