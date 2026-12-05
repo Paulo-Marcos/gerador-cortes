@@ -9,4 +9,4 @@
 # perdia. Por isso recompile este por último, depois do principal e do dev:
 #   uv pip compile requirements-diarizacao.in -c requirements.txt -c requirements-dev.txt --universal --python-version 3.11 --generate-hashes -o requirements-diarizacao.txt
 # O código fala a API do 4.x (`token=` e `DiarizeOutput`, infrastructure/diarizacao_client.py).
-pyannote.audio==4.0.7
+pyannote.audio==4.1.1
