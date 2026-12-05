@@ -1,0 +1,262 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import { WorkbenchPanelsProvider } from '@/components/workbench/WorkbenchPanelsProvider';
+import type { CenaRemotion, Corte } from '@/types/models';
+import type { YoutubeLayout } from '@/shared/palco/youtubeLayout';
+import { CenaPlayerPanel } from '../CenaPlayerPanel';
+import { criarRelogioDoPlayer } from '../relogioDoPlayer';
+import { SceneTimeline } from '../SceneTimeline';
+import { selecionaNoClique } from '../PistasDaLinhaDoTempo';
+import { LINHA_DO_TEMPO_RECOLHIDA_KEY, lerRecolhida } from '../linhaDoTempoRecolhida';
+
+// D-1274: com o vídeo inteiro (D-1273), a prévia da Pós encolhia para ~249x140 em 1280x720,
+// porque a linha do tempo (três pistas) e a barra do seletor disputavam a altura. Pedido do
+// Paulo: prévia com a altura dela e a coluna rolando; linha do tempo recolhível; Layout baixo;
+// Cenas e Áudio numa faixa só (clique leva a agulha, Ctrl+clique seleciona); o seletor e o
+// "Abrir no Remotion Studio" na barra de cima da prévia.
+
+vi.mock('../useEditorFase2', () => ({
+  useEditorFase2: () => ({
+    abaDireita: 'cenas',
+    setAbaDireita: vi.fn(),
+    cenasFora: [],
+    fontePresetSelecionado: 'atual',
+    fontePresetMutation: { isPending: false, mutate: vi.fn() },
+    layoutYoutube: { regioes: [] },
+    segmentosDetectados: [],
+    popoverSegmento: null,
+    offsetSeg: 0,
+    timelineDuration: 60,
+    duracaoDoCorte: 60,
+    remotionEnabled: true,
+  }),
+}));
+vi.mock('../CenasPanel', () => ({ CenasPanel: () => null }));
+vi.mock('../YoutubeLayoutPanel', () => ({ YoutubeLayoutPanel: () => null }));
+vi.mock('../AlertaCenasForaDoCorte', () => ({ AlertaCenasForaDoCorte: () => null }));
+
+const { EditorFase2 } = await import('../EditorFase2');
+
+const CENAS = [{ tipo: 'tela_cheia', inicio: 0, fim: 10, texto: 'Cena de teste' } as CenaRemotion];
+const LAYOUT: YoutubeLayout = {
+  modo_padrao: 'full',
+  fundo: 'hud-forte',
+  placa: { nome: 'X', papel: 'Y' },
+  regioes: [{ inicio: 0, fim: 10, modo: 'compartilhada' }],
+  compartilhada: {
+    telas: 2,
+    crop_facecam: { x: 24, y: 410, w: 340, h: 260 },
+    crop_tela: { x: 365, y: 180, w: 1325, h: 720 },
+    slot_facecam: { x: 54, y: 405, w: 340, h: 260 },
+    slot_tela: { x: 500, y: 150, w: 1325, h: 720 },
+  },
+  full: { crop: { x: 0, y: 0, w: 1920, h: 1080 }, slot: { x: 0, y: 0, w: 1920, h: 1080 } },
+};
+
+const cliente = () => new QueryClient({ defaultOptions: { queries: { enabled: false } } });
+
+function previa(): string {
+  return renderToStaticMarkup(
+    <QueryClientProvider client={cliente()}>
+      <CenaPlayerPanel
+        src=""
+        cenas={CENAS}
+        durationSeg={60}
+        relogio={criarRelogioDoPlayer()}
+        modoLabel="Cenas"
+        onAbrirStudio={() => undefined}
+        abrindoStudio={false}
+        onToggleRemotion={() => undefined}
+      />
+    </QueryClientProvider>,
+  );
+}
+
+function linha(extra: { readOnly?: boolean; seekable?: boolean; selectedRegionIdx?: number } = {}): string {
+  return renderToStaticMarkup(
+    <QueryClientProvider client={cliente()}>
+      <TooltipProvider>
+        <SceneTimeline
+          cenas={CENAS}
+          currentTime={5}
+          duration={60}
+          layoutYoutube={LAYOUT}
+          onSeek={vi.fn()}
+          onAddRegion={vi.fn()}
+          onRegionResize={vi.fn()}
+          waveformCorteId="c1"
+          {...extra}
+        />
+      </TooltipProvider>
+    </QueryClientProvider>,
+  );
+}
+
+/** A tag de abertura do elemento com o `data-testid`. */
+const tag = (html: string, id: string) => new RegExp(`<[a-z]+[^>]*data-testid="${id}"[^>]*>`).exec(html)?.[0] ?? '';
+
+function comLinhaRecolhida(valor: string | null) {
+  vi.stubGlobal('window', {
+    localStorage: {
+      getItem: (chave: string) => (chave === LINHA_DO_TEMPO_RECOLHIDA_KEY ? valor : null),
+      setItem: () => undefined,
+    },
+  });
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('D-1274 · 1. a prévia ganha a altura dela e a coluna rola', () => {
+  it('a caixa do vídeo é 16:9 na largura da coluna, sem disputar a altura (flex-1 saiu)', () => {
+    const caixa = tag(previa(), 'caixa-da-previa');
+    expect(caixa).toMatch(/aspect-video/);
+    expect(caixa).toMatch(/w-full/);
+    expect(caixa).toMatch(/flex-none/);
+    expect(caixa).not.toMatch(/flex-1|min-h-0/);
+  });
+
+  it('na Pós, a coluna da prévia rola e a linha do tempo vem abaixo do vídeo', () => {
+    const corte = { id: 'c1', projeto_id: 'p1', cenas_validadas: 0 } as unknown as Corte;
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={cliente()}>
+        <MemoryRouter>
+          <WorkbenchPanelsProvider>
+            <TooltipProvider>
+              <EditorFase2
+                videoSrc=""
+                modoLabel="Cenas"
+                corte={corte}
+                cenas={CENAS}
+                playerRef={{ current: null }}
+                relogio={criarRelogioDoPlayer()}
+                onSeek={vi.fn()}
+                onCenasChange={vi.fn()}
+                onAbrirStudio={vi.fn()}
+                abrindoStudio={false}
+              />
+            </TooltipProvider>
+          </WorkbenchPanelsProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(tag(html, 'coluna-da-previa')).toMatch(/overflow-y-auto/);
+    expect(html.indexOf('data-testid="caixa-da-previa"')).toBeLessThan(html.indexOf('data-testid="pista-cenas"'));
+  });
+});
+
+describe('D-1274 · 2. a linha do tempo recolhe e expande, e a escolha fica lembrada', () => {
+  it('aberta: o botão diz que recolhe e aponta para o corpo das pistas', () => {
+    const html = linha();
+    const botao = /<button[^>]*aria-label="Recolher a linha do tempo"[^>]*>/.exec(html)?.[0] ?? '';
+    expect(botao).toContain('aria-expanded="true"');
+    const corpo = /aria-controls="([^"]+)"/.exec(botao)?.[1];
+    expect(corpo).toBeTruthy();
+    expect(html).toContain(`id="${corpo}"`);
+  });
+
+  it('recolhida (lida do localStorage): as pistas e o zoom saem; o cabeçalho e as ferramentas de região ficam', () => {
+    comLinhaRecolhida('1');
+    const html = linha({ selectedRegionIdx: 0 });
+    expect(html).toMatch(/<button[^>]*aria-label="Mostrar a linha do tempo"[^>]*aria-expanded="false"|aria-expanded="false"[^>]*aria-label="Mostrar a linha do tempo"/);
+    expect(html).not.toContain('data-testid="pista-cenas"');
+    expect(html).not.toContain('data-testid="pista-layout"');
+    expect(html).not.toContain('Aumentar zoom');
+    expect(html).toContain('Linha do tempo');
+    expect(html).toContain('Comp.');
+    expect(html).toContain('Ajustar início da região travada');
+  });
+
+  it('a chave guarda "1" para recolhida; qualquer outra coisa é aberta', () => {
+    expect(lerRecolhida('1')).toBe(true);
+    expect(lerRecolhida('0')).toBe(false);
+    expect(lerRecolhida(null)).toBe(false);
+  });
+
+  it('a Revisão final (só leitura) não ganha o recolher, e ignora a escolha da Pós', () => {
+    comLinhaRecolhida('1');
+    const html = linha({ readOnly: true, seekable: true });
+    expect(html).not.toMatch(/a linha do tempo"/);
+    expect(html).toContain('data-testid="pista-cenas"');
+  });
+});
+
+describe('D-1274 · 3. a faixa de Layout fica baixa: só marca onde o palco muda', () => {
+  it('a pista de Layout tem 16 px (era 44) e continua com a região e as alças', () => {
+    const html = linha();
+    const pista = tag(html, 'pista-layout');
+    expect(pista).toMatch(/\bh-4\b/);
+    expect(pista).not.toMatch(/\bh-11\b/);
+    expect(html).toContain('aria-label="Região compartilhada"');
+    expect(html).toContain('cursor-ew-resize');
+  });
+});
+
+describe('D-1274 · 4. Cenas e Áudio numa faixa só', () => {
+  it('a onda do áudio mora dentro da pista de Cenas e a pista de Áudio sumiu', () => {
+    const html = linha();
+    const cenas = html.indexOf('data-testid="pista-cenas"');
+    const onda = html.indexOf('data-testid="onda-do-audio"');
+    const layout = html.indexOf('data-testid="pista-layout"');
+    expect(cenas).toBeGreaterThan(0);
+    expect(onda).toBeGreaterThan(cenas);
+    expect(onda).toBeLessThan(layout);
+    expect(html).not.toContain('data-testid="pista-audio"');
+    expect(html).not.toContain('>Áudio');
+  });
+
+  it('a onda não pega o clique (o fundo da pista leva a agulha) e fica atrás dos blocos', () => {
+    const onda = tag(linha(), 'onda-do-audio');
+    expect(onda).toContain('pointer-events-none');
+    expect(onda).toContain('aria-hidden');
+    expect(onda).toContain('items-end');
+  });
+
+  it('clique simples só leva a agulha; Ctrl+clique (ou Cmd) seleciona, e só na edição', () => {
+    expect(selecionaNoClique({ ctrlKey: false, metaKey: false }, false)).toBe(false);
+    expect(selecionaNoClique({ ctrlKey: true, metaKey: false }, false)).toBe(true);
+    expect(selecionaNoClique({ ctrlKey: false, metaKey: true }, false)).toBe(true);
+    expect(selecionaNoClique({ ctrlKey: true, metaKey: false }, true)).toBe(false);
+  });
+
+  it('o bloco de cena segue um botão com foco e estado de selecionado', () => {
+    const bloco = /<button[^>]*aria-label="Cena [^"]*"[^>]*>/.exec(linha())?.[0] ?? '';
+    expect(bloco).toContain('aria-pressed="false"');
+    expect(bloco).toMatch(/focus-visible:/);
+  });
+});
+
+describe('D-1274 · 5. o seletor e o Remotion Studio sobem para a barra de cima da prévia', () => {
+  it('a barra de cima tem Prévia, o seletor, o tempo e o Abrir no Remotion Studio', () => {
+    const html = previa();
+    const inicio = html.indexOf('data-testid="barra-da-previa"');
+    const caixa = html.indexOf('data-testid="caixa-da-previa"');
+    const naBarra = html.slice(inicio, caixa);
+    expect(naBarra).toContain('Prévia');
+    expect(naBarra).toContain('aria-label="O que a prévia mostra"');
+    expect(naBarra).toContain('Com cenas');
+    expect(naBarra).toContain('Só o vídeo');
+    expect(naBarra).toContain('t=');
+    expect(naBarra).toContain('Abrir no Remotion Studio');
+  });
+
+  it('embaixo do vídeo não sobra barra', () => {
+    const html = previa();
+    const depoisDaCaixa = html.slice(html.indexOf('data-testid="caixa-da-previa"'));
+    expect(depoisDaCaixa).not.toContain('Abrir no Remotion Studio');
+    expect(depoisDaCaixa).not.toContain('O que a prévia mostra');
+    expect(depoisDaCaixa).not.toContain('border-t');
+  });
+});
+
+describe('D-1274 · 6. nada some do que a linha do tempo da Pós faz', () => {
+  it('aberta, com região travada: Comp., Full, [ ], ] e o zoom continuam', () => {
+    const html = linha({ selectedRegionIdx: 0 });
+    for (const texto of ['Comp.', 'Full', 'Ajustar início da região travada', 'Ajustar fim da região travada', 'Diminuir zoom', 'Aumentar zoom']) {
+      expect(html).toContain(texto);
+    }
+    expect(html).toContain('data-testid="agulha-da-pos"');
+  });
+});

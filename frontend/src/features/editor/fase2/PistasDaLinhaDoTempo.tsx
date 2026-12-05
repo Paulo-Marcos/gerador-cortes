@@ -12,15 +12,25 @@ import { ORIGENS } from './planoDasCenas';
 import { metaCena } from './sceneTypes';
 import { SceneTypeIcon, sceneTypeStyle } from './SceneTypeIcon';
 
-// D-1164 (E-069 H-18) · as três pistas da linha do tempo da Pós (DIRECAO §7.4): Cenas, Layout
-// e Áudio, todas na MESMA régua. A coluna do rótulo e as bordas da pista são as mesmas nas três
-// (76 px de rótulo), e é por isso que a agulha e os blocos caem no mesmo ponto.
+// D-1164 (E-069 H-18) · as pistas da linha do tempo da Pós (DIRECAO §7.4), todas na MESMA régua.
+// A coluna do rótulo e as bordas da pista são as mesmas em todas (76 px de rótulo), e é por isso
+// que a agulha e os blocos caem no mesmo ponto. D-1274: o Áudio virou o fundo da pista de Cenas
+// (uma faixa só: clique leva a agulha, Ctrl+clique seleciona a cena) e o Layout virou um fio
+// baixo, que só marca onde o palco muda.
 
 // A coluna do rótulo tem 76 px (`w-[76px]`) e a agulha a conta em `POSICAO_DA_AGULHA`.
 
 /** Space e Enter num bloco não disparam o clique: o atalho global de tocar/pausar é o do Space. */
 export function bloqueiaTeclaDeAtivar(event: KeyboardEvent<HTMLElement>): void {
   if (event.key === ' ' || event.key === 'Enter') event.preventDefault();
+}
+
+/**
+ * D-1274: o gesto de um bloco na faixa de Cenas (e na de Layout). O clique simples só leva a
+ * agulha ao ponto; o Ctrl+clique (Cmd no Mac) também seleciona — e só na edição.
+ */
+export function selecionaNoClique(event: { ctrlKey: boolean; metaKey: boolean }, readOnly: boolean): boolean {
+  return (event.ctrlKey || event.metaKey) && !readOnly;
 }
 
 const PISTA =
@@ -66,6 +76,8 @@ interface PistaDeCenasProps extends GestosDaPista {
   ativaIdx?: number;
   selecionadaIdx?: number | null;
   onSelectCena?: (idx: number | null, opts?: { tempo: number; abrirAba: boolean }) => void;
+  /** A onda do corte líquido, desenhada no fundo da pista, embaixo dos blocos. */
+  barras: number[];
 }
 
 export function PistaDeCenas(p: PistaDeCenasProps) {
@@ -75,10 +87,11 @@ export function PistaDeCenas(p: PistaDeCenasProps) {
       <div
         ref={p.pistaRef}
         data-testid="pista-cenas"
-        className={cn(PISTA, 'h-[68px]', p.podeNavegar ? 'cursor-pointer' : 'cursor-default')}
+        className={cn(PISTA, 'h-14', p.podeNavegar ? 'cursor-pointer' : 'cursor-default')}
         onPointerDown={p.aoApertarNoFundo}
         onClick={p.aoClicarNoFundo}
       >
+        <OndaDoAudio barras={p.barras} />
         <ComOrigensDoPlano corteId={p.corteId} cenas={p.cenas}>
           {(origens) => p.cenas.map((cena, idx) => <BlocoDeCena key={`${cena.tipo}-${idx}-${cena.inicio}`} p={p} cena={cena} idx={idx} origens={origens} />)}
         </ComOrigensDoPlano>
@@ -114,8 +127,8 @@ function BlocoDeCena({
     event.stopPropagation();
     const pista = p.pistaRef.current;
     const tempo = pista ? p.segundosSob(event, pista) : cena.inicio;
-    // Ctrl+clique seleciona a cena e abre a aba Cenas; só na edição.
-    if ((event.ctrlKey || event.metaKey) && !p.readOnly) p.onSelectCena?.(idx, { tempo, abrirAba: true });
+    // Ctrl+clique seleciona a cena e abre a aba Cenas; o clique simples só leva a agulha.
+    if (selecionaNoClique(event, p.readOnly)) p.onSelectCena?.(idx, { tempo, abrirAba: true });
     p.onSeek(tempo);
   };
 
@@ -133,7 +146,7 @@ function BlocoDeCena({
       style={variaveis}
       className={cn(
         BLOCO,
-        'bottom-1 top-1 rounded-ladrilho border-[var(--borda)] bg-[var(--fundo)] text-[var(--cor)]',
+        'bottom-1 top-1 items-start rounded-ladrilho border-[var(--borda)] bg-[var(--fundo)] pt-1 text-[var(--cor)]',
         'data-[tracejada]:border-dashed data-[atual]:border-2 aria-pressed:border-2 aria-pressed:border-iris',
         TRACO_DA_CENA_ATUAL,
         p.podeNavegar ? 'cursor-pointer' : 'cursor-default',
@@ -194,7 +207,7 @@ export function PistaDeLayout(p: PistaDeLayoutProps) {
       <div
         ref={p.pistaRef}
         data-testid="pista-layout"
-        className={cn(PISTA, 'h-11', p.podeNavegar ? 'cursor-pointer' : 'cursor-default')}
+        className={cn(PISTA, 'h-4', p.podeNavegar ? 'cursor-pointer' : 'cursor-default')}
         onPointerDown={p.aoApertarNoFundo}
         onClick={p.aoClicarNoFundo}
       >
@@ -242,7 +255,7 @@ function BlocoDeRegiao({ p, regiao, idx }: { p: PistaDeLayoutProps; regiao: Yout
     event.stopPropagation();
     const pista = p.pistaRef.current;
     const tempo = pista ? p.segundosSob(event, pista) : regiao.inicio;
-    if ((event.ctrlKey || event.metaKey) && !p.readOnly) p.onSelectRegion?.(idx, { tempo, abrirAba: true });
+    if (selecionaNoClique(event, p.readOnly)) p.onSelectRegion?.(idx, { tempo, abrirAba: true });
     p.onSeek(tempo);
   };
   return (
@@ -258,7 +271,7 @@ function BlocoDeRegiao({ p, regiao, idx }: { p: PistaDeLayoutProps; regiao: Yout
       style={posicao(regiao.inicio, regiao.fim, p.duracao, 0.5)}
       className={cn(
         BLOCO,
-        'group bottom-[3px] top-[3px] rounded-etiqueta',
+        'group bottom-px top-px rounded-etiqueta',
         cheia ? 'border-iris-fio bg-iris-suave text-iris-2' : 'border-[color-mix(in_srgb,var(--cc-info)_60%,transparent)] bg-[color-mix(in_srgb,var(--cc-info)_20%,transparent)] text-[color:var(--cc-info)]',
         'aria-pressed:border-2 aria-pressed:border-fg data-[redimensionando]:ring-2 data-[redimensionando]:ring-iris',
         p.podeNavegar ? 'cursor-pointer' : 'cursor-default',
@@ -271,7 +284,7 @@ function BlocoDeRegiao({ p, regiao, idx }: { p: PistaDeLayoutProps; regiao: Yout
         </>
       )}
       {/* A identidade do bloco é a cor; o quadradinho reforça a borda para quem não distingue tons. */}
-      <span className={cn('size-2 rounded-etiqueta', cheia ? 'bg-iris' : 'bg-[color:var(--cc-info)]')} aria-hidden />
+      <span className={cn('size-1.5 rounded-etiqueta', cheia ? 'bg-iris' : 'bg-[color:var(--cc-info)]')} aria-hidden />
     </button>
   );
 }
@@ -296,35 +309,23 @@ function AlcaDeRedimensionar({
   );
 }
 
-// ── Áudio ──────────────────────────────────────────────────────────────────
+// ── Onda (fundo da pista de Cenas) ─────────────────────────────────────────
 
-interface PistaDeAudioProps extends GestosDaPista {
-  pistaRef: RefObject<HTMLDivElement | null>;
-  barras: number[];
-}
-
-/** A onda do corte líquido, na mesma régua das outras duas pistas. */
-export function PistaDeAudio({ pistaRef, barras, podeNavegar, aoApertarNoFundo, aoClicarNoFundo }: PistaDeAudioProps) {
+/** A onda do corte líquido, presa ao pé da pista: o texto dos blocos fica no alto, sobre ela. */
+function OndaDoAudio({ barras }: { barras: number[] }) {
   return (
-    <div className="flex items-center gap-2">
-      <RotuloDaPista>Áudio</RotuloDaPista>
-      <div
-        ref={pistaRef}
-        data-testid="pista-audio"
-        className={cn(PISTA, 'h-9', podeNavegar ? 'cursor-pointer' : 'cursor-default')}
-        onPointerDown={aoApertarNoFundo}
-        onClick={aoClicarNoFundo}
-      >
-        <div aria-hidden className="pointer-events-none absolute inset-[2px] flex items-center gap-px overflow-hidden">
-          {barras.map((valor, idx) => (
-            <span
-              key={`onda-${idx}`}
-              style={{ '--h': `${Math.max(14, Math.min(100, valor * 96))}%` } as CSSProperties}
-              className="h-[var(--h)] min-w-px flex-1 rounded-pilula bg-[color-mix(in_srgb,var(--cc-info)_40%,transparent)]"
-            />
-          ))}
-        </div>
-      </div>
+    <div
+      aria-hidden
+      data-testid="onda-do-audio"
+      className="pointer-events-none absolute inset-[2px] flex items-end gap-px overflow-hidden"
+    >
+      {barras.map((valor, idx) => (
+        <span
+          key={`onda-${idx}`}
+          style={{ '--h': `${Math.max(10, Math.min(70, valor * 70))}%` } as CSSProperties}
+          className="h-[var(--h)] min-w-px flex-1 rounded-pilula bg-[color-mix(in_srgb,var(--cc-info)_40%,transparent)]"
+        />
+      ))}
     </div>
   );
 }

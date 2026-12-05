@@ -1,7 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { MouseEvent, PointerEvent } from 'react';
-import { Tooltip } from '@/components/ui/tooltip';
-import { cn } from '@/lib/utils';
 import { fetchWaveformPeaks, waveformPeaksUrl } from '@/lib/api';
 import type { CenaRemotion, Desvio, SegmentoDetectado, WaveformPeaksResponse } from '@/types/models';
 import { segParaMmSs } from '../timeUtils';
@@ -9,23 +7,25 @@ import { tirarCenasRiscadas } from './planoDasCenas';
 import { LegendaDaOrigem } from './CenaComOrigem';
 import type { YoutubeLayout, YoutubeLayoutMode, YoutubeLayoutRegion } from '@/shared/palco/youtubeLayout';
 import { limitar } from '@/lib/limitar';
-import { Icon } from '@/upgrade/Icon';
-import { FERRAMENTA_ICONE, FERRAMENTA_TEXTO } from '../salaDoEditor';
 import { AgulhaDaPos } from './agulhaDaPos';
 import { barrasDaOnda } from './ondaDaLinhaDoTempo';
-import { PistaDeAudio, PistaDeCenas, PistaDeLayout, type GestosDaPista } from './PistasDaLinhaDoTempo';
+import { PistaDeCenas, PistaDeLayout, type GestosDaPista } from './PistasDaLinhaDoTempo';
+import { CabecalhoDaLinhaDoTempo } from './CabecalhoDaLinhaDoTempo';
+import { useLinhaDoTempoRecolhida } from './linhaDoTempoRecolhida';
 
 // ─────────────────────────────────────────────────────────────
 // SceneTimeline — a linha do tempo da Pós (DIRECAO §7.4, D-1164).
 //
-// Três pistas na MESMA régua (76 px de rótulo à esquerda):
-//   Cenas   blocos por origem no plano; a que está sob a agulha leva o traço do feixe.
-//   Layout  regiões do palco (compartilhada em `info`, cheia em `iris`) e as sugestões.
-//   Áudio   a onda do corte líquido (os trechos que saem somem dela).
-// A régua de tempo fica embaixo e a agulha (traço + rótulo) atravessa as três pistas.
+// Duas pistas na MESMA régua (76 px de rótulo à esquerda), D-1274:
+//   Cenas   a onda do corte líquido ao fundo (os trechos que saem somem dela) e, por cima,
+//           os blocos por origem no plano; a que está sob a agulha leva o traço do feixe.
+//           Clique leva a agulha; Ctrl+clique seleciona a cena.
+//   Layout  um fio baixo que só marca onde o palco muda (compartilhada em `info`, cheia em
+//           `iris`) e as sugestões.
+// A régua de tempo fica embaixo e a agulha (traço + rótulo) atravessa as duas pistas.
 //
-// Sem blur de fundo: a Pós toca vídeo (§3.6). Com `readOnly` (Final) o zoom e o
-// "+ Comp./+ Full" somem; com `seekable` navega-se mesmo assim.
+// Sem blur de fundo: a Pós toca vídeo (§3.6). Com `readOnly` (Final) o zoom, o
+// "+ Comp./+ Full" e o recolher somem; com `seekable` navega-se mesmo assim.
 // ─────────────────────────────────────────────────────────────
 
 /** Opcoes auxiliares emitidas em selecoes pela timeline. */
@@ -244,13 +244,14 @@ export function SceneTimeline({
   palcoGerado = false,
 }: Props) {
   const [zoom, setZoom] = useState(1);
+  const [recolhida, alternarRecolhida] = useLinhaDoTempoRecolhida();
+  const corpoId = useId();
   const [dragState, setDragState] = useState<RegionDragState | null>(null);
   const [playheadPointerId, setPlayheadPointerId] = useState<number | null>(null);
   const [waveformPayload, setWaveformPayload] = useState<WaveformPeaksResponse | null>(null);
   const dragStateRef = useRef<RegionDragState | null>(null);
   const sceneTrackRef = useRef<HTMLDivElement | null>(null);
   const layoutTrackRef = useRef<HTMLDivElement | null>(null);
-  const audioTrackRef = useRef<HTMLDivElement | null>(null);
   const timelineViewportRef = useRef<HTMLDivElement | null>(null);
   const innerContentRef = useRef<HTMLDivElement | null>(null);
   const hasSelectedRegion = selectedRegionIdx != null && selectedRegionIdx >= 0;
@@ -261,7 +262,6 @@ export function SceneTimeline({
     ? regioes.map((region, idx) => (idx === dragState.index ? dragState.region : region))
     : regioes;
   const timecodes = buildTimecodes(safeDuration);
-  const showAddButtons = !readOnly && onAddRegion;
   const canResizeRegions = !readOnly && Boolean(onRegionResize);
   // D-381: navegar (seek) vale fora do readOnly OU quando `seekable` (tela Final).
   const podeNavegar = !readOnly || seekable;
@@ -299,7 +299,8 @@ export function SceneTimeline({
     if (event.target === event.currentTarget) startPlayheadDrag(event);
   };
 
-  useZoomPelaRoda(timelineViewportRef, innerContentRef, setZoom, readOnly);
+  // Recolhida, o corpo sai da árvore; ao voltar, o listener da roda é religado no novo nó.
+  useZoomPelaRoda(timelineViewportRef, innerContentRef, setZoom, readOnly || recolhida);
 
   const handleRegionResizeStart = (
     event: PointerEvent<HTMLSpanElement>,
@@ -409,93 +410,28 @@ export function SceneTimeline({
 
   return (
     <section className="flex flex-shrink-0 flex-col overflow-hidden rounded-cartao border border-fio bg-painel-solido">
-      <header className="flex flex-shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-fio px-3 py-2">
-        <h2 className="text-linha text-fg">Linha do tempo</h2>
-        <span className={cn('inline-flex items-center gap-1 text-pequeno', cenasRenderizadas ? 'text-ok' : 'text-fg-2')}>
-          {cenasRenderizadas && <Icon name="check" />}
-          {ordenadas.length} cenas
-        </span>
-        <span className={cn('inline-flex items-center gap-1 text-pequeno', palcoGerado ? 'text-ok' : 'text-fg-2')}>
-          {palcoGerado ? (
-            <>
-              <Icon name="check" />
-              palco gerado
-            </>
-          ) : (
-            `${regioes.length} ${regioes.length === 1 ? 'região' : 'regiões'}`
-          )}
-        </span>
-        <div className="flex-1" />
-        {!readOnly && (
-          <>
-            {showAddButtons && (
-              <div className="flex items-center gap-1">
-                <Tooltip label="Adicionar região Compartilhada no tempo atual" side="bottom">
-                  <button type="button" onClick={() => onAddRegion('compartilhada')} className={FERRAMENTA_TEXTO}>
-                    <Icon name="plus" />
-                    Comp.
-                  </button>
-                </Tooltip>
-                <Tooltip label="Adicionar região Full no tempo atual" side="bottom">
-                  <button type="button" onClick={() => onAddRegion('full')} className={FERRAMENTA_TEXTO}>
-                    <Icon name="plus" />
-                    Full
-                  </button>
-                </Tooltip>
-              </div>
-            )}
-            {hasSelectedRegion && (
-              <div className="flex items-center gap-1">
-                <Tooltip label="[: ajusta o INÍCIO da região travada para o tempo atual" side="bottom">
-                  <button
-                    type="button"
-                    onClick={() => onAjustarInicioPinada?.()}
-                    className={cn(FERRAMENTA_TEXTO, 'num')}
-                    aria-label="Ajustar início da região travada"
-                  >
-                    [
-                  </button>
-                </Tooltip>
-                <Tooltip label="]: ajusta o FIM da região travada para o tempo atual" side="bottom">
-                  <button
-                    type="button"
-                    onClick={() => onAjustarFimPinada?.()}
-                    className={cn(FERRAMENTA_TEXTO, 'num')}
-                    aria-label="Ajustar fim da região travada"
-                  >
-                    ]
-                  </button>
-                </Tooltip>
-              </div>
-            )}
-            <Tooltip label="Diminuir zoom" side="bottom">
-              <button
-                type="button"
-                onClick={() => setZoom((z) => zoomOut(z))}
-                disabled={zoom <= ZOOM_MIN}
-                aria-label="Diminuir zoom"
-                className={FERRAMENTA_ICONE}
-              >
-                <Icon name="zoom-out" />
-              </button>
-            </Tooltip>
-            <Tooltip label="Aumentar zoom (ou role o mouse sobre a timeline)" side="bottom">
-              <button
-                type="button"
-                onClick={() => setZoom((z) => zoomIn(z))}
-                disabled={zoom >= ZOOM_MAX}
-                aria-label="Aumentar zoom"
-                className={FERRAMENTA_ICONE}
-              >
-                <Icon name="zoom-in" />
-              </button>
-            </Tooltip>
-          </>
-        )}
-      </header>
+      <CabecalhoDaLinhaDoTempo
+        totalDeCenas={ordenadas.length}
+        totalDeRegioes={regioes.length}
+        cenasRenderizadas={cenasRenderizadas}
+        palcoGerado={palcoGerado}
+        readOnly={readOnly}
+        recolher={readOnly ? undefined : { recolhida, alternar: alternarRecolhida, corpoId }}
+        zoom={{
+          podeAfastar: zoom > ZOOM_MIN,
+          podeAproximar: zoom < ZOOM_MAX,
+          afastar: () => setZoom((z) => zoomOut(z)),
+          aproximar: () => setZoom((z) => zoomIn(z)),
+        }}
+        onAddRegion={onAddRegion}
+        temRegiaoSelecionada={hasSelectedRegion}
+        onAjustarInicioPinada={onAjustarInicioPinada}
+        onAjustarFimPinada={onAjustarFimPinada}
+      />
 
       {/* Corpo: rola na horizontal com zoom > 1. A roda com Ctrl dá o zoom (listener nativo, o do React é passivo). */}
-      <div ref={timelineViewportRef} className="relative flex flex-col gap-1.5 overflow-x-auto px-3 py-2.5">
+      {!(recolhida && !readOnly) && (
+      <div id={corpoId} ref={timelineViewportRef} className="relative flex flex-col gap-1.5 overflow-x-auto px-3 py-2.5">
         <div ref={innerContentRef} className="relative min-w-[var(--zoom)]" style={{ '--zoom': `${zoom * 100}%` } as React.CSSProperties}>
           <AgulhaDaPos
             fracao={fracaoDaAgulha}
@@ -512,6 +448,7 @@ export function SceneTimeline({
             ativaIdx={activeIdx}
             selecionadaIdx={selectedCenaIdx}
             onSelectCena={onSelectCena}
+            barras={barras}
           />
           {waveformCorteId && ordenadas.length > 0 && <LegendaDaOrigem className="mb-1.5" />}
           <PistaDeLayout
@@ -528,7 +465,6 @@ export function SceneTimeline({
             onSelectSegmentoDetectado={onSelectSegmentoDetectado}
             onComecarRedimensionar={handleRegionResizeStart}
           />
-          <PistaDeAudio {...gestos} pistaRef={audioTrackRef} barras={barras} />
 
           {/* Régua de tempo: o mesmo sistema de coordenadas das pistas, para casar com os blocos. */}
           <div className="num text-micro mt-1.5 flex justify-between pl-[85px] pr-px text-fg-3">
@@ -538,6 +474,7 @@ export function SceneTimeline({
           </div>
         </div>
       </div>
+      )}
     </section>
   );
 }
