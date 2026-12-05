@@ -64,7 +64,9 @@ export function drawRegions(
       const el = elementoDa(region);
       trechos.push({ id: `desvio-${idx}`, element: el });
       if (el) marcarOrigem(el, classes[idx]);
+      // Travado, o trecho não tem alças: não há fio a tirar.
       if (!canMove && el) el.style.pointerEvents = 'none';
+      else if (el) tirarFioDasAlcas(el);
     } catch {
       // skip malformed desvio
     }
@@ -79,6 +81,19 @@ function marcarOrigem(el: HTMLElement, classe: ClasseDoTrecho) {
   el.setAttribute('data-trecho', classe);
   el.title = ROTULO_DO_TRECHO[classe];
   Object.assign(el.style, ESTILO_DO_TRECHO[classe]);
+}
+
+/**
+ * D-1272: as alças de arrastar do wavesurfer nascem com um fio preto de 2 px
+ * (`borderLeft`/`borderRight` em `regions.esm.js`), que somava à borda do trecho e
+ * tapava a onda justo na beirada. A alça continua (6 px de pegar, o cursor de
+ * redimensionar); só o fio sai, e o limite fica sendo a borda de 1 px do trecho.
+ */
+export function tirarFioDasAlcas(el: HTMLElement) {
+  el.querySelectorAll<HTMLElement>('[part~="region-handle"]').forEach((alca) => {
+    alca.style.borderLeft = 'none';
+    alca.style.borderRight = 'none';
+  });
 }
 
 /**

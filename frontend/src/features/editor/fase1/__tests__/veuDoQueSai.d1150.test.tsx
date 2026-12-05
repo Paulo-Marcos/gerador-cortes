@@ -14,7 +14,7 @@ import { ESTILO_DO_TRECHO, ROTULO_DO_TRECHO, VEU_DO_TRECHO } from '../origemDaBo
 import { drawRegions, type RegionsInstance } from '../regioesDaOnda';
 
 // D-1150 (E-069 H-17, DIRECAO §3.3 e §7.3): na linha do tempo, o que fica é ACESO e o
-// que sai leva o VÉU listrado. O contorno íris é o trecho ajustado por você; o contorno
+// que sai leva o VÉU (liso desde a D-1272). O contorno íris é o trecho ajustado por você; o contorno
 // `cc-aviso` é o trecho sob a agulha; a agulha é traço claro com o rótulo no feixe.
 
 const desvio = (inicio: string, fim: string, extra: Partial<Desvio> = {}) =>
@@ -44,9 +44,9 @@ function regioesFalsas() {
 }
 
 describe('o véu do que sai (§3.3)', () => {
-  it('todo trecho que sai leva o véu listrado; a origem vai no contorno', () => {
+  it('todo trecho que sai leva o véu; a origem vai no contorno', () => {
     for (const estilo of Object.values(ESTILO_DO_TRECHO)) expect(estilo.backgroundImage).toBe(VEU_DO_TRECHO);
-    expect(VEU_DO_TRECHO).toMatch(/^repeating-linear-gradient\(.*var\(--cc-veu\)/);
+    expect(VEU_DO_TRECHO).toMatch(/^linear-gradient\(.*var\(--cc-veu\)/);
     expect(ESTILO_DO_TRECHO.voce.border).toContain('var(--cc-iris)');
     expect(ESTILO_DO_TRECHO.ia.border).not.toContain('iris');
   });
@@ -79,12 +79,12 @@ describe('o véu do que sai (§3.3)', () => {
       .map((parte) => parte.split('<')[0])
       .join('');
     expect(texto).toContain('fica, aceso');
-    expect(texto).toContain(`véu listrado · ${ROTULO_DO_TRECHO.ia}`);
+    expect(texto).toContain(`véu · ${ROTULO_DO_TRECHO.ia}`);
     expect(texto).toContain(`véu com contorno íris · ${ROTULO_DO_TRECHO.voce}`);
     expect(ROTULO_DO_TRECHO).toMatchObject({ ia: 'sai, pela IA', voce: 'sai, ajustado por você' });
     // O quadradinho usa o mesmo véu e o mesmo contorno da onda, por variável.
-    expect(html).toMatch(/data-legenda="voce".*?--borda:2px solid var\(--cc-iris\)/);
-    expect(html).toContain('--veu:repeating-linear-gradient');
+    expect(html).toMatch(/data-legenda="voce".*?--borda:1px solid var\(--cc-iris\)/);
+    expect(html).toContain('--veu:linear-gradient');
     expect(html).not.toMatch(/style="(?!--)[a-z]/);
   });
 });

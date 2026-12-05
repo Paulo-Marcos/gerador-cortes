@@ -3,9 +3,9 @@ import { ESTILO_DO_TRECHO, ROTULO_DO_TRECHO, type ClasseDoTrecho } from './orige
 
 // D-1091 (E3 da D-1082): a legenda da linha do tempo, com os quatro casos.
 // D-1150 (E-069 H-17, DIRECAO §3.3 e §7.3): a linguagem passou a ser ACESO × APAGADO.
-// O que fica é aceso; o que sai leva o véu listrado; a origem vai pelo contorno (íris =
-// ajustado por você) e o "dentro de outro" pela altura. A decisão do Paulo de 09/11
-// (opção A) continua: por baixo do véu, o tom é a cor da categoria (D-515).
+// O que fica é aceso; o que sai leva o véu (liso desde a D-1272); a origem vai pelo
+// contorno (íris = ajustado por você) e o "dentro de outro" pela altura. A decisão do
+// Paulo de 09/11 (opção A) continua: por baixo do véu, o tom é a cor da categoria (D-515).
 // O quadradinho de cada caso usa o mesmo estilo que pinta a onda (ESTILO_DO_TRECHO),
 // entregue por variável CSS (DIRECAO §9.3: sem `style` de aparência).
 
@@ -13,7 +13,7 @@ const CLASSES: ClasseDoTrecho[] = ['ia', 'voce', 'dentro'];
 
 /** O que aparece na onda em cada caso, antes do que ele significa. */
 export const NA_TELA: Record<ClasseDoTrecho, string> = {
-  ia: 'véu listrado',
+  ia: 'véu',
   voce: 'véu com contorno íris',
   dentro: 'faixa mais baixa',
 };
@@ -56,19 +56,20 @@ export function LegendaDaTimeline({ corDoCorte }: Props) {
 }
 
 function Quadradinho({ classe, corDoCorte }: { classe: ClasseDoTrecho; corDoCorte: string }) {
-  const { border, top, height, backgroundImage } = ESTILO_DO_TRECHO[classe];
+  const { border, boxShadow, top, height, backgroundImage } = ESTILO_DO_TRECHO[classe];
   // O de dentro aparece como faixa dentro de um trecho, como na onda.
   const fundo = classe === 'dentro' ? TOM_NEUTRO : corDoCorte;
   const geometria = {
     '--fundo': fundo,
     '--borda': border,
+    '--friso': boxShadow,
     '--topo': top,
     '--altura': height,
     '--veu': backgroundImage,
   } as CSSProperties;
   return (
     <span aria-hidden="true" className={QUADRO} style={geometria}>
-      <span className="absolute inset-x-0 top-[var(--topo)] box-border h-[var(--altura)] rounded-[1px] bg-[image:var(--veu)] [border:var(--borda)]" />
+      <span className="absolute inset-x-0 top-[var(--topo)] box-border h-[var(--altura)] rounded-[1px] bg-[image:var(--veu)] [border:var(--borda)] [box-shadow:var(--friso)]" />
     </span>
   );
 }

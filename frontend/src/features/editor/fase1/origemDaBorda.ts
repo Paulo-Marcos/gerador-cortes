@@ -22,26 +22,47 @@ export const ROTULO_DO_TRECHO: Record<ClasseDoTrecho, string> = {
 };
 
 /**
- * D-1150 (E-069 H-17, DIRECAO §3.3): o que sai leva um VÉU listrado por cima; o que fica
- * fica aceso, sem véu. O véu é o `--cc-veu` em listras, então escurece a onda nos dois
- * temas sem apagá-la: dá para ver o que está saindo.
+ * D-1150 (E-069 H-17, DIRECAO §3.3): o que sai leva um VÉU por cima; o que fica fica
+ * aceso, sem véu. D-1272: o véu é LISO, o `--cc-veu` pela metade numa camada só. A
+ * hachura diagonal riscava a onda a cada 7 px e o olho lia as listras no lugar dos picos;
+ * liso, ele escurece a onda por igual nos dois temas e a forma dela continua inteira.
  */
-export const VEU_DO_TRECHO = 'repeating-linear-gradient(135deg, var(--cc-veu) 0 3px, transparent 3px 7px)';
+export const VEU_DO_TRECHO =
+  'linear-gradient(color-mix(in oklab, var(--cc-veu) 50%, transparent), color-mix(in oklab, var(--cc-veu) 50%, transparent))';
 
 /**
- * Como cada caso se desenha, na onda e no quadradinho da legenda (a mesma fonte,
- * para as duas não divergirem). Todo trecho que sai leva o véu; a origem vai na
- * BORDA: o fio comum é da IA, o contorno íris é seu (§7.3). Por baixo do véu o
- * preenchimento segue a cor da categoria, que liga a barra ao badge do card (D-515).
- * O trecho de dentro é uma faixa mais baixa, por cima do que o contém.
+ * Como cada caso se desenha, na onda, na filmstrip e no quadradinho da legenda (a mesma
+ * fonte, para não divergirem). Todo trecho que sai leva o véu; a origem vai na BORDA
+ * (§7.3): o fio neutro é da IA, o íris é seu. Por baixo do véu o preenchimento segue a
+ * cor da categoria, que liga a barra ao badge do card (D-515). O trecho de dentro é uma
+ * faixa mais baixa, por cima do que o contém.
+ *
+ * D-1272: a borda tem 1 px nos dois casos, porque é ela que marca o limite no tempo e,
+ * grossa, tapava a onda bem onde se mira. O fio da IA é o `--cc-fio-campo`, o fio que já
+ * dá 3:1 sobre o fundo (§3.4). Para "você" não depender só da cor, o seu trecho leva
+ * também um friso íris de 2 px no TOPO (`boxShadow`), que não encosta no limite.
  */
 export const ESTILO_DO_TRECHO: Record<
   ClasseDoTrecho,
-  { border: string; top: string; height: string; zIndex: string; backgroundImage: string }
+  { border: string; boxShadow: string; top: string; height: string; zIndex: string; backgroundImage: string }
 > = {
-  ia: { border: '1px solid var(--cc-fio-2)', top: '0%', height: '100%', zIndex: '1', backgroundImage: VEU_DO_TRECHO },
-  voce: { border: '2px solid var(--cc-iris)', top: '0%', height: '100%', zIndex: '1', backgroundImage: VEU_DO_TRECHO },
-  dentro: { border: 'none', top: '30%', height: '40%', zIndex: '2', backgroundImage: VEU_DO_TRECHO },
+  ia: {
+    border: '1px solid var(--cc-fio-campo)',
+    boxShadow: 'none',
+    top: '0%',
+    height: '100%',
+    zIndex: '1',
+    backgroundImage: VEU_DO_TRECHO,
+  },
+  voce: {
+    border: '1px solid var(--cc-iris)',
+    boxShadow: 'inset 0 2px 0 var(--cc-iris)',
+    top: '0%',
+    height: '100%',
+    zIndex: '1',
+    backgroundImage: VEU_DO_TRECHO,
+  },
+  dentro: { border: 'none', boxShadow: 'none', top: '30%', height: '40%', zIndex: '2', backgroundImage: VEU_DO_TRECHO },
 };
 
 /** A mesma folga de `_TOLERANCIA_BORDA_SEG` (riscados.py): o milissegundo do hms. */
