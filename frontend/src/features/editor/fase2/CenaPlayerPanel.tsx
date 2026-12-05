@@ -16,9 +16,11 @@ import { usePalcoDoCanalAtivoResolvido } from '@/features/channels/useChannels';
 const FPS = 30;
 
 // D-1273: o Player do Remotion só se encaixa na caixa quando recebe largura e
-// altura pelo `style` — é o que ele lê para escalar o quadro e pôr as faixas.
-// Numa classe (`size-full`), ele escreve 1920x1080 em linha, desenha em escala 1
-// e a caixa corta tudo menos o canto de cima. Não é estilo: é a API de tamanho.
+// altura pelo `style`: ele escreve 1920x1080 em linha na própria raiz, e só o
+// `style` recebido, espalhado por cima, troca isso; aí ele mede a caixa, escala
+// o quadro e põe as faixas. Numa classe (`size-full`), o em-linha vence, ele
+// desenha em escala 1 e a caixa corta tudo menos o canto de cima. Não é
+// estilo: é a API de tamanho.
 const PLAYER_OCUPA_A_CAIXA = { width: '100%', height: '100%' } as const;
 
 const clampFrame = (frame: number, durationInFrames: number) =>
@@ -194,7 +196,7 @@ export const CenaPlayerPanel = forwardRef<PlayerHandle, Props>(function CenaPlay
           compositionWidth={1920}
           compositionHeight={1080}
           playbackRate={playbackRate ?? 1}
-          controls
+          // D-1273 (P1): sem a barra nativa sobre o quadro (§7.4); toca no Espaço e no clique.
           clickToPlay
           doubleClickToFullscreen
           acknowledgeRemotionLicense
