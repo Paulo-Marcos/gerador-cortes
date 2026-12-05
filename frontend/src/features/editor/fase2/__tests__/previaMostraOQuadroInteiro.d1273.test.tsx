@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import type { CenaRemotion } from '@/types/models';
 import { CenaPlayerPanel } from '../CenaPlayerPanel';
 import { criarRelogioDoPlayer } from '../relogioDoPlayer';
@@ -38,13 +38,20 @@ function tamanhoDaRaizDoPlayer(html: string): { largura: string; altura: string 
   return { largura: achado![1], altura: achado![2] };
 }
 
+// A primeira renderização do Player custa segundos com a suíte inteira em
+// paralelo: ela roda uma vez aqui, com prazo próprio, e não no prazo de cada `it`.
+let html = '';
+beforeAll(() => {
+  html = desenharAPrevia();
+}, 30_000);
+
 describe('prévia da Pós mostra o quadro inteiro (D-1273)', () => {
   it('a raiz do Player ocupa a caixa da prévia, em vez dos 1920x1080 da composição', () => {
-    expect(tamanhoDaRaizDoPlayer(desenharAPrevia())).toEqual({ largura: '100%', altura: '100%' });
+    expect(tamanhoDaRaizDoPlayer(html)).toEqual({ largura: '100%', altura: '100%' });
   });
 
   // Guarda do outro lado: a correção não pode mexer no quadro, só na caixa.
   it('a composição continua 1920x1080 dentro dela (o Player escala e centraliza, com faixas)', () => {
-    expect(desenharAPrevia()).toMatch(/style="position:absolute;width:1920px;height:1080px;[^"]*" class="__remotion-player"/);
+    expect(html).toMatch(/style="position:absolute;width:1920px;height:1080px;[^"]*" class="__remotion-player"/);
   });
 });
