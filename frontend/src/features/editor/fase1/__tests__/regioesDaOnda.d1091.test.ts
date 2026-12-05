@@ -61,9 +61,9 @@ describe('drawRegions — a origem da borda na onda (D-1091)', () => {
     ]);
   });
 
-  it('a borda da IA e a sua se distinguem pela cor e pela espessura', () => {
+  it('a borda da IA e a sua se distinguem pela cor e pelo friso no topo', () => {
     expect(ESTILO_DO_TRECHO.ia.border).not.toBe(ESTILO_DO_TRECHO.voce.border);
-    expect(ESTILO_DO_TRECHO.voce.border).toMatch(/^2px/);
+    expect(ESTILO_DO_TRECHO.voce.boxShadow).not.toBe(ESTILO_DO_TRECHO.ia.boxShadow);
   });
 
   it('o corte (o que fica) segue sem marca de trecho', () => {

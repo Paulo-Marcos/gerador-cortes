@@ -102,8 +102,11 @@ function ficaPorCima(a: Camada, b: Camada): boolean {
   return a.fim - a.inicio <= b.fim - b.inicio;
 }
 
-/** O contorno do trecho sob a agulha (§7.3: `cc-aviso`). Por cima da borda de origem. */
-export const CONTORNO_SOB_AGULHA = '2px solid var(--cc-aviso)';
+/**
+ * O contorno do trecho sob a agulha (§7.3: `cc-aviso`). D-1272: 1 px, recuado 1 px, cai
+ * exatamente sobre a borda de origem e troca a cor dela; não engrossa a beirada.
+ */
+export const CONTORNO_SOB_AGULHA = '1px solid var(--cc-aviso)';
 
 type RegiaoComElemento = { id: string; element?: HTMLElement | null };
 
@@ -114,6 +117,6 @@ export function marcarSobAgulha(regioes: readonly RegiaoComElemento[], indice: n
     const sob = regiao.id === `desvio-${indice}`;
     regiao.element.toggleAttribute('data-sob-agulha', sob);
     regiao.element.style.outline = sob ? CONTORNO_SOB_AGULHA : '';
-    regiao.element.style.outlineOffset = sob ? '-2px' : '';
+    regiao.element.style.outlineOffset = sob ? '-1px' : '';
   }
 }

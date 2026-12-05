@@ -54,8 +54,8 @@ describe('TiraDeQuadros', () => {
     const html = tira({ desvios: [TRECHO] });
 
     expect(html).toContain('data-trecho="ia"');
-    expect(html).toContain('--veu:repeating-linear-gradient(135deg, var(--cc-veu) 0 3px, transparent 3px 7px)');
-    expect(html).toContain('--borda:1px solid var(--cc-fio-2)');
+    expect(html).toContain('--veu:linear-gradient(color-mix(in oklab, var(--cc-veu) 50%, transparent), color-mix(in oklab, var(--cc-veu) 50%, transparent))');
+    expect(html).toContain('--borda:1px solid var(--cc-fio-campo)');
     expect(html).toContain('--x:200px');
     expect(html).toContain('--w:200px');
   });

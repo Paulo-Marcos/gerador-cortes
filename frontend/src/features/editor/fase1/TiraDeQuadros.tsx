@@ -24,8 +24,8 @@ const TIRA = 'relative h-10 flex-none cursor-pointer overflow-hidden border-b bo
 const QUADRO =
   'pointer-events-none absolute inset-y-0 left-[var(--x)] w-[var(--lq)] bg-[image:var(--sprite)] bg-[length:var(--tam)] bg-[position:var(--pos)] bg-no-repeat';
 const VEU =
-  'pointer-events-none absolute left-[var(--x)] top-[var(--topo)] z-[var(--z)] h-[var(--altura)] w-[var(--w)] bg-[var(--fundo)] [background-image:var(--veu)] [border-left:var(--borda)] [border-right:var(--borda)] [border-top:var(--borda)]';
-const SOB_AGULHA = 'outline outline-2 -outline-offset-2 outline-aviso';
+  'pointer-events-none absolute left-[var(--x)] top-[var(--topo)] z-[var(--z)] h-[var(--altura)] w-[var(--w)] bg-[var(--fundo)] [background-image:var(--veu)] [border-left:var(--borda)] [border-right:var(--borda)] [border-top:var(--borda)] [box-shadow:var(--friso)]';
+const SOB_AGULHA = 'outline outline-1 -outline-offset-1 outline-aviso';
 const AVISO = 'pointer-events-none absolute inset-0 grid place-items-center font-mono text-micro text-fg-3';
 
 export type EstadoDaFaixa = 'carregando' | 'erro' | 'pronta';
@@ -45,12 +45,13 @@ interface Props {
 const px = (n: number) => `${n}px`;
 
 function geometriaDoVeu(veu: VeuNaTela): CSSProperties {
-  const { border, top, height, zIndex, backgroundImage } = ESTILO_DO_TRECHO[veu.classe];
+  const { border, boxShadow, top, height, zIndex, backgroundImage } = ESTILO_DO_TRECHO[veu.classe];
   return {
     '--x': px(veu.esquerda),
     '--w': px(veu.largura),
     '--fundo': veu.cor,
     '--borda': border,
+    '--friso': boxShadow,
     '--topo': top,
     '--altura': height,
     '--z': zIndex,

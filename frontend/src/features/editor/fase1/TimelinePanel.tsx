@@ -97,8 +97,8 @@ interface Props {
 
 // Estável: um `[]` novo a cada render redesenharia as regiões a cada tique.
 const SEM_ALERTAS: AlertaConferir[] = [];
-// D-1150 (§3.3): o que fica é aceso, sem véu; só um vidro leve marca a janela do corte.
-const COR_DO_CORTE = 'var(--cc-vidro)';
+// D-1150 (§3.3): o que fica é aceso, sem véu. D-1272 (Paulo, opção A): íris suave, não o vidro branco.
+const COR_DO_CORTE = 'var(--cc-iris-suave)';
 const TIMECODE_SLOTS = 7;
 const ZOOM_MIN = 0.1;
 const ZOOM_MAX = 20;

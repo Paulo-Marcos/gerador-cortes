@@ -14,7 +14,7 @@ describe('LegendaDaTimeline (D-1091)', () => {
     expect(textoDe(html)).toEqual([
       'fica',
       ', aceso',
-      'véu listrado',
+      'véu',
       ' · sai, pela IA',
       'véu com contorno íris',
       ' · sai, ajustado por você',
@@ -39,8 +39,8 @@ describe('LegendaDaTimeline (D-1091)', () => {
 
   it('o quadradinho de cada caso usa a borda que a onda usa', () => {
     const html = renderToStaticMarkup(<LegendaDaTimeline corDoCorte="c" />);
-    expect(html).toMatch(/data-legenda="ia".*?--borda:1px solid var\(--cc-fio-2\)/);
-    expect(html).toMatch(/data-legenda="voce".*?--borda:2px solid var\(--cc-iris\)/);
+    expect(html).toMatch(/data-legenda="ia".*?--borda:1px solid var\(--cc-fio-campo\)/);
+    expect(html).toMatch(/data-legenda="voce".*?--borda:1px solid var\(--cc-iris\)/);
     expect(html).toMatch(/data-legenda="dentro".*?--topo:30%;--altura:40%/);
   });
 
