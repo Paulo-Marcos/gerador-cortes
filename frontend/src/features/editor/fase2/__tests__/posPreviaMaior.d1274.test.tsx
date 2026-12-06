@@ -11,6 +11,7 @@ import { criarRelogioDoPlayer } from '../relogioDoPlayer';
 import { SceneTimeline } from '../SceneTimeline';
 import { selecionaNoClique } from '../PistasDaLinhaDoTempo';
 import { LINHA_DO_TEMPO_RECOLHIDA_KEY, lerRecolhida } from '../linhaDoTempoRecolhida';
+import { LegendaDaLinha } from '../CabecalhoDaLinhaDoTempo';
 
 // D-1274: com o vídeo inteiro (D-1273), a prévia da Pós encolhia para ~249x140 em 1280x720,
 // porque a linha do tempo (três pistas) e a barra do seletor disputavam a altura. Pedido do
@@ -75,7 +76,9 @@ function previa(): string {
   );
 }
 
-function linha(extra: { readOnly?: boolean; seekable?: boolean; selectedRegionIdx?: number } = {}): string {
+function linha(
+  extra: { readOnly?: boolean; seekable?: boolean; selectedRegionIdx?: number; waveformCorteId?: string } = {},
+): string {
   return renderToStaticMarkup(
     <QueryClientProvider client={cliente()}>
       <TooltipProvider>
@@ -279,5 +282,31 @@ describe('D-1274 · 6. nada some do que a linha do tempo da Pós faz', () => {
       expect(html).toContain(texto);
     }
     expect(html).toContain('data-testid="agulha-da-pos"');
+  });
+});
+
+describe('D-1274 · P2 (Paulo: "Num popover"): a legenda das origens sai de entre as faixas', () => {
+  const botaoDaLegenda = /<button[^>]*aria-haspopup="dialog"[^>]*>Legenda/;
+
+  it('na Pós, o cabeçalho traz o botão "Legenda" e a legenda não fica entre as pistas', () => {
+    const html = linha();
+    const cabecalho = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
+    expect(cabecalho).toMatch(botaoDaLegenda);
+    expect(html).not.toContain('pede conferência');
+  });
+
+  it('recolhida, o botão continua: a tira também é pintada pela origem', () => {
+    comLinhaRecolhida('1');
+    expect(linha()).toMatch(botaoDaLegenda);
+  });
+
+  it('sem corte (a Revisão final) não há origem, nem botão', () => {
+    expect(linha({ readOnly: true, waveformCorteId: undefined })).not.toMatch(/>Legenda/);
+  });
+
+  it('aberto, o popover traz as quatro origens', () => {
+    const html = renderToStaticMarkup(<LegendaDaLinha defaultOpen portal={false} />);
+    expect(html).toMatch(/role="dialog"[^>]*aria-label="Legenda das origens"|aria-label="Legenda das origens"[^>]*role="dialog"/);
+    for (const texto of ['da IA, conferida', 'pede conferência', 'manual, a IA não mexe']) expect(html).toContain(texto);
   });
 });

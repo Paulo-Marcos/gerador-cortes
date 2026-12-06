@@ -1,11 +1,14 @@
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import type { YoutubeLayoutMode } from '@/shared/palco/youtubeLayout';
 import { Icon } from '@/upgrade/Icon';
 import { FERRAMENTA_ICONE, FERRAMENTA_TEXTO } from '../salaDoEditor';
+import { LegendaDaOrigem } from './CenaComOrigem';
 
 // O cabeçalho da linha do tempo da Pós (DIRECAO §7.4): título, contagens e as
-// ferramentas. D-1274: na edição ele também recolhe e expande o corpo das pistas.
+// ferramentas. D-1274: na edição ele também recolhe e expande o corpo das pistas, e
+// guarda a legenda das origens num popover (P2 do Paulo), em vez de uma linha entre as faixas.
 
 export interface Recolher {
   recolhida: boolean;
@@ -26,6 +29,8 @@ interface Props {
   totalDeRegioes: number;
   cenasRenderizadas: boolean;
   palcoGerado: boolean;
+  /** Na Pós com cenas, as cores são da origem no plano: o botão "Legenda" as explica. */
+  comLegenda: boolean;
   readOnly: boolean;
   /** Sem ele (só leitura) a linha do tempo não recolhe. */
   recolher?: Recolher;
@@ -56,6 +61,7 @@ export function CabecalhoDaLinhaDoTempo(p: Props) {
           `${p.totalDeRegioes} ${p.totalDeRegioes === 1 ? 'região' : 'regiões'}`
         )}
       </span>
+      {p.comLegenda && <LegendaDaLinha />}
       <div className="flex-1" />
       {!p.readOnly && (
         <>
@@ -68,6 +74,21 @@ export function CabecalhoDaLinhaDoTempo(p: Props) {
         </>
       )}
     </header>
+  );
+}
+
+/** O popover do Radix dá o teclado: abre pelo Enter/Espaço, fecha no Esc e devolve o foco. */
+export function LegendaDaLinha({ defaultOpen, portal }: { defaultOpen?: boolean; portal?: boolean }) {
+  return (
+    <Popover defaultOpen={defaultOpen}>
+      <PopoverTrigger className={FERRAMENTA_TEXTO}>
+        Legenda
+        <Icon name="chevron-down" />
+      </PopoverTrigger>
+      <PopoverContent align="start" portal={portal} aria-label="Legenda das origens" className="w-60 p-3">
+        <LegendaDaOrigem className="flex-col" />
+      </PopoverContent>
+    </Popover>
   );
 }
 

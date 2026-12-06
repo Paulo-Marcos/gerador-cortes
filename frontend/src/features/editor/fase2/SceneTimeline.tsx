@@ -4,7 +4,6 @@ import { fetchWaveformPeaks, waveformPeaksUrl } from '@/lib/api';
 import type { CenaRemotion, Desvio, SegmentoDetectado, WaveformPeaksResponse } from '@/types/models';
 import { segParaMmSs } from '../timeUtils';
 import { tirarCenasRiscadas } from './planoDasCenas';
-import { LegendaDaOrigem } from './CenaComOrigem';
 import type { YoutubeLayout, YoutubeLayoutMode, YoutubeLayoutRegion } from '@/shared/palco/youtubeLayout';
 import { limitar } from '@/lib/limitar';
 import { AgulhaDaPos } from './agulhaDaPos';
@@ -426,6 +425,7 @@ export function SceneTimeline({
         totalDeRegioes={regioes.length}
         cenasRenderizadas={cenasRenderizadas}
         palcoGerado={palcoGerado}
+        comLegenda={Boolean(waveformCorteId) && ordenadas.length > 0}
         readOnly={readOnly}
         recolher={readOnly ? undefined : { recolhida, alternar: alternarRecolhida, corpoId }}
         zoom={zoomDaLinha(zoom, setZoom)}
@@ -458,7 +458,6 @@ export function SceneTimeline({
             onSelectCena={onSelectCena}
             barras={barras}
           />
-          {waveformCorteId && ordenadas.length > 0 && <LegendaDaOrigem className="mb-1.5" />}
           <PistaDeLayout
             {...gestos}
             pistaRef={layoutTrackRef}
