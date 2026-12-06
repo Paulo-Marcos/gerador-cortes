@@ -437,7 +437,7 @@ export function SceneTimeline({
 
       {/* Corpo: rola na horizontal com zoom > 1. A roda com Ctrl dá o zoom (listener nativo, o do React é passivo). */}
       {recolhida && !readOnly ? (
-        <TiraDasTrocas cenas={ordenadas} duracao={safeDuration} fracaoDaAgulha={fracaoDaAgulha} onSeek={onSeek} />
+        <TiraDasTrocas cenas={ordenadas} corteId={waveformCorteId} duracao={safeDuration} fracaoDaAgulha={fracaoDaAgulha} onSeek={onSeek} />
       ) : (
       <div id={corpoId} ref={timelineViewportRef} className="relative flex flex-col gap-1.5 overflow-x-auto px-3 py-2.5">
         <div ref={innerContentRef} className="relative min-w-[var(--zoom)]" style={{ '--zoom': `${zoom * 100}%` } as React.CSSProperties}>

@@ -193,6 +193,12 @@ describe('D-1274 · P1 (Paulo: "Cabeçalho + tira fina"): recolhida, fica uma ti
     expect(html.indexOf('Linha do tempo')).toBeLessThan(html.indexOf('data-testid="tira-das-trocas"'));
   });
 
+  it('na Pós, a tira pinta cada trecho pela origem, como o bloco da pista (recolher não troca as cores)', () => {
+    comLinhaRecolhida('1');
+    // Sem avisos, a cena da IA é "conferida": a mesma cor (`--cc-info`) do bloco aberto.
+    expect(tag(linha(), 'troca-de-cena')).toContain('--cor:var(--cc-info)');
+  });
+
   it('aberta, a tira não aparece (as pistas já mostram as cenas)', () => {
     expect(linha()).not.toContain('data-testid="tira-das-trocas"');
   });
