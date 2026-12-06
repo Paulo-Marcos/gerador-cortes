@@ -55,6 +55,9 @@ export interface Props {
 
 const PANEL_PERSIST = 'editor-fase2-panels-v1';
 const GRUPO_DOS_PAINEIS = 'editor-fase2-paineis';
+// D-1274: a prévia não encolhe para caber: tem a altura do quadro e a linha do tempo vem
+// abaixo; com a janela baixa, é a coluna (com `overflow-y-auto`) que rola.
+const PREVIA_NA_ALTURA_DELA = 'flex-none';
 
 export function EditorFase2(props: Props) {
   const {
@@ -111,9 +114,9 @@ export function EditorFase2(props: Props) {
           </div>
         </PanelShell>
 
-        <div className="flex min-w-0 flex-1 flex-col gap-2.5 p-2.5">
+        <div className="flex min-w-0 flex-1 flex-col gap-2.5 overflow-y-auto p-2.5">
           <AlertaCenasForaDoCorte fora={cenasFora} duracaoCorte={duracaoDoCorte} />
-          <div className="min-h-0 flex-1">
+          <div className={PREVIA_NA_ALTURA_DELA}>
             <CenaPlayerPanel
               ref={playerRef}
               src={videoSrc}
@@ -225,9 +228,9 @@ export function EditorFase2(props: Props) {
   return (
     <PanelGroup id={GRUPO_DOS_PAINEIS} direction="horizontal" autoSaveId={PANEL_PERSIST} className="flex-1">
       <Panel id="editor-fase2-principal" defaultSize={70} minSize={40} order={1}>
-        <div className="flex h-full min-h-0 flex-col gap-3">
+        <div data-testid="coluna-da-previa" className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto">
           <AlertaCenasForaDoCorte fora={cenasFora} duracaoCorte={duracaoDoCorte} />
-          <div className="min-h-0 flex-1">
+          <div className={PREVIA_NA_ALTURA_DELA}>
             <CenaPlayerPanel
               ref={playerRef}
               src={videoSrc}

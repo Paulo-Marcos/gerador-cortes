@@ -1,7 +1,5 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
 import { Player, type PlayerRef } from '@remotion/player';
-import { Button } from '@/components/ui/button';
-import { Segmented } from '@/components/ui/segmented';
 import type { CenaRemotion, FontePreset } from '@/types/models';
 import type { PlayerHandle } from '@/hooks/useVideoPlayer';
 import { metaCena } from './sceneTypes';
@@ -10,7 +8,7 @@ import { CenasRemotionPreview, type SombraNivelPadrao } from './CenasRemotionPre
 import { buildCenaVisualRevision, type LayoutCardPadrao } from './cardPreviewContracts';
 import { resolveYoutubeModeAt, type YoutubeLayout } from '@/shared/palco/youtubeLayout';
 import { useTempoDoPlayer, type RelogioDoPlayer } from './relogioDoPlayer';
-import { Icon } from '@/upgrade/Icon';
+import { BarraDaPrevia } from './BarraDaPrevia';
 import { usePalcoDoCanalAtivoResolvido } from '@/features/channels/useChannels';
 
 const FPS = 30;
@@ -171,19 +169,23 @@ export const CenaPlayerPanel = forwardRef<PlayerHandle, Props>(function CenaPlay
   const handleAbrirStudio = useCallback(() => onAbrirStudio(), [onAbrirStudio]);
 
   return (
-    <section className="flex h-full min-h-0 flex-col overflow-hidden rounded-cartao border border-fio bg-painel-solido">
-      <div className="flex items-center gap-2 border-b border-fio px-3 py-2">
-        <span className="text-linha text-fg">Prévia</span>
-        <div className="flex-1" />
+    <section className="flex flex-col overflow-hidden rounded-cartao border border-fio bg-painel-solido">
+      <BarraDaPrevia
+        cenasOcultas={cenasOcultas}
+        onToggleRemotion={onToggleRemotion}
+        onAbrirStudio={handleAbrirStudio}
+        abrindoStudio={abrindoStudio}
+      >
         <CabecalhoDoTempo
           relogio={relogio}
           cenas={cenas}
           offsetSeg={offsetSeg}
           layoutYoutube={layoutYoutube}
         />
-      </div>
+      </BarraDaPrevia>
 
-      <div className="relative min-h-0 flex-1 overflow-hidden bg-app">
+      {/* D-1274: a caixa tem a altura do quadro (16:9 na largura da coluna); é a coluna que rola. */}
+      <div data-testid="caixa-da-previa" className="relative aspect-video w-full flex-none overflow-hidden bg-app">
         <Player
           // Remount visual atualiza preview; initialFrame preserva tempo atual.
           key={playerKey}
@@ -216,29 +218,6 @@ export const CenaPlayerPanel = forwardRef<PlayerHandle, Props>(function CenaPlay
         </div>
       </div>
 
-      {/* O transporte da prévia mora embaixo do vídeo, não por cima dele (DIRECAO §7.4). */}
-      <div className="flex flex-wrap items-center gap-2 border-t border-fio px-3 py-2">
-        {onToggleRemotion && (
-          <span title="Mostrar cenas e layout, ou só o vídeo bruto (Ctrl+Alt+R)">
-            <Segmented
-              aria-label="O que a prévia mostra"
-              value={cenasOcultas ? 'video' : 'cenas'}
-              onValueChange={(v) => {
-                if ((v === 'video') !== cenasOcultas) onToggleRemotion();
-              }}
-              opcoes={[
-                { valor: 'cenas', rotulo: 'Com cenas' },
-                { valor: 'video', rotulo: 'Só o vídeo' },
-              ]}
-            />
-          </span>
-        )}
-        <div className="flex-1" />
-        <Button type="button" variant="fantasma" size="pq" onClick={handleAbrirStudio} disabled={abrindoStudio}>
-          {abrindoStudio ? <Icon name="loader-2" className="animate-spin" /> : <Icon name="external-link" />}
-          Abrir no Remotion Studio
-        </Button>
-      </div>
     </section>
   );
 });
@@ -281,10 +260,10 @@ function CabecalhoDoTempo({
     <>
       <span className="num text-fg-3">t={segParaMmSs(currentTime, true)}</span>
       {cenaAtiva ? (
-        <span className="text-pequeno font-semibold text-ok">cena: {cenaAtivaLabel}</span>
+        <span className="min-w-0 truncate text-pequeno font-semibold text-ok">cena: {cenaAtivaLabel}</span>
       ) : proximaCena ? (
         <span
-          className="text-pequeno text-fg-2"
+          className="min-w-0 truncate text-pequeno text-fg-2"
           title={`Próxima: ${proximaLabel} em ${segParaMmSs(proximaCena.inicio, true)}`}
         >
           próx: {proximaLabel} em {segundosParaProxima!.toFixed(1)}s

@@ -8,8 +8,9 @@ import type { CenaRemotion } from '@/types/models';
 import type { YoutubeLayout } from '@/shared/palco/youtubeLayout';
 import { SceneTimeline } from '../SceneTimeline';
 
-// D-1164 (E-069 H-18, DIRECAO §7.4, §3.6, §8.2): a linha do tempo da Pós tem três pistas na MESMA
-// régua, e a Pós inteira, que toca vídeo, não usa `backdrop-filter`. Foco, escala de fonte e
+// D-1164 (E-069 H-18, DIRECAO §7.4, §3.6, §8.2): a linha do tempo da Pós tem as pistas na MESMA
+// régua, e a Pós inteira, que toca vídeo, não usa `backdrop-filter`. D-1274: são duas pistas — a
+// onda do Áudio virou o fundo da pista de Cenas, e o Layout ficou baixo. Foco, escala de fonte e
 // `style` de aparência são das catracas; aqui ficam os que só o HTML mostra.
 
 const LAYOUT: YoutubeLayout = {
@@ -51,23 +52,23 @@ const linha = () =>
 const pista = (html: string, id: string) => new RegExp(`<div[^>]*data-testid="${id}"[^>]*>`).exec(html)?.[0] ?? '';
 
 describe('D-1164 · a linha do tempo da Pós', () => {
-  it('tem as três pistas: Cenas, Layout e Áudio, nessa ordem', () => {
+  it('tem as duas pistas: Cenas, com a onda do áudio dentro dela, e Layout, nessa ordem', () => {
     const html = linha();
-    const posicoes = ['pista-cenas', 'pista-layout', 'pista-audio'].map((id) => html.indexOf(`data-testid="${id}"`));
+    const posicoes = ['pista-cenas', 'onda-do-audio', 'pista-layout'].map((id) => html.indexOf(`data-testid="${id}"`));
     expect(posicoes.every((p) => p > 0)).toBe(true);
     expect([...posicoes].sort((a, b) => a - b)).toEqual(posicoes);
-    for (const rotulo of ['Cenas', 'Layout', 'Áudio']) expect(html).toContain(`>${rotulo}`);
+    for (const rotulo of ['Cenas', 'Layout']) expect(html).toContain(`>${rotulo}`);
   });
 
-  it('as três pistas estão na mesma régua: mesma coluna de rótulo e mesma moldura', () => {
+  it('as duas pistas estão na mesma régua: mesma coluna de rótulo e mesma moldura', () => {
     const html = linha();
-    // O rótulo tem 76 px nas três, e é a conta da agulha (`85px = 76 + 8 + 1`).
-    expect(html.match(/w-\[76px\]/g)).toHaveLength(3);
-    const molduras = ['pista-cenas', 'pista-layout', 'pista-audio'].map((id) =>
+    // O rótulo tem 76 px nas duas, e é a conta da agulha (`85px = 76 + 8 + 1`).
+    expect(html.match(/w-\[76px\]/g)).toHaveLength(2);
+    const molduras = ['pista-cenas', 'pista-layout'].map((id) =>
       /relative flex-1 overflow-hidden rounded-etiqueta border border-fio bg-poco/.test(pista(html, id)),
     );
-    expect(molduras).toEqual([true, true, true]);
-    // A agulha atravessa as três, e a régua de tempo começa no mesmo ponto das pistas.
+    expect(molduras).toEqual([true, true]);
+    // A agulha atravessa as duas, e a régua de tempo começa no mesmo ponto das pistas.
     expect(html).toContain('left-[calc(85px+(100%-86px)*var(--x))]');
     expect(html).toContain('pl-[85px]');
     expect(html).toContain('--x:0.25');
