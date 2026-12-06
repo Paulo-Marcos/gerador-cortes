@@ -98,7 +98,8 @@ function BotaoDeRecolher({ recolher }: { recolher: Recolher }) {
         type="button"
         onClick={recolher.alternar}
         aria-expanded={!recolher.recolhida}
-        aria-controls={recolher.corpoId}
+        // Recolhida, o corpo sai da página: apontar para ele seria apontar para nada.
+        aria-controls={recolher.recolhida ? undefined : recolher.corpoId}
         aria-label={rotulo}
         className={FERRAMENTA_ICONE}
       >

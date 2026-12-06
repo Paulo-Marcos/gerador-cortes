@@ -10,6 +10,17 @@ export function lerRecolhida(armazenado: string | null): boolean {
   return armazenado === '1';
 }
 
+/** O estado depois de alternar, já guardado ("1" recolhida, "0" aberta). Sem onde guardar, alterna mesmo assim. */
+export function proximaRecolhida(atual: boolean, guardar: (valor: string) => void): boolean {
+  const proxima = !atual;
+  try {
+    guardar(proxima ? '1' : '0');
+  } catch {
+    // sem localStorage vale só nesta visita
+  }
+  return proxima;
+}
+
 export function useLinhaDoTempoRecolhida(): [boolean, () => void] {
   const [recolhida, setRecolhida] = useState(() => {
     try {
@@ -18,15 +29,9 @@ export function useLinhaDoTempoRecolhida(): [boolean, () => void] {
       return false;
     }
   });
+  // A gravação fica fora do updater do setState: ele deve ser puro (o React pode chamá-lo duas vezes).
   const alternar = useCallback(() => {
-    setRecolhida((atual) => {
-      try {
-        window.localStorage.setItem(LINHA_DO_TEMPO_RECOLHIDA_KEY, atual ? '0' : '1');
-      } catch {
-        // sem localStorage vale só nesta visita
-      }
-      return !atual;
-    });
-  }, []);
+    setRecolhida(proximaRecolhida(recolhida, (valor) => window.localStorage.setItem(LINHA_DO_TEMPO_RECOLHIDA_KEY, valor)));
+  }, [recolhida]);
   return [recolhida, alternar];
 }

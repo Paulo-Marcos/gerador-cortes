@@ -30,18 +30,24 @@ function trecho(cena: CenaRemotion, duracao: number, origem: OrigemNoPlano | und
   return { '--l': `${esquerda}%`, '--w': `${largura}%`, '--cor': cor } as CSSProperties;
 }
 
-export function TiraDasTrocas({ cenas, corteId, duracao, fracaoDaAgulha, onSeek }: Props) {
-  const aoClicar = (event: MouseEvent<HTMLDivElement>) => {
+type CliqueNaTira = Pick<MouseEvent, 'clientX'> & { currentTarget: Pick<Element, 'getBoundingClientRect'> };
+
+/** O clique na tira leva a agulha ao segundo do ponto clicado. */
+export function aoClicarNaTira(onSeek: (seg: number) => void, duracao: number) {
+  return (event: CliqueNaTira) => {
     const caixa = event.currentTarget.getBoundingClientRect();
     if (caixa.width <= 0) return;
     onSeek(limitar((event.clientX - caixa.left) / caixa.width, 0, 1) * duracao);
   };
+}
+
+export function TiraDasTrocas({ cenas, corteId, duracao, fracaoDaAgulha, onSeek }: Props) {
   return (
     <div className="px-3 pb-2.5 pl-[97px] pt-2">
       <div
         data-testid="tira-das-trocas"
         aria-hidden
-        onClick={aoClicar}
+        onClick={aoClicarNaTira(onSeek, duracao)}
         className="relative h-1.5 cursor-pointer overflow-hidden rounded-pilula bg-poco"
       >
         <ComOrigensDoPlano corteId={corteId} cenas={cenas}>

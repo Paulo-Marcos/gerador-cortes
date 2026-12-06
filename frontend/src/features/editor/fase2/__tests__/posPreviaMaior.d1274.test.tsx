@@ -10,7 +10,8 @@ import { CenaPlayerPanel } from '../CenaPlayerPanel';
 import { criarRelogioDoPlayer } from '../relogioDoPlayer';
 import { SceneTimeline } from '../SceneTimeline';
 import { selecionaNoClique } from '../PistasDaLinhaDoTempo';
-import { LINHA_DO_TEMPO_RECOLHIDA_KEY, lerRecolhida } from '../linhaDoTempoRecolhida';
+import { LINHA_DO_TEMPO_RECOLHIDA_KEY, lerRecolhida, proximaRecolhida } from '../linhaDoTempoRecolhida';
+import { aoClicarNaTira } from '../TiraDasTrocas';
 import { LegendaDaLinha } from '../CabecalhoDaLinhaDoTempo';
 
 // D-1274: com o vídeo inteiro (D-1273), a prévia da Pós encolhia para ~249x140 em 1280x720,
@@ -329,5 +330,45 @@ describe('D-1274 · o cabeçalho da linha do tempo cabe numa linha em 1280×720'
     const html = linha();
     const dentro = html.slice(html.indexOf('data-testid="ferramentas-da-linha"'), html.indexOf('</header>'));
     for (const rotulo of ['Comp.', 'Full', 'aria-label="Diminuir zoom"', 'aria-label="Aumentar zoom"']) expect(dentro).toContain(rotulo);
+  });
+});
+
+describe('D-1274 · auditoria 1: recolher grava a escolha e a tira leva a agulha', () => {
+  it('alternar inverte o estado e guarda a escolha nova ("1" recolhida, "0" aberta)', () => {
+    const guardar = vi.fn();
+    expect(proximaRecolhida(false, guardar)).toBe(true);
+    expect(guardar).toHaveBeenLastCalledWith('1');
+    expect(proximaRecolhida(true, guardar)).toBe(false);
+    expect(guardar).toHaveBeenLastCalledWith('0');
+    expect(guardar).toHaveBeenCalledTimes(2);
+  });
+
+  it('sem localStorage, alterna mesmo assim (vale só nesta visita)', () => {
+    const quebrado = () => {
+      throw new Error('sem localStorage');
+    };
+    expect(proximaRecolhida(false, quebrado)).toBe(true);
+  });
+
+  it('o clique na tira leva a agulha ao segundo do ponto clicado', () => {
+    const onSeek = vi.fn();
+    const caixa = { left: 100, width: 400 } as DOMRect;
+    const evento = (clientX: number) => ({ clientX, currentTarget: { getBoundingClientRect: () => caixa } });
+    aoClicarNaTira(onSeek, 60)(evento(300));
+    expect(onSeek).toHaveBeenLastCalledWith(30);
+    aoClicarNaTira(onSeek, 60)(evento(900));
+    expect(onSeek).toHaveBeenLastCalledWith(60);
+  });
+
+  it('recolhida, o botão não aponta para um corpo que saiu da página; aberta, aponta para o corpo', () => {
+    comLinhaRecolhida('1');
+    const recolhida = linha();
+    expect(tag(recolhida, 'tira-das-trocas')).not.toBe('');
+    expect(recolhida).not.toContain('aria-controls=');
+    vi.unstubAllGlobals();
+    const aberta = linha();
+    const alvo = new RegExp('aria-controls="([^"]+)"').exec(aberta)?.[1];
+    expect(alvo).toBeTruthy();
+    expect(aberta).toContain(`id="${alvo}"`);
   });
 });
