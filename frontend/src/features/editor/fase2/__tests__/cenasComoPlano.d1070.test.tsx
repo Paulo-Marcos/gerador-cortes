@@ -292,8 +292,9 @@ describe('a mesma cor na linha do tempo', () => {
     expect(riscada).toContain('data-tracejada');
   });
 
+  // D-1274 (P2 do Paulo): a legenda saiu de entre as faixas para um popover atrás de "Legenda".
   it('na Pós, traz a legenda', () => {
-    expect(timeline('c1')).toContain('pede conferência');
+    expect(timeline('c1')).toMatch(/<button[^>]*aria-haspopup="dialog"[^>]*>Legenda/);
   });
 
   it('sem cenas, a legenda não ocupa a linha do tempo', () => {
@@ -303,11 +304,13 @@ describe('a mesma cor na linha do tempo', () => {
       </QueryClientProvider>,
     );
     expect(html).not.toContain('pede conferência');
+    expect(html).not.toMatch(/>Legenda/);
   });
 
   it('sem corte (a Revisão final), pinta pelo tipo e não traz legenda', () => {
     const html = timeline(undefined);
     expect(html).not.toContain('pede conferência');
+    expect(html).not.toMatch(/>Legenda/);
     expect(blocos(html)[0]).not.toContain('var(--wb-info)');
   });
 
