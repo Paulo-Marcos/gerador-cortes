@@ -160,6 +160,10 @@ class PaginaDoBusinessSuite(PaginaDoPlaywright):
     def apertar(self, tecla: str) -> None:
         self._page.keyboard.press(tecla)
 
+    def aguardar(self, segundos: float) -> None:
+        """Espera PELA aba (D-1276): dormindo, a `page.url` do Playwright síncrono não muda."""
+        self._page.wait_for_timeout(segundos * 1000)
+
 
 def executar_roteiro(
     pagina: PaginaDoBusinessSuite,
@@ -382,7 +386,7 @@ def _confirmar_agendamento(pagina: PaginaDoBusinessSuite) -> None:
         if agendou(pagina.url_atual()):
             logger.info("[BusinessSuite] reel agendado")
             return
-        time.sleep(INTERVALO_DA_CONFIRMACAO)
+        _passo(pagina.aguardar, Passo.PUBLICAR, INTERVALO_DA_CONFIRMACAO)
     raise RoteiroInterrompido(
         Passo.PUBLICAR, f"a lista de agendados nao abriu em {int(SEGUNDOS_PARA_CONFIRMAR)}s"
     )

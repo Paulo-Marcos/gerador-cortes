@@ -88,6 +88,9 @@ class PaginaFalsa:
     def marcar(self, nome):
         self.gestos.append(("marcar", nome))
 
+    def aguardar(self, segundos):
+        pass
+
 
 @pytest.fixture
 def contas(monkeypatch):
