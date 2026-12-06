@@ -37,7 +37,7 @@ from app.domain.short.formato_video import foco_de_regiao
 from app.domain.short.moldura_short import Moldura
 from app.domain.short.shorts import ResultadoSugestoes, sem_repetir_existentes
 from app.models import Corte, MetadadoShort, Projeto, Short, StatusShort
-from app.services import proposta_do_short, resumo_dos_fires
+from app.services import midia_do_fire_finalizado, proposta_do_short, resumo_dos_fires
 from app.services.canal import editorial_scaffolds, editorial_skills
 from app.services.claude_ia import gerar_json, gerar_texto, registrar_skill_usada
 from sqlalchemy import func, or_, select
@@ -890,9 +890,8 @@ async def marcar_finalizado(corte_id: str, finalizado: bool = True) -> dict:
 
     Marcar de novo um corte ja finalizado NAO renova a data: o carimbo responde
     "quando eu fechei", e um segundo clique distraido reescreveria a resposta.
-    Reabrir apaga o carimbo e devolve o corte a fila.
-
-    Levanta `LookupError` quando o corte nao existe.
+    Reabrir apaga o carimbo e devolve o corte a fila. Finalizar numa live ja limpa
+    solta a midia que o Fire guardava (RN-15, D-1278). `LookupError` sem o corte.
     """
     async with AsyncSessionLocal() as db:
         corte = await db.get(Corte, corte_id)
@@ -906,6 +905,7 @@ async def marcar_finalizado(corte_id: str, finalizado: bool = True) -> dict:
         await db.commit()
         carimbo = corte.shorts_finalizados_em
 
+    await midia_do_fire_finalizado.soltar_se_a_live_ja_foi_limpa(corte_id, AsyncSessionLocal)
     logger.info(
         "[Shorts] corte=%s %s", corte_id[:8], "finalizado" if carimbo else "reaberto na fila"
     )
