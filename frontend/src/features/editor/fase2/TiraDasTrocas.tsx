@@ -1,0 +1,57 @@
+import type { CSSProperties, MouseEvent } from 'react';
+import { limitar } from '@/lib/limitar';
+import type { CenaRemotion } from '@/types/models';
+import { sceneTypeStyle } from './SceneTypeIcon';
+
+// D-1274 (P1, resposta do Paulo: "Cabeçalho + tira fina"): com a linha do tempo recolhida
+// fica, sob o cabeçalho, uma tira de poucos pixels que só mostra onde cada cena começa e
+// termina, e onde está a agulha. Na mesma régua das pistas (começa nos 85 px do rótulo).
+// Clicar nela leva a agulha ao ponto, como no fundo das pistas. Só existe na edição (a Revisão
+// final não recolhe), e lá sempre se pode navegar.
+
+interface Props {
+  cenas: CenaRemotion[];
+  duracao: number;
+  /** A posição da agulha, de 0 a 1. */
+  fracaoDaAgulha: number;
+  onSeek: (seg: number) => void;
+}
+
+/** A geometria e a cor do trecho da cena, em variáveis CSS. */
+function trecho(cena: CenaRemotion, duracao: number): CSSProperties {
+  const esquerda = limitar((cena.inicio / duracao) * 100, 0, 100);
+  const largura = Math.max(0.5, ((cena.fim - cena.inicio) / duracao) * 100);
+  return { '--l': `${esquerda}%`, '--w': `${largura}%`, '--cor': sceneTypeStyle(cena.tipo).border } as CSSProperties;
+}
+
+export function TiraDasTrocas({ cenas, duracao, fracaoDaAgulha, onSeek }: Props) {
+  const aoClicar = (event: MouseEvent<HTMLDivElement>) => {
+    const caixa = event.currentTarget.getBoundingClientRect();
+    if (caixa.width <= 0) return;
+    onSeek(limitar((event.clientX - caixa.left) / caixa.width, 0, 1) * duracao);
+  };
+  return (
+    <div className="px-3 pb-2.5 pl-[97px] pt-2">
+      <div
+        data-testid="tira-das-trocas"
+        aria-hidden
+        onClick={aoClicar}
+        className="relative h-1.5 cursor-pointer overflow-hidden rounded-pilula bg-poco"
+      >
+        {cenas.map((cena, idx) => (
+          <span
+            key={`troca-${idx}-${cena.inicio}`}
+            data-testid="troca-de-cena"
+            style={trecho(cena, duracao)}
+            className="absolute inset-y-0 left-[var(--l)] w-[var(--w)] rounded-pilula bg-[var(--cor)]"
+          />
+        ))}
+        <span
+          data-testid="agulha-da-tira"
+          style={{ '--x': `${fracaoDaAgulha * 100}%` } as CSSProperties}
+          className="absolute inset-y-0 left-[var(--x)] w-0.5 -translate-x-1/2 bg-fg"
+        />
+      </div>
+    </div>
+  );
+}

@@ -183,6 +183,21 @@ describe('D-1274 · 2. a linha do tempo recolhe e expande, e a escolha fica lemb
   });
 });
 
+describe('D-1274 · P1 (Paulo: "Cabeçalho + tira fina"): recolhida, fica uma tira com as trocas de cena', () => {
+  it('recolhida: sob o cabeçalho, uma tira de poucos pixels com um trecho por cena e a agulha', () => {
+    comLinhaRecolhida('1');
+    const html = linha();
+    expect(tag(html, 'tira-das-trocas')).toMatch(/\bh-1\.5\b/);
+    expect(html.match(/data-testid="troca-de-cena"/g)).toHaveLength(CENAS.length);
+    expect(tag(html, 'agulha-da-tira')).toContain('--x:8.333');
+    expect(html.indexOf('Linha do tempo')).toBeLessThan(html.indexOf('data-testid="tira-das-trocas"'));
+  });
+
+  it('aberta, a tira não aparece (as pistas já mostram as cenas)', () => {
+    expect(linha()).not.toContain('data-testid="tira-das-trocas"');
+  });
+});
+
 describe('D-1274 · 3. a faixa de Layout fica baixa: só marca onde o palco muda', () => {
   it('a pista de Layout tem 16 px (era 44) e continua com a região e as alças', () => {
     const html = linha();

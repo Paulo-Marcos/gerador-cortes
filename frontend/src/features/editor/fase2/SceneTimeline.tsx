@@ -10,7 +10,8 @@ import { limitar } from '@/lib/limitar';
 import { AgulhaDaPos } from './agulhaDaPos';
 import { barrasDaOnda } from './ondaDaLinhaDoTempo';
 import { PistaDeCenas, PistaDeLayout, type GestosDaPista } from './PistasDaLinhaDoTempo';
-import { CabecalhoDaLinhaDoTempo } from './CabecalhoDaLinhaDoTempo';
+import { CabecalhoDaLinhaDoTempo, type ZoomDaLinha } from './CabecalhoDaLinhaDoTempo';
+import { TiraDasTrocas } from './TiraDasTrocas';
 import { useLinhaDoTempoRecolhida } from './linhaDoTempoRecolhida';
 
 // ─────────────────────────────────────────────────────────────
@@ -123,6 +124,16 @@ function zoomIn(zoom: number): number {
 
 function zoomOut(zoom: number): number {
   return limitar(zoom / ZOOM_STEP, ZOOM_MIN, ZOOM_MAX);
+}
+
+/** Os botões de zoom do cabeçalho: o que cada um pode e o que faz. */
+function zoomDaLinha(zoom: number, setZoom: React.Dispatch<React.SetStateAction<number>>): ZoomDaLinha {
+  return {
+    podeAfastar: zoom > ZOOM_MIN,
+    podeAproximar: zoom < ZOOM_MAX,
+    afastar: () => setZoom((z) => zoomOut(z)),
+    aproximar: () => setZoom((z) => zoomIn(z)),
+  };
 }
 
 function resizeRegionAt(
@@ -417,12 +428,7 @@ export function SceneTimeline({
         palcoGerado={palcoGerado}
         readOnly={readOnly}
         recolher={readOnly ? undefined : { recolhida, alternar: alternarRecolhida, corpoId }}
-        zoom={{
-          podeAfastar: zoom > ZOOM_MIN,
-          podeAproximar: zoom < ZOOM_MAX,
-          afastar: () => setZoom((z) => zoomOut(z)),
-          aproximar: () => setZoom((z) => zoomIn(z)),
-        }}
+        zoom={zoomDaLinha(zoom, setZoom)}
         onAddRegion={onAddRegion}
         temRegiaoSelecionada={hasSelectedRegion}
         onAjustarInicioPinada={onAjustarInicioPinada}
@@ -430,7 +436,9 @@ export function SceneTimeline({
       />
 
       {/* Corpo: rola na horizontal com zoom > 1. A roda com Ctrl dá o zoom (listener nativo, o do React é passivo). */}
-      {!(recolhida && !readOnly) && (
+      {recolhida && !readOnly ? (
+        <TiraDasTrocas cenas={ordenadas} duracao={safeDuration} fracaoDaAgulha={fracaoDaAgulha} onSeek={onSeek} />
+      ) : (
       <div id={corpoId} ref={timelineViewportRef} className="relative flex flex-col gap-1.5 overflow-x-auto px-3 py-2.5">
         <div ref={innerContentRef} className="relative min-w-[var(--zoom)]" style={{ '--zoom': `${zoom * 100}%` } as React.CSSProperties}>
           <AgulhaDaPos
