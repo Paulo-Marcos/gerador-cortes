@@ -439,48 +439,48 @@ export function SceneTimeline({
       {recolhida && !readOnly ? (
         <TiraDasTrocas cenas={ordenadas} corteId={waveformCorteId} duracao={safeDuration} fracaoDaAgulha={fracaoDaAgulha} onSeek={onSeek} />
       ) : (
-      <div id={corpoId} ref={timelineViewportRef} className="relative flex flex-col gap-1.5 overflow-x-auto px-3 py-2.5">
-        <div ref={innerContentRef} className="relative min-w-[var(--zoom)]" style={{ '--zoom': `${zoom * 100}%` } as React.CSSProperties}>
-          <AgulhaDaPos
-            fracao={fracaoDaAgulha}
-            tempoSeg={currentTime}
-            arrastando={playheadPointerId !== null}
-            onPointerDown={startPlayheadDrag}
-          />
+        <div id={corpoId} ref={timelineViewportRef} className="relative flex flex-col gap-1.5 overflow-x-auto px-3 py-2.5">
+          <div ref={innerContentRef} className="relative min-w-[var(--zoom)]" style={{ '--zoom': `${zoom * 100}%` } as React.CSSProperties}>
+            <AgulhaDaPos
+              fracao={fracaoDaAgulha}
+              tempoSeg={currentTime}
+              arrastando={playheadPointerId !== null}
+              onPointerDown={startPlayheadDrag}
+            />
 
-          <PistaDeCenas
-            {...gestos}
-            pistaRef={sceneTrackRef}
-            cenas={ordenadas}
-            corteId={waveformCorteId}
-            ativaIdx={activeIdx}
-            selecionadaIdx={selectedCenaIdx}
-            onSelectCena={onSelectCena}
-            barras={barras}
-          />
-          <PistaDeLayout
-            {...gestos}
-            pistaRef={layoutTrackRef}
-            regioes={displayedRegioes}
-            selecionadaIdx={selectedRegionIdx}
-            arrastandoIdx={dragState?.index}
-            podeRedimensionar={canResizeRegions}
-            segmentosDetectados={segmentosDetectados}
-            detectando={detectandoSegmentos}
-            onReprocessar={onReprocessarSegmentosDetectados}
-            onSelectRegion={onSelectRegion}
-            onSelectSegmentoDetectado={onSelectSegmentoDetectado}
-            onComecarRedimensionar={handleRegionResizeStart}
-          />
+            <PistaDeCenas
+              {...gestos}
+              pistaRef={sceneTrackRef}
+              cenas={ordenadas}
+              corteId={waveformCorteId}
+              ativaIdx={activeIdx}
+              selecionadaIdx={selectedCenaIdx}
+              onSelectCena={onSelectCena}
+              barras={barras}
+            />
+            <PistaDeLayout
+              {...gestos}
+              pistaRef={layoutTrackRef}
+              regioes={displayedRegioes}
+              selecionadaIdx={selectedRegionIdx}
+              arrastandoIdx={dragState?.index}
+              podeRedimensionar={canResizeRegions}
+              segmentosDetectados={segmentosDetectados}
+              detectando={detectandoSegmentos}
+              onReprocessar={onReprocessarSegmentosDetectados}
+              onSelectRegion={onSelectRegion}
+              onSelectSegmentoDetectado={onSelectSegmentoDetectado}
+              onComecarRedimensionar={handleRegionResizeStart}
+            />
 
-          {/* Régua de tempo: o mesmo sistema de coordenadas das pistas, para casar com os blocos. */}
-          <div className="num text-micro mt-1.5 flex justify-between pl-[85px] pr-px text-fg-3">
-            {timecodes.map((tc, idx) => (
-              <span key={`tc-${idx}`}>{tc}</span>
-            ))}
+            {/* Régua de tempo: o mesmo sistema de coordenadas das pistas, para casar com os blocos. */}
+            <div className="num text-micro mt-1.5 flex justify-between pl-[85px] pr-px text-fg-3">
+              {timecodes.map((tc, idx) => (
+                <span key={`tc-${idx}`}>{tc}</span>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
       )}
     </section>
   );
