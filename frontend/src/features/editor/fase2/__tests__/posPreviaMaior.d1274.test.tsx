@@ -310,3 +310,24 @@ describe('D-1274 · P2 (Paulo: "Num popover"): a legenda das origens sai de entr
     for (const texto of ['da IA, conferida', 'pede conferência', 'manual, a IA não mexe']) expect(html).toContain(texto);
   });
 });
+
+describe('D-1274 · o cabeçalho da linha do tempo cabe numa linha em 1280×720', () => {
+  // Medido na coluna de 629 px: 605 úteis contra 633 de itens com vão de 12 px; o zoom caía
+  // sozinho para a segunda linha. Vão de 8 px e o "Legenda" sem seta somam ~581.
+  const cabecalho = (html: string) => html.slice(html.indexOf('<header'), html.indexOf('</header>'));
+
+  it('vão de 8 px e o botão "Legenda" só com o texto', () => {
+    const html = cabecalho(linha());
+    expect(html).toMatch(/^<header[^>]*\bgap-x-2\b/);
+    expect(html).toMatch(/aria-haspopup="dialog"[^>]*>Legenda<\/button>/);
+  });
+
+  it('as ferramentas são um grupo à direita: se a coluna estreitar, quebram juntas', () => {
+    const grupo = tag(linha(), 'ferramentas-da-linha');
+    expect(grupo).toMatch(/\bml-auto\b/);
+    expect(grupo).toMatch(/\bflex\b/);
+    const html = linha();
+    const dentro = html.slice(html.indexOf('data-testid="ferramentas-da-linha"'), html.indexOf('</header>'));
+    for (const rotulo of ['Comp.', 'Full', 'aria-label="Diminuir zoom"', 'aria-label="Aumentar zoom"']) expect(dentro).toContain(rotulo);
+  });
+});

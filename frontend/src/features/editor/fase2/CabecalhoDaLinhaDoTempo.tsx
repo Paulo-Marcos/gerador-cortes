@@ -43,8 +43,10 @@ interface Props {
 
 export function CabecalhoDaLinhaDoTempo(p: Props) {
   const recolhida = p.recolher?.recolhida ?? false;
+  // Vão de 8 px: na coluna de 1280×720 (605 px úteis) tudo cabe numa linha. Mais estreita, o
+  // grupo de ferramentas quebra inteiro e fica à direita, nunca um botão solto embaixo.
   return (
-    <header className="flex flex-shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-fio px-3 py-2">
+    <header className="flex flex-shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-fio px-3 py-2">
       {p.recolher && <BotaoDeRecolher recolher={p.recolher} />}
       <h2 className="text-linha text-fg">Linha do tempo</h2>
       <span className={cn('inline-flex items-center gap-1 text-pequeno', p.cenasRenderizadas ? 'text-ok' : 'text-fg-2')}>
@@ -62,16 +64,15 @@ export function CabecalhoDaLinhaDoTempo(p: Props) {
         )}
       </span>
       {p.comLegenda && <LegendaDaLinha />}
-      <div className="flex-1" />
       {!p.readOnly && (
-        <>
+        <div data-testid="ferramentas-da-linha" className="ml-auto flex items-center gap-2">
           {p.onAddRegion && <AdicionarRegiao onAddRegion={p.onAddRegion} />}
           {p.temRegiaoSelecionada && (
             <AjustarRegiao onInicio={p.onAjustarInicioPinada} onFim={p.onAjustarFimPinada} />
           )}
           {/* Recolhida, não há pista para aproximar. */}
           {!recolhida && <BotoesDeZoom zoom={p.zoom} />}
-        </>
+        </div>
       )}
     </header>
   );
@@ -81,10 +82,7 @@ export function CabecalhoDaLinhaDoTempo(p: Props) {
 export function LegendaDaLinha({ defaultOpen, portal }: { defaultOpen?: boolean; portal?: boolean }) {
   return (
     <Popover defaultOpen={defaultOpen}>
-      <PopoverTrigger className={FERRAMENTA_TEXTO}>
-        Legenda
-        <Icon name="chevron-down" />
-      </PopoverTrigger>
+      <PopoverTrigger className={FERRAMENTA_TEXTO}>Legenda</PopoverTrigger>
       <PopoverContent align="start" portal={portal} aria-label="Legenda das origens" className="w-60 p-3">
         <LegendaDaOrigem className="flex-col" />
       </PopoverContent>
