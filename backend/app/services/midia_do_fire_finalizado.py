@@ -19,10 +19,13 @@ precisa de duas transações em volta do disco.
 from __future__ import annotations
 
 import asyncio
+import logging
 
 from app.models import Corte, Projeto
 from app.services.media_retention import MediaRetentionService, RetentionReport
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+logger = logging.getLogger(__name__)
 
 
 async def soltar_se_a_live_ja_foi_limpa(
@@ -41,11 +44,18 @@ async def soltar_se_a_live_ja_foi_limpa(
         await _gravar_o_que_saiu(db, corte, bruto=bruto, sinal=sinal)
         if relatorio.pulados or relatorio.erros:
             await _devolver_a_live_para_limpar(db, corte.projeto_id)
+    logger.info(
+        "[Limpeza] Fire finalizado corte=%s: %s MB liberados, %d resto(s), %d erro(s)",
+        corte_id[:8],
+        relatorio.liberado_mb,
+        len(relatorio.pulados),
+        len(relatorio.erros),
+    )
     return relatorio
 
 
 async def _gravar_o_que_saiu(db: AsyncSession, solto: Corte, *, bruto: str, sinal: int) -> None:
-    """Esquece o bruto e o vídeo final que saíram, se ninguém gravou outro no meio."""
+    """Esquece o bruto que saiu (se ninguém gravou outro no meio) e o vídeo final que saiu."""
     corte = await db.get(Corte, solto.id)
     if corte is None:
         return
