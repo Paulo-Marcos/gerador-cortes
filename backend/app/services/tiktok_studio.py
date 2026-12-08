@@ -120,9 +120,8 @@ SEGUNDOS_PARA_AGENDAR = 15.0
 INTERVALO_DO_ENVIO = 0.5
 LEITURAS_SEM_PERCENTUAL = 20
 
-# Quantas vezes viramos o mes procurando o dia pedido. Um basta: a janela de
-# agendamento do TikTok e curta, e um alvo que nao apareceu depois de virar uma
-# vez esta fora dela — insistir so trocaria "fora da janela" por "demorou".
+# Quantas vezes viramos o mes atras do dia. Um basta: a janela do TikTok e curta, e sem dia
+# agendavel adiante ele TRAVA o "Next month" (D-1280) — esperar so trocaria "fora" por "demorou".
 MESES_A_VIRAR = 1
 
 # Quantas vezes reabrimos o relogio ate ele parar no minuto pedido.
@@ -351,7 +350,7 @@ def executar_roteiro(
     # de agendamento so existe com o video ja aceito, e a revisao e o momento em
     # que o operador confere — entao o que ele confere tem de ja incluir a data.
     if agendamento:
-        _agendar(pagina, agendamento)
+        _passo(_agendar, Passo.AGENDAMENTO, pagina, agendamento)
         feitos.append(Passo.AGENDAMENTO)
 
     feitos.append(Passo.REVISAO)
@@ -404,11 +403,12 @@ def _marcar_dia(pagina: Pagina, agendamento: Agendamento) -> None:
         if pagina.clicar_opcao("dia_do_calendario", agendamento.dia(), segundos=3.0):
             break
         if tentativa < MESES_A_VIRAR:
-            pagina.clicar("mes_seguinte", segundos=SEGUNDOS_PARA_AGENDAR)
+            with contextlib.suppress(Exception):  # o TimeoutError do botao travado
+                pagina.clicar("mes_seguinte", segundos=3.0)
     else:
         raise RoteiroInterrompido(
             Passo.AGENDAMENTO,
-            f"o dia {agendamento.dia()} nao esta selecionavel no calendario; "
+            f"o dia {agendamento.legivel()} nao esta selecionavel no calendario; "
             "o TikTok so agenda dentro de uma janela curta",
         )
 
