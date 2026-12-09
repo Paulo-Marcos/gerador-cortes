@@ -47,7 +47,7 @@ from app.domain.publicacao.business_suite_reels import (
 from app.domain.publicacao.instagram_reels import (
     RoteiroInterrompido as RoteiroDoInstagram,
 )
-from app.domain.publicacao.instagram_reels import aba_ja_cumpriu
+from app.domain.publicacao.instagram_reels import aba_ja_cumpriu, no_instagram_com
 from app.domain.publicacao.publicacao import (
     ModoPublicacao,
     Plataforma,
@@ -281,7 +281,7 @@ class DestinoInstagramReelsAssistido(DestinoAssistido):
         def fica(pagina) -> bool:
             if agendou(pagina.url):
                 return False
-            if "instagram.com" not in pagina.url:
+            if not no_instagram_com(pagina.url):
                 return True
             aba = PaginaDoPlaywright(pagina, instagram_reels.SELETORES, escapar_apos_escrever=False)
             aberto = aba.existe("dialogo", segundos=SEGUNDOS_PARA_VER_O_COMPOSITOR)

@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import re
 from enum import StrEnum
+from urllib.parse import urlparse
 
 from app.domain.publicacao.tiktok_studio import PREFIXO_DA_MARCA
 
@@ -199,6 +200,23 @@ def pede_login(url: str) -> bool:
     return any(tela in url for tela in TELAS_DE_ENTRADA)
 
 
+def no_instagram_com(url: str) -> bool:
+    """A aba está no instagram.com? Pelo HOST, não por pedaço da URL (D-1281).
+
+    Procurar "instagram.com" no texto casaria `instagram.com.outro.site` e
+    `outro.site/?instagram.com`; o CodeQL acusa esse padrão.
+
+    >>> no_instagram_com("https://www.instagram.com/")
+    True
+    >>> no_instagram_com("https://instagram.com.outro.site/")
+    False
+    >>> no_instagram_com("https://outro.site/?volta=instagram.com")
+    False
+    """
+    host = (urlparse(url).hostname or "").lower()
+    return host == "instagram.com" or host.endswith(".instagram.com")
+
+
 def aba_ja_cumpriu(url: str, nome_da_janela: str, compositor_aberto: bool) -> bool:
     """No fim do lote, esta aba do instagram.com já não serve a ninguém? (D-1281)
 
@@ -215,7 +233,7 @@ def aba_ja_cumpriu(url: str, nome_da_janela: str, compositor_aberto: bool) -> bo
     False
     """
     return (
-        "instagram.com" in url
+        no_instagram_com(url)
         and nome_da_janela.startswith(PREFIXO_DA_MARCA)
         and not compositor_aberto
     )
