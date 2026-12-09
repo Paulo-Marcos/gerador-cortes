@@ -1,7 +1,7 @@
 // D-1232 (DIRECAO §8.1): o que a medida no pixel da D-1206 achou além do pedido dela. Com a
 // capa branca no Escuro, ficavam abaixo de 4,5:1 o estado vazio de Metadados, as peças da
-// linha do topo e a lista de cortes. Fora da aurora, junto: a tecla "↵" da primária, o chip
-// de estado e o "etapas da live" da Biblioteca.
+// linha do topo e a lista de cortes. Fora da aurora, junto: a tecla "↵" da primária e o chip
+// de estado (o "etapas da live" do "Continue" saiu com a sala da Biblioteca, D-1282).
 //
 // O molde é o `textosSobreAurora.d1206`: cada texto herda a PILHA de superfícies dos pais, e
 // as cores saem do `tokens.css`. Aqui entram mais três superfícies: a cápsula de vidro da
@@ -23,8 +23,7 @@ import { MetadataCard } from '@/features/metadata/MetadataCard';
 import { metadataKey } from '@/features/metadata/useMetadataCard';
 import { acoesDoWorkspace } from '@/features/projeto-detalhe/acoesDoWorkspace';
 import { chipDaProntidao } from '@/features/projeto-detalhe/rodapeDoWorkspace';
-import { CartaoContinue } from '@/features/projetos/CartaoContinue';
-import type { Corte, Projeto } from '@/types/models';
+import type { Corte } from '@/types/models';
 import { ActionBar } from '@/upgrade/ActionBar';
 import { LinhaDoTopo } from '@/upgrade/LinhaDoTopo';
 import { ChipDeEstado } from '@/upgrade/PontaDaBarra';
@@ -139,12 +138,6 @@ function fundosDaAurora(t: Tema): Rgb[] {
   const comIris = sobre(t.cor('halo-iris'), bg);
   const bases = [bg, comIris, sobre(t.cor('halo-menta'), bg), sobre(t.cor('halo-menta'), comIris)];
   return CAPAS.flatMap((capa) => bases.map((base) => sobre([...capa, t.numero('aurora-forca')], base)));
-}
-
-/** Sem capa (Biblioteca) ficam os halos, um de cada vez: eles não se cruzam (D-1212). */
-function fundosDosHalos(t: Tema): Rgb[] {
-  const bg = t.cor('bg').slice(0, 3) as Rgb;
-  return [bg, sobre(t.cor('halo-iris'), bg), sobre(t.cor('halo-menta'), bg)];
 }
 
 // ── o HTML ───────────────────────────────────────────────────────
@@ -472,13 +465,4 @@ describe('D-1232 · a tecla "↵" dentro da primária', () => {
       expect(contraste(sobre(t.cor(cor), fundo), fundo), `${cor} sobre o feixe`).toBeGreaterThanOrEqual(4.5);
     });
   });
-});
-
-describe('D-1232 · Biblioteca · "etapas da live"', () => {
-  const projeto = { id: 'p1', titulo_live: 'Live', youtube_url: '', status: 'analisado', duracao_segundos: 3600 };
-  const cartao = textosDo(
-    <CartaoContinue projeto={projeto as Projeto} passo={{ texto: 'Revisar', to: '/' }} cortes={[]} ir={() => {}} />,
-  );
-
-  conferir(cartao, ['etapas da live'], fundosDosHalos);
 });

@@ -1,39 +1,26 @@
 import { useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { EstadoDeErro } from '@/components/ui/estado-de-erro';
-import { EstadoCarregando, EstadoVazio } from '@/components/ui/estado-vazio';
+import { EstadoCarregando } from '@/components/ui/estado-vazio';
 import { useToast } from '@/components/ui/toaster';
 import { useCanais } from '@/features/channels/useChannels';
-import { Button } from '@/components/ui/button';
 import { CanalNovo } from '@/features/projetos/CanalNovo';
 import { ListaCompleta } from '@/features/projetos/ListaCompleta';
 import { NovoProjetoForm } from '@/features/projetos/NovoProjetoForm';
-import { liveDoDestaque } from '@/features/projetos/proximoPasso';
-import {
-  cabecalhoDaBiblioteca,
-  comFirePendente,
-  cortesDoMapa,
-  diasDaRegua,
-  esperandoVoce,
-  livesDaSala,
-  motivoDoErro,
-  prontasParaLimpar,
-} from '@/features/projetos/regrasDaBiblioteca';
-import { SalaDaBiblioteca, type SalaDaBibliotecaProps } from '@/features/projetos/SalaDaBiblioteca';
-import { useCortesDoDestaque, useNomeDoOperador } from '@/features/projetos/useSalaDaBiblioteca';
+import { cabecalhoDaBiblioteca, motivoDoErro } from '@/features/projetos/regrasDaBiblioteca';
+import { useNomeDoOperador } from '@/features/projetos/useSalaDaBiblioteca';
 import { temFalhados, useProjetos, useReiniciarFalhados } from '@/features/projetos/useProjetos';
 import type { Projeto } from '@/types/models';
 import type { ScreenAction } from '@/upgrade/ScreenHeader';
 import { useDefinirChrome } from '@/upgrade/UpgradeChrome';
-import { useHistoricoDaCasca } from '@/upgrade/historicoDaCasca';
 
 // ─────────────────────────────────────────────────────────────────
-// D-599 · A Biblioteca, primeira tela da casca. D-1148 (E-069 H-15; DIRECAO §7.1 e
-// §7.12): a sala de entrada. O cabeçalho é a saudação (o `h1` do `ScreenHeader`, com
-// o primeiro nome do operador no feixe) e a frase do estado da casa. Abaixo, um dos
-// quatro estados: carregando, erro, vazio (o canal novo) ou cheio (a sala, ou a lista
-// inteira com `?ver=todas`, que o "voltar" do navegador desfaz).
+// D-599 · A Biblioteca, primeira tela da casca. O cabeçalho é a saudação (o `h1` do
+// `ScreenHeader`, com o primeiro nome do operador no feixe) e a frase do estado da
+// casa (D-1148, DIRECAO §7.1). Abaixo, um dos quatro estados: carregando, erro, vazio
+// (o canal novo) ou cheio — a grade de todas as lives (D-1282: a "sala" de entrada
+// saiu; o operador só usava a grade).
 //
 // Esta função só junta dados e escolhe o estado; o que se vê está em
 // `ConteudoDaBiblioteca`, que os testes renderizam sem rede.
@@ -43,26 +30,7 @@ export type EstadoDaBiblioteca =
   | { tipo: 'carregando' }
   | { tipo: 'erro'; motivo: string; tentar: () => void }
   | { tipo: 'vazio'; destino?: string; onBuscarLives: () => void; onLigarCanal: () => void }
-  | { tipo: 'cheio'; sala: SalaDaBibliotecaProps; verTodas: boolean; projetos: Projeto[]; onVoltar: () => void };
-
-/** Há lives no canal, mas nenhuma para mexer agora (D-1271): não é o canal novo. */
-function SalaSemLives({ total, ir, onVerTodas }: Pick<SalaDaBibliotecaProps, 'total' | 'ir' | 'onVerTodas'>) {
-  return (
-    <div className="flex flex-col items-center gap-3">
-      <EstadoVazio
-        titulo="Nenhuma live para mexer agora"
-        descricao="As que você já limpou, sem Fire pendente, estão na lista completa. Baixe uma live para começar outra."
-        acao="Buscar lives"
-        aoAgir={() => ir('/buscar-lives')}
-        acaoPrimaria
-        className="pb-0"
-      />
-      <Button variant="secundario" onClick={onVerTodas}>
-        Ver as {total} lives
-      </Button>
-    </div>
-  );
-}
+  | { tipo: 'cheio'; projetos: Projeto[] };
 
 /** O que a tela mostra em cada um dos quatro estados (DIRECAO §3.4). O status de
  *  sincronização mora no pé do trilho (D-1160), não aqui. */
@@ -75,9 +43,7 @@ export function ConteudoDaBiblioteca({ estado }: { estado: EstadoDaBiblioteca })
     case 'vazio':
       return <CanalNovo destino={estado.destino} onBuscarLives={estado.onBuscarLives} onLigarCanal={estado.onLigarCanal} />;
     default:
-      if (estado.verTodas) return <ListaCompleta projetos={estado.projetos} onVoltar={estado.onVoltar} />;
-      // Só não há destaque quando nenhuma live entra na sala.
-      return estado.sala.destaque ? <SalaDaBiblioteca {...estado.sala} /> : <SalaSemLives {...estado.sala} />;
+      return <ListaCompleta projetos={estado.projetos} />;
   }
 }
 
@@ -104,24 +70,18 @@ function useDestino(): string | undefined {
 
 export default function BibliotecaPage() {
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
   const [formAberto, setFormAberto] = useState(false);
   const { data, isLoading, isError, error, refetch } = useProjetos();
   const nome = useNomeDoOperador();
   const destino = useDestino();
-  const { lugares } = useHistoricoDaCasca();
   const reiniciarFalhados = useReiniciarFalhadosComAviso();
 
   const projetos = useMemo(() => data ?? [], [data]);
-  const daSala = useMemo(() => livesDaSala(projetos), [projetos]);
-  const destaque = useMemo(() => liveDoDestaque(daSala, lugares), [daSala, lugares]);
-  const { data: cortes } = useCortesDoDestaque(destaque?.id);
   const cabecalho = cabecalhoDaBiblioteca(new Date(), nome, data);
   const vazia = !isLoading && !isError && projetos.length === 0;
 
   const acoes: ScreenAction[] = [
     ...(temFalhados(projetos) ? [{ icone: 'rotate-ccw' as const, texto: 'Reiniciar falhados', onClick: reiniciarFalhados }] : []),
-    // "Nova live" é secundária (§7.1): a primária é o próximo passo do "Continue".
     ...(vazia ? [] : [{ icone: 'plus' as const, texto: 'Nova live', onClick: () => setFormAberto((a) => !a) }]),
   ];
   useDefinirChrome({ ...cabecalho, acoes }, [
@@ -138,24 +98,7 @@ export default function BibliotecaPage() {
       ? { tipo: 'erro', motivo: motivoDoErro(error), tentar: () => void refetch() }
       : vazia
         ? { tipo: 'vazio', destino, onBuscarLives: () => navigate('/buscar-lives'), onLigarCanal: () => navigate('/canais') }
-        : {
-            tipo: 'cheio',
-            projetos,
-            verTodas: params.get('ver') === 'todas',
-            onVoltar: () => setParams({}),
-            sala: {
-              total: projetos.length,
-              destaque,
-              cortesDoDestaque: destaque && cortes ? cortesDoMapa(cortes, destaque.id) : [],
-              destino,
-              dias: diasDaRegua(daSala, new Date()),
-              esperando: esperandoVoce(daSala, destaque?.id),
-              comFire: comFirePendente(daSala, destaque?.id),
-              paraLimpar: prontasParaLimpar(daSala),
-              ir: navigate,
-              onVerTodas: () => setParams({ ver: 'todas' }),
-            },
-          };
+        : { tipo: 'cheio', projetos };
 
   return (
     <div className="flex flex-col gap-6">

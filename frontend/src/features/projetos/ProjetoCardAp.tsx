@@ -13,18 +13,16 @@ import { proximoPasso } from '@/features/projetos/proximoPasso';
 import { RedesDoProjeto } from '@/features/projetos/RedesDoProjeto';
 import { estadoDoProjeto, ROTULO_DO_SELO, TOM_DO_ESTADO } from '@/features/projetos/statusMaps';
 import { useLimparArquivos, useRebaixarVideo, useRemoverProjeto } from '@/features/projetos/useProjetos';
-import { cn, formatarDataLive } from '@/lib/utils';
+import { formatarDataLive } from '@/lib/utils';
 import type { Projeto } from '@/types/models';
 
 // ─────────────────────────────────────────────────────────────────
 // D-599 · O card da Biblioteca. D-1148 (E-069 H-15; DIRECAO §5, §6 e §7.1): a roupa da
-// Sala escura, em pé ("Com Fire pendente", a lista completa) e deitado ("Esperando você" e
-// "Prontas para limpar").
+// Sala escura, em pé, na grade de todas as lives (o deitado saiu com a sala, D-1282).
 //
 // UM selo e UMA ação de texto por cartão (§7.1). A ação é o próximo passo da live
-// (`proximoPasso`), a mesma frase da primária do "Continue". As três utilidades de
-// mídia (limpar, baixar de novo, remover) moram no "⋯" (§5): tirá-las seria perder
-// função; deixá-las como ícones soltos no pé era o ruído que a §6 manda tirar.
+// (`proximoPasso`). As três utilidades de mídia (limpar, baixar de novo, remover)
+// moram no "⋯" (§5): tirá-las seria perder função; deixá-las como ícones soltos no pé era o ruído que a §6 manda tirar.
 // A fita de seis ícones virou uma frase: "4 de 6 · falta Pós", com o ícone da etapa.
 //
 // As confirmações e os TEXTOS delas são os de antes, palavra por palavra (D-457/D-527).
@@ -122,7 +120,7 @@ function useAcoesDeMidia(projeto: Projeto) {
   return { itens, confirmacao };
 }
 
-export function ProjetoCardAp({ projeto, deitado = false }: { projeto: Projeto; deitado?: boolean }) {
+export function ProjetoCardAp({ projeto }: { projeto: Projeto }) {
   const navigate = useNavigate();
   const { itens, confirmacao } = useAcoesDeMidia(projeto);
   const estado = estadoDoProjeto(projeto).key;
@@ -140,9 +138,9 @@ export function ProjetoCardAp({ projeto, deitado = false }: { projeto: Projeto; 
 
   return (
     <>
-      <Card variante={deitado ? 'deitado' : 'vidro'} role="article" aria-label={projeto.titulo_live || 'Sem título'}>
-        <CapaDoProjetoCard projeto={projeto} abrir={abrir} className={deitado ? 'w-[168px]' : 'w-full'} />
-        <CardCorpo className={cn(deitado && 'py-1')}>
+      <Card variante="vidro" role="article" aria-label={projeto.titulo_live || 'Sem título'}>
+        <CapaDoProjetoCard projeto={projeto} abrir={abrir} className="w-full" />
+        <CardCorpo>
           <h3 className="min-w-0">
             <button
               type="button"
@@ -164,8 +162,8 @@ export function ProjetoCardAp({ projeto, deitado = false }: { projeto: Projeto; 
             </span>
           </div>
           {baixando && <Progresso valor={projeto.progresso_download} rotulo="Download da live" mostrarValor={false} />}
-          {!deitado && <FraseDaEtapa projeto={projeto} />}
-          {!deitado && <RedesDoProjeto projeto={projeto} />}
+          <FraseDaEtapa projeto={projeto} />
+          <RedesDoProjeto projeto={projeto} />
           <div className="flex items-center justify-between gap-2">
             <LinkDeAcao onClick={() => navigate(passo.to)}>{passo.texto}</LinkDeAcao>
             <OverflowMenu items={itens} label={`Mais ações da live ${projeto.titulo_live}`} />

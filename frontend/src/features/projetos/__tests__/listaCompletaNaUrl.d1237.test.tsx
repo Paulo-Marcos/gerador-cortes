@@ -44,7 +44,7 @@ afterEach(async () => {
 
 async function abrir(entrada: string, guardado: Record<string, string> = {}, antes: string[] = []) {
   await limpar();
-  const tela = await abrirTela(entrada, () => ListaCompleta({ projetos: LIVES, onVoltar: () => undefined }), {
+  const tela = await abrirTela(entrada, () => ListaCompleta({ projetos: LIVES }), {
     guardado,
     antes,
   });
@@ -67,52 +67,52 @@ async function abrir(entrada: string, guardado: Record<string, string> = {}, ant
 }
 
 describe('D-1237 · a URL e a preferência salva', () => {
-  it('sem parâmetro e sem preferência: o padrão (Todos, Mais recentes, sem busca)', async () => {
-    const tela = await abrir('/projetos?ver=todas');
-    expect([tela.filtro(), tela.ordem(), tela.busca()]).toEqual(['Todos', 'recentes', '']);
+  it('sem parâmetro e sem preferência: o padrão (Não limpos, Mais recentes, sem busca; D-1282)', async () => {
+    const tela = await abrir('/projetos');
+    expect([tela.filtro(), tela.ordem(), tela.busca()]).toEqual(['Não limpos', 'recentes', '']);
     expect(tela.lives()).toEqual(['Zelo', 'Meta', 'Abertura']);
   });
 
   it('sem parâmetro, vale a preferência salva', async () => {
-    const tela = await abrir('/projetos?ver=todas', preferencia('publicados', 'titulo'));
+    const tela = await abrir('/projetos', preferencia('publicados', 'titulo'));
     expect([tela.filtro(), tela.ordem()]).toEqual(['Publicados', 'titulo']);
     expect(tela.lives()).toEqual(['Meta']);
   });
 
   it('com parâmetro, a URL manda sobre a preferência (link colado e página recarregada)', async () => {
     const guardado = preferencia('publicados', 'recentes');
-    const tela = await abrir('/projetos?ver=todas&filtro=todos&ordem=titulo&busca=t', guardado);
+    const tela = await abrir('/projetos?filtro=todos&ordem=titulo&busca=t', guardado);
     expect([tela.filtro(), tela.ordem(), tela.busca()]).toEqual(['Todos', 'titulo', 't']);
     expect(tela.lives()).toEqual(['Abertura', 'Meta']);
   });
 
   it('só abrir um link não troca a preferência salva', async () => {
-    const tela = await abrir('/projetos?ver=todas&filtro=publicados&ordem=titulo', preferencia('todos', 'recentes'));
+    const tela = await abrir('/projetos?filtro=publicados&ordem=titulo', preferencia('todos', 'recentes'));
     expect(tela.salva()).toEqual({ filtro: 'todos', ordem: 'recentes' });
   });
 
   it('valor desconhecido na URL cai na preferência', async () => {
-    const tela = await abrir('/projetos?ver=todas&filtro=x&ordem=y', preferencia('publicados', 'titulo'));
+    const tela = await abrir('/projetos?filtro=x&ordem=y', preferencia('publicados', 'titulo'));
     expect([tela.filtro(), tela.ordem()]).toEqual(['Publicados', 'titulo']);
   });
 
   it('mudar a ordem grava as duas, e não leva junto o filtro que veio do link', async () => {
-    const tela = await abrir('/projetos?ver=todas&filtro=publicados', preferencia('todos', 'recentes'));
+    const tela = await abrir('/projetos?filtro=publicados', preferencia('todos', 'recentes'));
     await tela.ordenar('titulo');
-    expect(tela.parametros()).toEqual({ ver: 'todas', filtro: 'publicados', ordem: 'titulo' });
+    expect(tela.parametros()).toEqual({ filtro: 'publicados', ordem: 'titulo' });
     expect(tela.salva()).toEqual({ filtro: 'todos', ordem: 'titulo' });
   });
 
   it('mudar o filtro grava na URL e na preferência', async () => {
-    const tela = await abrir('/projetos?ver=todas');
+    const tela = await abrir('/projetos');
     await tela.filtrar('Publicados');
-    expect(tela.parametros()).toEqual({ ver: 'todas', filtro: 'publicados' });
+    expect(tela.parametros()).toEqual({ filtro: 'publicados' });
     expect(tela.salva()).toEqual({ filtro: 'publicados', ordem: 'recentes' });
     expect(tela.lives()).toEqual(['Meta']);
   });
 
   it('escolher o padrão fica escrito na URL: a preferência velha não volta por cima', async () => {
-    const tela = await abrir('/projetos?ver=todas', preferencia('publicados', 'titulo'));
+    const tela = await abrir('/projetos', preferencia('publicados', 'titulo'));
     await tela.filtrar('Todos');
     await tela.ordenar('recentes');
     expect([tela.filtro(), tela.ordem()]).toEqual(['Todos', 'recentes']);
@@ -120,35 +120,35 @@ describe('D-1237 · a URL e a preferência salva', () => {
   });
 
   it('o voltar desfaz cada escolha, até o que a tela mostrava ao abrir', async () => {
-    const tela = await abrir('/projetos?ver=todas');
+    const tela = await abrir('/projetos');
     await tela.filtrar('Publicados');
     await tela.ordenar('titulo');
 
     await tela.ir(-1);
     expect([tela.filtro(), tela.ordem()]).toEqual(['Publicados', 'recentes']);
     await tela.ir(-1);
-    expect([tela.filtro(), tela.ordem()]).toEqual(['Todos', 'recentes']);
+    expect([tela.filtro(), tela.ordem()]).toEqual(['Não limpos', 'recentes']);
     await tela.ir(1);
     expect([tela.filtro(), tela.ordem()]).toEqual(['Publicados', 'recentes']);
   });
 
   it('a busca vai para a URL sem passo no histórico e não entra na preferência', async () => {
     const guardado = preferencia('todos', 'recentes');
-    const tela = await abrir('/projetos?ver=todas', guardado, ['/projetos']);
+    const tela = await abrir('/projetos', guardado, ['/canais']);
     await tela.digitar('m');
     await tela.digitar('me');
-    expect(tela.parametros()).toEqual({ ver: 'todas', busca: 'me' });
+    expect(tela.parametros()).toEqual({ busca: 'me' });
     expect(tela.lives()).toEqual(['Meta']);
     expect(tela.salva()).toEqual({ filtro: 'todos', ordem: 'recentes' });
 
     await tela.ir(-1);
-    expect(tela.url()).toBe('/projetos');
+    expect(tela.url()).toBe('/canais');
   });
 
   it('apagar a busca tira o parâmetro; sem ele, a lista volta inteira', async () => {
-    const tela = await abrir('/projetos?ver=todas&busca=meta');
+    const tela = await abrir('/projetos?busca=meta');
     await tela.digitar('');
-    expect(tela.parametros()).toEqual({ ver: 'todas' });
+    expect(tela.parametros()).toEqual({});
     expect(tela.lives()).toEqual(['Zelo', 'Meta', 'Abertura']);
   });
 });

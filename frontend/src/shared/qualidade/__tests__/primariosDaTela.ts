@@ -5,9 +5,10 @@
 // aceso, sem `disabled`. A que não tem (escolha e leitura) tem zero.
 // Limite: só lê `<button`; primário com `asChild` virando `<a>` não é contado.
 
-/** O primário de cada tela, da §5 da DIRECAO. `Shorts`, `Configuracoes`, `Analises`, `Ranking` e `Fila` não têm. */
+/** O primário de cada tela, da §5 da DIRECAO. `Biblioteca` (a grade, D-1282), `Shorts`,
+ *  `Configuracoes`, `Analises`, `Ranking` e `Fila` não têm. */
 export const PRIMARIOS_POR_TELA = {
-  Biblioteca: 1,
+  Biblioteca: 0,
   BibliotecaVazia: 1,
   CortesDaLive: 1,
   Metadados: 1,

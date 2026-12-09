@@ -9,7 +9,7 @@ describe('lerPreferenciaDaBiblioteca', () => {
   });
 
   it('cai no padrao sem nada gravado ou com JSON quebrado', () => {
-    const padrao = { filtro: 'todos', ordem: 'recentes' };
+    const padrao = { filtro: 'nao_limpos', ordem: 'recentes' }; // D-1282
     expect(lerPreferenciaDaBiblioteca(null)).toEqual(padrao);
     expect(lerPreferenciaDaBiblioteca('{quebrado')).toEqual(padrao);
   });
@@ -17,6 +17,6 @@ describe('lerPreferenciaDaBiblioteca', () => {
   it('descarta so o campo que nao existe mais', () => {
     expect(
       lerPreferenciaDaBiblioteca(JSON.stringify({ filtro: 'sumiu', ordem: 'antigos' })),
-    ).toEqual({ filtro: 'todos', ordem: 'antigos' });
+    ).toEqual({ filtro: 'nao_limpos', ordem: 'antigos' });
   });
 });

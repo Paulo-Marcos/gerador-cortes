@@ -134,7 +134,9 @@ export const PREFERENCIA_BIBLIOTECA_KEY = 'biblioteca-preferencia';
 
 export type PreferenciaDaBiblioteca = { filtro: FilterKey; ordem: SortKey };
 
-const PADRAO: PreferenciaDaBiblioteca = { filtro: 'todos', ordem: 'recentes' };
+// D-1282: sem preferência salva, abre em "Não limpos" — as lives que ainda ocupam disco
+// são as que o operador está mexendo.
+const PADRAO: PreferenciaDaBiblioteca = { filtro: 'nao_limpos', ordem: 'recentes' };
 
 /** Lê o que foi gravado, descartando o que não existe mais (filtro renomeado, JSON quebrado). */
 export function lerPreferenciaDaBiblioteca(raw: string | null): PreferenciaDaBiblioteca {

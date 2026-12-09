@@ -41,7 +41,7 @@ Já existem e **ficam**: as catracas `corLiteral.test.ts`, `pisoDeFonte.test.ts`
 |---|---|---|
 | 1 | **A palavra do domínio é lei.** | Rótulo = glossário. Sem siglas (`BRU`, `GRD`), sem caixa-alta, sem "p/" |
 | 2 | **A única luz é o vídeo.** | Escuro primeiro. A cor da tela vem da capa (aurora); o cromo é preto azulado e vidro |
-| 3 | **Um primário por tela.** | Um `Button primary` no HTML: na barra de ação, ou no cartão "Continue" da Biblioteca |
+| 3 | **Um primário por tela.** | Um `Button primary` no HTML: na barra de ação, ou no cartão "Cole o link" da Biblioteca vazia; tela de escolha não tem |
 | 4 | **Um selo por item.** | O resto é texto de metadado |
 | 5 | **Profundidade por luz, nunca por aresta.** | Halo, vidro, fio claro, sombra difusa só no que flutua. Nada de aresta dura, sombra interna de poço ou peça que afunda |
 | 6 | **Aceso × apagado.** | O que importa brilha: corte pronto é pílula clara, corte aberto é o feixe, trecho que fica é iluminado e o que sai fica sob véu |
@@ -67,7 +67,7 @@ Já existem e **ficam**: as catracas `corLiteral.test.ts`, `pisoDeFonte.test.ts`
 | **Fio de luz** | borda de 1 px em degradê, por `mask-composite` (`.cc-fio`) | **um** cartão por tela | linha de lista, botão |
 | **Feixe** | `linear-gradient(100deg, cc-feixe-a, cc-feixe-b 52%, cc-feixe-c)` | botão primário; **uma** palavra do `h1`; "onde estou" (traço da aba atual, bolinha da etapa atual, corte aberto no mapa, rótulo da agulha); fio de luz | selo, chip, ícone, gráfico, barra de progresso, fundo de painel |
 
-Quem leva o fio de luz: Biblioteca → cartão "Continue"; Cortes da live → o mapa; Configurações → cartão de identidade do canal; canal novo → cartão "Cole o link". As outras telas, ninguém.
+Quem leva o fio de luz: Cortes da live → o mapa; Configurações → cartão de identidade do canal; canal novo → cartão "Cole o link". As outras telas, ninguém.
 
 ### 3.2 Pílula, cartão, ladrilho
 
@@ -261,12 +261,11 @@ Os tokens translúcidos (`painel`, `vidro*`, `pop`, `poco`, `fio*`) já carregam
 
 | Tela | Primário | Onde |
 |---|---|---|
-| Biblioteca | o próximo passo da live em andamento ("Publicar 6 cortes") | cartão "Continue" |
 | Biblioteca vazia | Baixar a live | cartão "Cole o link" |
 | Cortes da live, Metadados, Revisão | Publicar N cortes | barra de ação |
 | Editor | Ir para a Pós | barra de ação |
 | Pós | Validar plano → Renderizar → Renderizar de novo | barra de ação |
-| Shorts, Configurações, Análises, Fila | **nenhum**: são telas de escolha e de leitura | — |
+| Biblioteca (a grade, D-1282), Shorts, Configurações, Análises, Fila | **nenhum**: são telas de escolha e de leitura | — |
 | Diálogo destrutivo | nenhum no feixe; o confirmar é `danger-solid` | diálogo |
 
 **Selo: seis tons, um por item.** inerte (anel) · neutro (ponto) · curso (giro, `info`) · convite (ponto com halo, `aviso`) · ok (visto) · erro (losango).
@@ -340,9 +339,9 @@ Aurora por tela: §3.6 e o README `Aurora`.
 
 ### 7.1 Biblioteca — G01 (escuro), G13 (claro)
 
-De cima para baixo: (1) **saudação**: sobretítulo com a data, `h1` "Boa noite, **Paulo**." com o nome no feixe e a segunda linha em `cc-fg-3` dizendo o estado da casa ("Seis cortes esperam o seu ok."); busca e "Nova live" (secundária) à direita. (2) **"Continue de onde parou"**: cartão com fio de luz, a capa de 384 × 216 com a própria luz, o título, **um** selo, o mini-mapa com os cortes prontos acesos, a **única primária da tela**, "Abrir a live" (fantasma), o destino ("Vai ao ar em @…") e, à direita, um ladrilho com o anel "7/8 etapas em cada corte". (3) **"As últimas 8 lives"** (D-1153, 28/11): uma casa por live, nas 8 **baixadas por último** (D-1271), da baixada há mais tempo para a mais recente, cada uma com a data da live (a do download, enquanto a live não tem a dela), a capa na largura da casa e, embaixo, o título e um ponto de estado; com menos de 8 lives, só as que houver, sem casa vazia. (4) **"Esperando você"** (cartões deitados) e **"Com Fire pendente"** (cartões em pé), lado a lado; sob a primeira, **"Prontas para limpar"** (cartões deitados), só quando há (D-1271). "Ver as 219 lives" abre a lista completa, com os chips de filtro e a grade.
+De cima para baixo: (1) **saudação**: sobretítulo com a data, `h1` "Boa noite, **Paulo**." com o nome no feixe e a segunda linha em `cc-fg-3` dizendo o estado da casa ("Seis cortes esperam o seu ok."); busca e "Nova live" (secundária) à direita. (2) **"Todas as lives"**: a busca pelo título, os chips de filtro com a contagem (Todos · Não publicados · Em análise · Editando · Publicados · Não limpos), a ordem e a grade de cartões em pé.
 
-Regras: a primária do "Continue" é o próximo passo da live mais recente em que o operador mexeu (`features/projetos/proximoPasso.ts`, novo). A sala só tem as lives em que o operador vai mexer (D-1271, 02/12): a limpa sem Fire pendente fica só na lista completa e não entra em seção nenhuma, no "Continue" nem na frase do estado da casa, até o operador mandar baixar o vídeo de novo. "Esperando você" = começadas (um corte aprovado ou no ar) que falta publicar e não foram limpas, até 4, menos a do destaque; antes delas, todas as que estão sendo baixadas de novo e as que falharam. "Com Fire pendente" = as com Fire esperando shorts que já foram publicadas ou limpas, sem limite, menos a do destaque e as de "Esperando você". "Prontas para limpar" = publicadas inteiras, sem Fire e com a mídia no disco (a do destaque também, porque o "Continue" não tem o Limpar). Há lives, mas nenhuma entra na sala: estado vazio próprio ("Nenhuma live para mexer agora"), que não é o do canal novo (§7.12). Um selo e uma ação de texto por cartão.
+Regras (D-1282, 09/12/2026): a Biblioteca abre direto na grade; a "sala" de entrada (o "Continue de onde parou", a régua das últimas 8 lives e as colunas "Esperando você", "Com Fire pendente" e "Prontas para limpar") saiu, porque o operador só usava a grade. Sem preferência salva, a grade abre no filtro **"Não limpos"**; a escolha de filtro e ordem fica lembrada (D-610) e vai na URL (D-1237), que manda quando tem o parâmetro. A frase do estado da casa conta só as lives em que o operador vai mexer (D-1271): a limpa sem Fire pendente não entra nela, até o operador mandar baixar o vídeo de novo. Um selo e uma ação de texto por cartão: a ação é o próximo passo da live (`features/projetos/proximoPasso.ts`). Sem primária: a grade é tela de escolha (§5).
 
 ### 7.2 Cortes da live — G02
 
@@ -390,7 +389,7 @@ Gaveta (`Dialog lateral`, 432 px, encostada à direita) sobre a tela em que o op
 
 ### 7.12 Canal novo, sem lives — G12
 
-A Biblioteca vazia. Aurora só com os halos (não há capa). Avatar neutro. Saudação com a segunda linha "A sala está pronta. Falta a primeira live." O cartão "Continue" vira **"Cole o link de uma live do YouTube"**, com fio de luz: campo em pílula, a **única primária** ("Baixar a live") e "Ou buscar as lives do canal-fonte". Embaixo, três cartões explicando o caminho (ela baixa e transcreve · a IA propõe os cortes · você aprova e publica). No pé, o lembrete de ligar o canal de destino.
+A Biblioteca vazia. Aurora só com os halos (não há capa). Avatar neutro. Saudação com a segunda linha "A sala está pronta. Falta a primeira live." No lugar da grade, o cartão **"Cole o link de uma live do YouTube"**, com fio de luz: campo em pílula, a **única primária** ("Baixar a live") e "Ou buscar as lives do canal-fonte". Embaixo, três cartões explicando o caminho (ela baixa e transcreve · a IA propõe os cortes · você aprova e publica). No pé, o lembrete de ligar o canal de destino.
 
 ### 7.13 Demais
 

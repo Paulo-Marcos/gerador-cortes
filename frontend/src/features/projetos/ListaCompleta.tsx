@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Busca } from '@/components/ui/busca';
-import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { EstadoVazio } from '@/components/ui/estado-vazio';
 import { Select } from '@/components/ui/select';
@@ -19,9 +18,9 @@ import { ProjetoCardAp } from '@/features/projetos/ProjetoCardAp';
 import { umDe, useParametrosDaUrl } from '@/shared/url/useParametrosDaUrl';
 import type { Projeto } from '@/types/models';
 
-// D-1148 (E-069 H-15; DIRECAO §7.1) · "Ver as N lives": a lista inteira, com os chips de
-// filtro e a grade. As regras de filtro e a memória do filtro e da ordem (D-610) são as
-// de `bibliotecaFiltros`, as mesmas de antes; muda a roupa (Chip, Busca, Select da sala).
+// D-1148 (E-069 H-15; DIRECAO §7.1) · A lista inteira, com os chips de filtro e a grade.
+// D-1282: é a Biblioteca, sem a sala na frente. As regras de filtro e a memória do filtro
+// e da ordem (D-610) são as de `bibliotecaFiltros`.
 
 function lerPreferenciaSalva() {
   try {
@@ -75,26 +74,15 @@ function useRecorteDaLista() {
 
 const OPCOES_DE_ORDEM = SORTS.map((s) => ({ valor: s.key, rotulo: s.label }));
 
-export function ListaCompleta({ projetos, onVoltar }: { projetos: Projeto[]; onVoltar: () => void }) {
+export function ListaCompleta({ projetos }: { projetos: Projeto[] }) {
   const { filtro, ordem, busca, setFiltro, setOrdem, setBusca } = useRecorteDaLista();
-  const topo = useRef<HTMLElement>(null);
-
-  // Abrir a lista desde o pé da sala deixava a rolagem lá embaixo, no meio da grade.
-  useEffect(() => {
-    topo.current?.scrollIntoView({ block: 'start' });
-  }, []);
 
   const visiveis = useMemo(() => filtrarProjetos(projetos, { filtro, busca, ordem }), [projetos, filtro, busca, ordem]);
   const contagens = useMemo(() => contarPorFiltro(projetos), [projetos]);
 
   return (
-    <section ref={topo} aria-label="Todas as lives" className="flex scroll-mt-6 flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <Button variant="fantasma" size="md" onClick={onVoltar}>
-          Voltar à sala
-        </Button>
-        <h2 className="text-secao text-fg">Todas as lives</h2>
-      </div>
+    <section aria-label="Todas as lives" className="flex flex-col gap-4">
+      <h2 className="text-secao text-fg">Todas as lives</h2>
       <div className="flex flex-wrap items-center gap-2">
         <div className="w-full max-w-[280px]">
           <Busca name="busca" value={busca} aoMudar={setBusca} placeholder="Buscar pelo título da live" aria-label="Buscar pelo título da live" />

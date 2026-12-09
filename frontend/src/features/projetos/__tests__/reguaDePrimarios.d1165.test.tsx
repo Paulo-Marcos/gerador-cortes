@@ -5,8 +5,7 @@ import { describe, it } from 'vitest';
 import { ToastProvider } from '@/components/ui/toaster';
 import { esperarPrimarios } from '@/shared/qualidade/__tests__/primariosDaTela';
 import { ConteudoDaBiblioteca, type EstadoDaBiblioteca } from '../BibliotecaPage';
-import { comFirePendente, cortesDoMapa, diasDaRegua, esperandoVoce, prontasParaLimpar } from '../regrasDaBiblioteca';
-import { corte, projeto } from './fixtures/projetoDaSala';
+import { projeto } from './fixtures/projetoDaSala';
 
 // D-1165 (E-069 H-06): a Biblioteca passa pela régua `esperarPrimarios` (DIRECAO §5), a
 // mesma que vale para todas as telas redesenhadas. O contador próprio do
@@ -30,27 +29,10 @@ function montar(estado: EstadoDaBiblioteca) {
   );
 }
 
-const cheio: EstadoDaBiblioteca = {
-  tipo: 'cheio',
-  projetos: CASA,
-  verTodas: false,
-  onVoltar: nada,
-  sala: {
-    total: CASA.length,
-    destaque: CASA[0],
-    cortesDoDestaque: cortesDoMapa([corte({ id: 'c1', status: 'aprovado' })], CASA[0].id),
-    destino: '@sapo',
-    dias: diasDaRegua(CASA, new Date(2026, 10, 20, 21)),
-    esperando: esperandoVoce(CASA, CASA[0].id),
-    comFire: comFirePendente(CASA, CASA[0].id),
-    paraLimpar: prontasParaLimpar(CASA),
-    ir: nada,
-    onVerTodas: nada,
-  },
-};
+const cheio: EstadoDaBiblioteca = { tipo: 'cheio', projetos: CASA };
 
 describe('a Biblioteca na régua umPrimarioPorTela', () => {
-  it('cheia: uma primária acesa, a do "Continue"', () => {
+  it('cheia: a grade é tela de escolha, sem primária (D-1282: o "Continue" saiu com a sala)', () => {
     esperarPrimarios(montar(cheio), 'Biblioteca');
   });
 

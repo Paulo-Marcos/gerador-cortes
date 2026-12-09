@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { cortesDoMapa as mapaDoEditor } from '@/features/editor/mapaDoEditor';
 import type { Corte } from '@/types/models';
-import { cortesDoMapa as mapaDaBiblioteca } from '../regrasDaBiblioteca';
 
 // D-1223 (decisão do dono): "Pronto" no mapa do Editor e da Biblioteca é de quem tem o vídeo
 // final OU já está publicado, como em Cortes da live. Sem isso, a limpeza depois de publicar
-// fazia o corte no ar "voltar" a Aprovado.
+// fazia o corte no ar "voltar" a Aprovado. D-1282: o mapa da Biblioteca (o do "Continue")
+// saiu com a sala; fica o do Editor.
 
 const NO_AR = 'https://youtu.be/abc';
 
@@ -23,7 +23,6 @@ const corteDe = (status: Corte['status'], youtube_url_publicado: string, is_pos_
 
 const MAPAS = [
   ['Editor', (c: Corte) => mapaDoEditor([c], () => '/')[0].estado],
-  ['Biblioteca', (c: Corte) => mapaDaBiblioteca([c], 'p1')[0].estado],
 ] as const;
 
 describe.each(MAPAS)('D-1223 · a palavra do corte publicado no mapa: %s', (_nome, ler) => {
