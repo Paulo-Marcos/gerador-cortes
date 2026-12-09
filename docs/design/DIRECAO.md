@@ -532,7 +532,7 @@ No padrão que já existe (`src/shared/qualidade/__tests__/tamanhoDeFuncao.test.
 | `tokensLegados` | `var(--wb-`, variáveis curtas da `.ap`, classes `bg-bg-*`, `text-text-*`, `surface-[123]`, `accent-[2-7]00` | nova; base 1.853 + as curtas (medir) |
 | `caixaAlta` | `uppercase`, `textTransform` | nova; medir |
 | `vidroSoNaCasca` | `backdrop-filter`, `backdrop-blur` fora de `.cc-vidro-casca` e da lista de arquivos da §3.6 | nova; base 9 + 9; **nasce com teto zero para arquivo novo** |
-| `feixeSoNoLugar` | `bg-feixe`, `text-feixe`, `cc-fio`, `--cc-feixe` fora de `button`, `tabs`, `mapa-da-live`, `TrilhaDeEtapas`, a agulha, o `h1` de `ScreenHeader` e os quatro cartões do §3.1 | nova; nasce zerada |
+| `feixeSoNoLugar` | `bg-feixe`, `text-feixe`, `cc-fio`, `--cc-feixe` fora de `button`, `tabs`, `mapa-da-live`, `TrilhaDeEtapas`, a agulha, o `h1` de `ScreenHeader` e os cartões com fio de luz do §3.1 | nova; nasce zerada |
 | `umPrimarioPorTela` | teste de render de cada tela: conta `data-variant="primary"` | nova; esperado por tela na §5 |
 | `territorioDoCanal` | `canal-` fora de `avatar-do-canal` e `luzDoCanal` | nova; nasce zerada |
 | `fontesDoIndex` | `index.html` só pede Plus Jakarta Sans e JetBrains Mono | nova; hoje 11 famílias |
