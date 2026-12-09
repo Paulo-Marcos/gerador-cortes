@@ -85,6 +85,10 @@ class Destino:
     # e so um recado para o humano. Distinguir os dois evita a pior das falhas:
     # aceitar a data, nao agendar nada, e nao dizer nada.
     agenda_sozinho: bool = False
+    # D-1281: o destino que recebeu a data e não consegue honrá-la PARA ESTE
+    # vídeo (o Reels longo, RN-46) diz aqui por quê, depois do `preparar`; o
+    # lote tira a data do item e o publica na hora. Vazio: a data vale.
+    na_hora_porque: str = ""
 
     plataforma: Plataforma
     modo: ModoPublicacao = ModoPublicacao.MANUAL
