@@ -37,6 +37,9 @@ from __future__ import annotations
 
 import re
 from enum import StrEnum
+from urllib.parse import urlparse
+
+from app.domain.publicacao.tiktok_studio import PREFIXO_DA_MARCA
 
 
 class Passo(StrEnum):
@@ -195,6 +198,45 @@ def pede_login(url: str) -> bool:
     False
     """
     return any(tela in url for tela in TELAS_DE_ENTRADA)
+
+
+def no_instagram_com(url: str) -> bool:
+    """A aba está no instagram.com? Pelo HOST, não por pedaço da URL (D-1281).
+
+    Procurar "instagram.com" no texto casaria `instagram.com.outro.site` e
+    `outro.site/?instagram.com`; o CodeQL acusa esse padrão.
+
+    >>> no_instagram_com("https://www.instagram.com/")
+    True
+    >>> no_instagram_com("https://instagram.com.outro.site/")
+    False
+    >>> no_instagram_com("https://outro.site/?volta=instagram.com")
+    False
+    """
+    host = (urlparse(url).hostname or "").lower()
+    return host == "instagram.com" or host.endswith(".instagram.com")
+
+
+def aba_ja_cumpriu(url: str, nome_da_janela: str, compositor_aberto: bool) -> bool:
+    """No fim do lote, esta aba do instagram.com já não serve a ninguém? (D-1281)
+
+    Só a que o roteiro MARCOU e que não tem mais o compositor aberto: o Reel saiu
+    (o "Concluir" fecha a confirmação) ou foi descartado. Com o compositor aberto
+    ela ainda espera o Compartilhar. A sem marca fica: é a de lançamento, a de
+    login que o operador precisa usar, ou uma dele.
+
+    >>> aba_ja_cumpriu("https://www.instagram.com/", "cortadorlive-abc", False)
+    True
+    >>> aba_ja_cumpriu("https://www.instagram.com/", "cortadorlive-abc", True)
+    False
+    >>> aba_ja_cumpriu("https://www.instagram.com/", "", False)
+    False
+    """
+    return (
+        no_instagram_com(url)
+        and nome_da_janela.startswith(PREFIXO_DA_MARCA)
+        and not compositor_aberto
+    )
 
 
 def publicou(confirmacao_visivel: bool) -> bool:

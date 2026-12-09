@@ -81,10 +81,32 @@ class ItemDoLote:
     # canal. `None` cai na data única do lote (`OpcoesDoLote.agendamento`), ou
     # em "agora" quando nem ela existe.
     agendamento: Agendamento | None = None
+    # D-1281: por que este item saiu na hora apesar da data (o Reels longo, RN-46).
+    na_hora_porque: str = ""
 
     def agendamento_efetivo(self, do_lote: Agendamento | None) -> Agendamento | None:
-        """A data que vale para este item: a dele, ou a do lote inteiro."""
+        """A data que vale para este item: a dele, a do lote inteiro, ou nenhuma se a largou."""
+        if self.na_hora_porque:
+            return None
         return self.agendamento or do_lote
+
+    def publicar_na_hora(self, motivo: str) -> None:
+        """O destino largou a data deste item (D-1281); `motivo` vazio não muda nada.
+
+        A data sai do item, e o próximo `_mudar` a tira do banco: o "agendado para"
+        some da tela, e o próximo lote não parte de um horário que não existiu
+        (`ultimo_agendado`). O "sua vez" passa a mandar clicar em Publicar.
+        """
+        if motivo:
+            self.agendamento = None
+            self.na_hora_porque = motivo
+
+    def recado_de_publicado(self) -> str:
+        """O detalhe do item no ar; o que largou a data diz que saiu na hora, e por quê."""
+        rotulo = LIMITES[self.plataforma].rotulo
+        if self.na_hora_porque:
+            return f"publicado na hora no {rotulo} — {self.na_hora_porque}"
+        return f"publicado no {rotulo}"
 
     def agendado_para_utc(self) -> datetime | None:
         """O instante em UTC sem fuso, como o banco guarda as outras datas."""

@@ -34,7 +34,7 @@ from collections.abc import Sequence
 from datetime import datetime
 
 from app.database import AsyncSessionLocal
-from app.domain.publicacao.publicacao import LIMITES, ModoPublicacao, Plataforma
+from app.domain.publicacao.publicacao import ModoPublicacao, Plataforma
 from app.domain.publicacao.ritmo_publicacao import (
     ESTADOS_DO_OPERADOR,
     Cadencia,
@@ -266,7 +266,7 @@ def _destino_do_item(item: ItemDoLote, lote: Lote) -> Destino:
         # D-588: os avisos entram JUNTO do "sua vez", e não depois. É durante a
         # espera que o operador pode agir — pôr a capa que o robô não pôs, por
         # exemplo; no fim da vigília o post já saiu sem ela.
-        recado = escolher_recado_da_aba(agendamento)
+        recado = escolher_recado_da_aba(item.agendamento_efetivo(lote.opcoes.agendamento))  # D-1281
         await _mudar(item, EstadoItem.SUA_VEZ, detalhe=com_avisos(recado, avisos))
 
     return robo(
@@ -317,7 +317,9 @@ async def _publicar_item(item: ItemDoLote, destino: Destino, ritmo: Cadencia) ->
     await _mudar(item, EstadoItem.PREPARANDO)
     try:
         contexto = await _montar_contexto(item)
-        resultado = await destino.publicar(await destino.preparar(contexto))
+        pacote = await destino.preparar(contexto)
+        item.publicar_na_hora(destino.na_hora_porque)  # D-1281: largou a data (RN-46)
+        resultado = await destino.publicar(pacote)
     except destinos_assistidos.ConferirNaAba as exc:
         _conferindo.add((item.alvo_id, item.plataforma))  # antes: CONFERIR já termina o lote
         await _mudar(item, EstadoItem.CONFERIR, detalhe=str(exc))
@@ -412,7 +414,7 @@ async def _mudar(
     if detalhe:
         item.detalhe = detalhe
     elif publicado:
-        item.detalhe = f"publicado no {LIMITES[item.plataforma].rotulo}"
+        item.detalhe = item.recado_de_publicado()
     if url:
         item.url = url
 
@@ -422,6 +424,7 @@ async def _mudar(
             return
         registro.estado = estado.value
         registro.detalhe = item.detalhe
+        registro.agendado_para = item.agendado_para_utc()
         registro.url = item.url
         if publicado:
             registro.publicado_em = datetime.utcnow()

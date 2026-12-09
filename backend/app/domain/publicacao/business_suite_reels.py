@@ -30,6 +30,38 @@ from app.domain.publicacao.agendamento import Agendamento
 MEIO_DIA = 12
 ESPACO_INVISIVEL = "\u200b"
 
+# D-1281: MEDIDO em 08/12/2026, num Reel de 222s, o criador de Reels recusa com
+# "To share your video as a reel, trim the video to be less than 90 seconds".
+# "Less than": 90 cravado também fica de fora.
+DURACAO_MAXIMA_SEG = 90.0
+
+
+def aceita_a_duracao(duracao_seg: float) -> bool:
+    """RN-46: o Business Suite só cria Reels com menos de 90s.
+
+    O mais longo vai pelo compositor do instagram.com, que aceita e não agenda:
+    sai na hora, e quem chama diz isso ao operador (`motivo_de_sair_na_hora`).
+
+    >>> aceita_a_duracao(89.99)
+    True
+    >>> aceita_a_duracao(90.0)
+    False
+    """
+    return duracao_seg < DURACAO_MAXIMA_SEG
+
+
+def motivo_de_sair_na_hora(duracao_seg: float) -> str:
+    """Por que este Reel não foi agendado: o recado que acompanha o item (RN-46).
+
+    >>> motivo_de_sair_na_hora(222.2)[:40]
+    'sem agendar: o Business Suite só agenda '
+    """
+    return (
+        f"sem agendar: o Business Suite só agenda Reels com menos de "
+        f"{int(DURACAO_MAXIMA_SEG)}s, e este tem {int(duracao_seg)}s; "
+        "vai na hora pelo instagram.com"
+    )
+
 
 class Passo(StrEnum):
     """Os passos do roteiro, na ordem em que acontecem."""

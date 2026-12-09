@@ -39,10 +39,15 @@ from app.domain.publicacao.agendamento import Agendamento
 from app.domain.publicacao.business_suite_reels import (
     RoteiroInterrompido as RoteiroDoBusinessSuite,
 )
-from app.domain.publicacao.business_suite_reels import agendou
+from app.domain.publicacao.business_suite_reels import (
+    aceita_a_duracao,
+    agendou,
+    motivo_de_sair_na_hora,
+)
 from app.domain.publicacao.instagram_reels import (
     RoteiroInterrompido as RoteiroDoInstagram,
 )
+from app.domain.publicacao.instagram_reels import aba_ja_cumpriu, no_instagram_com
 from app.domain.publicacao.publicacao import (
     ModoPublicacao,
     Plataforma,
@@ -58,7 +63,11 @@ from app.domain.publicacao.tiktok_studio import (
 from app.services import abas_do_robo, janela_do_robo
 from app.services.destinos_shorts import DestinoManual
 from app.services.navegador_assistido import PaginaDoPlaywright, sessao_no_chrome
-from app.services.publicacao_destinos import PacotePublicacao
+from app.services.publicacao_destinos import ContextoPublicacao, PacotePublicacao
+
+# A faxina pergunta a cada aba do instagram.com se o compositor segue aberto;
+# numa aba viva ele já está desenhado, então a espera é curta (D-1281).
+SEGUNDOS_PARA_VER_O_COMPOSITOR = 1.0
 
 
 class ConferirNaAba(RuntimeError):
@@ -214,11 +223,26 @@ class DestinoInstagramReelsAssistido(DestinoAssistido):
     """
 
     # D-1010: o compositor do instagram.com nao agenda (medido em 12/09/2026), e
-    # o criador de Reels do Meta Business Suite agenda. Com data, vai por la.
+    # o criador de Reels do Meta Business Suite agenda. Com data, vai por la —
+    # menos o Reels de 90s ou mais, que o Business Suite recusa (D-1281, RN-46).
     agenda_sozinho = True
 
     def __init__(self, plataforma: Plataforma = Plataforma.INSTAGRAM_REELS, **opcoes) -> None:
         super().__init__(plataforma, **opcoes)
+
+    async def preparar(self, contexto: ContextoPublicacao) -> PacotePublicacao:
+        """O Reels longo larga a data aqui, onde a duração é conhecida (RN-46).
+
+        Daí em diante este destino sobe, vigia e mostra a janela pelo instagram.com,
+        porque `_robo` segue a data. Mudar a si mesmo é seguro: cada item do lote e
+        cada pedido com data recebem a sua cópia (`com_agendamento`), e o destino
+        registrado nunca tem data.
+        """
+        pacote = await super().preparar(contexto)
+        if self.agendamento and not aceita_a_duracao(contexto.duracao_seg):
+            self.agendamento = None
+            self.na_hora_porque = motivo_de_sair_na_hora(contexto.duracao_seg)
+        return pacote
 
     def _robo(self) -> ModuleType:
         if self.agendamento:
@@ -232,7 +256,7 @@ class DestinoInstagramReelsAssistido(DestinoAssistido):
 
     async def _subir(self, pronto: dict, marca: str, publicar_sozinho: bool) -> dict:
         opcoes = {"agendamento": self.agendamento} if self.agendamento else {}
-        return await self._robo().subir_assistido(
+        relatorio = await self._robo().subir_assistido(
             video=Path(pronto["video"]),
             legenda=self._legenda(pronto),
             capa=self._capa(pronto),
@@ -240,14 +264,29 @@ class DestinoInstagramReelsAssistido(DestinoAssistido):
             publicar_sozinho=publicar_sozinho,
             **opcoes,
         )
+        if not self.na_hora_porque:
+            return relatorio
+        # O motivo vai na frente dos avisos: é o que entra no "sua vez" (D-588).
+        return {**relatorio, "avisos": [self.na_hora_porque, *relatorio.get("avisos", [])]}
 
     @classmethod
     async def fechar_abas(cls) -> int:
-        """Sai a aba de quem já foi agendado; o resto ainda pode esperar o operador."""
+        """Sai a aba que agendou e a do instagram.com que já cumpriu (D-1281).
+
+        A que ainda espera o operador fica: o compositor do Business Suite antes
+        do clique final, e o do instagram.com antes do Compartilhar.
+        """
         from app.services import instagram_reels
 
+        def fica(pagina) -> bool:
+            if agendou(pagina.url):
+                return False
+            if not no_instagram_com(pagina.url):
+                return True
+            aba = PaginaDoPlaywright(pagina, instagram_reels.SELETORES, escapar_apos_escrever=False)
+            aberto = aba.existe("dialogo", segundos=SEGUNDOS_PARA_VER_O_COMPOSITOR)
+            return not aba_ja_cumpriu(pagina.url, aba.nome_da_janela(), aberto)
+
         return await asyncio.to_thread(
-            abas_do_robo.fechar_abas_que_sobraram,
-            instagram_reels.perfil_do_chrome(),
-            lambda pagina: not agendou(pagina.url),
+            abas_do_robo.fechar_abas_que_sobraram, instagram_reels.perfil_do_chrome(), fica
         )
