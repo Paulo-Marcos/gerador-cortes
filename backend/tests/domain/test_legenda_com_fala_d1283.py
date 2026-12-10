@@ -41,6 +41,20 @@ class TestTemFala:
         assert caracteres_por_minuto(_live_falada()) > DENSIDADE_MINIMA
         assert tem_fala(_live_falada())
 
+    def test_o_piso_fica_entre_as_degeneradas_e_a_saudavel_mais_rala(self):
+        # Calibração da PROD (09/12/2026): a saudável mais rala tem 435 por minuto; as
+        # degeneradas, 35 e 67. Um piso fora desse vão recusa live boa ou aceita ruído.
+        def com_densidade(por_minuto: int) -> list[dict]:
+            return [
+                {"start": m * 60, "end": m * 60 + 60, "texto": "x" * por_minuto} for m in range(10)
+            ]
+
+        assert tem_fala(com_densidade(435))
+        assert tem_fala(com_densidade(DENSIDADE_MINIMA))
+        assert not tem_fala(com_densidade(DENSIDADE_MINIMA - 1))
+        assert not tem_fala(com_densidade(67))
+        assert 67 < DENSIDADE_MINIMA < 435
+
     def test_legenda_vazia_nao_tem_fala(self):
         assert not tem_fala([])
 
