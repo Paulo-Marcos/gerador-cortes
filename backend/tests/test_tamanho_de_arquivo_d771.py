@@ -52,7 +52,7 @@ EXCECOES = {
     "backend/app/services/claude_ia.py": 519,
     "backend/app/services/corte.py": 1565,
     "backend/app/services/export.py": 555,
-    "backend/app/services/ingestao.py": 719,
+    "backend/app/services/ingestao.py": 690,
     "backend/app/services/instagram_reels.py": 679,
     "backend/app/services/metadados.py": 783,
     "backend/app/services/navegador_assistido.py": 598,

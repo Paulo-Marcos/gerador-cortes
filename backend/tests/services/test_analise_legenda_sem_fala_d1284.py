@@ -180,7 +180,7 @@ async def test_controle_legenda_nova_boa_grava_sincroniza_e_dispara_sem_aviso(
 
     resultado = await AnaliseService.analisar_via_claude("p1")
 
-    assert resultado["aviso_transcricao"] is None
+    assert "aviso_transcricao" not in resultado
     assert json.loads(await _transcricao_gravada(sessoes)) == nova
     assert diario["sincronizou"] == ["c1"]
     assert diario["trechos"] == [["id-A", "id-B"]]
