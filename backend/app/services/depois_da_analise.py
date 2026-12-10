@@ -12,10 +12,12 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from collections.abc import Awaitable, Callable
 
 from app.core.logging import operational_error
 from app.database import AsyncSessionLocal
 from app.domain.compartilhado.provider_ia import ProviderIA
+from app.domain.projeto.transcricao_utils import TranscricaoIndisponivelError
 from app.models import Corte, Projeto
 from app.services.corte import CorteService
 from app.services.ingestao import IngestaoService
@@ -25,26 +27,54 @@ from sqlalchemy import select as sa_select
 logger = logging.getLogger(__name__)
 
 
+async def encadear_trechos(
+    projeto_id: str,
+    criados: list[str],
+    provider: ProviderIA,
+    refazer: Callable[[str], Awaitable[bool | None]] | None,
+) -> str | None:
+    """Refaz a transcrição dos cortes e dispara os trechos dos cortes novos.
+
+    Devolve o aviso para a tela, ou None. A legenda baixada de novo sem fala (RN-47)
+    não derruba a análise, que já criou os cortes: o motivo vira aviso, a legenda
+    gravada fica e os trechos esperam o "Refazer transcrição" (D-1284). `refazer` é
+    o da análise (`AnaliseService._refazer_transcricao`); None pula a etapa.
+    """
+    if refazer is None:
+        return None
+    try:
+        refez = await refazer(projeto_id)
+    except TranscricaoIndisponivelError as exc:
+        logger.info("[ClaudeIA] Legenda nova sem fala; cortes sem refazer (%s)", projeto_id[:8])
+        return str(exc)
+    if refez:
+        disparar_trechos_dos_cortes_novos(projeto_id, criados, provider)
+    return None
+
+
 async def refazer_transcricao_dos_cortes(projeto_id: str) -> bool:
     """Replica o fluxo do botão 'Refazer transcrição': reextrai a legenda e
     sincroniza a transcrição final de cada corte (aplicando os desvios).
 
     Devolve se refez: sem vídeo a etapa é pulada, e o corte fica sem a
-    transcrição que a `trechos-expert` lê.
+    transcrição que a `trechos-expert` lê. Legenda nova sem fala (RN-47) levanta
+    `TranscricaoIndisponivelError` antes de gravar: a legenda boa já gravada fica.
     """
     async with AsyncSessionLocal() as db:
         projeto = await db.get(Projeto, projeto_id)
         if not projeto or not projeto.youtube_url or not projeto.arquivo_video_path:
             logger.info("[ClaudeIA] Sem vídeo para refazer transcrição; pulei a etapa.")
             return False
-        transcricao = await IngestaoService._extrair_legenda(
-            projeto_id,
-            projeto.youtube_url,
-            legenda_offset_ms=projeto.legenda_offset_ms,
-        )
-        projeto.transcricao_raw = json.dumps(transcricao, ensure_ascii=False)
-        await db.commit()
+        url, offset = projeto.youtube_url, projeto.legenda_offset_ms
 
+    # A sessão fecha antes do download: são minutos de yt-dlp (ADR-0016).
+    transcricao = await IngestaoService._extrair_legenda(projeto_id, url, legenda_offset_ms=offset)
+
+    async with AsyncSessionLocal() as db, db.begin():
+        projeto = await db.get(Projeto, projeto_id)
+        if projeto is None:
+            return False
+        projeto.transcricao_raw = json.dumps(transcricao, ensure_ascii=False)
         result = await db.execute(sa_select(Corte.id).where(Corte.projeto_id == projeto_id))
         corte_ids = [row[0] for row in result.all()]
 

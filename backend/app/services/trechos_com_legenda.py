@@ -8,8 +8,12 @@ baixada de novo, e a IA só é chamada se a nova servir.
 Mede a live, e não o corte: é a live que foi calibrada, e o lote confere uma vez
 só, antes de disparar um corte por corte. Lê pela sessão da requisição, como o
 "Refazer transcrição", e a solta antes do download (ADR-0016, D-652).
+
+O download traz só a legenda, sem o chat replay que os trechos não leem, e é um
+só por live: dois cliques em cortes da mesma live esperam o mesmo (D-1284).
 """
 
+import asyncio
 import json
 import logging
 
@@ -26,8 +30,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 
+# O download em voo de cada live. Vale só enquanto baixa: não é cache da legenda.
+_baixando: dict[str, asyncio.Task[None]] = {}
+
 
 async def garantir_legenda_com_fala(db: AsyncSession, projeto_id: str) -> None:
+    """Deixa gravada uma legenda com fala (RN-47) ou recusa com o motivo."""
     projeto = await db.get(Projeto, projeto_id)
     if projeto is None:
         raise NaoEncontrado("Projeto não encontrado")
@@ -37,14 +45,33 @@ async def garantir_legenda_com_fala(db: AsyncSession, projeto_id: str) -> None:
     # Só leu: a transação de leitura não atravessa o download.
     await db.rollback()
 
+    download = _baixando.get(projeto_id)
+    if download is None:
+        download = asyncio.create_task(_baixar_e_gravar(projeto_id, url, video, offset))
+        _baixando[projeto_id] = download
+        download.add_done_callback(lambda tarefa: _esquecer(projeto_id, tarefa))
+    # Blindado: o pedido que desiste (aba fechada) não cancela o do outro clique.
+    await asyncio.shield(download)
+
+
+async def _baixar_e_gravar(projeto_id: str, url: str, video: str, offset: int) -> None:
     logger.info("[Trechos] legenda da live %s sem fala; baixando de novo", projeto_id[:8])
     try:
         transcricao = await IngestaoService._extrair_legenda(
-            projeto_id, url, video, legenda_offset_ms=offset
+            projeto_id, url, video, legenda_offset_ms=offset, com_chat=False
         )
     except TranscricaoIndisponivelError as exc:
         raise PedidoInvalido(f"Não pedi os trechos à IA. {exc}") from exc
     await ProjetoService.atualizar_transcricao(projeto_id, transcricao)
+
+
+def _esquecer(projeto_id: str, tarefa: asyncio.Task[None]) -> None:
+    if _baixando.get(projeto_id) is tarefa:
+        del _baixando[projeto_id]
+    # Se todos os pedidos desistiram, ninguém lê a falha; lida aqui, o asyncio não a
+    # acusa no log como exceção esquecida.
+    if not tarefa.cancelled():
+        tarefa.exception()
 
 
 async def iniciar_trechos_de_todos(

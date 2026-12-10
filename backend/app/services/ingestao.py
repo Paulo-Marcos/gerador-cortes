@@ -23,9 +23,10 @@ from app.domain.projeto.json3_parser import parse_json3
 from app.domain.projeto.transcricao_utils import TranscricaoIndisponivelError
 from app.domain.projeto.vtt_parser import parse_vtt
 from app.domain.publicacao.youtube_urls import extract_youtube_video_id
-from app.infrastructure.ytdlp import argv_da_legenda, argv_do_chat, argv_do_video
+from app.infrastructure.ytdlp import argv_do_chat, argv_do_video
 from app.models import Projeto, StatusProjeto
 from app.services.ciclo_de_vida import mudar_projeto
+from app.services.legenda_do_youtube import baixar_legenda
 from app.services.tasks import fire_and_forget
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -115,10 +116,9 @@ _PROGRESSO_YTDLP = re.compile(r"\[download\]\s+([\d.]+)%")
 # minutos sem nenhuma linha ficam muito acima disso e ainda pegam o travamento,
 # que é silêncio para sempre.
 _INATIVIDADE_DO_DOWNLOAD_S = 600
-# Legendas e chat não mandam progresso: prazo do total. Os dois já toleram falha
-# (a legenda cai para o outro formato; o chat é pista opcional), então o prazo
-# só troca "pendurado para sempre" por "seguiu sem aquilo".
-_PRAZO_DA_LEGENDA_S = 300
+# O chat não manda progresso: prazo do total. Ele é pista opcional, então o prazo
+# só troca "pendurado para sempre" por "seguiu sem ele". O da legenda mora em
+# `legenda_do_youtube`.
 _PRAZO_DO_CHAT_S = 1800
 
 
@@ -456,7 +456,12 @@ class IngestaoService:
 
     @staticmethod
     async def _extrair_legenda(
-        projeto_id: str, url: str, video_path: str = "", legenda_offset_ms: int = 0
+        projeto_id: str,
+        url: str,
+        video_path: str = "",
+        legenda_offset_ms: int = 0,
+        *,
+        com_chat: bool = True,
     ) -> list[dict]:
         """
         Extrai a legenda automática do YouTube via yt-dlp usando json3,vtt.
@@ -467,6 +472,9 @@ class IngestaoService:
         `video_path` é LEGADO e ignorado: a pasta do projeto passou a ser resolvida
         pelo canal ativo (`projetos_dir()`), não mais derivada dele. Mantido só para
         não quebrar callers travados; será removido na cura de raiz (D-172, Fatia 2).
+
+        `com_chat=False` baixa só a legenda (D-1284): os trechos, que a baixam de
+        novo quando a gravada não tem fala (RN-47), não leem o chat replay.
         """
         # A pasta de legendas é um artefato NOVO: ancoramos na raiz de dados VIGENTE
         # do canal (projetos_dir() / projeto_id), não no caminho gravado no banco —
@@ -476,46 +484,9 @@ class IngestaoService:
         subs_path = projeto_dir / "subtitles"
         subs_path.mkdir(parents=True, exist_ok=True)
 
-        for sub_format in ("json3", "vtt"):
-            cmd_sub = argv_da_legenda(url, sub_format, str(subs_path / "sub"))
-
-            try:
-                process = await asyncio.create_subprocess_exec(
-                    *cmd_sub,
-                    stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.STDOUT,
-                )
-                # D-653: `communicate` e não `wait`. Com o cano aberto e ninguém
-                # lendo, o buffer do sistema enche e o yt-dlp PARA de escrever —
-                # fica pendurado para sempre, sem erro nenhum para mostrar.
-                try:
-                    await asyncio.wait_for(process.communicate(), _PRAZO_DA_LEGENDA_S)
-                except TimeoutError:
-                    # D-753: segue para o outro formato, como numa falha comum.
-                    await asyncio.to_thread(encerrar_arvore, process.pid)
-                    operational_info(
-                        "INGESTAO",
-                        f"Legenda {sub_format} passou de {_PRAZO_DA_LEGENDA_S}s; seguindo sem ela.",
-                    )
-            except NotImplementedError:
-                import subprocess
-
-                try:
-                    await asyncio.to_thread(
-                        lambda cmd=cmd_sub: subprocess.run(
-                            cmd,
-                            stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT,
-                            timeout=_PRAZO_DA_LEGENDA_S,
-                        )
-                    )
-                except subprocess.TimeoutExpired:
-                    operational_info(
-                        "INGESTAO",
-                        f"Legenda {sub_format} passou de {_PRAZO_DA_LEGENDA_S}s; seguindo sem ela.",
-                    )
-
-        await IngestaoService._baixar_chat_replay(url, subs_path)
+        await baixar_legenda(url, subs_path)
+        if com_chat:
+            await IngestaoService._baixar_chat_replay(url, subs_path)
 
         vtt_files = list(subs_path.glob("*.vtt"))
         json3_files = list(subs_path.glob("*.json3"))

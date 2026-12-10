@@ -789,9 +789,8 @@ class AnaliseService:
                 origem=provider,
             )
 
-            # D-976: a análise marca poucos trechos; a trechos-expert completa.
-            if encadear_transcricao and await AnaliseService._refazer_transcricao(projeto_id):
-                depois_da_analise.disparar_trechos_dos_cortes_novos(projeto_id, criados, provider)
+            refazer = AnaliseService._refazer_transcricao if encadear_transcricao else None
+            aviso = await depois_da_analise.encadear_trechos(projeto_id, criados, provider, refazer)
 
             logger.info(
                 "[ClaudeIA] Projeto %s analisado via Claude (aditivo): +%d cortes, "
@@ -805,6 +804,7 @@ class AnaliseService:
                 "total_cortes": len(cortes_novos),
                 "pulados_existentes": pulados,
                 "total_descartados": len(descartados_mesclados),
+                "aviso_transcricao": aviso,
             }
 
         except Exception:  # noqa: BLE001 — restaura status e propaga (endpoint mostra o erro)

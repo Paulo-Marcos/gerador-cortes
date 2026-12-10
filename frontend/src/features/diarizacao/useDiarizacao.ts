@@ -22,10 +22,12 @@ import {
 import type { ProviderIA } from '@/lib/providerIa';
 import {
   analisarComAsDuas,
+  avisoDaAnalise,
   avisoDasDuas,
   quemAnalisa,
   type DesfechoDaAnalise,
   type PedidoDeAnalise,
+  type RespostaDaAnalise,
 } from './analiseComAsDuas';
 
 export const falantesKey = (id: string) => ['projeto', id, 'falantes'] as const;
@@ -141,10 +143,8 @@ export function useAnalisarComDiarizacao(projetoId: string) {
       provider?: 'claude' | 'gemini';
     }) => geracaoIaApi.analisarViaClaude(projetoId, usarDiarizacao, provider),
     onSuccess: (data) => {
-      const via = data.provider === 'gemini' ? 'Gemini' : 'Claude';
-      notify(`Análise via ${via} concluída: ${data.total_cortes ?? 0} corte(s).`, {
-        tone: 'success',
-      });
+      const aviso = avisoDaAnalise(data.provider === 'gemini' ? 'Gemini' : 'Claude', data);
+      notify(aviso.texto, { tone: aviso.tom });
       aoConcluirAnalise(qc, projetoId);
     },
     onError: (error) => {
@@ -167,10 +167,7 @@ function aoConcluirAnalise(qc: QueryClient, projetoId: string) {
  * botão some ao fechar o modal, e ao reabrir tem de girar na IA certa. */
 export const analiseVezKey = (projetoId: string) => ['analise-vez', projetoId] as const;
 
-type AnalisarUma = (
-  provider: ProviderIA,
-  usarDiarizacao: boolean,
-) => Promise<{ total_cortes?: number | null }>;
+type AnalisarUma = (provider: ProviderIA, usarDiarizacao: boolean) => Promise<RespostaDaAnalise>;
 
 /** As opções da análise com as duas IAs, o Claude e depois o Gemini, fora do
  * hook para o teste montar a mutação direto no cache. Usa a mesma chave da
@@ -179,7 +176,7 @@ type AnalisarUma = (
 export function opcoesDaAnaliseComAsDuas(
   qc: QueryClient,
   projetoId: string,
-  avisar: (texto: string, tom: 'success' | 'error') => void,
+  avisar: (texto: string, tom: 'success' | 'warning' | 'error') => void,
   analisar: AnalisarUma = (provider, usarDiarizacao) =>
     geracaoIaApi.analisarViaClaude(projetoId, usarDiarizacao, provider),
 ) {
