@@ -10,6 +10,8 @@ import { geracaoIaApi } from '@/features/ia';
 import { invalidaCorte } from './useCortes';
 import { atualizarLegendasDoCorte } from '@/features/shorts/legendasDoCorte';
 import type { ProviderIA } from '@/lib/providerIa';
+import { mensagemErro } from '@/lib/mensagemErro';
+import { ErroDaApi } from '@/shared/api';
 
 // As gerações do corte que chamam a IA pela assinatura: trechos, cenas e
 // metadados. D-723: saíram do useEditor.
@@ -84,10 +86,11 @@ export function useGerarTrechosClaude(corteId: string, projetoId?: string) {
       invalidaCorte(qc, corteId, projetoId);
       void atualizarLegendasDoCorte(qc, corteId);
     },
+    // D-1283: a recusa por legenda sem fala chega com o motivo no `detail`.
     onError: (error) => {
-      notify(error instanceof Error ? error.message : 'Erro ao gerar trechos via IA.', {
-        tone: 'error',
-      });
+      const motivo =
+        error instanceof ErroDaApi ? error.detalhe : mensagemErro(error, 'Erro ao gerar trechos via IA.');
+      notify(motivo, { tone: 'error' });
     },
   });
 }

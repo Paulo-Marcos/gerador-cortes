@@ -13,7 +13,7 @@ from app.domain.compartilhado.erros import ErroDeDominio
 from app.domain.compartilhado.provider_ia import provider_do_modelo
 from app.models import Corte, Projeto
 from app.routers.resposta_api import RespostaApi
-from app.services import ajuste_da_cena, telemetria_ia
+from app.services import ajuste_da_cena, telemetria_ia, trechos_com_legenda
 from app.services.analise import AnaliseService
 from app.services.bruto_do_corte import recusar_cenas_com_bruto_em_andamento
 from app.services.cenas_em_geracao import esta_gerando
@@ -155,6 +155,9 @@ async def gerar_trechos_via_claude(
     corte = await db.get(Corte, corte_id)
     if not corte:
         raise HTTPException(status_code=404, detail="Corte não encontrado")
+    # D-1283: legenda da live sem fala é baixada de novo antes da IA; se continuar sem
+    # fala, a recusa com o motivo vai ao tratador global, sem chamar a IA (RN-47).
+    await trechos_com_legenda.garantir_legenda_com_fala(db, corte.projeto_id)
     await _soltar_a_transacao(db)
     try:
         resultado = await CorteService.gerar_trechos_via_claude(corte_id, provider=provider)

@@ -55,7 +55,7 @@ from app.services.media_proxy import MediaProxyService
 from app.services.render import finalizacao_do_corte, situacao_do_render
 from app.services.render.remotion_render import RemotionRenderService
 from app.services.render.render_progress import RenderProgressStore
-from app.services.tasks import fire_and_forget
+from app.services.trechos_com_legenda import iniciar_trechos_de_todos
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse, RedirectResponse
 from sqlalchemy import select
@@ -392,10 +392,7 @@ async def analisar_desvios_todos(
     projeto_id: str, provider: ProviderIA = "claude", db: AsyncSession = Depends(get_db)
 ):
     """Dispara análise de desvios via IA para todos os cortes do projeto (em background)."""
-    fire_and_forget(
-        CorteService.analisar_desvios_todos_impl(projeto_id, provider),
-        name=f"desvios-todos-{projeto_id[:8]}",
-    )
+    await iniciar_trechos_de_todos(db, projeto_id, provider)  # D-1283: confere a legenda antes
     return {"message": f"Análise de desvios iniciada para o projeto {projeto_id}"}
 
 

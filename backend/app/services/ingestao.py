@@ -523,7 +523,7 @@ class IngestaoService:
         if not json3_files:
             if vtt_files:
                 from app.domain.compartilhado.time_convert import hms_to_seg
-                from app.domain.projeto.transcricao_utils import limpar_e_ordenar_transcricao
+                from app.domain.projeto.legenda_com_fala import exigir_fala
 
                 operational_info("INGESTAO", "JSON3 não disponível. Usando VTT como fallback.")
                 offset_seg = legenda_offset_ms / 1000.0
@@ -537,7 +537,7 @@ class IngestaoService:
                         }
                         for seg in trans_bruta
                     ]
-                return limpar_e_ordenar_transcricao(trans_bruta)
+                return exigir_fala(trans_bruta)
 
             operational_error("INGESTAO", "Falha ao extrair legenda JSON3 ou VTT.")
             raise TranscricaoIndisponivelError(
@@ -580,7 +580,7 @@ class IngestaoService:
             except Exception as e:  # noqa: BLE001 — offset é opcional: sem ele, o VTT fica sem ajuste
                 operational_error("INGESTAO", f"Erro ao calcular offset VTT: {e}")
 
-        from app.domain.projeto.transcricao_utils import limpar_e_ordenar_transcricao
+        from app.domain.projeto.legenda_com_fala import exigir_fala
 
         # Soma o offset matemático (PTS da live) com o offset manual do projeto
         offset_total = offset_ms + legenda_offset_ms
@@ -594,13 +594,13 @@ class IngestaoService:
             raw_content = ordenar_por_idioma(json3_files)[0].read_text("utf-8")
             trans_bruta = parse_json3(raw_content, offset_ms=offset_total)
             operational_info("INGESTAO", f"Transcrição extraída com {len(trans_bruta)} segmentos.")
-            return limpar_e_ordenar_transcricao(trans_bruta)
         except Exception as e:
             operational_error("INGESTAO", f"Erro crítico ao parsear JSON3: {e}")
             raise TranscricaoIndisponivelError(
                 f"A legenda baixada do YouTube veio corrompida e não pôde ser lida ({e}). "
                 "Use 'Refazer transcrição' para baixá-la de novo."
             ) from e
+        return exigir_fala(trans_bruta)  # RN-47: fora do try, para o motivo não virar "corrompida"
 
     @staticmethod
     async def _baixar_chat_replay(url: str, subs_path: Path) -> None:

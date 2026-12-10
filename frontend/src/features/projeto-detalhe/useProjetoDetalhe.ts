@@ -11,6 +11,8 @@ import {
 import { geracaoIaApi } from '@/features/ia';
 import { projetosApi } from '@/features/projetos/api';
 import { useToast } from '@/components/ui/toaster';
+import { mensagemErro } from '@/lib/mensagemErro';
+import { ErroDaApi } from '@/shared/api';
 import { esquecerLegendasDosCortes } from '@/features/shorts/legendasDoCorte';
 import type { ProgressoUpdate } from '@/types/models';
 import { cortesProjetoKey, exportStatusKey, projetoKey } from '@/shared/chavesDeCache';
@@ -149,10 +151,13 @@ export function useAnalisarDesviosTodos(projetoId: string) {
         { tone: 'success' },
       );
     },
+    // D-1283: a recusa por legenda sem fala chega com o motivo no `detail`.
     onError: (error) => {
-      notify(error instanceof Error ? error.message : 'Falha ao iniciar a geração de trechos.', {
-        tone: 'error',
-      });
+      const motivo =
+        error instanceof ErroDaApi
+          ? error.detalhe
+          : mensagemErro(error, 'Falha ao iniciar a geração de trechos.');
+      notify(motivo, { tone: 'error' });
     },
   });
 
