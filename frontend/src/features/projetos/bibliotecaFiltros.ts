@@ -10,7 +10,14 @@ import type { Projeto } from '@/types/models';
 // Regra e comentários vieram inalterados.
 // ─────────────────────────────────────────────────────────────
 
-export type FilterKey = 'todos' | 'nao_publicados' | 'analise' | 'edicao' | 'publicados' | 'nao_limpos';
+export type FilterKey =
+  | 'todos'
+  | 'nao_publicados'
+  | 'analise'
+  | 'edicao'
+  | 'publicados'
+  | 'nao_limpos'
+  | 'limpos_com_pendencia';
 
 export const FILTERS: Array<{
   key: FilterKey;
@@ -51,6 +58,14 @@ export const FILTERS: Array<{
     key: 'nao_limpos',
     label: 'Não limpos',
     matches: (projeto) => !projeto.arquivos_limpos,
+  },
+  {
+    // D-1282: a segunda visão do Paulo — a live que ainda pede algo (Fire pendente, vídeo
+    // voltando ao disco) mas já não tem o vídeo para mexer agora. Com "Não limpos", cobre
+    // as mesmas lives que o estado da casa conta (`livesDaSala`).
+    key: 'limpos_com_pendencia',
+    label: 'Limpos com pendência',
+    matches: (projeto) => projeto.arquivos_limpos && (projeto.fires_pendentes > 0 || projeto.rebaixando_video),
   },
 ];
 
@@ -134,7 +149,9 @@ export const PREFERENCIA_BIBLIOTECA_KEY = 'biblioteca-preferencia';
 
 export type PreferenciaDaBiblioteca = { filtro: FilterKey; ordem: SortKey };
 
-const PADRAO: PreferenciaDaBiblioteca = { filtro: 'todos', ordem: 'recentes' };
+// D-1282: sem preferência salva, abre em "Não limpos" — as lives que ainda ocupam disco
+// são as que o operador está mexendo.
+const PADRAO: PreferenciaDaBiblioteca = { filtro: 'nao_limpos', ordem: 'recentes' };
 
 /** Lê o que foi gravado, descartando o que não existe mais (filtro renomeado, JSON quebrado). */
 export function lerPreferenciaDaBiblioteca(raw: string | null): PreferenciaDaBiblioteca {

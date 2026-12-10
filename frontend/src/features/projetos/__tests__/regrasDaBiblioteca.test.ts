@@ -1,19 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import {
-  cabecalhoDaBiblioteca,
-  comFirePendente,
-  cortesDoMapa,
-  diaDaLive,
-  diasDaRegua,
-  esperandoVoce,
-  estadoDaCasa,
-  motivoDoErro,
-  prontasParaLimpar,
-  saudacao,
-} from '../regrasDaBiblioteca';
-import { corte, projeto } from './fixtures/projetoDaSala';
+import { cabecalhoDaBiblioteca, estadoDaCasa, motivoDoErro, saudacao } from '../regrasDaBiblioteca';
+import { projeto } from './fixtures/projetoDaSala';
 
 // D-1148 (H-15; DIRECAO §7.1, §7.12 e §11): as regras da Biblioteca saem da listagem.
+// D-1282: a régua, as colunas e o mini-mapa do "Continue" saíram com a sala.
 
 describe('saudação', () => {
   it('usa só o primeiro nome do operador', () => {
@@ -60,80 +49,6 @@ describe('estado da casa (a segunda linha da saudação)', () => {
       sobretitulo: 'sex, 20 de nov',
       sub: undefined,
     });
-  });
-});
-
-describe('régua das últimas 8 lives', () => {
-  it('lê a data da live nos três formatos', () => {
-    expect(diaDaLive('20261118')).toBe('2026-11-18');
-    expect(diaDaLive('20261118153000')).toBe('2026-11-18');
-    expect(diaDaLive('2026-11-18T10:00:00')).toBe('2026-11-18');
-    expect(diaDaLive('')).toBe('');
-  });
-
-  it('sem lives não há casa, e só a casa da live de hoje é marcada', () => {
-    expect(diasDaRegua([], new Date(2026, 10, 20, 9))).toEqual([]);
-    const dias = diasDaRegua(
-      [projeto({ id: 'ontem', data_live: '20261119' }), projeto({ id: 'hoje', data_live: '20261120' })],
-      new Date(2026, 10, 20, 9),
-    );
-    expect(dias.map((d) => d.data)).toEqual(['2026-11-19', '2026-11-20']);
-    expect(dias.filter((d) => d.hoje).map((d) => d.data)).toEqual(['2026-11-20']);
-  });
-
-  it('põe cada live no dia dela, com capa, destino e o ponto de estado', () => {
-    const dias = diasDaRegua(
-      [projeto({ id: 'a', data_live: '20261118', status: 'baixando' }), projeto({ id: 'velha', data_live: '20261001' })],
-      new Date(2026, 10, 20),
-    );
-    const dia = dias.find((d) => d.data === '2026-11-18');
-    expect(dia?.lives).toEqual([
-      {
-        id: 'a',
-        titulo: 'Live de teste',
-        href: '/projetos/a',
-        capa: 'https://i.ytimg.com/vi/abcdefghijk/mqdefault.jpg',
-        tom: 'curso',
-        estado: 'Baixando',
-      },
-    ]);
-    expect(dias.flatMap((d) => d.lives).map((l) => l.id)).toEqual(['velha', 'a']);
-  });
-});
-
-describe('as duas colunas', () => {
-  const casa = [
-    projeto({ id: 'destaque', data_live: '20261120', total_cortes: 3 }),
-    projeto({ id: 'espera', data_live: '20261119', total_cortes: 3, total_aprovados: 1 }),
-    projeto({ id: 'noar-velha', data_live: '20261110', total_cortes: 1, total_publicados: 1 }),
-    projeto({ id: 'noar-nova', data_live: '20261118', total_cortes: 1, total_publicados: 1 }),
-  ];
-
-  it('"Esperando você" = começadas que falta publicar, menos a do destaque (§7.1)', () => {
-    expect(esperandoVoce(casa, 'destaque').map((p) => p.id)).toEqual(['espera']);
-  });
-
-  it('as publicadas sem Fire são "Prontas para limpar", da mais recente para trás; com Fire, "Com Fire pendente"', () => {
-    expect(prontasParaLimpar(casa).map((p) => p.id)).toEqual(['noar-nova', 'noar-velha']);
-    expect(comFirePendente(casa, 'destaque')).toEqual([]);
-  });
-});
-
-describe('mini-mapa do "Continue"', () => {
-  it('aprovado acende, rejeitado risca, proposto fica de vidro (§3.3)', () => {
-    const mapa = cortesDoMapa(
-      [
-        corte({ id: 'a', status: 'aprovado' }),
-        corte({ id: 'b', status: 'processado', is_pos_producao: 1 }),
-        corte({ id: 'c', status: 'rejeitado' }),
-        corte({ id: 'd', status: 'proposto', titulo_proposto: '' }),
-      ],
-      'p1',
-    );
-    expect(mapa.map((c) => c.estado)).toEqual(['aprovado', 'pronto', 'riscado', 'proposto']);
-    expect(mapa.map((c) => c.aceso)).toEqual([true, true, false, false]);
-    expect(mapa[3].nome).toBe('juros');
-    expect(mapa[0]).toMatchObject({ inicioSeg: 600, fimSeg: 1200, href: '/projetos/p1/cortes/a' });
   });
 });
 

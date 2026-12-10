@@ -1,46 +1,17 @@
-import { sortProjetosPorPublicacao } from '@/features/projetos/bibliotecaFiltros';
 import { estaProntoPraYoutube } from '@/features/projetos/useProjetos';
 import type { Projeto } from '@/types/models';
 
 // ─────────────────────────────────────────────────────────────────
-// D-1148 (E-069 H-15; DIRECAO §5 e §7.1) · O cartão "Continue de onde parou".
-//
-// A Biblioteca tem UMA primária, e ela não é "Nova live": é o próximo passo da
-// live em que o operador mexeu por último. Duas perguntas, duas funções:
-//
-// - QUAL live: a mais recente do histórico da casca (`historicoDaCasca`, o
-//   mesmo "Onde eu estava" do ⌘K) que ainda tem trabalho. Live toda no ar e sem
-//   Fire pendente não pede nada, então não vira destaque. Sem histórico (navegador
-//   novo), vale a mais recente das que têm trabalho; sem nenhuma, a mais recente.
-//   Quem chama já passa só as lives da sala (`livesDaSala`, D-1271).
-// - QUE passo: o primeiro buraco na ordem do fluxo (RN do ciclo da live:
-//   baixar → analisar → aprovar → renderizar → metadados → publicar), lido das
-//   contagens que a listagem já traz. Nenhuma busca a mais.
+// D-1148 (E-069 H-15; DIRECAO §5 e §7.1) · O próximo passo de uma live, a ação do cartão
+// da grade. É o primeiro buraco na ordem do fluxo (RN do ciclo da live: baixar →
+// analisar → aprovar → renderizar → metadados → publicar), lido das contagens que a
+// listagem já traz. Nenhuma busca a mais. (D-1282: o "Continue" da sala, que também o
+// usava, saiu.)
 // ─────────────────────────────────────────────────────────────────
 
 export type ProximoPasso = { texto: string; to: string };
 
 const cortes = (n: number) => `${n} ${n === 1 ? 'corte' : 'cortes'}`;
-
-/** O id da live numa rota do histórico (`/projetos/<id>/...`). */
-function idDaRota(to: string): string | null {
-  return /^\/projetos\/([^/?#]+)/.exec(to)?.[1] ?? null;
-}
-
-const temTrabalho = (p: Projeto) => !estaProntoPraYoutube(p) || p.fires_pendentes > 0;
-
-/** A live do "Continue": a última em que mexeu e que ainda tem trabalho. */
-export function liveDoDestaque(projetos: Projeto[], lugares: Array<{ to: string }>): Projeto | undefined {
-  if (projetos.length === 0) return undefined;
-  const porId = new Map(projetos.map((p) => [p.id, p]));
-  for (const lugar of lugares) {
-    const id = idDaRota(lugar.to);
-    const projeto = id ? porId.get(id) : undefined;
-    if (projeto && temTrabalho(projeto)) return projeto;
-  }
-  const recentes = projetos.slice().sort(sortProjetosPorPublicacao);
-  return recentes.find(temTrabalho) ?? recentes[0];
-}
 
 /** O próximo passo da live, no verbo do operador e com o destino na casca. */
 export function proximoPasso(p: Projeto): ProximoPasso {

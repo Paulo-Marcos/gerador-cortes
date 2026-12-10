@@ -1,33 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { liveDoDestaque, proximoPasso } from '../proximoPasso';
+import { proximoPasso } from '../proximoPasso';
 import { projeto } from './fixtures/projetoDaSala';
 
-// D-1148 (H-15; DIRECAO §7.1): a primária do "Continue" é o próximo passo da live
-// em que o operador mexeu por último.
-
-describe('liveDoDestaque', () => {
-  const antiga = projeto({ id: 'a', data_live: '20261101', total_cortes: 4 });
-  const nova = projeto({ id: 'b', data_live: '20261119', total_cortes: 4 });
-  const noAr = projeto({ id: 'c', data_live: '20261120', total_cortes: 2, total_publicados: 2 });
-
-  it('é a última live do histórico da casca, mesmo que não seja a mais nova', () => {
-    const lugares = [{ to: '/shorts' }, { to: '/projetos/a/cortes' }, { to: '/projetos/b' }];
-    expect(liveDoDestaque([antiga, nova, noAr], lugares)?.id).toBe('a');
-  });
-
-  it('pula a live que já está toda no ar: ela não pede nada', () => {
-    expect(liveDoDestaque([antiga, nova, noAr], [{ to: '/projetos/c' }, { to: '/projetos/a' }])?.id).toBe('a');
-  });
-
-  it('sem histórico, é a mais recente das que não foram publicadas', () => {
-    expect(liveDoDestaque([antiga, nova, noAr], [])?.id).toBe('b');
-  });
-
-  it('com todas no ar, é a mais recente; sem lives, não há destaque', () => {
-    expect(liveDoDestaque([noAr], [])?.id).toBe('c');
-    expect(liveDoDestaque([], [{ to: '/projetos/a' }])).toBeUndefined();
-  });
-});
+// D-1148 (H-15; DIRECAO §7.1): o próximo passo da live, a ação do cartão da grade.
+// D-1282: a escolha da live do "Continue" (`liveDoDestaque`) saiu com a sala.
 
 describe('proximoPasso', () => {
   it.each([

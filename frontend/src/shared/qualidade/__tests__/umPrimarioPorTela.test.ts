@@ -10,7 +10,8 @@ import { contarPrimarios, esperarPrimarios, PRIMARIOS_POR_TELA } from './primari
 describe('catraca de design: umPrimarioPorTela', () => {
   it('a §5 manda: um primário nas telas de ação e nenhum nas de escolha e leitura', () => {
     expect(PRIMARIOS_POR_TELA).toEqual({
-      Biblioteca: 1,
+      // D-1282: sem a sala (e o "Continue"), a Biblioteca cheia é a grade, tela de escolha.
+      Biblioteca: 0,
       BibliotecaVazia: 1,
       CortesDaLive: 1,
       Metadados: 1,

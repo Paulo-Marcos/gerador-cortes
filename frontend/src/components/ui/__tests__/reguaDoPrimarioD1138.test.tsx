@@ -47,7 +47,7 @@ describe('esperarPrimarios', () => {
   });
 
   it('reprova nenhum primário onde deve haver um', () => {
-    expect(() => esperarPrimarios(secundario, 'Biblioteca')).toThrow();
+    expect(() => esperarPrimarios(secundario, 'Revisao')).toThrow();
   });
 
   it('reprova a tela de leitura que ganhou um primário', () => {
