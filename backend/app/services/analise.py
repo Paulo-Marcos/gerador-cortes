@@ -804,7 +804,7 @@ class AnaliseService:
                 "total_cortes": len(cortes_novos),
                 "pulados_existentes": pulados,
                 "total_descartados": len(descartados_mesclados),
-                "aviso_transcricao": aviso,
+                **({"aviso_transcricao": aviso} if aviso else {}),  # RN-47 (D-1284)
             }
 
         except Exception:  # noqa: BLE001 — restaura status e propaga (endpoint mostra o erro)
