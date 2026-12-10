@@ -13,15 +13,43 @@ export const ORDEM_DAS_DUAS: ProviderIA[] = ['claude', 'gemini'];
 const NOME: Record<ProviderIA, string> = { claude: 'Claude', gemini: 'Gemini' };
 
 export type DesfechoDaAnalise =
-  | { provider: ProviderIA; ok: true; totalCortes: number }
+  | { provider: ProviderIA; ok: true; totalCortes: number; aviso?: string }
   | { provider: ProviderIA; ok: false; erro: string };
+
+/** O que a rota da análise devolve e o aviso do fim lê. */
+export interface RespostaDaAnalise {
+  total_cortes?: number | null;
+  aviso_transcricao?: string | null;
+}
+
+type TomDoAviso = 'success' | 'warning' | 'error';
+
+/**
+ * D-1284: a análise criou os cortes, mas a legenda que ela baixou de novo no fim
+ * veio sem fala (RN-47). O motivo vai junto do total, em vez de virar um 500.
+ */
+export function comAvisoDaTranscricao(texto: string, aviso?: string | null): string {
+  return aviso ? `${texto} A transcrição dos cortes não foi refeita. ${aviso}` : texto;
+}
+
+/** O aviso da análise com uma IA só. */
+export function avisoDaAnalise(
+  via: string,
+  resposta: RespostaDaAnalise,
+): { texto: string; tom: TomDoAviso } {
+  const texto = `Análise via ${via} concluída: ${resposta.total_cortes ?? 0} corte(s).`;
+  return {
+    texto: comAvisoDaTranscricao(texto, resposta.aviso_transcricao),
+    tom: resposta.aviso_transcricao ? 'warning' : 'success',
+  };
+}
 
 /**
  * Roda a análise com cada IA, em ordem. Uma que falha (cota, CLI fora do ar)
  * não impede a outra: o desfecho de cada uma volta para o aviso.
  */
 export async function analisarComAsDuas(
-  analisar: (provider: ProviderIA) => Promise<{ total_cortes?: number | null }>,
+  analisar: (provider: ProviderIA) => Promise<RespostaDaAnalise>,
   aoComecar: (provider: ProviderIA) => void = () => {},
 ): Promise<DesfechoDaAnalise[]> {
   const desfechos: DesfechoDaAnalise[] = [];
@@ -29,7 +57,13 @@ export async function analisarComAsDuas(
     aoComecar(provider);
     try {
       const resposta = await analisar(provider);
-      desfechos.push({ provider, ok: true, totalCortes: resposta.total_cortes ?? 0 });
+      const aviso = resposta.aviso_transcricao;
+      desfechos.push({
+        provider,
+        ok: true,
+        totalCortes: resposta.total_cortes ?? 0,
+        ...(aviso ? { aviso } : {}),
+      });
     } catch (erro) {
       const motivo = erro instanceof Error ? erro.message : 'erro desconhecido';
       desfechos.push({ provider, ok: false, erro: motivo });
@@ -41,17 +75,21 @@ export async function analisarComAsDuas(
 /** O aviso do fim: quantos cortes cada IA trouxe, ou por que falhou. */
 export function avisoDasDuas(desfechos: DesfechoDaAnalise[]): {
   texto: string;
-  tom: 'success' | 'error';
+  tom: TomDoAviso;
 } {
   const partes = desfechos.map((d) =>
     d.ok
       ? `${NOME[d.provider]} trouxe ${d.totalCortes} corte(s)`
       : `${NOME[d.provider]} falhou (${d.erro})`,
   );
-  return {
-    texto: `Análise com as duas IAs: ${partes.join('; ')}.`,
-    tom: algumaDeuCerto(desfechos) ? 'success' : 'error',
-  };
+  // As duas baixam a mesma legenda: o mesmo motivo aparece uma vez só.
+  const avisos = [...new Set(desfechos.flatMap((d) => (d.ok && d.aviso ? [d.aviso] : [])))];
+  const texto = comAvisoDaTranscricao(
+    `Análise com as duas IAs: ${partes.join('; ')}.`,
+    avisos.join(' '),
+  );
+  if (!algumaDeuCerto(desfechos)) return { texto, tom: 'error' };
+  return { texto, tom: avisos.length > 0 ? 'warning' : 'success' };
 }
 
 /** O que vai para a mutação da análise: uma IA, ou as duas (`asDuas`). */
