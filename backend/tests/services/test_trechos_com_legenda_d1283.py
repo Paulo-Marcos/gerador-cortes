@@ -88,7 +88,7 @@ def chamadas(monkeypatch):
 
 
 def _legenda_do_youtube(monkeypatch, registro, resposta):
-    async def extrair_legenda(projeto_id, url, video_path="", legenda_offset_ms=0):
+    async def extrair_legenda(projeto_id, url, video_path="", legenda_offset_ms=0, **_opcoes):
         registro["baixou"].append(projeto_id)
         if isinstance(resposta, Exception):
             raise resposta

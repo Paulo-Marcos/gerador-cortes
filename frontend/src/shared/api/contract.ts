@@ -5605,6 +5605,8 @@ export interface components {
         };
         /** AnaliseViaIaResponse */
         AnaliseViaIaResponse: {
+            /** Aviso Transcricao */
+            aviso_transcricao: string | null;
             /** Message */
             message: string;
             /** Projeto Id */

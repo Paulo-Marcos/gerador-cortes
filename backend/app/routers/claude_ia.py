@@ -54,6 +54,9 @@ class AnaliseViaIaResponse(RespostaApi):
     total_cortes: int
     pulados_existentes: int
     total_descartados: int
+    # A legenda baixada de novo no fim veio sem fala (RN-47): os cortes foram
+    # criados, mas a transcrição deles não foi refeita (D-1284).
+    aviso_transcricao: str | None = None
 
 
 class GeracaoDoCorteResponse(RespostaApi):
