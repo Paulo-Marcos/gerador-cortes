@@ -134,9 +134,21 @@ async def test_controle_a_ingestao_continua_baixando_o_chat(yt_dlp):
 
 @pytest.fixture
 def download_preso(monkeypatch):
-    """`_extrair_legenda` que só termina quando o teste solta; conta as chamadas."""
-    estado = {"chamadas": 0, "resposta": _falada()}
-    comecou, soltar = asyncio.Event(), asyncio.Event()
+    """`_extrair_legenda` que só termina quando o teste solta; conta as chamadas.
+
+    Também conta quem já espera um download (`asyncio.shield`): o teste solta só
+    quando os dois pedidos chegaram, sem depender de quanto tempo cada um leva
+    para ler o banco.
+    """
+    estado = {"chamadas": 0, "resposta": _falada(), "esperando": 0}
+    comecou, soltar, os_dois_esperam = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    blindar = asyncio.shield
+
+    def shield(tarefa):
+        estado["esperando"] += 1
+        if estado["esperando"] == 2:
+            os_dois_esperam.set()
+        return blindar(tarefa)
 
     async def extrair_legenda(projeto_id, url, video_path="", legenda_offset_ms=0, **_opcoes):
         estado["chamadas"] += 1
@@ -147,14 +159,17 @@ def download_preso(monkeypatch):
         return estado["resposta"]
 
     monkeypatch.setattr(IngestaoService, "_extrair_legenda", staticmethod(extrair_legenda))
+    monkeypatch.setattr(asyncio, "shield", shield)
     estado["comecou"], estado["soltar"] = comecou, soltar
+    estado["os_dois_esperam"] = os_dois_esperam
     return estado
 
 
 async def _dois_pedidos_juntos(fabrica, download_preso) -> list:
     pedidos = [asyncio.create_task(_garantir(fabrica)) for _ in range(2)]
     await asyncio.wait_for(download_preso["comecou"].wait(), 5)
-    await asyncio.sleep(0.05)  # o segundo pedido chega com o primeiro ainda baixando
+    # O segundo pedido chega com o primeiro ainda baixando.
+    await asyncio.wait_for(download_preso["os_dois_esperam"].wait(), 5)
     download_preso["soltar"].set()
     return await asyncio.wait_for(asyncio.gather(*pedidos, return_exceptions=True), 5)
 
