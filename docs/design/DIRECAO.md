@@ -389,7 +389,7 @@ Gaveta (`Dialog lateral`, 432 px, encostada à direita) sobre a tela em que o op
 
 ### 7.12 Canal novo, sem lives — G12
 
-A Biblioteca vazia. Aurora só com os halos (não há capa). Avatar neutro. Saudação com a segunda linha "A sala está pronta. Falta a primeira live." No lugar da grade, o cartão **"Cole o link de uma live do YouTube"**, com fio de luz: campo em pílula, a **única primária** ("Baixar a live") e "Ou buscar as lives do canal-fonte". Embaixo, três cartões explicando o caminho (ela baixa e transcreve · a IA propõe os cortes · você aprova e publica). No pé, o lembrete de ligar o canal de destino.
+A Biblioteca vazia. Aurora só com os halos (não há capa). Avatar neutro. Saudação com a segunda linha "Tudo pronto. Falta a primeira live." No lugar da grade, o cartão **"Cole o link de uma live do YouTube"**, com fio de luz: campo em pílula, a **única primária** ("Baixar a live") e "Ou buscar as lives do canal-fonte". Embaixo, três cartões explicando o caminho (ela baixa e transcreve · a IA propõe os cortes · você aprova e publica). No pé, o lembrete de ligar o canal de destino.
 
 ### 7.13 Demais
 

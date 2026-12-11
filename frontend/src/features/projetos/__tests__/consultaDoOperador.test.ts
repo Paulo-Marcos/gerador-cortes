@@ -23,7 +23,7 @@ afterEach(() => {
 
 describe('consultaDoOperador', () => {
   it('lê o nome da rota do operador', async () => {
-    const { consultaDoOperador } = await import('../useSalaDaBiblioteca');
+    const { consultaDoOperador } = await import('../useNomeDoOperador');
     expect(await consultaDoOperador.queryFn()).toEqual({ nome: 'Paulo' });
     expect(pedidos.map((p) => [p.method, new URL(p.url).pathname])).toEqual([['GET', '/api/operador']]);
   });

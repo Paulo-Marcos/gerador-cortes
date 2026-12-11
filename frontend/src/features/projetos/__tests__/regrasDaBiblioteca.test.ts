@@ -32,7 +32,7 @@ describe('estado da casa (a segunda linha da saudação)', () => {
     );
     expect(estadoDaCasa([projeto({ total_cortes: 2, total_aprovados: 1 })])).toBe('1 live espera você.');
     expect(estadoDaCasa([projeto({ total_cortes: 1, total_publicados: 1 })])).toBe('Tudo no ar.');
-    expect(estadoDaCasa([])).toBe('A sala está pronta. Falta a primeira live.');
+    expect(estadoDaCasa([])).toBe('Tudo pronto. Falta a primeira live.');
   });
 
   it('o cabeçalho junta a saudação, a data e o estado da casa', () => {
