@@ -15,7 +15,7 @@ import pytest
 import pytest_asyncio
 from app.database import get_db
 from app.domain.projeto.transcricao_utils import TranscricaoIndisponivelError
-from app.models import Base, Corte, Projeto
+from app.models import Base, Corte, Projeto, StatusProjeto
 from app.routers import claude_ia
 from app.routers.errors import registrar_tratadores
 from app.services import analise as analise_module
@@ -194,3 +194,33 @@ async def test_refazer_solta_a_sessao_antes_do_download(sessoes, diario, monkeyp
     assert await depois_da_analise.refazer_transcricao_dos_cortes("p1") is True
 
     assert diario["baixou_com_sessoes"] == [0]
+
+
+@pytest.mark.asyncio
+async def test_reanalise_em_segundo_plano_mostra_o_motivo_no_status_da_live(
+    sessoes, diario, monkeypatch
+):
+    """O "Reanalisar" não tem rota esperando a resposta: a tela lê o status da live.
+
+    Antes da D-1284 o erro escapava e a live ia para `erro` com o motivo. O aviso
+    não pode sumir no caminho: a live segue em `erro` com o motivo da RN-47.
+    """
+    _legenda_do_youtube(monkeypatch, diario, sessoes, _SEM_FALA)
+
+    await AnaliseService.analisar_transcricao("p1")
+
+    async with sessoes() as db:
+        projeto = await db.get(Projeto, "p1")
+    assert projeto.status == StatusProjeto.ERRO
+    assert "veio sem fala" in projeto.erro_msg
+    assert projeto.transcricao_raw == _GRAVADA
+
+
+@pytest.mark.asyncio
+async def test_controle_reanalise_sem_aviso_nao_marca_erro(sessoes, diario, monkeypatch):
+    _legenda_do_youtube(monkeypatch, diario, sessoes, _falada())
+
+    await AnaliseService.analisar_transcricao("p1")
+
+    async with sessoes() as db:
+        assert (await db.get(Projeto, "p1")).status != StatusProjeto.ERRO

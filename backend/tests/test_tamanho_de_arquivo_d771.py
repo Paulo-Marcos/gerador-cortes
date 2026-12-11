@@ -44,7 +44,7 @@ EXCECOES = {
     "backend/app/routers/cortes.py": 680,
     "backend/app/routers/projetos.py": 727,
     "backend/app/routers/shorts.py": 1192,
-    "backend/app/services/analise.py": 864,
+    "backend/app/services/analise.py": 863,
     "backend/app/services/canal/editorial_scaffolds.py": 669,
     "backend/app/services/canal/editorial_skills.py": 869,
     "backend/app/services/capa_tiktok.py": 520,

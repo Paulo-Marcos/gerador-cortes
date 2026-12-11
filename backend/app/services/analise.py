@@ -546,20 +546,19 @@ class AnaliseService:
 
     @staticmethod
     async def analisar_transcricao(projeto_id: str):
-        """Analisa a transcrição via Claude e salva os cortes retornados.
-
-        Delega ao caminho Claude (`ClaudeIaService.analisar_via_claude`), que
-        gera os cortes, substitui os existentes e encadeia o refazer-transcrição.
-        Mantém a semântica de background task: em falha marca o projeto como ERRO.
-        """
+        """Análise em segundo plano: a falha e o aviso da legenda sem fala (RN-47, D-1284)
+        vão para o status da live, ERRO com o motivo, que é o que a tela lê."""
         try:
-            await AnaliseService.analisar_via_claude(projeto_id)
+            resultado = await AnaliseService.analisar_via_claude(projeto_id)
+            motivo = (resultado or {}).get("aviso_transcricao")
         except Exception as e:  # noqa: BLE001 — tarefa de fundo: a falha vai para o status do projeto
+            motivo = str(e)
+        if motivo:
             async with AsyncSessionLocal() as db:
                 projeto = await db.get(Projeto, projeto_id)
                 if projeto:
                     mudar_projeto(projeto, StatusProjeto.ERRO, origem="analise")
-                    projeto.erro_msg = str(e)
+                    projeto.erro_msg = motivo
                     await db.commit()
 
     @staticmethod
