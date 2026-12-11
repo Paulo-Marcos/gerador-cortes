@@ -8,7 +8,7 @@ import { ToastProvider } from '@/components/ui/toaster';
 import { ScreenHeader } from '@/upgrade/ScreenHeader';
 import { ConteudoDaBiblioteca, type EstadoDaBiblioteca } from '../BibliotecaPage';
 import { saudacao } from '../regrasDaBiblioteca';
-import { consultaDoOperador, useNomeDoOperador } from '../useSalaDaBiblioteca';
+import { consultaDoOperador, useNomeDoOperador } from '../useNomeDoOperador';
 import { projeto } from './fixtures/projetoDaSala';
 
 // D-1148 (E-069 H-15; DIRECAO §5, §7.1, §7.12 e §8.2): a Biblioteca nos quatro estados.

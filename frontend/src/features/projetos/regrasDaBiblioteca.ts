@@ -1,5 +1,5 @@
 import { SEM_BACKEND } from '@/lib/mensagemErro';
-import { limpaSemFire } from '@/features/projetos/limpezaDoProjeto';
+import { aindaPedeAlgo } from '@/features/projetos/limpezaDoProjeto';
 import { estadoDoProjeto } from '@/features/projetos/statusMaps';
 import { estaProntoPraYoutube } from '@/features/projetos/useProjetos';
 import type { Projeto } from '@/types/models';
@@ -21,19 +21,13 @@ export function saudacao(hora: number, nome: string): string {
   return primeiro ? `${periodo}, ${primeiro}.` : `${periodo}.`;
 }
 
-/** D-1271: as lives que contam no estado da casa. A limpa sem Fire pendente não pede nada,
- *  até o operador mandar baixar o vídeo de novo. */
-export function livesDaSala(projetos: Projeto[]): Projeto[] {
-  return projetos.filter((p) => p.rebaixando_video || !limpaSemFire(p));
-}
-
 const EM_CURSO = new Set(['aguardando', 'baixando', 'transcrevendo', 'analise']);
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 /** A segunda linha da saudação: o que a casa pede agora, com número (nunca decorativa). */
 export function estadoDaCasa(todas: Projeto[]): string {
-  if (todas.length === 0) return 'A sala está pronta. Falta a primeira live.';
-  const projetos = livesDaSala(todas);
+  if (todas.length === 0) return 'Tudo pronto. Falta a primeira live.';
+  const projetos = todas.filter(aindaPedeAlgo);
   const estados = projetos.map((p) => ({ p, e: estadoDoProjeto(p).key }));
   const esperamOk = estados
     .filter(({ e }) => e === 'analisado')

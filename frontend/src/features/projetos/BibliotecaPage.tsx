@@ -9,7 +9,7 @@ import { CanalNovo } from '@/features/projetos/CanalNovo';
 import { ListaCompleta } from '@/features/projetos/ListaCompleta';
 import { NovoProjetoForm } from '@/features/projetos/NovoProjetoForm';
 import { cabecalhoDaBiblioteca, motivoDoErro } from '@/features/projetos/regrasDaBiblioteca';
-import { useNomeDoOperador } from '@/features/projetos/useSalaDaBiblioteca';
+import { useNomeDoOperador } from '@/features/projetos/useNomeDoOperador';
 import { temFalhados, useProjetos, useReiniciarFalhados } from '@/features/projetos/useProjetos';
 import type { Projeto } from '@/types/models';
 import type { ScreenAction } from '@/upgrade/ScreenHeader';
@@ -34,7 +34,7 @@ export type EstadoDaBiblioteca =
 
 /** O que a tela mostra em cada um dos quatro estados (DIRECAO §3.4). O status de
  *  sincronização mora no pé do trilho (D-1160), não aqui. */
-export function ConteudoDaBiblioteca({ estado }: { estado: EstadoDaBiblioteca }) {
+export function ConteudoDaBiblioteca({ estado }: { estado: EstadoDaBiblioteca }): React.JSX.Element {
   switch (estado.tipo) {
     case 'carregando':
       return <EstadoCarregando frase="Buscando as lives…" linhas={3} />;
@@ -42,7 +42,7 @@ export function ConteudoDaBiblioteca({ estado }: { estado: EstadoDaBiblioteca })
       return <EstadoDeErro titulo="Não deu para carregar as lives" motivo={estado.motivo} aoTentar={estado.tentar} />;
     case 'vazio':
       return <CanalNovo destino={estado.destino} onBuscarLives={estado.onBuscarLives} onLigarCanal={estado.onLigarCanal} />;
-    default:
+    case 'cheio':
       return <ListaCompleta projetos={estado.projetos} />;
   }
 }

@@ -1,3 +1,4 @@
+import { aindaPedeAlgo } from '@/features/projetos/limpezaDoProjeto';
 import type { Projeto } from '@/types/models';
 
 // ─────────────────────────────────────────────────────────────
@@ -62,10 +63,10 @@ export const FILTERS: Array<{
   {
     // D-1282: a segunda visão do Paulo — a live que ainda pede algo (Fire pendente, vídeo
     // voltando ao disco) mas já não tem o vídeo para mexer agora. Com "Não limpos", cobre
-    // as mesmas lives que o estado da casa conta (`livesDaSala`).
+    // as mesmas lives que o estado da casa conta (`aindaPedeAlgo`).
     key: 'limpos_com_pendencia',
     label: 'Limpos com pendência',
-    matches: (projeto) => projeto.arquivos_limpos && (projeto.fires_pendentes > 0 || projeto.rebaixando_video),
+    matches: (projeto) => projeto.arquivos_limpos && aindaPedeAlgo(projeto),
   },
 ];
 

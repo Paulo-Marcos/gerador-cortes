@@ -6,7 +6,7 @@ import { ToastProvider } from '@/components/ui/toaster';
 import { AcoesDaTela, ScreenHeader } from '@/upgrade/ScreenHeader';
 import type { Chrome } from '@/upgrade/UpgradeChrome';
 import BibliotecaPage from '../BibliotecaPage';
-import { consultaDoOperador } from '../useSalaDaBiblioteca';
+import { consultaDoOperador } from '../useNomeDoOperador';
 import { projeto } from './fixtures/projetoDaSala';
 
 // D-1151 (DIRECAO §7.1 e §11): a tela escolhe a palavra do feixe e o sobretítulo do

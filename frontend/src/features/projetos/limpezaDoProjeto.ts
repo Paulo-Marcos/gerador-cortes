@@ -21,6 +21,14 @@ export function limpaSemFire(projeto: Pick<Projeto, 'arquivos_limpos' | 'fires_p
   return projeto.arquivos_limpos && projeto.fires_pendentes === 0;
 }
 
+/** D-1271/D-1285: a live ainda pede algo do operador. A limpa sem Fire pendente não pede nada,
+ *  até ele mandar baixar o vídeo de novo. */
+export function aindaPedeAlgo(
+  projeto: Pick<Projeto, 'arquivos_limpos' | 'fires_pendentes' | 'rebaixando_video'>,
+): boolean {
+  return projeto.rebaixando_video || !limpaSemFire(projeto);
+}
+
 export function limpezaDoProjeto(
   projeto: Pick<Projeto, 'arquivos_limpos' | 'fires_pendentes' | 'status'>,
 ): LimpezaDoProjeto | null {
