@@ -58,6 +58,7 @@ def test_a_analise_via_ia_espalha_o_resultado_do_servico_na_resposta():
         "total_cortes": 4,
         "pulados_existentes": 1,
         "total_descartados": 2,
+        "aviso_transcricao": None,
     }
 
     assert AnaliseViaIaResponse.model_validate(resposta).model_dump() == resposta
