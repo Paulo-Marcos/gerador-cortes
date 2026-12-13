@@ -546,20 +546,19 @@ class AnaliseService:
 
     @staticmethod
     async def analisar_transcricao(projeto_id: str):
-        """Analisa a transcrição via Claude e salva os cortes retornados.
-
-        Delega ao caminho Claude (`ClaudeIaService.analisar_via_claude`), que
-        gera os cortes, substitui os existentes e encadeia o refazer-transcrição.
-        Mantém a semântica de background task: em falha marca o projeto como ERRO.
-        """
+        """Análise em segundo plano: a falha e o aviso da legenda sem fala (RN-47, D-1284)
+        vão para o status da live, ERRO com o motivo, que é o que a tela lê."""
         try:
-            await AnaliseService.analisar_via_claude(projeto_id)
+            resultado = await AnaliseService.analisar_via_claude(projeto_id)
+            motivo = (resultado or {}).get("aviso_transcricao")
         except Exception as e:  # noqa: BLE001 — tarefa de fundo: a falha vai para o status do projeto
+            motivo = str(e)
+        if motivo:
             async with AsyncSessionLocal() as db:
                 projeto = await db.get(Projeto, projeto_id)
                 if projeto:
                     mudar_projeto(projeto, StatusProjeto.ERRO, origem="analise")
-                    projeto.erro_msg = str(e)
+                    projeto.erro_msg = motivo
                     await db.commit()
 
     @staticmethod
@@ -789,9 +788,8 @@ class AnaliseService:
                 origem=provider,
             )
 
-            # D-976: a análise marca poucos trechos; a trechos-expert completa.
-            if encadear_transcricao and await AnaliseService._refazer_transcricao(projeto_id):
-                depois_da_analise.disparar_trechos_dos_cortes_novos(projeto_id, criados, provider)
+            refazer = AnaliseService._refazer_transcricao if encadear_transcricao else None
+            aviso = await depois_da_analise.encadear_trechos(projeto_id, criados, provider, refazer)
 
             logger.info(
                 "[ClaudeIA] Projeto %s analisado via Claude (aditivo): +%d cortes, "
@@ -805,6 +803,7 @@ class AnaliseService:
                 "total_cortes": len(cortes_novos),
                 "pulados_existentes": pulados,
                 "total_descartados": len(descartados_mesclados),
+                **({"aviso_transcricao": aviso} if aviso else {}),  # RN-47 (D-1284)
             }
 
         except Exception:  # noqa: BLE001 — restaura status e propaga (endpoint mostra o erro)
