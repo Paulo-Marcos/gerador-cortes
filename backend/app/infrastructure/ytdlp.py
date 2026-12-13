@@ -7,6 +7,7 @@ opção do yt-dlp — que executa comando (CodeQL py/command-line-injection).
 """
 
 from app.domain.compartilhado.url_do_youtube import url_canonica_do_video
+from app.domain.projeto.idioma_da_legenda import FAIXA_ORIGINAL
 
 
 def argv_do_ytdlp(opcoes: list[str], url: str) -> list[str]:
@@ -20,8 +21,8 @@ def argv_do_video(url: str, formato: str, saida: str) -> list[str]:
 
 
 def argv_da_legenda(url: str, formato: str, saida: str) -> list[str]:
-    """Só a legenda (automática ou enviada), sem baixar o vídeo."""
-    opcoes = ["--write-auto-sub", "--write-sub", "--sub-lang", "pt,pt-BR,pt-PT,en"]
+    """Só a faixa original da legenda automática, sem baixar o vídeo (RN-48)."""
+    opcoes = ["--write-auto-sub", "--sub-lang", FAIXA_ORIGINAL]
     return argv_do_ytdlp(
         [*opcoes, "--sub-format", formato, "--skip-download", "--output", saida], url
     )

@@ -21,6 +21,7 @@ from app.domain.compartilhado.erros import NaoEncontrado, PedidoInvalido
 from app.domain.projeto.legenda_com_fala import tem_fala
 from app.domain.projeto.transcricao_utils import TranscricaoIndisponivelError
 from app.models import Projeto
+from app.services import transcricao_em_segundo_plano
 from app.services.claude_ia import ProviderIA
 from app.services.corte import CorteService
 from app.services.ingestao import IngestaoService
@@ -61,7 +62,11 @@ async def _baixar_e_gravar(projeto_id: str, url: str, video: str, offset: int) -
             projeto_id, url, video, legenda_offset_ms=offset, com_chat=False
         )
     except TranscricaoIndisponivelError as exc:
-        raise PedidoInvalido(f"Não pedi os trechos à IA. {exc}") from exc
+        # RN-49: com o vídeo no disco, a transcrição segue no computador; os trechos
+        # esperam por ela, que leva minutos — não cabe numa requisição.
+        transcrevendo = transcricao_em_segundo_plano.iniciar(projeto_id, video, exc)
+        depois = f" {transcricao_em_segundo_plano.COMECOU}" if transcrevendo else ""
+        raise PedidoInvalido(f"Não pedi os trechos à IA. {exc}{depois}") from exc
     await ProjetoService.atualizar_transcricao(projeto_id, transcricao)
 
 

@@ -47,11 +47,20 @@ opencv-python==4.14.0.94
 # Diarização de falantes (D-286) — OPCIONAL e pesada (torch + pyannote): mora
 # no requirements-diarizacao.in, com lock próprio compilado contra este (D-819).
 # Instale com `bin\bootstrap.ps1 -Diarizacao`; o app degrada sem ela.
-# Transcricao fiel do short (D-461) — OPCIONAL. Sem ela o app cai na
-# auto-legenda do YouTube, que ja traz timing por palavra (D-337) mas com
-# grafia pior. Instale se for queimar legenda no video:
-# `pip install faster-whisper` e ligue `ASR_LOCAL_HABILITADO=true` no .env.
-# faster-whisper==1.1.1
+# Transcricao no computador (D-1286, RN-49) — OBRIGATORIA. E o que transcreve a
+# live quando a legenda do YouTube falta, vem sem fala (RN-47) ou e bloqueada
+# (HTTP 429): sem ela a live para em erro com o video no disco. Medido em
+# 13/12/2026: +227 MB na .venv, 43 s de pip, so rodas prontas (win_amd64,
+# Python 3.11 a 3.13) — a diarizacao, opcional pelo peso, passa de 2 GB. O
+# modelo (`small`, ~460 MB) e baixado na primeira transcricao, para o cache do
+# HuggingFace. O short tambem a usa (D-461), ligado por ASR_LOCAL_HABILITADO.
+# O PyAV que ela puxa nao e chamado: o app entrega o audio ja decodificado,
+# porque o faster-whisper 1.2.1 quebra com o PyAV 19 (infrastructure/asr_local.py).
+# Ela traz pacotes que o dev e a diarizacao ja fixam (filelock, packaging, fsspec,
+# huggingface-hub, hf-xet): por isso este lock compila com os outros dois como
+# restricao, e as versoes em comum batem (D-892):
+#   uv pip compile requirements.in -c requirements-dev.txt -c requirements-diarizacao.txt --universal --python-version 3.11 --generate-hashes -o requirements.txt
+faster-whisper==1.2.1
 
 # Upload assistido no TikTok Studio (D-537). So o pacote Python: ele conecta ao
 # Chrome JA INSTALADO do operador por CDP, entao nao ha `playwright install`

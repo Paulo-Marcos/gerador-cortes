@@ -54,3 +54,19 @@ def exigir_fala(transcricao: list[dict]) -> list[dict]:
             "mais tarde."
         )
     return limpa
+
+
+def exigir_fala_do_audio(transcricao: list[dict]) -> list[dict]:
+    """A mesma régua para a transcrição feita no computador (RN-49, D-1286).
+
+    Um áudio que o faster-whisper devolve quase mudo (live sem som, trilha só de
+    música) não vira transcrição gravada: a IA leria nada, como lia o ruído.
+    """
+    limpa = limpar_e_ordenar_transcricao(transcricao)
+    densidade = caracteres_por_minuto(limpa)
+    if densidade < DENSIDADE_MINIMA:
+        raise TranscricaoIndisponivelError(
+            f"O áudio transcrito no computador também veio sem fala: {densidade:.0f} "
+            "caracteres por minuto. Confira se o vídeo baixado tem som."
+        )
+    return limpa

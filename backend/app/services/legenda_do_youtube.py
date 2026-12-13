@@ -3,6 +3,9 @@
 Saiu de `IngestaoService._extrair_legenda` para que quem só precisa da legenda (os
 trechos, que a baixam de novo quando a gravada não tem fala, RN-47) não espere o
 chat replay, que pode levar até 30 min e eles não leem.
+
+A saída do yt-dlp é lida para saber se o YouTube recusou com HTTP 429 (D-1286): a
+pasta vazia sozinha não distingue "bloqueou" de "ainda não publicou".
 """
 
 import asyncio
@@ -11,6 +14,7 @@ from pathlib import Path
 
 from app.core.logging import operational_info
 from app.core.process_runner import encerrar_arvore
+from app.domain.projeto.legenda_ausente import foi_bloqueada
 from app.infrastructure.ytdlp import argv_da_legenda
 
 # Legenda não manda progresso: prazo do total. Ela já tolera falha (cai para o outro
@@ -18,41 +22,46 @@ from app.infrastructure.ytdlp import argv_da_legenda
 _PRAZO_DA_LEGENDA_S = 300
 
 
-async def baixar_legenda(url: str, subs_path: Path) -> None:
+async def baixar_legenda(url: str, subs_path: Path) -> bool:
     """Baixa a legenda em json3 (palavra a palavra) e vtt (com o offset da live).
 
     Um formato que falha ou passa do prazo não impede o outro; quem lê a pasta
-    decide o que fazer com o que veio.
+    decide o que fazer com o que veio. Devolve se o YouTube respondeu 429.
     """
+    bloqueada = False
     for sub_format in ("json3", "vtt"):
-        await _baixar_um_formato(
+        saida = await _baixar_um_formato(
             argv_da_legenda(url, sub_format, str(subs_path / "sub")), sub_format
         )
+        bloqueada = bloqueada or foi_bloqueada(saida)
+    return bloqueada
 
 
-async def _baixar_um_formato(cmd: list[str], sub_format: str) -> None:
+async def _baixar_um_formato(cmd: list[str], sub_format: str) -> str:
+    """A saída do yt-dlp (stdout e stderr juntos), vazia se passou do prazo."""
     try:
         processo = await asyncio.create_subprocess_exec(
             *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT
         )
     except NotImplementedError:
-        await _baixar_sem_event_loop(cmd, sub_format)
-        return
+        return await _baixar_sem_event_loop(cmd, sub_format)
     # D-653: `communicate` e não `wait`. Com o cano aberto e ninguém lendo, o
     # buffer do sistema enche e o yt-dlp PARA de escrever — fica pendurado para
     # sempre, sem erro nenhum para mostrar.
     try:
-        await asyncio.wait_for(processo.communicate(), _PRAZO_DA_LEGENDA_S)
+        saida, _ = await asyncio.wait_for(processo.communicate(), _PRAZO_DA_LEGENDA_S)
     except TimeoutError:
         # D-753: segue para o outro formato, como numa falha comum.
         await asyncio.to_thread(encerrar_arvore, processo.pid)
         _avisar_prazo(sub_format)
+        return ""
+    return (saida or b"").decode("utf-8", errors="replace")
 
 
-async def _baixar_sem_event_loop(cmd: list[str], sub_format: str) -> None:
+async def _baixar_sem_event_loop(cmd: list[str], sub_format: str) -> str:
     # Fallback quando o event loop não sabe abrir subprocesso (Selector).
     try:
-        await asyncio.to_thread(
+        concluido = await asyncio.to_thread(
             lambda: subprocess.run(  # noqa: S603 — comando montado por nós
                 cmd,
                 stdout=subprocess.PIPE,
@@ -63,6 +72,8 @@ async def _baixar_sem_event_loop(cmd: list[str], sub_format: str) -> None:
         )
     except subprocess.TimeoutExpired:
         _avisar_prazo(sub_format)
+        return ""
+    return (concluido.stdout or b"").decode("utf-8", errors="replace")
 
 
 def _avisar_prazo(sub_format: str) -> None:

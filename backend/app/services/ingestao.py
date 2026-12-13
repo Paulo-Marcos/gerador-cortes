@@ -20,61 +20,27 @@ from app.database import AsyncSessionLocal
 from app.domain.compartilhado.url_do_youtube import url_canonica_do_video
 from app.domain.projeto.idioma_da_legenda import ordenar_por_idioma
 from app.domain.projeto.json3_parser import parse_json3
+from app.domain.projeto.legenda_ausente import motivo_da_legenda_que_nao_veio
 from app.domain.projeto.transcricao_utils import TranscricaoIndisponivelError
 from app.domain.projeto.vtt_parser import parse_vtt
 from app.domain.publicacao.youtube_urls import extract_youtube_video_id
 from app.infrastructure.ytdlp import argv_do_chat, argv_do_video
 from app.models import Projeto, StatusProjeto
+from app.services import progresso_do_projeto
 from app.services.ciclo_de_vida import mudar_projeto
 from app.services.legenda_do_youtube import baixar_legenda
+
+# O canal mora em `progresso_do_projeto` (D-1286). O nome antigo tipa o
+# `_baixar_video` e segue importável daqui, como o teste da D-656 o lê.
+from app.services.progresso_do_projeto import CanalDeProgresso as _CanalDeProgresso
 from app.services.tasks import fire_and_forget
+from app.services.transcricao_local import transcrever_no_lugar_da_legenda
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 # O yt-dlp devolve a data como AAAAMMDD.
 _DIGITOS_DA_DATA = 8
 _PROGRESSO_COMPLETO = 100
-
-
-class _CanalDeProgresso:
-    """Um publicador, N ouvintes (D-656).
-
-    Antes havia UMA fila por projeto, e quem lia consumia o item: com duas abas
-    abertas no mesmo download, cada atualização chegava só numa delas — a outra
-    via a barra andar aos pulos ou parar. Fila é entrega única por natureza; o
-    que esta tela quer é transmissão.
-
-    Quem chega no meio recebe o último estado na hora, em vez de esperar a
-    próxima atualização para saber que existe um download rolando.
-    """
-
-    def __init__(self) -> None:
-        self._ouvintes: list[asyncio.Queue] = []
-        self._ultimo: dict | None = None
-
-    def inscrever(self) -> asyncio.Queue:
-        fila: asyncio.Queue = asyncio.Queue()
-        if self._ultimo is not None:
-            fila.put_nowait(self._ultimo)
-        self._ouvintes.append(fila)
-        return fila
-
-    def cancelar_inscricao(self, fila: asyncio.Queue) -> None:
-        if fila in self._ouvintes:
-            self._ouvintes.remove(fila)
-
-    def put_nowait(self, update: dict) -> None:
-        self._ultimo = update
-        for fila in list(self._ouvintes):
-            fila.put_nowait(update)
-
-    async def put(self, update: dict) -> None:
-        """Mesma assinatura da `asyncio.Queue` — quem publica não muda."""
-        self.put_nowait(update)
-
-
-# Registro de canais de progresso por projeto
-_progress_queues: dict[str, _CanalDeProgresso] = {}
 
 
 def _canal_da_live(info: dict) -> str:
@@ -285,8 +251,7 @@ class IngestaoService:
     async def processar_projeto(projeto_id: str, youtube_url: str):
         """Pipeline completo: download + transcrição."""
         operational_info("INGESTAO", f">>> INICIANDO processar_projeto para {projeto_id}")
-        queue = _CanalDeProgresso()
-        _progress_queues[projeto_id] = queue
+        queue = progresso_do_projeto.abrir(projeto_id)
 
         try:
             operational_info("INGESTAO", "Atualizando status para BAIXANDO...")
@@ -299,13 +264,13 @@ class IngestaoService:
             await IngestaoService._atualizar_status(projeto_id, StatusProjeto.TRANSCREVENDO)
             try:
                 transcricao = await IngestaoService._extrair_legenda(projeto_id, youtube_url)
-            except TranscricaoIndisponivelError:
+            except TranscricaoIndisponivelError as motivo:
                 # O vídeo é o ativo caro da ingestão (dezenas de minutos, GBs).
-                # Grava-o antes de propagar o erro: assim o projeto termina em
-                # `erro` com o motivo na tela, mas 'Refazer transcrição' já
-                # encontra o arquivo e conclui sem rebaixar nada (D-444).
+                # Grava-o antes de transcrevê-lo no computador (RN-49): se isso
+                # também falhar, o projeto termina em `erro` com o motivo na tela, e
+                # 'Refazer transcrição' encontra o arquivo sem rebaixar nada (D-444).
                 await IngestaoService._salvar_transcricao(projeto_id, [], video_path)
-                raise
+                transcricao = await transcrever_no_lugar_da_legenda(video_path, motivo, queue)
 
             await IngestaoService._salvar_transcricao(projeto_id, transcricao, video_path)
             await IngestaoService._atualizar_status(projeto_id, StatusProjeto.PRONTO)
@@ -323,7 +288,7 @@ class IngestaoService:
             await IngestaoService._atualizar_status(projeto_id, StatusProjeto.ERRO, str(e))
             await queue.put({"status": "erro", "mensagem": str(e)})
         finally:
-            _progress_queues.pop(projeto_id, None)
+            progresso_do_projeto.fechar(projeto_id, queue)
 
     @staticmethod
     async def rebaixar_video(projeto_id: str) -> None:
@@ -342,8 +307,7 @@ class IngestaoService:
         novo, e a limpeza precisa voltar a ser oferecida — senão o operador
         rebaixa e não tem como liberar depois.
         """
-        queue = _CanalDeProgresso()
-        _progress_queues[projeto_id] = queue
+        queue = progresso_do_projeto.abrir(projeto_id)
         try:
             async with AsyncSessionLocal() as db:
                 projeto = await db.get(Projeto, projeto_id)
@@ -379,7 +343,7 @@ class IngestaoService:
                     await db.commit()
             await queue.put({"status": "erro", "mensagem": str(e)})
         finally:
-            _progress_queues.pop(projeto_id, None)
+            progresso_do_projeto.fechar(projeto_id, queue)
 
     @staticmethod
     async def _baixar_video(projeto_id: str, url: str, queue: _CanalDeProgresso) -> str:
@@ -484,7 +448,7 @@ class IngestaoService:
         subs_path = projeto_dir / "subtitles"
         subs_path.mkdir(parents=True, exist_ok=True)
 
-        await baixar_legenda(url, subs_path)
+        bloqueada = await baixar_legenda(url, subs_path)
         if com_chat:
             await IngestaoService._baixar_chat_replay(url, subs_path)
 
@@ -511,12 +475,7 @@ class IngestaoService:
                 return exigir_fala(trans_bruta)
 
             operational_error("INGESTAO", "Falha ao extrair legenda JSON3 ou VTT.")
-            raise TranscricaoIndisponivelError(
-                "O YouTube ainda não publicou as legendas automáticas deste vídeo. "
-                "É o normal em live recém-encerrada: a geração pode levar horas. "
-                "O vídeo já está baixado — quando as legendas saírem, use "
-                "'Refazer transcrição' para concluir sem baixar de novo."
-            )
+            raise motivo_da_legenda_que_nao_veio(bloqueada=bloqueada)
 
         # Se não vier VTT, o offset é zero
         offset_ms = 0
@@ -674,7 +633,7 @@ class IngestaoService:
 
         D-656: cada aba tem a SUA fila; sair não deixa fila órfã recebendo.
         """
-        canal = _progress_queues.get(projeto_id)
+        canal = progresso_do_projeto.do_projeto(projeto_id)
         if not canal:
             yield {"status": "sem_progresso", "mensagem": "Nenhum download em andamento"}
             return

@@ -37,7 +37,8 @@ export const analiseApi = {
     dados(api.POST('/api/projetos/{projeto_id}/reanalisar', doProjeto(projetoId))),
 
   // Re-baixa a transcrição via json3 (sem roll-up/duplicação do VTT) e
-  // re-sincroniza todos os cortes (transcricao_final).
+  // re-sincroniza todos os cortes (transcricao_final). Sem legenda que sirva, a
+  // transcrição segue no computador e a resposta volta na hora (D-1286).
   refazerTranscricao: (projetoId: string) =>
     dados(api.POST('/api/projetos/{projeto_id}/refazer-transcricao', doProjeto(projetoId))),
 
