@@ -1,4 +1,3 @@
-import json
 import logging
 
 from app.core.channel_paths import projetos_dir, resolver_do_projeto
@@ -22,6 +21,7 @@ from app.services.app_settings import AppSettingsService
 from app.services.ciclo_de_vida import mudar_projeto
 from app.services.ingestao import IngestaoService
 from app.services.projeto import ProjetoService
+from app.services.refazer_transcricao import refazer_transcricao_da_live
 from app.services.render.pipeline_render import FONTE_PRESETS_VALIDOS
 from app.services.tasks import fire_and_forget
 from app.services.telemetria_cortes import TelemetriaCortesService
@@ -663,9 +663,7 @@ async def exportar_prompt_analise_intervalo(
     "/{projeto_id}/refazer-transcricao", response_model=projetos_schemas.TranscricaoRefeitaResponse
 )
 async def refazer_transcricao(projeto_id: str, db: AsyncSession = Depends(get_db)):
-    """
-    Baixa novamente a transcrição (agora via json3) e sincroniza os cortes existentes.
-    """
+    """Baixa a legenda de novo e sincroniza os cortes; sem ela, transcreve no computador."""
     projeto = await db.get(Projeto, projeto_id)
     if not projeto:
         raise HTTPException(status_code=404, detail="Projeto não encontrado")
@@ -676,33 +674,7 @@ async def refazer_transcricao(projeto_id: str, db: AsyncSession = Depends(get_db
         )
 
     try:
-        from app.services.corte import CorteService
-
-        # 1. Extrair nova transcrição via IngestaoService
-        transcricao = await IngestaoService._extrair_legenda(
-            projeto_id,
-            projeto.youtube_url,
-            projeto.arquivo_video_path,
-            legenda_offset_ms=projeto.legenda_offset_ms,
-        )
-
-        # 2. Atualizar transcrição no projeto
-        projeto.transcricao_raw = json.dumps(transcricao, ensure_ascii=False)
-        # D-444: a ingestão para em `erro` quando o YouTube ainda não publicou a
-        # legenda. Conseguir a transcrição agora é justamente o que faltava —
-        # sem esta virada o projeto ficaria preso no erro para sempre.
-        if projeto.status == StatusProjeto.ERRO:
-            mudar_projeto(projeto, StatusProjeto.PRONTO, origem="reanalisar/refazer-transcricao")
-            projeto.erro_msg = ""
-        await db.commit()
-
-        # 3. Sincronizar os cortes existentes — em lote (D-652).
-        total_sincronizados = await CorteService.sincronizar_transcricao_do_projeto(projeto_id, db)
-
-        return {
-            "message": "Transcrição atualizada com sucesso.",
-            "total_cortes_sincronizados": total_sincronizados,
-        }
+        return await refazer_transcricao_da_live(projeto, db)
     except TranscricaoIndisponivelError as e:
         # Não é falha do servidor: o YouTube ainda não tem a legenda. O motivo é
         # a única informação útil aqui — `erro_interno` o trocaria por um 500

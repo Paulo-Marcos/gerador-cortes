@@ -22,6 +22,7 @@ import { listaVaziaDoWorkspace, podeReordenar } from './cortesDoWorkspace';
 import { abertoNaLista, cortesDoMapa } from './leituraDoMapa';
 import { MapaDosCortes } from './MapaDosCortes';
 import { AtalhosDaLista, AvisoDaLive, LoteDaSelecao, TituloDaLive } from './PartesDaTela';
+import { textosDoProgresso } from './avisoDoProgresso';
 import { SeloNoAr } from './SeloNoAr';
 import { useCorteAberto } from './useCorteAberto';
 import { useWorkspaceProjeto } from './useWorkspaceProjeto';
@@ -83,7 +84,7 @@ export default function WorkspaceProjetoPage() {
       {progresso && (progresso.status === 'baixando' || progresso.status === 'transcrevendo') ? (
         <AvisoDaLive
           icone={progresso.status === 'baixando' ? 'download' : 'captions'}
-          titulo={progresso.status === 'baixando' ? 'Baixando vídeo' : 'Transcrevendo'}
+          {...textosDoProgresso(progresso)}
           progresso={Math.round(progresso.progresso ?? 0)}
         />
       ) : null}

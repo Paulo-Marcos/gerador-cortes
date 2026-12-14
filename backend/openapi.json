@@ -13202,11 +13202,17 @@
           "total_cortes_sincronizados": {
             "title": "Total Cortes Sincronizados",
             "type": "integer"
+          },
+          "transcrevendo_no_computador": {
+            "default": false,
+            "title": "Transcrevendo No Computador",
+            "type": "boolean"
           }
         },
         "required": [
           "message",
-          "total_cortes_sincronizados"
+          "total_cortes_sincronizados",
+          "transcrevendo_no_computador"
         ],
         "title": "TranscricaoRefeitaResponse",
         "type": "object"
@@ -23426,7 +23432,7 @@
     },
     "/api/projetos/{projeto_id}/refazer-transcricao": {
       "post": {
-        "description": "Baixa novamente a transcrição (agora via json3) e sincroniza os cortes existentes.",
+        "description": "Baixa a legenda de novo e sincroniza os cortes; sem ela, transcreve no computador.",
         "operationId": "refazer_transcricao_api_projetos__projeto_id__refazer_transcricao_post",
         "parameters": [
           {

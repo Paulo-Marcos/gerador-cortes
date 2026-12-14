@@ -81,6 +81,8 @@ ETAPAS_IA: dict[str, tuple[str, str]] = {
 TAREFAS_BACKGROUND: tuple[tuple[str, str, str, str], ...] = (
     ("ingestao-retry-", "ingestao", "projeto", "Baixando e transcrevendo"),
     ("ingestao-", "ingestao", "projeto", "Baixando e transcrevendo"),
+    # D-1286: a live já baixada transcrita no computador (RN-49), sem a ingestão.
+    ("transcricao-local-", "ingestao", "projeto", "Transcrevendo no computador"),
     ("reanalise-", "analise", "projeto", "Reanalisando transcrição"),
     ("desvios-todos-", "trechos", "projeto", "Gerando trechos de todos os cortes"),
     # D-976: os trechos que a análise da live gera sozinha nos cortes que criou.

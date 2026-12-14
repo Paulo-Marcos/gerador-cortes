@@ -44,6 +44,7 @@ import { useCanais } from '@/features/channels/useChannels';
 import { filtroNoArLigado } from '@/upgrade/trilhaDaLive';
 import { useDefinirChrome } from '@/upgrade/UpgradeChrome';
 import type { CorteFiltro } from './WorkspaceProjetoPage';
+import { avisoDoRefazerTranscricao } from './avisoDoProgresso';
 import { useHorarioSugerido } from './useHorarioSugerido';
 
 
@@ -324,7 +325,7 @@ export function useWorkspaceProjeto() {
     refazerTranscricao.mutate(undefined, {
       onSuccess: (data) =>
         notify(
-          `Transcricao re-baixada (json3). ${data.total_cortes_sincronizados} cortes re-sincronizados.`,
+          avisoDoRefazerTranscricao(data),
           { tone: 'success' },
         ),
       onError: (error) =>

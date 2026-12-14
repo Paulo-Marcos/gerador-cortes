@@ -1,6 +1,6 @@
 import type { ProviderIA } from '@/lib/providerIa';
 import { useEffect, useRef, useState } from 'react';
-import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { assinarProgresso } from '@/shared/api/realtime';
 import { cortesApi } from '@/features/editor/api/cortes';
 import {
@@ -24,6 +24,11 @@ import {
 } from '@/features/publicacao/api';
 
 export { exportStatusKey, projetoKey };
+
+/** Os pedidos que podem começar a transcrição no computador (RN-49, D-1286): o
+ *  "Refazer transcrição" e os trechos de todos os cortes, quando a legenda não serve. */
+export const pedidosQueTranscrevemKey = (projetoId: string) =>
+  ['projeto', projetoId, 'pedidos-que-transcrevem'] as const;
 
 export function useProjeto(id: string | undefined) {
   return useQuery({
@@ -83,6 +88,7 @@ export function aoRefazerTranscricao(qc: QueryClient, projetoId: string) {
 export function useRefazerTranscricao(projetoId: string) {
   const qc = useQueryClient();
   return useMutation({
+    mutationKey: pedidosQueTranscrevemKey(projetoId),
     mutationFn: () => analiseApi.refazerTranscricao(projetoId),
     onSuccess: () => void aoRefazerTranscricao(qc, projetoId),
   });
@@ -141,6 +147,7 @@ export function useAnalisarDesviosTodos(projetoId: string) {
   }, []);
 
   const mutation = useMutation({
+    mutationKey: pedidosQueTranscrevemKey(projetoId),
     mutationFn: (provider: ProviderIA) => cortesApi.analisarDesviosTodos(projetoId, provider),
     onSuccess: () => {
       // D-973: os trechos novos ressincronizam cada corte em segundo plano. Sem
@@ -246,10 +253,15 @@ export function useLiberarPublicacao() {
  * devolve o último update. Sempre que o status muda — ou a linha volta depois
  * de cair — relê as queries de projeto, para o resto da UI se ressincronizar.
  * A conexão e a política de religar moram em `shared/api/realtime` (D-724).
+ *
+ * D-1286: o backend fecha o canal quando nada roda, e a transcrição no computador
+ * pode começar depois, num pedido desta tela. Quando um desses pedidos começa ou
+ * termina, a assinatura é refeita e pega a barra que ele abriu.
  */
 export function useProjetoProgressoWS(projetoId: string | undefined): ProgressoUpdate | null {
   const qc = useQueryClient();
   const [update, setUpdate] = useState<ProgressoUpdate | null>(null);
+  const pedidosEmVoo = useIsMutating({ mutationKey: pedidosQueTranscrevemKey(projetoId ?? '') });
 
   useEffect(() => {
     if (!projetoId) return;
@@ -268,7 +280,7 @@ export function useProjetoProgressoWS(projetoId: string | undefined): ProgressoU
       },
       aoReligar: ressincronizar,
     });
-  }, [projetoId, qc]);
+  }, [projetoId, qc, pedidosEmVoo]);
 
   return update;
 }

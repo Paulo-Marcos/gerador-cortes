@@ -21,6 +21,7 @@ from app.domain.compartilhado.erros import NaoEncontrado, PedidoInvalido
 from app.domain.projeto.legenda_com_fala import tem_fala
 from app.domain.projeto.transcricao_utils import TranscricaoIndisponivelError
 from app.models import Projeto
+from app.services import transcricao_em_segundo_plano
 from app.services.claude_ia import ProviderIA
 from app.services.corte import CorteService
 from app.services.ingestao import IngestaoService
@@ -41,15 +42,18 @@ async def garantir_legenda_com_fala(db: AsyncSession, projeto_id: str) -> None:
         raise NaoEncontrado("Projeto não encontrado")
     if tem_fala(_transcricao_gravada(projeto.transcricao_raw)):
         return
-    url, video, offset = projeto.youtube_url, projeto.arquivo_video_path, projeto.legenda_offset_ms
+    # Daqui em diante, o id que o banco devolveu: é dele que sai o caminho do vídeo,
+    # nunca do texto da URL (CodeQL py/path-injection, auditoria da D-1286).
+    live, url, video = projeto.id, projeto.youtube_url, projeto.arquivo_video_path
+    offset = projeto.legenda_offset_ms
     # Só leu: a transação de leitura não atravessa o download.
     await db.rollback()
 
-    download = _baixando.get(projeto_id)
+    download = _baixando.get(live)
     if download is None:
-        download = asyncio.create_task(_baixar_e_gravar(projeto_id, url, video, offset))
-        _baixando[projeto_id] = download
-        download.add_done_callback(lambda tarefa: _esquecer(projeto_id, tarefa))
+        download = asyncio.create_task(_baixar_e_gravar(live, url, video, offset))
+        _baixando[live] = download
+        download.add_done_callback(lambda tarefa: _esquecer(live, tarefa))
     # Blindado: o pedido que desiste (aba fechada) não cancela o do outro clique.
     await asyncio.shield(download)
 
@@ -61,7 +65,11 @@ async def _baixar_e_gravar(projeto_id: str, url: str, video: str, offset: int) -
             projeto_id, url, video, legenda_offset_ms=offset, com_chat=False
         )
     except TranscricaoIndisponivelError as exc:
-        raise PedidoInvalido(f"Não pedi os trechos à IA. {exc}") from exc
+        # RN-49: com o vídeo no disco, a transcrição segue no computador; os trechos
+        # esperam por ela, que leva minutos — não cabe numa requisição.
+        transcrevendo = transcricao_em_segundo_plano.iniciar(projeto_id, video, exc)
+        depois = f" {transcricao_em_segundo_plano.COMECOU}" if transcrevendo else ""
+        raise PedidoInvalido(f"Não pedi os trechos à IA. {exc}{depois}") from exc
     await ProjetoService.atualizar_transcricao(projeto_id, transcricao)
 
 

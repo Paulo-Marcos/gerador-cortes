@@ -135,9 +135,13 @@ export type StatusBrutoResponse = Schema<'StatusCorteBrutoResponse'>;
  *  contrato (D-722). */
 export type PipelineStatusResponse = Schema<'SituacaoDoPipelineResponse'>;
 
+/** A resposta do "Refazer transcrição" — o tipo do contrato. */
+export type TranscricaoRefeitaResponse = Schema<'TranscricaoRefeitaResponse'>;
+
 export type ProgressoUpdate =
   | { status: 'baixando'; progresso: number }
-  | { status: 'transcrevendo'; progresso?: number }
+  // D-1286: a transcrição no computador (RN-49) manda o motivo e o aviso do modelo.
+  | { status: 'transcrevendo'; progresso?: number; mensagem?: string }
   | { status: 'pronto'; progresso: number }
   | { status: 'erro'; mensagem: string }
   | { status: 'sem_progresso'; mensagem: string };

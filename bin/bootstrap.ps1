@@ -93,6 +93,12 @@ if ($Diarizacao) {
     if ($LASTEXITCODE -ne 0) { Parar "falha ao instalar a diarizacao" }
 }
 Ok "dependencias do backend instaladas"
+# D-1286: o modelo de voz da transcricao no computador (RN-49) vem aqui, uma vez,
+# para a primeira live sem legenda nao esperar ~460 MB no meio da transcricao.
+# Falhar aqui nao para a instalacao: a transcricao o baixa na primeira vez.
+& $venvPython -c "from faster_whisper.utils import download_model; download_model('small')"
+if ($LASTEXITCODE -eq 0) { Ok "modelo de voz da transcricao no computador em cache" }
+else { Aviso "nao baixei o modelo de voz agora; a primeira transcricao no computador o baixa (~460 MB)" }
 
 # ─── 3. Frontend e renderer ──────────────────────────────────────────────────
 Passo "3/5 Dependencias do frontend e do renderer"

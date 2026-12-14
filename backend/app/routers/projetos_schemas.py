@@ -159,6 +159,9 @@ class AnaliseDoIntervaloResponse(RespostaApi):
 class TranscricaoRefeitaResponse(RespostaApi):
     message: str
     total_cortes_sincronizados: int
+    # D-1286: a legenda do YouTube não serviu e a transcrição segue no computador,
+    # em segundo plano; os cortes são ressincronizados quando ela terminar.
+    transcrevendo_no_computador: bool = False
 
 
 class SincroniaDaLegendaResponse(RespostaApi):

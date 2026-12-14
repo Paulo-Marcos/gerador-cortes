@@ -3720,7 +3720,7 @@ export interface paths {
         put?: never;
         /**
          * Refazer Transcricao
-         * @description Baixa novamente a transcrição (agora via json3) e sincroniza os cortes existentes.
+         * @description Baixa a legenda de novo e sincroniza os cortes; sem ela, transcreve no computador.
          */
         post: operations["refazer_transcricao_api_projetos__projeto_id__refazer_transcricao_post"];
         delete?: never;
@@ -10621,6 +10621,11 @@ export interface components {
             message: string;
             /** Total Cortes Sincronizados */
             total_cortes_sincronizados: number;
+            /**
+             * Transcrevendo No Computador
+             * @default false
+             */
+            transcrevendo_no_computador: boolean;
         };
         /** TrechosGeradosResponse */
         TrechosGeradosResponse: {
