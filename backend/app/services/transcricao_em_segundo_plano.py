@@ -44,9 +44,12 @@ def iniciar(
 
     `arquivo_video_path` é o caminho como o projeto o grava (relativo à pasta da live,
     D-172). Não pode sem o vídeo no disco ou sem o faster-whisper; aí quem chamou segue
-    com o motivo da legenda, como antes.
+    com o motivo da legenda, como antes. Com a live já em trabalho, devolve True sem
+    começar outra: quem pediu acompanha a barra que já anda.
     """
-    if projeto_id in _em_curso:
+    # Canal aberto é a ingestão (ou outra transcrição) trabalhando nesta live: uma
+    # segunda dobraria a CPU e tiraria a barra da tela do canal que segue vivo.
+    if projeto_id in _em_curso or progresso_do_projeto.do_projeto(projeto_id) is not None:
         return True
     video_path = str(resolver_do_projeto(arquivo_video_path or "", projeto_id))
     if not arquivo_video_path or not pode_transcrever(video_path):

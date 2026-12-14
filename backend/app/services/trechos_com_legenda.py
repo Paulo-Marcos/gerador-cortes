@@ -42,15 +42,18 @@ async def garantir_legenda_com_fala(db: AsyncSession, projeto_id: str) -> None:
         raise NaoEncontrado("Projeto não encontrado")
     if tem_fala(_transcricao_gravada(projeto.transcricao_raw)):
         return
-    url, video, offset = projeto.youtube_url, projeto.arquivo_video_path, projeto.legenda_offset_ms
+    # Daqui em diante, o id que o banco devolveu: é dele que sai o caminho do vídeo,
+    # nunca do texto da URL (CodeQL py/path-injection, auditoria da D-1286).
+    live, url, video = projeto.id, projeto.youtube_url, projeto.arquivo_video_path
+    offset = projeto.legenda_offset_ms
     # Só leu: a transação de leitura não atravessa o download.
     await db.rollback()
 
-    download = _baixando.get(projeto_id)
+    download = _baixando.get(live)
     if download is None:
-        download = asyncio.create_task(_baixar_e_gravar(projeto_id, url, video, offset))
-        _baixando[projeto_id] = download
-        download.add_done_callback(lambda tarefa: _esquecer(projeto_id, tarefa))
+        download = asyncio.create_task(_baixar_e_gravar(live, url, video, offset))
+        _baixando[live] = download
+        download.add_done_callback(lambda tarefa: _esquecer(live, tarefa))
     # Blindado: o pedido que desiste (aba fechada) não cancela o do outro clique.
     await asyncio.shield(download)
 
