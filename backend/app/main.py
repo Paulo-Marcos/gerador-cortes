@@ -55,7 +55,7 @@ from app.routers.errors import registrar_tratadores
 from app.routers.resposta_api import RespostaApi
 from app.routers.seguranca_local import ORIGEM_LOCAL_REGEX, GuardaDeOrigemLocal
 from app.services import channels as channels_service
-from app.services import encerramento, youtube_stats
+from app.services import encerramento, transcricao_interrompida, youtube_stats
 from app.services.app_settings import AppSettingsService
 from app.services.canal import editorial_scaffolds
 from app.services.canal import editorial_skills as editorial_skills_service
@@ -97,6 +97,12 @@ async def lifespan(app: FastAPI):
         logger.warning("[Settings] Falha ao migrar configs para o banco: %s", e)
 
     await init_db()
+
+    # D-1287: a live que o reinício pegou transcrevendo ficaria presa nesse status.
+    try:
+        await transcricao_interrompida.destravar_transcricoes_interrompidas()
+    except Exception as e:  # noqa: BLE001 — destravar status não impede o app de subir
+        logger.warning("[Main] Erro ao destravar transcrições interrompidas: %s", e)
 
     try:
         await RemotionRenderService.sincronizar_tarefas_concluidas()
