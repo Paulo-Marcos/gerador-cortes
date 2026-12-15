@@ -89,7 +89,14 @@ export const SELO_DO_CORTE: Record<EstadoLinha, { tom: TomDoSelo; texto: string 
 };
 
 /**
- * O título da live em duas metades (§7.2: "metade em 300, metade em 800"): as palavras se
+ * D-1289: o corte está parado à espera do operador? Só três coisas esperam por ele: o ok do
+ * proposto, o plano de cenas por validar e a publicação do pronto. O resto o app faz.
+ */
+export const esperaVoce = (estado: EstadoLinha, verboDaProxima?: string) =>
+  estado === 'proposto' || estado === 'pronto' || (estado === 'aprovado' && verboDaProxima === 'validar cenas');
+
+/**
+ * O título da live em duas metades: as palavras se
  * dividem ao meio, e a segunda metade leva o peso. Uma palavra só vai inteira na segunda.
  */
 export function metadesDoTitulo(titulo: string): [leve: string, forte: string] {

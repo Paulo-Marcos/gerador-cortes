@@ -9,17 +9,18 @@ import { cn } from '@/lib/utils';
 // monitor ruim e a quem não separa vermelho de verde:
 //   inerte → anel · neutro → ponto · curso → giro · convite → ponto com halo ·
 //   ok → visto · erro → losango.
-// Redondo e plano de propósito: não parece apertável (quem se aperta é botão/chip).
+// D-1289: o selo é uma FITA de etiquetadora (`cc-fita`, no index.css): pontas cortadas, mono e maiúscula, e a
+// que espera por você vem torta, como fita colada à mão. Não parece apertável (quem se aperta é botão/chip).
 // NUNCA usa a íris nem o feixe — íris e feixe são "ação" e "onde estou" (§3.1).
 // Sem `backdrop-filter` (§3.6): o selo mora em linha de lista.
-// A cor do tom é `--c` (como no sala-escura.css): fundo a 13% e fio a 22%, os valores em que o
-// contraste da DIRECAO §8.1 foi medido; `--cc-info` direto porque o `text-info` do Tailwind ainda é o antigo.
+// A cor do tom é `--c` (como no sala-escura.css): fundo a 13%, o valor em que o
+// contraste da DIRECAO §8.1 foi medido (curso e convite têm fundo próprio, mais cheio, na `cc-fita`); `--cc-info` direto porque o `text-info` do Tailwind ainda é o antigo.
 
 export const TONS_DO_SELO = ['inerte', 'neutro', 'curso', 'convite', 'ok', 'erro'] as const;
 export type TomDoSelo = (typeof TONS_DO_SELO)[number];
 
 const seloVariants = cva(
-  'inline-flex h-6 flex-none select-none items-center gap-1.5 whitespace-nowrap rounded-pilula border border-[color-mix(in_srgb,var(--c)_22%,transparent)] bg-[color-mix(in_srgb,var(--c)_13%,transparent)] py-0 pl-2 pr-2.5 text-[color:var(--c)] text-pequeno font-semibold leading-none',
+  'cc-fita inline-flex h-[22px] flex-none select-none items-center gap-1.5 whitespace-nowrap rounded-pilula border border-[color-mix(in_srgb,var(--c)_22%,transparent)] bg-[color-mix(in_srgb,var(--c)_13%,transparent)] px-2.5 py-0 text-[color:var(--c)] text-pequeno leading-none',
   {
     variants: {
       tom: {

@@ -55,7 +55,7 @@ function SecaoDaVersao({ versao, aberta, onAlternar, novas, traduzindo }: SecaoP
           {versao.novidades.length} {versao.novidades.length === 1 ? 'mudança' : 'mudanças'}
         </span>
         {quantasNovas > 0 && (
-          <Selo tom="convite">
+          <Selo tom="neutro">
             {quantasNovas} {quantasNovas === 1 ? 'nova' : 'novas'}
           </Selo>
         )}

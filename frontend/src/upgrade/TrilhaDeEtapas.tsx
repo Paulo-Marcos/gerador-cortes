@@ -11,12 +11,12 @@ import type { EtapaDaTrilha } from './trilhaDaLive';
 //
 // D-1137 (E-069 H-13; DIRECAO §3.3 e §7.0): a trilha virou uma cápsula de vidro
 // na linha do topo. Aceso × apagado: a etapa que falta tem só o contorno, a
-// feita tem a bolinha `vidro-3` com o visto, e a atual é o "onde estou" — a
-// bolinha no feixe, um dos lugares marcados do feixe (§3.1).
+// feita tem a bolinha `vidro-3` com o visto, e a atual é a etapa que está com você:
+// a casa inteira no destaque, com o contorno dele (D-1289, §3.1).
 // ─────────────────────────────────────────────────────────────────
 
 const ETAPA = {
-  agora: 'border-fio-2 bg-vidro-3 text-fg shadow-topo',
+  agora: 'border-transparent bg-feixe text-sobre-feixe shadow-feixe',
   feita: 'border-transparent text-fg-2 hover:bg-vidro hover:text-fg',
   // D-1232: sobre o painel da cápsula com a capa atrás, `fg-3` não passa (§8.1). Quem
   // separa o que falta do que está feito é o marcador: só o contorno × o visto.
@@ -24,7 +24,7 @@ const ETAPA = {
 };
 
 const BOLA = {
-  agora: 'bg-feixe text-sobre-feixe',
+  agora: 'border-[1.5px] border-current',
   feita: 'bg-vidro-3 text-fg',
   todo: 'border-[1.5px] border-current',
 };
@@ -66,8 +66,7 @@ export function TrilhaDeEtapas({ etapas }: { etapas: EtapaDaTrilha[] }) {
           {e.texto}
           {/* Abaixo de 1600 px a contagem fica só na etapa atual; nas outras ela segue
               no rótulo acessível e no title, e a trilha cabe ao lado do seletor. */}
-          {/* A atual soma `vidro-3` ao painel: ali só o `fg` passa (D-1232). */}
-          <small className={cn('font-mono text-micro font-medium', e.agora ? 'text-fg' : 'text-fg-2 max-[1599px]:sr-only')}>{e.doCorte ?? e.contagem}</small>
+          <small className={cn('font-mono text-micro font-medium', e.agora ? 'text-sobre-feixe' : 'text-fg-2 max-[1599px]:sr-only')}>{e.doCorte ?? e.contagem}</small>
         </Link>
       ))}
     </nav>

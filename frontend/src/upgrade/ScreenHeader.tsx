@@ -2,6 +2,7 @@ import { AcaoDeIa } from '@/components/ui/acao-de-ia';
 import { Button } from '@/components/ui/button';
 import { OverflowMenu, type OverflowMenuItem } from '@/components/ui/overflow-menu';
 import type { ProviderIA } from '@/lib/providerIa';
+import { cn } from '@/lib/utils';
 import { Icon, type IconName } from './Icon';
 import { BotaoDeBusca } from './PontaDaBarra';
 import { menuDoTrilho, type Grupo, type Migalha, type TelaId } from './upgradeRoutes';
@@ -14,10 +15,11 @@ import { menuDoTrilho, type Grupo, type Migalha, type TelaId } from './upgradeRo
 // densas esta faixa não é montada: subtítulo e ações sobem para a linha do topo.
 //
 // D-1137 (E-069 H-13; DIRECAO §7.0): fora de uma live não há barra no topo, e o
-// cabeçalho é a tela se apresentando: o sobretítulo em íris (o grupo do trilho,
-// ou a live), o `h1` em display (peso 300) com UMA palavra em 800 no feixe — um
-// dos lugares marcados do feixe (§3.1) —, a busca Ctrl K em pílula e as ações.
-// A tela pode escolher o sobretítulo e a palavra do feixe, ou nenhuma (D-1151).
+// cabeçalho é a tela se apresentando: o sobretítulo (o grupo do trilho, ou a
+// live), o `h1` em display na tinta, a busca Ctrl K e as ações. A tela pode
+// escolher o sobretítulo e a palavra acesa do título, ou nenhuma (D-1151).
+// D-1289: a palavra acesa pesa mais, sem cor: cor é só do que espera por você, e
+// por isso quem a leva é o subtítulo, quando a tela diz `subEspera`.
 // ─────────────────────────────────────────────────────────────────
 
 export type ScreenAction = {
@@ -54,13 +56,13 @@ export function sobretituloDaTela(tela: TelaId, trilha: Migalha[]): string | und
   return trilha.length > 1 ? trilha[trilha.length - 2].texto : undefined;
 }
 
-/** O título em duas partes: o que fica em 300 e a última palavra, que vai em 800 no feixe. */
+/** O título em duas partes: o que fica no peso do título e a última palavra, a acesa. */
 export function partesDoTitulo(titulo: string): [inicio: string, destaque: string] {
   const corte = titulo.trimEnd().lastIndexOf(' ');
   return corte < 0 ? ['', titulo.trim()] : [titulo.slice(0, corte + 1), titulo.slice(corte + 1).trim()];
 }
 
-/** O título em três trechos, com o do meio no feixe. Sem escolha da tela, é a última
+/** O título em três trechos, com o do meio aceso. Sem escolha da tela, é a última
  *  palavra; `null` não acende nada (§11: a saudação sem nome). */
 function trechosDoTitulo(titulo: string, escolha: string | null | undefined): [string, string, string] {
   if (escolha === undefined) return [...partesDoTitulo(titulo), ''];
@@ -74,6 +76,8 @@ type ScreenHeaderProps = {
   destaque?: string | null;
   sobretitulo?: string;
   sub?: string;
+  /** D-1289: o subtítulo conta o que espera por você; vai no destaque. */
+  subEspera?: boolean;
   acoes?: ScreenAction[];
   /** Fora de uma live a busca mora aqui; dentro, na linha do topo. */
   onAbrirBusca?: () => void;
@@ -115,18 +119,18 @@ export function AcoesDaTela({ acoes = [] }: { acoes?: ScreenAction[] }) {
   );
 }
 
-export function ScreenHeader({ titulo, destaque, sobretitulo, sub, acoes = [], onAbrirBusca }: ScreenHeaderProps) {
+export function ScreenHeader({ titulo, destaque, sobretitulo, sub, subEspera = false, acoes = [], onAbrirBusca }: ScreenHeaderProps) {
   const [inicio, aceso, fim] = trechosDoTitulo(titulo, destaque);
   return (
     <div className="flex flex-none flex-wrap items-end gap-x-4 gap-y-3 px-6 pb-4 pt-6">
       <div className="min-w-0 flex-1">
         {sobretitulo ? <p className="mb-1 truncate text-pequeno font-semibold text-iris">{sobretitulo}</p> : null}
-        <h1 className="truncate text-display font-light">
+        <h1 className="truncate text-display">
           {inicio}
-          {aceso ? <span className="font-extrabold text-feixe">{aceso}</span> : null}
+          {aceso ? <span className="text-feixe">{aceso}</span> : null}
           {fim}
         </h1>
-        {sub ? <p className="mt-1 truncate text-corpo text-fg-2">{sub}</p> : null}
+        {sub ? <p className={cn('mt-1 truncate text-linha font-normal', subEspera ? 'text-aviso' : 'text-fg-2')}>{sub}</p> : null}
       </div>
       {onAbrirBusca ? <BotaoDeBusca larga onAbrir={onAbrirBusca} /> : null}
       <div className="flex flex-none flex-wrap items-center gap-2">

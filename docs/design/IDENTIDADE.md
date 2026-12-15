@@ -1,0 +1,67 @@
+# A identidade do CutCut
+
+A bancada de quem corta: papel e ferramenta, não vidro e luz. O fundo é quieto, o instrumento é preciso, e
+a cor só aparece quando alguma coisa espera por você. Decisão: [ADR-0019](../adr/0019-identidade-em-tres-temas.md).
+
+## 1. Três temas
+
+| Tema | `data-theme` | Para quê |
+|---|---|---|
+| **Ardósia** | `dark` (padrão) | o escuro que não é preto: cinza-azulado, com o texto um pouco abaixo do branco |
+| **Névoa** | `light` | o claro que não é branco nem bege: cinza-frio, painéis um degrau acima do fundo |
+| **Cinza 18%** | `cinza` | o meio-tom da mesa de cor: o olho julga a imagem contra um neutro, sem o fundo puxar |
+
+O **Auto** segue o sistema e alterna entre Ardósia e Névoa: o sistema não tem meio-tom para pedir. Os três
+declaram o mesmo conjunto de tokens, em `frontend/src/styles/tokens.css`.
+
+## 2. Cada cor tem uma voz
+
+| Voz | Token | Quem usa |
+|---|---|---|
+| **Destaque**: espera por você | `aviso` (texto), `feixe` + `sobre-feixe` (fundo), `feixe-fio` (contorno) | o botão primário, a fita `convite`, a etapa atual da trilha, a ação da linha que é sua, a frase "4 cortes esperam o seu ok", o aviso a conferir |
+| **Trabalho do app** | `info`, `info-suave` | baixando, analisando, renderizando, a barra de progresso |
+| **Neutro de marca** | `iris` | onde você está (trilho, aba), o que está marcado, o link comum |
+| **Pronto** | `ok` | no ar, aprovado, salvo |
+| **Falha** | `erro` | erro e a ação de riscar ou excluir |
+| **Fire** | `fire` | só o ícone do Fire |
+| **Onda** | `onda` | só a forma de onda |
+
+O destaque é lavanda na Ardósia e na Névoa, e dourado no Cinza 18%, onde a lavanda some no meio-tom.
+
+**O teste de decisão:** se a pessoa sair da frente do computador agora, isto fica parado? Sim, é destaque.
+Anda sozinho? É azul. É só onde ela está, ou notícia? É neutro. Por isso a novidade não leva destaque.
+
+Duas marcas do editor usam o destaque sem pedir nada: o contorno do trecho sob a agulha e a faixa de aviso da
+onda. Elas precisam se soltar do véu, que é neutro.
+
+## 3. A letra
+
+**Barlow** na tela (400 a 800) e **Roboto Mono** no que se mede: timecode, duração, contagem e a fita. O título
+de tela é 28/34 em 600, e a palavra acesa pesa 700, sem trocar de cor. Corpo 14/20. Piso de 11 px.
+
+## 4. A forma
+
+Cantos de 4 (etiqueta), 6 (botão e campo), 8 (cartão) e 10 (diálogo). Redondo, só o que é redondo: avatar,
+anel da nota, interruptor. Uma borda de 1 px separa as superfícies; sombra, só no que flutua. Nada brilha.
+
+- **O botão primário** é cheio no destaque, com contorno de 1,5 px. Um por tela.
+- **A fita** (`Selo`) é a etiquetadora: pontas cortadas, mono, maiúscula. Só a que espera por você vem torta
+  (2,5 graus). É a única maiúscula da tela.
+- **A etapa** é um quadrado de 9 px: cheio, atual ou vazado.
+
+## 5. Precisão antes de estilo
+
+O que serve para mirar não leva enfeite: a agulha é um traço reto em `foco`, com o tempo numa etiqueta da
+mesma tinta; as bordas dos trechos são retas; a fita torta nunca entra na linha do tempo. A capa e o vídeo
+aparecem como são, sem vinheta nem filtro.
+
+## 6. Contraste
+
+Texto em 4,5:1 ou mais sobre toda superfície, nos três temas; borda de campo e onda em 3:1 ou mais. Quem mede
+é o `identidade.d1289.test.ts`, lendo o `tokens.css`: cor nova que não passe reprova.
+
+## 7. Os nomes antigos
+
+`iris`, `feixe`, `sobre-feixe`, `pilula`, `aurora` e `halo` vieram da Sala escura e ficaram: são o contrato de
+centenas de classes e testes. O valor mudou, o nome não. `feixe` é cor cheia (as três paradas são iguais), e a
+aurora está com força zero: não aparece em nenhum tema.

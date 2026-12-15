@@ -47,7 +47,7 @@ const config: Config = {
       ok: cc('ok'),
       aviso: cc('aviso'),
       erro: { DEFAULT: cc('erro'), cheio: cc('erro-cheio') },
-      info: cc('info'),
+      info: { DEFAULT: cc('info'), suave: cc('info-suave') },
       fire: cc('fire'),
       foco: cc('foco'),
     },
@@ -62,21 +62,22 @@ const config: Config = {
           'linear-gradient(100deg, var(--cc-feixe-a) 0%, var(--cc-feixe-b) 52%, var(--cc-feixe-c) 100%)',
       },
       fontSize: {
-        display: ['44px', { lineHeight: '50px', fontWeight: '300', letterSpacing: '-0.028em' }],
-        titulo: ['22px', { lineHeight: '28px', fontWeight: '700', letterSpacing: '-0.02em' }],
-        secao: ['16px', { lineHeight: '22px', fontWeight: '700', letterSpacing: '-0.015em' }],
-        linha: ['14px', { lineHeight: '20px', fontWeight: '600' }],
-        corpo: ['13px', { lineHeight: '20px' }],
+        // D-1289: a Barlow é mais estreita e baixa que a Jakarta: corpo e linha sobem 1 px.
+        display: ['28px', { lineHeight: '34px', fontWeight: '600', letterSpacing: '-0.02em' }],
+        titulo: ['20px', { lineHeight: '26px', fontWeight: '600', letterSpacing: '-0.015em' }],
+        secao: ['16px', { lineHeight: '22px', fontWeight: '600', letterSpacing: '-0.01em' }],
+        linha: ['15px', { lineHeight: '20px', fontWeight: '600' }],
+        corpo: ['14px', { lineHeight: '20px' }],
         pequeno: ['12px', { lineHeight: '16px', fontWeight: '500' }],
-        micro: ['11px', { lineHeight: '16px', fontWeight: '600' }],
+        micro: ['11px', { lineHeight: '16px', fontWeight: '500' }],
       },
       height: {
         'botao-pq': '30px',
-        'botao-md': '38px',
-        'botao-gd': '46px',
-        campo: '40px',
+        'botao-md': '34px',
+        'botao-gd': '38px',
+        campo: '36px',
         linha: '72px',
-        barra: '62px',
+        barra: '52px',
       },
       // `min-h-linha`: a linha de lista tem NO MÍNIMO 72 px. O token em `height` não vale para
       // `min-height` no Tailwind, então ele é declarado aqui também (D-1120).
@@ -88,15 +89,17 @@ const config: Config = {
         mono: ['var(--font-mono)'],
       },
       borderRadius: {
-        etiqueta: '6px',
-        ladrilho: '9px',
-        campo: '12px',
-        capa: '14px',
-        bloco: '16px',
-        cartao: '20px',
-        painel: '24px',
-        dialogo: '26px',
-        pilula: '999px',
+        // D-1289: papel e ferramenta, não vidro. Os nomes ficam (são o contrato das telas); a
+        // `pilula` virou o canto de 6 do botão. Redondo de verdade é `rounded-full`.
+        etiqueta: '4px',
+        ladrilho: '5px',
+        campo: '6px',
+        capa: '6px',
+        bloco: '6px',
+        cartao: '8px',
+        painel: '8px',
+        dialogo: '10px',
+        pilula: '6px',
       },
       boxShadow: {
         topo: 'inset 0 1px 0 var(--cc-fio-topo)',
@@ -104,7 +107,8 @@ const config: Config = {
         // `shadow-*` aceita cor — a regra de cor venceria e apagaria o fio de luz.
         'painel-luz': 'inset 0 1px 0 var(--cc-fio-topo), var(--cc-sombra-painel)',
         'pop-luz': 'inset 0 1px 0 var(--cc-fio-topo), var(--cc-sombra-pop)',
-        feixe: 'inset 0 1px 0 rgb(255 255 255 / .55), 0 10px 30px -10px var(--cc-feixe-brilho)',
+        // O contorno do botão de destaque: dá a forma sem depender só do fundo.
+        feixe: 'inset 0 0 0 1.5px var(--cc-feixe-fio)',
       },
       keyframes: {
         'fade-in': {

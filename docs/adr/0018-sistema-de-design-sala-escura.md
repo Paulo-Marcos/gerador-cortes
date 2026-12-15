@@ -1,6 +1,8 @@
 # ADR-0018: Sistema de design "Sala escura"
 
-- **Status:** Aceito
+- **Status:** Substituído em parte pelo [ADR-0019](0019-identidade-em-tres-temas.md) (2026-12-15): a cor, a
+  letra, a forma e a luz são de lá. Seguem valendo os tokens `--cc-*` num arquivo só, os componentes
+  únicos e as catracas.
 - **Data:** 2026-11-15 (decisão do dono em 2026-11-15)
 - **Decisores:** Paulo Marcos
 - **Relacionado:** D-1111 (o desenho), D-1112 (este ADR), épico E-069 (a migração),

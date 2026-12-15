@@ -69,10 +69,10 @@ function TamanhosEIcones() {
           Pequeno 30
         </Button>
         <Button variant="primario" size="md">
-          Médio 38
+          Médio 34
         </Button>
         <Button variant="primario" size="gd">
-          Grande 46
+          Grande 38
         </Button>
         <Button variant="secundario" size="pq">
           <Icon name="plus" size={14} />

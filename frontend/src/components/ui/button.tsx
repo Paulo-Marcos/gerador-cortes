@@ -3,13 +3,14 @@ import { Slot } from '@radix-ui/react-slot';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
-// D-1114 (E-069 H-07): o botão da Sala escura, a "pílula de luz". As variantes têm nome em
+// D-1114 (E-069 H-07), com a roupa da D-1289: canto de 6, plano, contorno de 1 px. O primário é o
+// DESTAQUE: só a ação que espera por você. As variantes têm nome em
 // português (`primario`, `secundario`, `fantasma`, `destrutivo`, `destrutivo-cheio`, `icone`)
 // e não usam `backdrop-filter` (DIRECAO §3.6: o desfoque é da casca, o botão aparece em
 // dezenas por tela). D-1191 (H-24c): o contrato antigo (`default`/`outline`/`ghost`/
 // `danger`/`secondary`, `btn*` do D-599) saiu junto com o `upgrade.css`.
 
-// Luz, não relevo (ADR-0018): nenhuma aresta dura embaixo. Apertar é `transform`, que
+// Plano, sem relevo: nenhuma aresta dura embaixo. Apertar é `transform`, que
 // não participa do layout — o botão ao lado não se mexe.
 const BASE_DE_LUZ =
   'inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap rounded-pilula border font-semibold leading-none ' +
@@ -20,14 +21,14 @@ const BASE_DE_LUZ =
   'motion-reduce:transition-none motion-reduce:active:scale-100 [&_svg]:shrink-0';
 
 const FEIXE_HOVER =
-  'hover:brightness-[1.07] hover:saturate-[1.08] hover:shadow-[inset_0_1px_0_rgb(255_255_255/.6),0_14px_40px_-8px_var(--cc-feixe-brilho),0_0_0_4px_color-mix(in_srgb,var(--cc-feixe-brilho)_30%,transparent)]';
+  'hover:brightness-[1.07] hover:saturate-[1.08]';
 const FEIXE_ATIVO =
-  'active:brightness-[.94] active:shadow-[inset_0_1px_0_rgb(255_255_255/.3),0_4px_14px_-8px_var(--cc-feixe-brilho)]';
+  'active:brightness-[.94]';
 
 export const botaoDeLuz = cva(BASE_DE_LUZ, {
   variants: {
     variante: {
-      // O feixe: a única peça em degradê da tela.
+      // O destaque da tela: fundo suave, tinta da mesma cor e contorno. Nunca decora.
       primario: cn(
         'border-transparent bg-feixe font-bold text-sobre-feixe shadow-feixe',
         FEIXE_HOVER,
@@ -54,7 +55,7 @@ export const botaoDeLuz = cva(BASE_DE_LUZ, {
       ),
       // Cheio só no confirmar do diálogo (DIRECAO §5).
       'destrutivo-cheio': cn(
-        'border-transparent bg-erro-cheio font-bold text-sobre-erro shadow-[inset_0_1px_0_rgb(255_255_255/.35),0_10px_26px_-12px_var(--cc-erro-cheio)]',
+        'border-transparent bg-erro-cheio font-bold text-sobre-erro',
         'hover:brightness-[1.08]',
         'disabled:border-fio disabled:bg-transparent disabled:text-fg-off disabled:shadow-none disabled:brightness-100',
       ),

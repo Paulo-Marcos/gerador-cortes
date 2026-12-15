@@ -170,10 +170,10 @@ export function ChannelCard({
             ))}
         </span>
         {canal.paleta.primaria || canal.paleta.secundaria || canal.paleta.acento
-          ? 'A luz do canal vem da paleta de identidade.'
+          ? 'A cor do canal vem da paleta de identidade.'
           : luz
-            ? 'A luz do canal é amostrada das capas; a paleta de identidade está vazia.'
-            : 'Sem luz ainda: a paleta de identidade está vazia e nenhuma capa foi amostrada.'}
+            ? 'A cor do canal é amostrada das capas; a paleta de identidade está vazia.'
+            : 'Sem cor ainda: a paleta de identidade está vazia e nenhuma capa foi amostrada.'}
         <Button type="button" variant="fantasma" size="pq" onClick={onEditar}>
           {canal.paleta.primaria || canal.paleta.secundaria || canal.paleta.acento
             ? 'Editar paleta'

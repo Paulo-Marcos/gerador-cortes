@@ -6,8 +6,8 @@ import { Icon, type IconName } from './Icon';
 // ─────────────────────────────────────────────────────────────────
 // D-599 · O cartão "Aparência" das Configurações.
 //
-// O design reúne aqui os dois eixos da casca: TEMA (escuro, claro ou auto) e
-// EFEITOS (aurora e vidro, ou superfícies sólidas). D-1137: com a barra superior
+// O design reúne aqui os dois eixos da casca: TEMA (Ardósia, Névoa, Cinza 18% ou auto) e
+// EFEITOS (desfoque na casca, ou superfícies sólidas). D-1137: com a barra superior
 // fora (DIRECAO §7.0), este é o único lugar do tema; "Reduzir efeitos" tomou o
 // lugar do antigo Vidro/Sólido e passou a tirar também a aurora.
 // ─────────────────────────────────────────────────────────────────
@@ -15,6 +15,7 @@ import { Icon, type IconName } from './Icon';
 const ICONE_DA_PREFERENCIA: Record<Preferencia, IconName> = {
   dark: 'moon',
   light: 'sun',
+  cinza: 'contrast',
   auto: 'monitor',
 };
 
@@ -40,7 +41,7 @@ export function AparenciaDaCasca() {
 
         <span className="h-[22px] w-px bg-fio-2" aria-hidden />
 
-        {/* D-1137 (DIRECAO §3.6): a saída de emergência da luz. Ligado, tira a aurora
+        {/* D-1137 (DIRECAO §3.6): a saída de emergência da GPU. Ligado, tira a aurora
             e troca o vidro da casca por sólido. É o vidro desligado (`upgrade-glass`). */}
         <label className="flex items-center gap-2.5 text-corpo font-semibold text-fg">
           <Switch checked={!glass} onCheckedChange={(reduzir) => setGlass(!reduzir)} aria-describedby="reduzir-efeitos-ajuda" />
@@ -48,8 +49,8 @@ export function AparenciaDaCasca() {
         </label>
         <span id="reduzir-efeitos-ajuda" className="text-pequeno text-fg-3">
           {glass
-            ? 'aurora e vidro ligados: mais bonito, custa GPU a cada quadro'
-            : 'sem aurora e sem vidro: superfícies sólidas, mais leve com vídeo e render'}
+            ? 'o trilho e as barras desfocam o que passa atrás: custa GPU a cada quadro'
+            : 'superfícies sólidas em todas as telas: mais leve com vídeo e render'}
         </span>
       </div>
     </div>

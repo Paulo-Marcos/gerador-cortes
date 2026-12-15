@@ -51,13 +51,13 @@ export const Kpi = React.forwardRef<HTMLDivElement, KpiProps>(function Kpi(
       </span>
       {semDado ? (
         <>
-          <span className="text-display font-light text-fg-3">Sem dados</span>
+          <span className="text-display font-medium text-fg-3">Sem dados</span>
           <span className="text-pequeno text-fg-3">{motivo}</span>
         </>
       ) : (
         <>
           <span className="flex items-baseline gap-1.5">
-            <span className="text-display font-extrabold tabular-nums text-fg">{exibido}</span>
+            <span className="text-display font-bold tabular-nums text-fg">{exibido}</span>
             {unidade && <span className="text-pequeno text-fg-3">{unidade}</span>}
           </span>
           {detalhe && <span className="text-pequeno text-fg-2">{detalhe}</span>}

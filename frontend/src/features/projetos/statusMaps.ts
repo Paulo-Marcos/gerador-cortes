@@ -100,7 +100,8 @@ export const TOM_DO_ESTADO: Record<EstadoProjetoKey, TomDoSelo> = {
   transcrevendo: 'curso',
   analise: 'curso',
   publicando: 'curso',
-  analisado: 'neutro',
+  // D-1289: a análise terminou e os cortes esperam o seu ok: a vez é do operador.
+  analisado: 'convite',
   editando: 'neutro',
   'pronto-publicar': 'convite',
   publicado: 'ok',

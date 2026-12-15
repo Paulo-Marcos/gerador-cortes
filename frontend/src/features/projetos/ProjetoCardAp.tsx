@@ -165,7 +165,7 @@ export function ProjetoCardAp({ projeto }: { projeto: Projeto }) {
           <FraseDaEtapa projeto={projeto} />
           <RedesDoProjeto projeto={projeto} />
           <div className="flex items-center justify-between gap-2">
-            <LinkDeAcao onClick={() => navigate(passo.to)}>{passo.texto}</LinkDeAcao>
+            <LinkDeAcao espera={TOM_DO_ESTADO[estado] === 'convite'} onClick={() => navigate(passo.to)}>{passo.texto}</LinkDeAcao>
             <OverflowMenu items={itens} label={`Mais ações da live ${projeto.titulo_live}`} />
           </div>
         </CardCorpo>

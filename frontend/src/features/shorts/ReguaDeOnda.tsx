@@ -10,6 +10,7 @@ import {
   temColagem,
   type Segmento,
 } from './segmentosDoShort';
+import { corDaOnda } from './corDaOnda';
 import { brutoUrl, type ShortSugerido } from './shortsApi';
 import { arrastar, mmss, type Borda, type Bordas } from './linhaDoTempoShort';
 import { BORDA_DO_REJEITADO, COR_DO_REJEITADO, bordaDoShort, corDoShort } from './coresDosShorts';
@@ -37,7 +38,6 @@ import { Icon } from '@/upgrade/Icon';
 // plugin de regiões, mesma escala de zoom (50px/s × nível), mesmos picos vindos
 // prontos do backend. O operador reconhece o instrumento; o código não herda a
 // bagagem.
-
 // ## D-558: a régua tinha zoom, e mesmo assim não dava para trabalhar nela
 //
 // A D-551 fez zoom 1 = "o corte inteiro cabendo na régua", medindo px/s como
@@ -278,8 +278,8 @@ export function ReguaDeOnda({
 
     const ws = WaveSurfer.create({
       container: caixa.current,
-      waveColor: 'oklch(0.58 0.13 225 / 0.82)',
-      progressColor: 'oklch(0.58 0.13 225 / 0.45)',
+      waveColor: corDaOnda(85),
+      progressColor: corDaOnda(42),
       cursorColor: 'var(--cc-iris-2)',
       cursorWidth: 2,
       barWidth: 1.5,

@@ -102,7 +102,7 @@ const ESTADO_DA_PILULA: Record<EstadoDoCorteNoMapa, string> = {
   proposto: PILULA_APAGADA,
   aprovado: PILULA_APAGADA,
   pronto:
-    'border-transparent bg-fg/[.88] shadow-[0_0_18px_-4px_color-mix(in_srgb,var(--cc-fg)_55%,transparent)] hover:bg-fg',
+    'border-transparent bg-fg/[.88] hover:bg-fg',
   riscado: 'border-dashed border-fio-2 bg-transparent shadow-none',
 };
 
@@ -117,9 +117,9 @@ const NUMERO_DO_ESTADO: Record<EstadoDoCorteNoMapa, string> = {
 const NUMERO_ABERTO =
   'group-aria-[current=true]:font-medium group-aria-[current=true]:text-sobre-feixe';
 
-// O corte aberto: feixe com brilho (o único lugar do mapa que o usa).
+// O corte aberto: o destaque com o contorno dele (o único lugar do mapa que o usa).
 const PILULA_ABERTA =
-  'aria-[current=true]:border-transparent aria-[current=true]:bg-feixe aria-[current=true]:shadow-[inset_0_1px_0_rgb(255_255_255/.5),0_0_24px_-2px_var(--cc-feixe-brilho)]';
+  'aria-[current=true]:border-transparent aria-[current=true]:bg-feixe aria-[current=true]:shadow-feixe';
 
 const TAMANHO = {
   normal: {
@@ -337,7 +337,7 @@ export const MapaDaLive = React.forwardRef<HTMLElement, MapaDaLiveProps>(functio
         ref={pistaRef}
         onKeyDown={teclar}
         className={cn(
-          'relative rounded-pilula border border-fio bg-poco shadow-[inset_0_2px_8px_rgb(0_0_0/.25)]',
+          'relative rounded-pilula border border-fio bg-poco',
           t.pista,
           !sabeDuracao && 'flex items-stretch gap-1 p-[3px]',
           medirNumero && '[container-type:inline-size]',

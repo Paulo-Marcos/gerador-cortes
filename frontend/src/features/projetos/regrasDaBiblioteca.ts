@@ -14,7 +14,7 @@ import type { Projeto } from '@/types/models';
 
 const primeiroNome = (nome: string) => nome.trim().split(/\s+/)[0];
 
-/** "Boa noite, Paulo." — só o primeiro nome, no feixe. Sem nome, "Boa noite." (§11). */
+/** "Boa noite, Paulo." — só o primeiro nome, aceso. Sem nome, "Boa noite." (§11). */
 export function saudacao(hora: number, nome: string): string {
   const periodo = hora >= 5 && hora < 12 ? 'Bom dia' : hora >= 12 && hora < 18 ? 'Boa tarde' : 'Boa noite';
   const primeiro = primeiroNome(nome);
@@ -24,25 +24,34 @@ export function saudacao(hora: number, nome: string): string {
 const EM_CURSO = new Set(['aguardando', 'baixando', 'transcrevendo', 'analise']);
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
-/** A segunda linha da saudação: o que a casa pede agora, com número (nunca decorativa). */
-export function estadoDaCasa(todas: Projeto[]): string {
-  if (todas.length === 0) return 'Tudo pronto. Falta a primeira live.';
+const espera = (frase: string) => ({ frase, espera: true });
+const semPressa = (frase: string) => ({ frase, espera: false });
+
+/** O que a casa pede agora e se isso espera por você (D-1289: só aí a frase leva o destaque). */
+function leituraDaCasa(todas: Projeto[]): { frase: string; espera: boolean } {
+  if (todas.length === 0) return semPressa('Tudo pronto. Falta a primeira live.');
   const projetos = todas.filter(aindaPedeAlgo);
   const estados = projetos.map((p) => ({ p, e: estadoDoProjeto(p).key }));
   const esperamOk = estados
     .filter(({ e }) => e === 'analisado')
     .reduce((soma, { p }) => soma + p.total_cortes, 0);
-  if (esperamOk > 0) return `${plural(esperamOk, 'corte espera', 'cortes esperam')} o seu ok.`;
+  if (esperamOk > 0) return espera(`${plural(esperamOk, 'corte espera', 'cortes esperam')} o seu ok.`);
   const prontas = estados.filter(({ e }) => e === 'pronto-publicar').length;
-  if (prontas > 0) return `${plural(prontas, 'live está pronta', 'lives estão prontas')} para publicar.`;
+  if (prontas > 0) return espera(`${plural(prontas, 'live está pronta', 'lives estão prontas')} para publicar.`);
   const emCurso = estados.filter(({ e }) => EM_CURSO.has(e)).length;
-  if (emCurso > 0) return `${plural(emCurso, 'live está', 'lives estão')} a caminho.`;
+  if (emCurso > 0) return semPressa(`${plural(emCurso, 'live está', 'lives estão')} a caminho.`);
   const pendentes = projetos.filter((p) => p.rebaixando_video || (!estaProntoPraYoutube(p) && !p.arquivos_limpos)).length;
-  if (pendentes > 0) return `${plural(pendentes, 'live espera', 'lives esperam')} você.`;
+  if (pendentes > 0) return espera(`${plural(pendentes, 'live espera', 'lives esperam')} você.`);
   const comFire = projetos.filter((p) => p.fires_pendentes > 0).length;
-  if (comFire > 0) return `${plural(comFire, 'live tem', 'lives têm')} Fire pendente.`;
-  return todas.every(estaProntoPraYoutube) ? 'Tudo no ar.' : 'Nenhuma live espera você.';
+  if (comFire > 0) return espera(`${plural(comFire, 'live tem', 'lives têm')} Fire pendente.`);
+  return semPressa(todas.every(estaProntoPraYoutube) ? 'Tudo no ar.' : 'Nenhuma live espera você.');
 }
+
+/** A segunda linha da saudação: o que a casa pede agora, com número (nunca decorativa). */
+export const estadoDaCasa = (todas: Projeto[]): string => leituraDaCasa(todas).frase;
+
+/** Essa frase conta o que espera por você? Sem a lista ainda, não. */
+export const casaEsperaVoce = (todas: Projeto[] | undefined): boolean => Boolean(todas && leituraDaCasa(todas).espera);
 
 const DATA_DO_SOBRETITULO = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' });
 
@@ -52,8 +61,8 @@ export function dataDoSobretitulo(agora: Date): string {
   return `${parte.weekday}, ${parte.day} de ${parte.month}`;
 }
 
-/** O cabeçalho da tela (§7.1): a data no sobretítulo, "Boa noite, Paulo." com o nome no
- *  feixe (sem nome, nenhuma palavra: §11) e o estado da casa na segunda linha. */
+/** O cabeçalho da tela (§7.1): a data no sobretítulo, "Boa noite, Paulo." com o nome
+ *  aceso (sem nome, nenhuma palavra: §11) e o estado da casa na segunda linha. */
 export function cabecalhoDaBiblioteca(agora: Date, nome: string, projetos: Projeto[] | undefined) {
   return {
     titulo: saudacao(agora.getHours(), nome),
