@@ -3,7 +3,7 @@ import * as TabsPrimitive from '@radix-ui/react-tabs';
 import { cn } from '@/lib/utils';
 
 // D-1117 · Abas (Radix Tabs: setas, Home/End, `role=tab`). O traço da aba ATUAL é
-// a tinta (`iris`): "onde estou" é neutro; o destaque é só do que espera por você (DIRECAO §3.1).
+// a tinta (`iris`): "onde estou" é neutro; o destaque é só do que espera por você (IDENTIDADE §2).
 
 export const Tabs = TabsPrimitive.Root;
 

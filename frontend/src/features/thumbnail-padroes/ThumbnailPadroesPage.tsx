@@ -21,7 +21,7 @@ import { useDefinirChrome } from '@/upgrade/UpgradeChrome';
 
 const TOM_DA_FORCA: Record<string, TomDoSelo> = {
   alta: 'ok',
-  media: 'convite',
+  media: 'neutro',
   baixa: 'inerte',
 };
 

@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
 //   ok → visto · erro → losango.
 // D-1289: o selo é uma FITA de etiquetadora (`cc-fita`, no index.css): pontas cortadas, mono e maiúscula, e a
 // que espera por você vem torta, como fita colada à mão. Não parece apertável (quem se aperta é botão/chip).
-// NUNCA usa a íris nem o feixe — íris e feixe são "ação" e "onde estou" (§3.1).
+// Só o `convite` usa o destaque: é o único que espera por você (IDENTIDADE §2).
 // Sem `backdrop-filter` (§3.6): o selo mora em linha de lista.
 // A cor do tom é `--c` (como no sala-escura.css): fundo a 13%, o valor em que o
 // contraste da DIRECAO §8.1 foi medido (curso e convite têm fundo próprio, mais cheio, na `cc-fita`); `--cc-info` direto porque o `text-info` do Tailwind ainda é o antigo.

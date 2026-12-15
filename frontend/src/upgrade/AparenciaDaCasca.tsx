@@ -41,16 +41,16 @@ export function AparenciaDaCasca() {
 
         <span className="h-[22px] w-px bg-fio-2" aria-hidden />
 
-        {/* D-1137 (DIRECAO §3.6): a saída de emergência da GPU. Ligado, tira a aurora
-            e troca o vidro da casca por sólido. É o vidro desligado (`upgrade-glass`). */}
+        {/* D-1137 (DIRECAO §3.6): a saída de emergência da GPU. Ligado, tira o
+            desfoque da casca. Com os painéis opacos da D-1289, a tela não muda. É o `upgrade-glass`. */}
         <label className="flex items-center gap-2.5 text-corpo font-semibold text-fg">
           <Switch checked={!glass} onCheckedChange={(reduzir) => setGlass(!reduzir)} aria-describedby="reduzir-efeitos-ajuda" />
           Reduzir efeitos
         </label>
         <span id="reduzir-efeitos-ajuda" className="text-pequeno text-fg-3">
           {glass
-            ? 'o trilho e as barras desfocam o que passa atrás: custa GPU a cada quadro'
-            : 'superfícies sólidas em todas as telas: mais leve com vídeo e render'}
+            ? 'a casca ainda pede desfoque à placa de vídeo. Ligue para poupá-la: a tela fica igual'
+            : 'sem desfoque em todas as telas: mais leve com vídeo e render'}
         </span>
       </div>
     </div>

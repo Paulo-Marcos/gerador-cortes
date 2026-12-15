@@ -25,9 +25,9 @@ interface Props {
 
 const ICONE: Record<PassoRender['status'], React.ReactNode> = {
   pendente: <Icon name="circle-dashed" className="text-fg-2" />,
-  rodando: <Icon name="loader-2" className="animate-spin text-iris" />,
+  rodando: <Icon name="loader-2" className="animate-spin text-info" />,
   concluido: <Icon name="check" className="text-ok" />,
-  erro: <Icon name="x" className="text-aviso" />,
+  erro: <Icon name="x" className="text-erro" />,
 };
 
 function decorrido(segundos: number): string {
@@ -73,7 +73,7 @@ export function ProgressoRenderPanel({ progresso, shortId }: Props) {
                 passo.status === 'rodando' && 'font-semibold text-fg',
                 passo.status === 'concluido' && 'text-fg-3',
                 passo.status === 'pendente' && 'text-fg-2',
-                passo.status === 'erro' && 'font-semibold text-aviso',
+                passo.status === 'erro' && 'font-semibold text-erro',
               )}
             >
               {passo.label}

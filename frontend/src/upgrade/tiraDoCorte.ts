@@ -154,6 +154,12 @@ export function montarTira(status: StatusExportCorte, statusCorte?: string): Tir
   };
 }
 
+/** D-1289: de quem é a vez na etapa atual. Decisão (validar, publicar) é sua; o resto é andamento. */
+export function vezDaEtapa(verbo: string | undefined): 'sua' | 'do app' | undefined {
+  if (verbo === 'validar cenas' || verbo === 'publicar no YouTube') return 'sua';
+  return verbo === 'gerando cenas' ? 'do app' : undefined;
+}
+
 /** O `title` de um pip. Estado ANTES da descrição: é o que se procura. */
 export function dicaDoPip(p: Pip): string {
   const estado =

@@ -1,6 +1,7 @@
 import type { CorteDoMapa, EstadoDoCorteNoMapa } from '@/components/ui/mapa-da-live';
 import type { TomDoSelo } from '@/components/ui/selo';
 import type { Corte, StatusExportCorte } from '@/types/models';
+import { vezDaEtapa } from '@/upgrade/tiraDoCorte';
 import { estadoDaLinha, type EstadoLinha } from './acoesDaLinha';
 
 // D-1149 (E-069 H-16) · A regra da tela de cortes da live (DIRECAO §7.2): o que o mapa
@@ -89,11 +90,11 @@ export const SELO_DO_CORTE: Record<EstadoLinha, { tom: TomDoSelo; texto: string 
 };
 
 /**
- * D-1289: o corte está parado à espera do operador? Só três coisas esperam por ele: o ok do
- * proposto, o plano de cenas por validar e a publicação do pronto. O resto o app faz.
+ * D-1289: o corte espera uma DECISÃO do operador? São três: o ok do proposto, o plano de cenas por
+ * validar e a publicação do pronto. Gerar e renderizar também pedem um clique, mas não decidem nada.
  */
 export const esperaVoce = (estado: EstadoLinha, verboDaProxima?: string) =>
-  estado === 'proposto' || estado === 'pronto' || (estado === 'aprovado' && verboDaProxima === 'validar cenas');
+  estado === 'proposto' || estado === 'pronto' || (estado === 'aprovado' && vezDaEtapa(verboDaProxima) === 'sua');
 
 /**
  * O título da live em duas metades: as palavras se

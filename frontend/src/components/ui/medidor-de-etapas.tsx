@@ -1,14 +1,15 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils';
-import { resumoDaLinha, type EstadoDoPip, type Pip, type Tira } from '@/upgrade/tiraDoCorte';
+import { resumoDaLinha, vezDaEtapa, type EstadoDoPip, type Pip, type Tira } from '@/upgrade/tiraDoCorte';
 
 // D-1121 (E-069 H-11a) · Medidor de etapas: oito quadros em três grupos, no lugar das siglas
 // `BRU CEN GRD OVL FIN THU MET YT` (DIRECAO §5). Sigla de 3 letras não se lê; o medidor
 // mostra ONDE o corte está e a FRASE ao lado diz o que falta ("3 de 8 · próximo: aplicar filtro").
 //
 // A regra (estado de cada etapa, grupo, "próxima") NÃO mora aqui: vem pronta de `montarTira`
-// (`upgrade/tiraDoCorte.ts`). Este arquivo é só a roupa. Feito = `fg-2`; agora = `aviso`
-// com anel; falta = contorno; falha (corte rejeitado) = `erro`. Nunca o feixe (§3.1, §4.2).
+// (`upgrade/tiraDoCorte.ts`). Este arquivo é só a roupa. Feito = `fg-2`; falta =
+// contorno; falha (corte rejeitado) = `erro`. A atual tem anel, e a cor diz de quem é a vez (D-1289):
+// destaque se espera uma decisão sua, azul se o app está nela, tinta se é só onde o corte parou.
 //
 // O traço é `role="img"` com o `aria-label` completo (contagem e verbo): os traços por dentro
 // são decoração. O nome de cada etapa fica no `title` (a mão do mouse) e em `data-etapa`;
@@ -16,10 +17,20 @@ import { resumoDaLinha, type EstadoDoPip, type Pip, type Tira } from '@/upgrade/
 
 const TRACO: Record<EstadoDoPip, string> = {
   feito: 'bg-fg-2',
-  agora: 'bg-aviso shadow-[0_0_0_2px_color-mix(in_srgb,var(--cc-aviso)_35%,transparent)]',
+  agora: 'bg-transparent shadow-[inset_0_0_0_2px_var(--cc-fg)]',
   falta: 'bg-transparent shadow-[inset_0_0_0_1px_var(--cc-fio-campo)]',
   rejeitado: 'bg-erro',
 };
+
+const TRACO_DA_VEZ = {
+  sua: 'bg-aviso shadow-[0_0_0_2px_color-mix(in_srgb,var(--cc-aviso)_35%,transparent)]',
+  'do app': 'bg-info shadow-[0_0_0_2px_color-mix(in_srgb,var(--cc-info)_35%,transparent)]',
+};
+
+function tracoDoPip({ estado, verbo }: Pip): string {
+  const vez = estado === 'agora' ? vezDaEtapa(verbo) : undefined;
+  return vez ? TRACO_DA_VEZ[vez] : TRACO[estado];
+}
 
 /** O nome do estado como o medidor o conta: `rejeitado` é a "falha" do contrato (§5). */
 const ESTADO_DO_TRACO: Record<EstadoDoPip, string> = {
@@ -71,7 +82,7 @@ export const MedidorDeEtapas = React.forwardRef<HTMLSpanElement, MedidorDeEtapas
                   data-etapa={p.etapa}
                   data-estado={ESTADO_DO_TRACO[p.estado]}
                   title={dicaDoTraco(p)}
-                  className={cn('block size-[9px] rounded-sm', TRACO[p.estado])}
+                  className={cn('block size-[9px] rounded-sm', tracoDoPip(p))}
                 />
               ))}
             </span>

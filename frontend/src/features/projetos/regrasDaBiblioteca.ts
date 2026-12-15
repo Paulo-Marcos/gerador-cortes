@@ -27,7 +27,7 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
 const espera = (frase: string) => ({ frase, espera: true });
 const semPressa = (frase: string) => ({ frase, espera: false });
 
-/** O que a casa pede agora e se isso espera por você (D-1289: só aí a frase leva o destaque). */
+/** O que a casa pede agora e se é uma decisão sua (D-1289: só o ok e a publicação acendem a frase). */
 function leituraDaCasa(todas: Projeto[]): { frase: string; espera: boolean } {
   if (todas.length === 0) return semPressa('Tudo pronto. Falta a primeira live.');
   const projetos = todas.filter(aindaPedeAlgo);
@@ -41,9 +41,9 @@ function leituraDaCasa(todas: Projeto[]): { frase: string; espera: boolean } {
   const emCurso = estados.filter(({ e }) => EM_CURSO.has(e)).length;
   if (emCurso > 0) return semPressa(`${plural(emCurso, 'live está', 'lives estão')} a caminho.`);
   const pendentes = projetos.filter((p) => p.rebaixando_video || (!estaProntoPraYoutube(p) && !p.arquivos_limpos)).length;
-  if (pendentes > 0) return espera(`${plural(pendentes, 'live espera', 'lives esperam')} você.`);
+  if (pendentes > 0) return semPressa(`${plural(pendentes, 'live espera', 'lives esperam')} você.`);
   const comFire = projetos.filter((p) => p.fires_pendentes > 0).length;
-  if (comFire > 0) return espera(`${plural(comFire, 'live tem', 'lives têm')} Fire pendente.`);
+  if (comFire > 0) return semPressa(`${plural(comFire, 'live tem', 'lives têm')} Fire pendente.`);
   return semPressa(todas.every(estaProntoPraYoutube) ? 'Tudo no ar.' : 'Nenhuma live espera você.');
 }
 

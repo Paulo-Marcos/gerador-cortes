@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils';
 // ACESO × APAGADO (§3.3): proposto e aprovado são vidro; pronto é pílula clara com halo; riscado
 // é contorno tracejado. Em Cortes da live, o aprovado (D-1152) ainda está em produção: não
 // acende, só muda a palavra. No Editor e na Biblioteca ele acende (`aceso`, D-1150 e D-1213).
-// O corte ABERTO (`aria-current`) é o único no feixe: "onde estou" (§3.1). O mapa
+// O corte ABERTO (`aria-current`) guarda a luz do estado e ganha o contorno de foco: "onde estou" é neutro (D-1289). O mapa
 // fala em LUZ, o selo fala em COR: por isso o estado do corte aberto aparece num `Selo`
 // ao lado e os cortes não ganham verde nem âmbar.
 // Sem `backdrop-filter` (§3.6): a pista é `poco` chapado.
@@ -114,12 +114,12 @@ const NUMERO_DO_ESTADO: Record<EstadoDoCorteNoMapa, string> = {
   pronto: 'text-app',
   riscado: 'text-fg-3',
 };
-const NUMERO_ABERTO =
-  'group-aria-[current=true]:font-medium group-aria-[current=true]:text-sobre-feixe';
+const NUMERO_ABERTO = 'group-aria-[current=true]:font-bold';
 
-// O corte aberto: o destaque com o contorno dele (o único lugar do mapa que o usa).
+// O corte aberto: o contorno cheio na tinta de foco, por fora da pílula e separado dela
+// por um vão: sem o vão ele se funde com a pílula acesa, que já é da mesma tinta.
 const PILULA_ABERTA =
-  'aria-[current=true]:border-transparent aria-[current=true]:bg-feixe aria-[current=true]:shadow-feixe';
+  'aria-[current=true]:z-[1] aria-[current=true]:ring-2 aria-[current=true]:ring-foco aria-[current=true]:ring-offset-2 aria-[current=true]:ring-offset-[var(--cc-painel)]';
 
 const TAMANHO = {
   normal: {

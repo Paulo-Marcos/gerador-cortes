@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils';
 import { segParaMmSs } from '../timeUtils';
 
-// D-1164 (E-069 H-18) · "onde estou" na linha do tempo da Pós (DIRECAO §3.1, §3.3, §7.4).
+// D-1164 (E-069 H-18) · "onde estou" na linha do tempo da Pós (IDENTIDADE §2 e §5).
 //
 // D-1289: "onde estou" é neutro. A agulha e o rótulo dela vão na tinta de foco, reta e cheia: é
 // instrumento de precisão, e o destaque fica para a cena que espera a sua conferência.

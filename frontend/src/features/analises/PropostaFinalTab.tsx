@@ -34,15 +34,15 @@ import {
 import { MudancasPorOrigem } from './MudancasPorOrigem';
 
 const TOM_DELTA_CLASSE: Record<ReturnType<typeof tomDelta>, string> = {
-  pos: 'text-aviso',
-  neg: 'text-[color:var(--cc-info)]',
+  pos: 'text-fg',
+  neg: 'text-fg-2',
   zero: 'text-fg-3',
   nulo: 'text-fg-3',
 };
 
 const TOM_DA_SITUACAO: Record<string, TomDoSelo> = {
   com_snapshot: 'neutro',
-  sem_proposta_ia: 'convite',
+  sem_proposta_ia: 'neutro',
   sem_snapshot: 'inerte',
 };
 

@@ -9,7 +9,7 @@ import { Selo } from '@/components/ui/selo';
 import { CapaDoProjetoCard } from '@/features/projetos/CapaDoProjetoCard';
 import { limpezaDoProjeto } from '@/features/projetos/limpezaDoProjeto';
 import { construirEtapas } from '@/features/projetos/PipelineProgress';
-import { proximoPasso } from '@/features/projetos/proximoPasso';
+import { passoEsperaVoce, proximoPasso } from '@/features/projetos/proximoPasso';
 import { RedesDoProjeto } from '@/features/projetos/RedesDoProjeto';
 import { estadoDoProjeto, ROTULO_DO_SELO, TOM_DO_ESTADO } from '@/features/projetos/statusMaps';
 import { useLimparArquivos, useRebaixarVideo, useRemoverProjeto } from '@/features/projetos/useProjetos';
@@ -165,7 +165,7 @@ export function ProjetoCardAp({ projeto }: { projeto: Projeto }) {
           <FraseDaEtapa projeto={projeto} />
           <RedesDoProjeto projeto={projeto} />
           <div className="flex items-center justify-between gap-2">
-            <LinkDeAcao espera={TOM_DO_ESTADO[estado] === 'convite'} onClick={() => navigate(passo.to)}>{passo.texto}</LinkDeAcao>
+            <LinkDeAcao espera={passoEsperaVoce(passo)} onClick={() => navigate(passo.to)}>{passo.texto}</LinkDeAcao>
             <OverflowMenu items={itens} label={`Mais ações da live ${projeto.titulo_live}`} />
           </div>
         </CardCorpo>
