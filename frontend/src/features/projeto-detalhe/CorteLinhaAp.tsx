@@ -19,7 +19,7 @@ import { MetadadosDoCorteModal } from '@/features/metadata/MetadadosDoCorteModal
 import { BARRA_EM_COLUNA_MIN_PX, useJanelaMin } from '@/upgrade/medidas';
 import { estadoDaLinha, maisDaLinha, ondeJaSubiu, primarioDaLinha, montarProximoDaLinha } from './acoesDaLinha';
 import { acaoDaTeclaNaLinha } from './cortesDoWorkspace';
-import { idDaLinha, SELO_DO_CORTE } from './leituraDoMapa';
+import { esperaVoce, idDaLinha, SELO_DO_CORTE } from './leituraDoMapa';
 import { acentoDaLinha, CapaDaLinha, classeDaAcao, miudoDaLinha, NotaDaLinha, OrdemDaLinha, SeloDaLinha, tintaDoTitulo } from './PartesDaLinha';
 import { SeloDaOrigem } from './SeloDaOrigem';
 import { PorQueDoCorteModal } from '@/features/porque-do-corte/PorQueDoCorteModal';
@@ -232,8 +232,8 @@ export function CorteLinhaAp({
     explicar: () => setPorQueAberto(true),
   });
   const enviandoEste = enviando && estado === 'pronto';
-  // Os traços em cima e a frase embaixo, inteira (a coluna não comporta os dois lado a lado
-  // sem roubar o título). O medidor segue com a frase no `aria-label`.
+  const espera = esperaVoce(estado, tira.proxima?.verbo);
+  // Os quadros em cima e a frase embaixo: lado a lado roubariam o título. Ela segue no `aria-label`.
   const medidor = (
     <span className="flex min-w-0 flex-col gap-1.5">
       <MedidorDeEtapas tira={tira} comFrase={false} />
@@ -307,7 +307,7 @@ export function CorteLinhaAp({
       {barraEmColuna ? medidor : null}
       <SeloDaLinha selo={selo} />
 
-      <LinkDeAcao onClick={primario.acao} disabled={enviandoEste} aria-busy={enviandoEste || undefined} className={classeDaAcao(realcada)}>
+      <LinkDeAcao espera={espera} onClick={primario.acao} disabled={enviandoEste} aria-busy={enviandoEste || undefined} className={espera ? undefined : classeDaAcao(realcada)}>
         <Icon name={enviandoEste ? 'loader' : primario.icone} />
         {primario.texto}
       </LinkDeAcao>

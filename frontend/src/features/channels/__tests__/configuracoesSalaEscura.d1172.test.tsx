@@ -107,7 +107,7 @@ describe('a aba Aplicação', () => {
     expect(html).toContain('Como o app chama você');
     expect(html).toMatch(/<input[^>]*value="Paulo"/);
     expect(html).toContain('Reduzir efeitos');
-    expect(html).toContain('Claro');
+    expect(html).toContain('Névoa');
   });
 
   it('o nome ainda não mudou: "Salvar nome" nasce desabilitado', () => {

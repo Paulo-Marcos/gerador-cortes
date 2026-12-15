@@ -16,11 +16,11 @@ import { cn } from '@/lib/utils';
 //
 // `<nav>` com um `<a>` por corte. A posição vem de `posicaoNoMapa` e entra no CSS por
 // `--inicio` e `--largura` (geometria de execução; a catraca `estiloInline` só aceita `--x`).
-// ACESO × APAGADO (§3.3): proposto e aprovado são vidro; pronto é pílula clara com halo; riscado
+// ACESO × APAGADO (§3.3): proposto e aprovado são vidro; pronto é pílula cheia; riscado
 // é contorno tracejado. Em Cortes da live, o aprovado (D-1152) ainda está em produção: não
 // acende, só muda a palavra. No Editor e na Biblioteca ele acende (`aceso`, D-1150 e D-1213).
-// O corte ABERTO (`aria-current`) é o único no feixe: "onde estou" (§3.1). O mapa
-// fala em LUZ, o selo fala em COR: por isso o estado do corte aberto aparece num `Selo`
+// O corte ABERTO (`aria-current`) guarda a luz do estado e ganha um contorno: "onde
+// estou" é neutro (D-1289). O mapa fala em LUZ, o selo fala em COR: por isso o estado do corte aberto aparece num `Selo`
 // ao lado e os cortes não ganham verde nem âmbar.
 // Sem `backdrop-filter` (§3.6): a pista é `poco` chapado.
 
@@ -102,7 +102,7 @@ const ESTADO_DA_PILULA: Record<EstadoDoCorteNoMapa, string> = {
   proposto: PILULA_APAGADA,
   aprovado: PILULA_APAGADA,
   pronto:
-    'border-transparent bg-fg/[.88] shadow-[0_0_18px_-4px_color-mix(in_srgb,var(--cc-fg)_55%,transparent)] hover:bg-fg',
+    'border-transparent bg-fg/[.88] hover:bg-fg',
   riscado: 'border-dashed border-fio-2 bg-transparent shadow-none',
 };
 
@@ -114,12 +114,13 @@ const NUMERO_DO_ESTADO: Record<EstadoDoCorteNoMapa, string> = {
   pronto: 'text-app',
   riscado: 'text-fg-3',
 };
-const NUMERO_ABERTO =
-  'group-aria-[current=true]:font-medium group-aria-[current=true]:text-sobre-feixe';
+const NUMERO_ABERTO = 'group-aria-[current=true]:font-bold';
 
-// O corte aberto: feixe com brilho (o único lugar do mapa que o usa).
+// O corte aberto: o contorno cheio na tinta de foco, por fora da pílula e separado dela
+// por um vão: sem o vão ele se funde com a pílula acesa, que já é da mesma tinta.
+// O foco do teclado, que é da mesma cor, se afasta para não cair em cima dele.
 const PILULA_ABERTA =
-  'aria-[current=true]:border-transparent aria-[current=true]:bg-feixe aria-[current=true]:shadow-[inset_0_1px_0_rgb(255_255_255/.5),0_0_24px_-2px_var(--cc-feixe-brilho)]';
+  'aria-[current=true]:z-[1] aria-[current=true]:ring-2 aria-[current=true]:ring-foco aria-[current=true]:ring-offset-2 aria-[current=true]:ring-offset-[var(--cc-painel)] aria-[current=true]:focus-visible:outline-offset-[6px]';
 
 const TAMANHO = {
   normal: {
@@ -337,7 +338,7 @@ export const MapaDaLive = React.forwardRef<HTMLElement, MapaDaLiveProps>(functio
         ref={pistaRef}
         onKeyDown={teclar}
         className={cn(
-          'relative rounded-pilula border border-fio bg-poco shadow-[inset_0_2px_8px_rgb(0_0_0/.25)]',
+          'relative rounded-pilula border border-fio bg-poco',
           t.pista,
           !sabeDuracao && 'flex items-stretch gap-1 p-[3px]',
           medirNumero && '[container-type:inline-size]',

@@ -80,7 +80,7 @@ describe('o véu do que sai (§3.3)', () => {
       .join('');
     expect(texto).toContain('fica, aceso');
     expect(texto).toContain(`véu · ${ROTULO_DO_TRECHO.ia}`);
-    expect(texto).toContain(`véu com contorno íris · ${ROTULO_DO_TRECHO.voce}`);
+    expect(texto).toContain(`véu com contorno cheio · ${ROTULO_DO_TRECHO.voce}`);
     expect(ROTULO_DO_TRECHO).toMatchObject({ ia: 'sai, pela IA', voce: 'sai, ajustado por você' });
     // O quadradinho usa o mesmo véu e o mesmo contorno da onda, por variável.
     expect(html).toMatch(/data-legenda="voce".*?--borda:1px solid var\(--cc-iris\)/);

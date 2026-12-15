@@ -118,8 +118,8 @@ describe('a troca de canal (§7.9)', () => {
     const html = lista();
     expect(html).toContain('Novo canal');
     expect(html).toContain('Configurar o Sapo Analítico');
-    expect(html).toContain('muda a biblioteca, as skills e a aurora');
-    expect(html).toContain('O feixe e os atalhos continuam os mesmos');
+    expect(html).toContain('muda a biblioteca, as skills e a cor do canal');
+    expect(html).toContain('O tema e os atalhos continuam os mesmos');
   });
 
   it('o popover tem 332 px', () => {

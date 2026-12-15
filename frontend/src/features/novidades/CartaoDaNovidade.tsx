@@ -6,10 +6,11 @@ import { cn } from '@/lib/utils';
 import type { Novidade } from './api';
 import { passosDoComoUsar, rotuloDaCategoria, textoCorrido, trechosComCodigo } from './rotulos';
 
+// D-1289: novidade é notícia, não pede nada: o destaque e o giro ficam para o que espera ou está em curso.
 const SELO_DO_TOM = {
   ok: 'ok',
-  info: 'curso',
-  warn: 'convite',
+  info: 'neutro',
+  warn: 'neutro',
   err: 'erro',
   mute: 'inerte',
 } as const;
@@ -46,7 +47,7 @@ export function CartaoDaNovidade({ novidade, nova, traduzindo }: Props) {
     >
       <header className="flex flex-wrap items-center gap-1.5">
         <Selo tom={SELO_DO_TOM[tom]}>{rotulo}</Selo>
-        {nova && <Selo tom="convite">novo para você</Selo>}
+        {nova && <Selo tom="neutro">novo para você</Selo>}
         {!traducao && (
           <span className="text-pequeno text-fg-3">
             {traduzindo ? 'traduzindo…' : 'em inglês, sem tradução ainda'}

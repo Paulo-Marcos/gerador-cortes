@@ -5,9 +5,8 @@ import { classificarTrechos, ESTILO_DO_TRECHO } from './origemDaBorda';
 
 // D-1150 (E-069 H-17) · a agulha da linha do tempo e o trecho sob ela (DIRECAO §3.3, §7.3).
 //
-// A agulha é "onde estou": traço claro (`--cc-foco`) e um rótulo no feixe com o tempo
-// no corte. É um dos lugares do feixe (§3.1), e este arquivo é o único da onda isento
-// na catraca `feixeSoNoLugar`.
+// A agulha é "onde estou": traço claro (`--cc-foco`) e um rótulo na mesma tinta
+// com o tempo no corte. D-1289: instrumento de precisão é neutro, reto e sem brilho.
 //
 // Tudo aqui vive dentro do shadow DOM do wavesurfer, onde as classes do Tailwind não
 // chegam: o estilo vai pelo `style` do elemento, só com variáveis `--cc-*` (elas
@@ -25,10 +24,9 @@ const ESTILO_DO_ROTULO = [
   'top:2px',
   'transform:translateX(-50%)',
   'padding:0 6px',
-  'border-radius:999px',
-  'background:linear-gradient(100deg, var(--cc-feixe-a), var(--cc-feixe-b) 52%, var(--cc-feixe-c))',
-  'box-shadow:0 0 12px -2px var(--cc-feixe-brilho)',
-  'color:var(--cc-sobre-feixe)',
+  'border-radius:4px',
+  'background:var(--cc-foco)',
+  'color:var(--cc-bg)',
   'font:600 11px/16px var(--font-mono)',
   'font-variant-numeric:tabular-nums',
   'white-space:nowrap',
@@ -36,7 +34,7 @@ const ESTILO_DO_ROTULO = [
   'z-index:6',
 ].join(';');
 
-/** O rótulo da agulha: uma pílula no feixe presa ao topo do cursor. */
+/** O rótulo da agulha: uma etiqueta presa ao topo do cursor. */
 export function criarRotuloDaAgulha(): HTMLElement {
   const rotulo = document.createElement('span');
   rotulo.setAttribute(ATRIBUTO_DA_AGULHA, '1');

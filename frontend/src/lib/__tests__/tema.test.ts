@@ -32,9 +32,9 @@ describe('migrarPreferencia · o valor salvo das paletas antigas', () => {
   });
 });
 
-describe('o seletor tem três opções', () => {
-  it('Escuro, Claro e Auto, nesta ordem', () => {
-    expect(PREFERENCIAS.map((p) => NOME_DA_PREFERENCIA[p])).toEqual(['Escuro', 'Claro', 'Auto']);
+describe('o seletor tem quatro opções', () => {
+  it('Ardósia, Névoa, Cinza 18% e Auto, nesta ordem', () => {
+    expect(PREFERENCIAS.map((p) => NOME_DA_PREFERENCIA[p])).toEqual(['Ardósia', 'Névoa', 'Cinza 18%', 'Auto']);
   });
 });
 

@@ -18,8 +18,8 @@ import { Icon } from './Icon';
 // handle. É para esse canal que tudo é publicado (o token do YouTube é por
 // canal), então ele fica à vista — antes morava num chip da barra superior.
 // Apertar abre o popover de 332 px com a lista de canais, "Novo canal",
-// "Configurar o …" e uma frase do que a troca muda. O feixe e os atalhos são do
-// CutCut e não mudam; a biblioteca, as skills e a aurora são do canal e mudam.
+// "Configurar o …" e uma frase do que a troca muda. O tema e os atalhos são do
+// CutCut e não mudam; a biblioteca, as skills e a cor do canal mudam.
 // ─────────────────────────────────────────────────────────────────
 
 /** A luz do anel do avatar no tema da tela: a paleta cadastrada, senão a amostra das capas
@@ -87,7 +87,7 @@ export function ListaDeCanais({ canais, tema, fechar }: { canais: Canal[]; tema:
         </Link>
       ) : null}
       <p className="px-2.5 pb-1.5 pt-2 text-pequeno text-fg-3">
-        Trocar de canal muda a biblioteca, as skills e a aurora. O feixe e os atalhos continuam os mesmos.
+        Trocar de canal muda a biblioteca, as skills e a cor do canal. O tema e os atalhos continuam os mesmos.
       </p>
     </div>
   );

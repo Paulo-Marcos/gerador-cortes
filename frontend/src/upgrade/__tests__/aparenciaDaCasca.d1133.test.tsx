@@ -29,25 +29,25 @@ const radios = (html: string) =>
 afterEach(() => vi.unstubAllGlobals());
 
 describe('AparenciaDaCasca · o cartão Tema', () => {
-  it('oferece Escuro, Claro e Auto, e marca a escolha salva', async () => {
+  it('oferece Ardósia, Névoa, Cinza 18% e Auto, e marca a escolha salva', async () => {
     const html = await renderizar('auto');
-    const tema = radios(html).filter((b) => ['Escuro', 'Claro', 'Auto'].includes(b.texto));
-    expect(tema.map((b) => b.texto)).toEqual(['Escuro', 'Claro', 'Auto']);
+    const tema = radios(html).filter((b) => ['Ardósia', 'Névoa', 'Cinza 18%', 'Auto'].includes(b.texto));
+    expect(tema.map((b) => b.texto)).toEqual(['Ardósia', 'Névoa', 'Cinza 18%', 'Auto']);
     expect(tema.filter((b) => b.ativo).map((b) => b.texto)).toEqual(['Auto']);
   });
 
   it('paleta antiga salva abre marcada no degrau novo', async () => {
     const html = await renderizar('papel');
-    expect(html).toMatch(/aria-checked="true"[^>]*>(?:(?!<\/button>).)*Claro/);
+    expect(html).toMatch(/aria-checked="true"[^>]*>(?:(?!<\/button>).)*Névoa/);
   });
 
   it('não tem mais o seletor de cor de acento', async () => {
     const html = await renderizar(null);
     expect(html).not.toContain('Cor de acento');
-    // O único grupo de rádios é o do Tema, com três opções: não há um segundo, de cores.
+    // O único grupo de rádios é o do Tema, com quatro opções: não há um segundo, de cores.
     expect(html.match(/role="radiogroup"[^>]*>/g)).toEqual([
       expect.stringContaining('aria-label="Tema"'),
     ]);
-    expect(radios(html)).toHaveLength(3);
+    expect(radios(html)).toHaveLength(4);
   });
 });

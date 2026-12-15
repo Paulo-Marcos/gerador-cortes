@@ -13,6 +13,9 @@ export type ProximoPasso = { texto: string; to: string };
 
 const cortes = (n: number) => `${n} ${n === 1 ? 'corte' : 'cortes'}`;
 
+/** D-1289: o passo é uma decisão sua (revisar os cortes propostos ou publicar)? Só esse leva o destaque. */
+export const passoEsperaVoce = (passo: ProximoPasso) => /^(Revisar|Publicar) \d/.test(passo.texto);
+
 /** O próximo passo da live, no verbo do operador e com o destino na casca. */
 export function proximoPasso(p: Projeto): ProximoPasso {
   const live = `/projetos/${p.id}`;

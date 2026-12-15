@@ -45,7 +45,7 @@ export function tema(seletor: string) {
 
 export type Tema = ReturnType<typeof tema>;
 
-export const TEMAS = { escuro: tema(":root[data-theme='dark']"), claro: tema(":root[data-theme='light']") };
+export const TEMAS = { escuro: tema(":root[data-theme='dark']"), claro: tema(":root[data-theme='light']"), cinza: tema(":root[data-theme='cinza']") };
 
 export const sobre = ([r, g, b, a]: Rgba, f: Rgb): Rgb => [
   r * a + f[0] * (1 - a),
@@ -130,8 +130,8 @@ export const REGRAS_QUE_O_MODELO_CONHECE: Record<string, string> = {
   '.timeline-native-scrollbar::-webkit-scrollbar-track': 'barra de rolagem, sem texto',
   '.timeline-native-scrollbar::-webkit-scrollbar-thumb': 'barra de rolagem, sem texto',
   '.timeline-native-scrollbar::-webkit-scrollbar-thumb:hover': 'barra de rolagem, sem texto',
-  '.text-feixe': 'o texto no degradê do feixe: mede-se cada parada',
-  '.cc-fio::before': 'a borda de 1 px, recortada por máscara: não fica atrás do texto',
+  ".cc-fita[data-tom='curso']": 'a fita azul do Selo: medida em identidade.d1289.test.ts',
+  ".cc-fita[data-tom='convite']": 'a fita do destaque do Selo: medida em identidade.d1289.test.ts',
   '.cc-vidro-casca': 'o fundo painel (VIDRO_DA_CASCA)',
 };
 
@@ -225,7 +225,8 @@ export function lerBase(base: string): Leitura {
   if (/^\[(?:color|background(?:-color|-image)?|-webkit-text-fill-color):/.test(base))
     return { tipo: 'desconhecida', motivo: 'cor arbitrária' };
   if (base.startsWith('text-')) {
-    if (TEXTO_SEM_COR.test(base)) return NEUTRA;
+    // D-1289: a palavra acesa do título pesa mais e não muda de cor.
+    if (TEXTO_SEM_COR.test(base) || base === 'text-feixe') return NEUTRA;
     if (base === 'text-current' || base === 'text-inherit') return { tipo: 'cor', cor: 'herda' };
     const m = /^text-([\w-]+?)(?:\/(\d+|\[[\d.]+\]))?$/.exec(base);
     const cor = m ? lerCor(m[1], m[2]) : 'cor arbitrária';

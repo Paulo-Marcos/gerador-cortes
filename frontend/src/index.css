@@ -1,5 +1,4 @@
-/* D-1113: tokens da Sala escura (E-069). D-1191: as camadas antigas (upgrade.css, upgrade-temas.css e a
-   ponte --wb-*) saíram; os `--cc-*` são a única fonte de cor. */
+/* D-1289: os tokens das três paletas (Ardósia, Névoa e Cinza 18%). Os `--cc-*` são a única fonte de cor. */
 @import './styles/tokens.css';
 
 @tailwind base;
@@ -8,8 +7,8 @@
 
 @layer base {
   :root {
-    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+    --font-sans: 'Barlow', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+    --font-mono: 'Roboto Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
   }
 
   /* A casca. O que o `.ap` do D-599 dava ao app inteiro e ainda vale: texto, fonte, corpo de
@@ -18,7 +17,7 @@
   .ap {
     color: var(--cc-fg);
     font-family: var(--font-sans);
-    font-size: 13px;
+    font-size: 14px;
     -webkit-font-smoothing: antialiased;
     background-color: var(--cc-bg);
   }
@@ -160,51 +159,24 @@
 /* D-1128 (H-03): as paletas de acento (F-024) saíram daqui. O acento da Sala é a íris,
    fixa do CutCut. */
 
-/* D-1113 (E-069 H-02): utilitárias da Sala escura (D-1111 §4.6). Ninguém as usa
-   ainda; as telas passam a usá-las nas histórias seguintes. */
 @layer components {
   .num {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
     font-size: 12px;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.01em;
     word-spacing: -0.2em;
   }
 
-  /* O feixe em texto: uma palavra do h1. */
+  /* A palavra acesa do título: pesa mais e não muda de cor (D-1289). O nome vem da Sala escura. */
   .text-feixe {
-    background: linear-gradient(100deg, var(--cc-feixe-a) 0%, var(--cc-feixe-b) 55%, var(--cc-feixe-c) 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    -webkit-text-fill-color: transparent;
+    font-weight: 700;
   }
 
-  /* Fio de luz: borda de 1px em degradê, por máscara. Um cartão por tela. */
+  /* O cartão principal da tela: um por tela, com o contorno mais firme que o dos outros. */
   .cc-fio {
     position: relative;
-    border-color: transparent;
-  }
-  .cc-fio::before {
-    content: '';
-    position: absolute;
-    inset: -1px;
-    border-radius: inherit;
-    padding: 1px;
-    background: linear-gradient(
-      125deg,
-      var(--cc-feixe-a) 0%,
-      color-mix(in srgb, var(--cc-feixe-b) 55%, transparent) 18%,
-      var(--cc-fio) 46%,
-      var(--cc-fio) 70%,
-      color-mix(in srgb, var(--cc-feixe-c) 75%, transparent) 100%
-    );
-    -webkit-mask:
-      linear-gradient(black 0 0) content-box,
-      linear-gradient(black 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    pointer-events: none;
+    border-color: var(--cc-fio-2);
   }
 
   /* D-1203 (§8.2, Imagem): lista com mais de 50 itens. Fora da tela o item não é
@@ -249,4 +221,24 @@
       --cc-casca-desfoque: none;
     }
   }
+}
+
+/* D-1289: a fita do `Selo`, com as pontas cortadas, mono e maiúscula, como a da etiquetadora. Fora das
+   camadas para valer sobre as classes dele: ele pinta 13% da cor, e o que está em curso ou espera por
+   você pede um fundo cheio. Só o que espera vem torto. */
+.cc-fita {
+  border-color: transparent;
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 50%, calc(100% - 4px) 100%, 4px 100%, 0 50%);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.cc-fita[data-tom='curso'] {
+  background: var(--cc-info-suave);
+}
+.cc-fita[data-tom='convite'] {
+  background: var(--cc-feixe-b);
+  transform: rotate(-2.5deg);
 }

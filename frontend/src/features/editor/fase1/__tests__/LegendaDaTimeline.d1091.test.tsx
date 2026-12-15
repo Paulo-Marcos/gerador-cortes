@@ -16,7 +16,7 @@ describe('LegendaDaTimeline (D-1091)', () => {
       ', aceso',
       'véu',
       ' · sai, pela IA',
-      'véu com contorno íris',
+      'véu com contorno cheio',
       ' · sai, ajustado por você',
       'faixa mais baixa',
       ' · dentro de outro (conta uma vez)',

@@ -323,12 +323,12 @@ function Waveform({
     let cancelled = false;
 
     const root = getComputedStyle(document.documentElement);
-    // D-1150: a agulha é traço claro (`--cc-foco`) e a onda usa o `--cc-fg-3`, lidos ao
-    // vivo — funcionam em claro e escuro.
+    // D-1150: a agulha é traço claro (`--cc-foco`) e a onda tem cor própria (D-1289,
+    // `--cc-onda`), lidos ao vivo: valem nos três temas.
     const corDaAgulha = root.getPropertyValue(TOKEN_DA_AGULHA).trim() || '#ffffff';
-    const dimColor = root.getPropertyValue('--cc-fg-3').trim();
-    const waveColor = withAlpha(dimColor || 'gray', 0.85);
-    const progressColor = withAlpha(dimColor || 'gray', 0.42);
+    const corDaOnda = root.getPropertyValue('--cc-onda').trim();
+    const waveColor = withAlpha(corDaOnda || 'gray', 0.85);
+    const progressColor = withAlpha(corDaOnda || 'gray', 0.42);
 
     const regions = RegionsPlugin.create();
     regionsRef.current = regions;

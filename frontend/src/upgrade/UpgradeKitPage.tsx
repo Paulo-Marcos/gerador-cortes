@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Segmented } from '@/components/ui/segmented';
-import type { Tema } from '@/lib/tema';
+import { NOME_DA_PREFERENCIA, type Tema } from '@/lib/tema';
 import { aplicarTemaNoDocumento } from './kit/KitEstado';
 import { KitScreen } from './KitScreen';
 
 // ─────────────────────────────────────────────────────────────────
-// D-1132 (E-069 H-12) · a vitrine do sistema "Sala escura", fora da casca.
+// D-1132 (E-069 H-12) · a vitrine dos componentes, fora da casca.
 //
 // Rota própria e de nível superior (`/upgrade/kit`), sem passar pelo `App`: a casca antiga
-// ainda existe e vestiria o kit com o material errado. O seletor Escuro/Claro é um só, no
+// ainda existe e vestiria o kit com o material errado. O seletor de tema é um só, no
 // cabeçalho (D-1135): põe o tema no <html>, onde moram os tokens `--cc-*`, e repõe na saída
 // o que encontrou. Com um dono só, não há seção repondo o tema de outra.
 // ─────────────────────────────────────────────────────────────────
@@ -23,7 +23,7 @@ export default function UpgradeKitPage() {
         <div className="flex flex-col gap-1">
           <h1 className="text-titulo">Componentes</h1>
           <p className="text-corpo text-fg-3">
-            As peças que montam todas as telas, no sistema Sala escura.
+            As peças que montam todas as telas, nos três temas.
           </p>
         </div>
         <Segmented
@@ -31,8 +31,9 @@ export default function UpgradeKitPage() {
           value={tema}
           onValueChange={(v) => setTema(v as Tema)}
           opcoes={[
-            { valor: 'dark', rotulo: 'Escuro' },
-            { valor: 'light', rotulo: 'Claro' },
+            { valor: 'dark', rotulo: NOME_DA_PREFERENCIA.dark },
+            { valor: 'light', rotulo: NOME_DA_PREFERENCIA.light },
+            { valor: 'cinza', rotulo: NOME_DA_PREFERENCIA.cinza },
           ]}
         />
       </header>

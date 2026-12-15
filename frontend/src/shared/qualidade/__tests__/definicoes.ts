@@ -120,7 +120,7 @@ export function familiasDoIndex(html: string): string[] {
 }
 
 /** D-1191: só conta o que NÃO é uma das duas famílias da Sala (o teto é zero). */
-const FAMILIAS_DA_SALA = ['Plus Jakarta Sans', 'JetBrains Mono'];
+const FAMILIAS_DA_SALA = ['Barlow', 'Roboto Mono'];
 export const familiasDeFora = (html: string) => familiasDoIndex(html).filter((f) => !FAMILIAS_DA_SALA.includes(f));
 
 
@@ -174,7 +174,11 @@ export const DEFINICOES: Record<string, Definicao> = {
     nome: 'caixaAlta',
     porque: 'Sem caixa-alta como hierarquia: o peso e o tamanho da escala tipográfica fazem esse papel',
     alvo: CODIGO,
-    contar: contarRegex(/\buppercase\b|\btextTransform\b|\btext-transform\b/g),
+    // D-1289: a fita do `Selo` (`.cc-fita`, no index.css) é a única maiúscula da tela, como a da etiquetadora.
+    contar: (texto, caminho) =>
+      contarRegex(/\buppercase\b|\btextTransform\b|\btext-transform\b/g)(
+        caminho === 'src/index.css' ? texto.replace(/(^|[}\n])\s*\.cc-fita\s*\{[^}]*\}/g, '$1') : texto,
+      ),
     // D-1191: o chrome do YouTube desenhado no quadro do vídeo (§9.4).
     isentos: [/^src\/shared\/palco\//],
     exemplos: [
@@ -208,21 +212,16 @@ export const DEFINICOES: Record<string, Definicao> = {
     contar: contarRegex(/\b(?:bg-feixe|text-feixe)(?![\w-])|(?<!-)\bcc-fio(?![\w-])|--cc-feixe/g),
     // Nasce zerada. Os arquivos permitidos (button, tabs, mapa-da-live, TrilhaDeEtapas,
     // a agulha, ScreenHeader e os quatro cartões) entram aqui, um a um, com a história que os cria.
-    // O botão e a aba são donos do feixe (DIRECAO §3.1): isentos por nome.
+    // O botão é dono do feixe: isento por nome. D-1289: a aba, o mapa e as agulhas são neutros e saíram.
     // D-1137 (H-13): a trilha (bolinha da etapa atual) e o h1 do cabeçalho de tela.
-    // D-1150 (H-17): a agulha do editor.
     isentos: [
       ...DEFINE_TOKENS,
-      /^src\/components\/ui\/(?:button|tabs|mapa-da-live)\.tsx$/,
+      /^src\/components\/ui\/button\.tsx$/,
       /^src\/upgrade\/(?:TrilhaDeEtapas|ScreenHeader)\.tsx$/,
       // D-1148 (H-15): o fio de luz da Biblioteca ("Continue") e do canal novo ("Cole o link").
       /^src\/features\/projetos\/CartaoComFio\.tsx$/,
       // D-1149 (H-16): o cartão do mapa nos cortes da live, o que leva o fio de luz (§3.1).
       /^src\/features\/projeto-detalhe\/MapaDosCortes\.tsx$/,
-      // D-1150 (H-17): a agulha da linha do tempo do editor (rótulo no feixe, §3.3).
-      /^src\/features\/editor\/fase1\/agulhaDaOnda\.ts$/,
-      // D-1164 (H-18): a agulha da Pós (rótulo no feixe) e o traço da cena sob ela (§3.1, §7.4).
-      /^src\/features\/editor\/fase2\/agulhaDaPos\.tsx$/,
       // D-1172 (H-21): o cartão de identidade do canal ativo, com o fio de luz (§3.1, §7.7).
       /^src\/features\/channels\/ChannelCard\.tsx$/,
     ],
@@ -276,12 +275,12 @@ export const DEFINICOES: Record<string, Definicao> = {
   },
   fontesDoIndex: {
     nome: 'fontesDoIndex',
-    porque: 'O `index.html` só pede Plus Jakarta Sans e JetBrains Mono; as fontes do vídeo carregam sob demanda',
+    porque: 'O `index.html` só pede Barlow e Roboto Mono; as fontes do vídeo carregam sob demanda',
     alvo: /^index\.html$/,
     contar: (html) => familiasDeFora(html).length,
     exemplos: [
       ['href="https://fonts.googleapis.com/css2?family=Geist:wght@400&family=Geist+Mono:wght@500&display=swap"', 2],
-      ['href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300..800&display=swap"', 0],
+      ['href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;700&display=swap"', 0],
     ],
   },
   // Extensão da `corLiteral` (D-849), que só olha .ts e .tsx: o mesmo vocabulário nos .css.

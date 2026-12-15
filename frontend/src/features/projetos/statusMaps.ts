@@ -99,8 +99,10 @@ export const TOM_DO_ESTADO: Record<EstadoProjetoKey, TomDoSelo> = {
   baixando: 'curso',
   transcrevendo: 'curso',
   analise: 'curso',
-  publicando: 'curso',
-  analisado: 'neutro',
+  // D-1289: "publicando" é live publicada em parte: o app está parado, não em curso.
+  publicando: 'neutro',
+  // D-1289: a análise terminou e os cortes esperam o seu ok: a vez é do operador.
+  analisado: 'convite',
   editando: 'neutro',
   'pronto-publicar': 'convite',
   publicado: 'ok',

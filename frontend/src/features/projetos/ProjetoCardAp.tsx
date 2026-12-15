@@ -9,7 +9,7 @@ import { Selo } from '@/components/ui/selo';
 import { CapaDoProjetoCard } from '@/features/projetos/CapaDoProjetoCard';
 import { limpezaDoProjeto } from '@/features/projetos/limpezaDoProjeto';
 import { construirEtapas } from '@/features/projetos/PipelineProgress';
-import { proximoPasso } from '@/features/projetos/proximoPasso';
+import { passoEsperaVoce, proximoPasso } from '@/features/projetos/proximoPasso';
 import { RedesDoProjeto } from '@/features/projetos/RedesDoProjeto';
 import { estadoDoProjeto, ROTULO_DO_SELO, TOM_DO_ESTADO } from '@/features/projetos/statusMaps';
 import { useLimparArquivos, useRebaixarVideo, useRemoverProjeto } from '@/features/projetos/useProjetos';
@@ -125,6 +125,8 @@ export function ProjetoCardAp({ projeto }: { projeto: Projeto }) {
   const { itens, confirmacao } = useAcoesDeMidia(projeto);
   const estado = estadoDoProjeto(projeto).key;
   const passo = proximoPasso(projeto);
+  // D-1289: a fita só convida se o passo é decisão sua: live analisada sem corte não tem o que rever.
+  const tom = TOM_DO_ESTADO[estado] === 'convite' && !passoEsperaVoce(passo) ? 'neutro' : TOM_DO_ESTADO[estado];
   const baixando = projeto.status === 'baixando';
   const abrir = () => navigate(`/projetos/${projeto.id}`);
   const nota = Math.round(projeto.pontuacao_ranking);
@@ -153,7 +155,7 @@ export function ProjetoCardAp({ projeto }: { projeto: Projeto }) {
           </h3>
           {meta && <p className="truncate text-pequeno text-fg-3">{meta}</p>}
           <div className="flex flex-wrap items-center gap-2">
-            <Selo tom={TOM_DO_ESTADO[estado]}>
+            <Selo tom={tom}>
               {ROTULO_DO_SELO[estado]}
               {baixando ? ` ${Math.round(projeto.progresso_download)}%` : ''}
             </Selo>
@@ -165,7 +167,7 @@ export function ProjetoCardAp({ projeto }: { projeto: Projeto }) {
           <FraseDaEtapa projeto={projeto} />
           <RedesDoProjeto projeto={projeto} />
           <div className="flex items-center justify-between gap-2">
-            <LinkDeAcao onClick={() => navigate(passo.to)}>{passo.texto}</LinkDeAcao>
+            <LinkDeAcao espera={passoEsperaVoce(passo)} onClick={() => navigate(passo.to)}>{passo.texto}</LinkDeAcao>
             <OverflowMenu items={itens} label={`Mais ações da live ${projeto.titulo_live}`} />
           </div>
         </CardCorpo>

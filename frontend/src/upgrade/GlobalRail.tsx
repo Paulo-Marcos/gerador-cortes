@@ -16,7 +16,7 @@ import type { DestinoDeMenu, Grupo, TelaId } from './upgradeRoutes';
 // e tem duas larguras — 244 px aberto, fora de uma live, e 64 px recolhido,
 // dentro dela. No topo, a ficha do canal (que abre a troca de canal); depois
 // "Produção" (com a Fila de render, que abre a gaveta) e "Inteligência"; no pé,
-// as ferramentas e a marca. O item atual ganha o ladrilho em íris. Recolhido,
+// as ferramentas e a marca. O item atual ganha o ladrilho na tinta. Recolhido,
 // todo item carrega `title`: no estado estreito, o title É o rótulo. "Onde eu
 // estava" saiu do trilho (DIRECAO §6): o ⌘1…⌘4 e a busca continuam com ele.
 // ─────────────────────────────────────────────────────────────────
@@ -63,7 +63,8 @@ function classesDoItem(ativo: boolean, expandido: boolean) {
   return cn(
     'relative flex flex-none items-center border font-semibold transition-colors duration-150 motion-reduce:transition-none',
     expandido ? 'h-[38px] w-full gap-2.5 rounded-campo pl-1.5 pr-2.5 text-corpo' : 'size-11 justify-center self-center rounded-campo',
-    ativo ? 'border-fio bg-vidro-2 text-fg shadow-topo' : 'border-transparent text-fg-2 hover:bg-vidro-2 hover:text-fg',
+    // Recolhido, o ladrilho cheio já diz onde estou: a moldura em volta seria o mesmo sinal duas vezes.
+    ativo ? cn('text-fg', expandido ? 'border-fio bg-vidro-2' : 'border-transparent') : 'border-transparent text-fg-2 hover:bg-vidro-2 hover:text-fg',
     FOCO,
   );
 }
@@ -74,7 +75,7 @@ function Ladrilho({ ativo, expandido, children }: { ativo: boolean; expandido: b
       className={cn(
         'inline-grid flex-none place-items-center',
         expandido ? 'size-7 rounded-ladrilho' : 'size-8 rounded-ladrilho',
-        ativo ? 'bg-iris text-sobre-iris shadow-[0_6px_16px_-6px_var(--cc-iris)]' : 'text-fg-3',
+        ativo ? 'bg-iris text-sobre-iris' : 'text-fg-3',
       )}
     >
       {children}

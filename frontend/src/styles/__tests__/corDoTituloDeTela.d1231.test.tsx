@@ -121,7 +121,7 @@ describe('D-1231 · a cor que o texto do cabeçalho de tela recebe, na casca', (
       ),
     );
     expect(textos.map((t) => t.texto)).toEqual(['Produção', 'Biblioteca de', 'lives', '219 lives']);
-    expect(textos.map(pisoDe)).toEqual([4.5, 4.5, 3, 4.5]);
+    expect(textos.map(pisoDe)).toEqual([4.5, 4.5, 4.5, 4.5]);
     for (const texto of textos) expect(piorNosTemas(texto), descrever(texto)).toBeGreaterThanOrEqual(pisoDe(texto));
   });
 });

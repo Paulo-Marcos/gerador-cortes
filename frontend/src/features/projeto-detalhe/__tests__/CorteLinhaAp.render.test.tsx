@@ -327,7 +327,8 @@ describe('CorteLinhaAp · a barra e a largura (D-868)', () => {
   it('cada passo tem cor E forma: feito cheio, agora vazado, falta no traço da linha', () => {
     const html = linha(desenhar({}, { raw_pronto: true }));
     expect(html).toMatch(/data-estado="feito"[^>]*class="[^"]*bg-fg-2/);
-    expect(html).toMatch(/data-estado="agora"[^>]*class="[^"]*bg-aviso/);
+    // D-1289: "gerar cenas" não é decisão: a etapa atual fica no anel neutro.
+    expect(html).toMatch(/data-estado="agora"[^>]*class="[^"]*shadow-\[inset_0_0_0_2px_var\(--cc-fg\)\]/);
     expect(html).toMatch(/data-estado="falta"[^>]*class="[^"]*shadow-\[inset_0_0_0_1px_var\(--cc-fio-campo\)\]/);
   });
 

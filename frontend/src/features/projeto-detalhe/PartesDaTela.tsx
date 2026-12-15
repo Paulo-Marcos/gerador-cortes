@@ -10,24 +10,18 @@ import { metadesDoTitulo } from './leituraDoMapa';
 // junta e liga.
 
 /**
- * O título da live, grande (§7.2: metade em 300, metade em 800), e o resumo embaixo. É só
+ * O título da live, grande (a segunda metade pesa mais), e o resumo embaixo, direto sobre a mesa (D-1289: sem aurora não há placa). É só
  * para os olhos: o `h1` da tela já mora na linha do topo da casca, para o leitor de tela.
  */
 export function TituloDaLive({ titulo, resumo }: { titulo: string; resumo: string }) {
   const [leve, forte] = metadesDoTitulo(titulo);
   return (
     <div aria-hidden data-parte="titulo-da-live" className="min-w-0">
-      {/* D-1206: o título também fica sobre a aurora; nu, mede 2,3:1 com capa branca. O
-          painel mora no pai: no próprio `p`, o respiro mostraria a 3ª linha do clamp. */}
-      <div className="-ml-2.5 w-fit max-w-full rounded-bloco bg-painel px-2.5 py-0.5">
-        <p className="line-clamp-2 text-titulo font-light text-fg">
-          {leve ? `${leve} ` : null}
-          <span className="font-extrabold">{forte}</span>
-        </p>
-      </div>
-      {/* D-1196: aqui atrás está a aurora com a capa. Só `fg-2` sobre `painel` passa 4,5:1
-          com qualquer capa (§8.1); o `-ml-2.5` mantém o texto alinhado ao título. */}
-      {resumo ? <p className="-ml-2.5 mt-1 w-fit max-w-full rounded-pilula bg-painel px-2.5 py-0.5 text-pequeno text-fg-2">{resumo}</p> : null}
+      <p className="line-clamp-2 text-display text-fg">
+        {leve ? `${leve} ` : null}
+        <span className="font-bold">{forte}</span>
+      </p>
+      {resumo ? <p className="mt-1 text-pequeno text-fg-2">{resumo}</p> : null}
     </div>
   );
 }

@@ -1,5 +1,10 @@
 # D-1111 — Direção de design do CutCut: Sala escura (rodada 6, final)
 
+> **D-1289 (15/12/2026):** a cor, a letra, os raios, a aurora, o vidro e o feixe descritos aqui foram
+> substituídos pela [IDENTIDADE.md](IDENTIDADE.md) (ADR-0019). Este documento segue valendo para o que
+> ela não trata: o comportamento dos componentes, o conteúdo das telas (§7), o texto (§11) e as
+> catracas (§9). Em conflito, vale a IDENTIDADE.
+
 > Especificação para o Opus conduzir e para Sonnet e Haiku executarem **sem tomar decisão de design**. Onde este documento decide, o executor cumpre; onde não cobre, o executor para e pergunta.
 >
 > - **Design System** (tokens nos dois temas, 20 componentes com prévia e README): https://claude.ai/artifact/1aukM5aXvYF1g2pB41acwr

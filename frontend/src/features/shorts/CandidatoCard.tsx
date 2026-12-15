@@ -302,7 +302,7 @@ export function CandidatoCard({
             key={etapa.sigla}
             title={`${etapa.sigla.toLowerCase()} — ${etapa.feito ? 'feito' : 'pendente'}`}
             className={cn(
-              'grid h-[14px] place-items-center rounded-etiqueta px-1.5 font-code text-micro font-bold',
+              'grid h-[18px] place-items-center rounded-etiqueta px-1.5 font-code text-micro font-bold',
               etapa.feito
                 ? 'bg-ok/13 text-ok'
                 : 'border border-fio text-fg-2',

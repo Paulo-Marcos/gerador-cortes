@@ -4,7 +4,7 @@ import { ESTILO_DO_TRECHO, ROTULO_DO_TRECHO, type ClasseDoTrecho } from './orige
 // D-1091 (E3 da D-1082): a legenda da linha do tempo, com os quatro casos.
 // D-1150 (E-069 H-17, DIRECAO §3.3 e §7.3): a linguagem passou a ser ACESO × APAGADO.
 // O que fica é aceso; o que sai leva o véu (liso desde a D-1272); a origem vai pelo
-// contorno (íris = ajustado por você) e o "dentro de outro" pela altura. A decisão do
+// contorno (cheio = ajustado por você) e o "dentro de outro" pela altura. A decisão do
 // Paulo de 09/11 (opção A) continua: por baixo do véu, o tom é a cor da categoria (D-515).
 // O quadradinho de cada caso usa o mesmo estilo que pinta a onda (ESTILO_DO_TRECHO),
 // entregue por variável CSS (DIRECAO §9.3: sem `style` de aparência).
@@ -14,7 +14,7 @@ const CLASSES: ClasseDoTrecho[] = ['ia', 'voce', 'dentro'];
 /** O que aparece na onda em cada caso, antes do que ele significa. */
 export const NA_TELA: Record<ClasseDoTrecho, string> = {
   ia: 'véu',
-  voce: 'véu com contorno íris',
+  voce: 'véu com contorno cheio',
   dentro: 'faixa mais baixa',
 };
 

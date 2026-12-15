@@ -1,14 +1,13 @@
-# Design: Sala escura
+# Design do CutCut
 
-A fonte do visual do CutCut. A decisão está no [ADR-0018](../adr/0018-sistema-de-design-sala-escura.md).
+A fonte do visual. A decisão está no [ADR-0019](../adr/0019-identidade-em-tres-temas.md).
 
 | O quê | Onde |
 |---|---|
-| A direção completa: princípios, forma, tokens, componentes, telas, migração e catracas | [DIRECAO.md](DIRECAO.md) |
-| O CSS de referência, a fonte dos valores exatos | [referencia/sala-escura.css](referencia/sala-escura.css) |
-| A auditoria final (H-25): a lista da §8.2 tela a tela, o blur por tela e o desempenho do editor | [aceitacao.md](aceitacao.md) |
-| Design System (tokens nos dois temas, componentes com prévia) | https://claude.ai/artifact/1aukM5aXvYF1g2pB41acwr |
-| Canvas, página "G · CutCut (final)" (13 telas) | https://claude.ai/artifact/EQ46AYq2dyze9s5zxqP1yU |
+| **A identidade:** os três temas, a voz de cada cor, a letra, a forma, a fita e a agulha | [IDENTIDADE.md](IDENTIDADE.md) |
+| Os valores exatos | [`frontend/src/styles/tokens.css`](../../frontend/src/styles/tokens.css) e [`frontend/tailwind.config.ts`](../../frontend/tailwind.config.ts) |
+| O comportamento dos componentes, o conteúdo das telas e as catracas | [DIRECAO.md](DIRECAO.md) (a Sala escura; a aparência de lá foi substituída) |
+| A auditoria da Sala escura (H-25): blur por tela e desempenho do editor | [aceitacao.md](aceitacao.md) |
+| Todos os componentes, vivos, nos três temas | a rota `/upgrade/kit` do app |
 
-Os dois links são privados até o dono compartilhar. Onde o código e este documento
-divergirem, vale o documento; mude-o por um ADR novo, não em silêncio.
+Onde o código e a IDENTIDADE divergirem, vale a IDENTIDADE; mude-a por um ADR novo, não em silêncio.

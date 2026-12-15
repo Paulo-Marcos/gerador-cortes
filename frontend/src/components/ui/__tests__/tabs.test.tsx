@@ -27,9 +27,9 @@ describe('Tabs', () => {
     expect(h).not.toContain('painel da lista');
   });
 
-  it('o traço da aba ativa é o feixe, e só dela', () => {
+  it('o traço da aba ativa é o neutro de marca, e só dela', () => {
     const h = render();
-    expect(h).toContain('data-[state=active]:after:bg-feixe');
+    expect(h).toContain('data-[state=active]:after:bg-iris');
     expect(h.match(/data-state="active"/g)).toHaveLength(2); // aba + painel
   });
 

@@ -276,7 +276,7 @@ function Casca({ children, fila }: CascaProps) {
               <ScreenHeader
                 titulo={titulo}
                 sobretitulo={chrome.sobretitulo ?? sobretituloDaTela(tela, trilha)}
-                sub={chrome.sub}
+                sub={chrome.sub} subEspera={chrome.subEspera}
                 acoes={chrome.acoes} destaque={chrome.destaque}
                 onAbrirBusca={abrirBusca}
               />

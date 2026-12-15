@@ -1,26 +1,28 @@
 import { useCallback, useSyncExternalStore } from 'react';
 
 // ─────────────────────────────────────────────────────────────────
-// D-1133 (E-069 H-04) · três temas: Escuro, Claro e Auto.
+// D-1289 · três temas e o Auto: Ardósia (escuro), Névoa (claro) e Cinza 18%
+// (meio-tom). O Auto segue o sistema e só alterna entre Ardósia e Névoa: o
+// sistema operacional não tem um "meio-tom" para pedir.
 //
-// A rampa de cinco degraus (D-746) acabou: a Sala escura (DIRECAO §3) tem um
-// escuro, um claro e o "Auto", que segue o sistema. O que o operador ESCOLHE
-// é a `Preferencia` (dark | light | auto); o que a tela PINTA é o `Tema`
-// (dark | light), já resolvido. O Auto só existe na escolha: no <html> o
-// atributo é sempre um dos dois, e o `color-scheme` sai dele pelo CSS.
+// O que o operador ESCOLHE é a `Preferencia`; o que a tela PINTA é o `Tema`, já
+// resolvido. O Auto só existe na escolha: no <html> o atributo é sempre um dos
+// três, e o `color-scheme` sai dele pelo CSS. Os valores gravados (`dark`,
+// `light`) são os da D-1133, para ninguém perder a escolha que já fez.
 // ─────────────────────────────────────────────────────────────────
 
-export type Tema = 'dark' | 'light';
+export type Tema = 'dark' | 'light' | 'cinza';
 export type Preferencia = Tema | 'auto';
 
 /** Alias do nome antigo: os consumidores da casca só precisam do tema pintado. */
 export type UpgradeTheme = Tema;
 
-export const PREFERENCIAS: Preferencia[] = ['dark', 'light', 'auto'];
+export const PREFERENCIAS: Preferencia[] = ['dark', 'light', 'cinza', 'auto'];
 
 export const NOME_DA_PREFERENCIA: Record<Preferencia, string> = {
-  dark: 'Escuro',
-  light: 'Claro',
+  dark: 'Ardósia',
+  light: 'Névoa',
+  cinza: 'Cinza 18%',
   auto: 'Auto',
 };
 
@@ -29,10 +31,10 @@ export function temaEscuro(t: Tema): boolean {
 }
 
 /**
- * O que estava salvo vira uma das três escolhas. As paletas antigas (D-746)
- * descem para o par mais próximo: as escuras (`ardosia`, `dark`) para Escuro,
- * as claras (`papel`, `nevoa`, `light`) para Claro. Ausente ou desconhecido
- * vira Escuro: é a decisão da DIRECAO §3 (antes o app abria claro).
+ * O que estava salvo vira uma das escolhas de hoje. As paletas antigas (D-746)
+ * descem para o par mais próximo: as escuras (`ardosia`, `dark`) para Ardósia,
+ * as claras (`papel`, `nevoa`, `light`) para Névoa. Ausente ou desconhecido
+ * vira Ardósia: é a decisão da DIRECAO §3 (antes o app abria claro).
  */
 export function migrarPreferencia(salvo: unknown): Preferencia {
   switch (salvo) {
@@ -40,14 +42,15 @@ export function migrarPreferencia(salvo: unknown): Preferencia {
     case 'papel':
     case 'nevoa':
       return 'light';
+    case 'cinza':
     case 'auto':
-      return 'auto';
+      return salvo;
     default:
       return 'dark';
   }
 }
 
-/** Auto segue o sistema; as duas escolhas explícitas valem por si. */
+/** Auto segue o sistema; as três escolhas explícitas valem por si. */
 export function resolverTema(pref: Preferencia, sistemaEscuro: boolean): Tema {
   if (pref === 'auto') return sistemaEscuro ? 'dark' : 'light';
   return pref;

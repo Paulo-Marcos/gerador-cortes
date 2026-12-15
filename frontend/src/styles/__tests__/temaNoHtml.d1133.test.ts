@@ -22,12 +22,12 @@ describe('o tema mora no <html> (D-1133)', () => {
   });
 
   it('o theme-color da barra é o --cc-bg de cada tema (DIRECAO §3)', () => {
-    expect(tokens).toMatch(/:root,\s*:root\[data-theme='dark'\]\s*\{[^}]*--cc-bg:\s*#07080b/);
-    expect(tokens).toMatch(/:root\[data-theme='light'\]\s*\{[^}]*--cc-bg:\s*#eceef5/);
+    expect(tokens).toMatch(/:root,\s*:root\[data-theme='dark'\]\s*\{[^}]*--cc-bg:\s*#252b31/);
+    expect(tokens).toMatch(/:root\[data-theme='light'\]\s*\{[^}]*--cc-bg:\s*#dde0e7/);
   });
 
   it('o theme-color nasce com o fundo do escuro', () => {
-    expect(html).toMatch(/<meta name="theme-color" content="#07080b"/);
+    expect(html).toMatch(/<meta name="theme-color" content="#252b31"/);
   });
 
   it('nenhum tema antigo sobrou nas telas', () => {

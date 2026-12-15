@@ -8,7 +8,7 @@ import { useCanais } from '@/features/channels/useChannels';
 import { CanalNovo } from '@/features/projetos/CanalNovo';
 import { ListaCompleta } from '@/features/projetos/ListaCompleta';
 import { NovoProjetoForm } from '@/features/projetos/NovoProjetoForm';
-import { cabecalhoDaBiblioteca, motivoDoErro } from '@/features/projetos/regrasDaBiblioteca';
+import { cabecalhoDaBiblioteca, casaEsperaVoce, motivoDoErro } from '@/features/projetos/regrasDaBiblioteca';
 import { useNomeDoOperador } from '@/features/projetos/useNomeDoOperador';
 import { temFalhados, useProjetos, useReiniciarFalhados } from '@/features/projetos/useProjetos';
 import type { Projeto } from '@/types/models';
@@ -84,7 +84,7 @@ export default function BibliotecaPage() {
     ...(temFalhados(projetos) ? [{ icone: 'rotate-ccw' as const, texto: 'Reiniciar falhados', onClick: reiniciarFalhados }] : []),
     ...(vazia ? [] : [{ icone: 'plus' as const, texto: 'Nova live', onClick: () => setFormAberto((a) => !a) }]),
   ];
-  useDefinirChrome({ ...cabecalho, acoes }, [
+  useDefinirChrome({ ...cabecalho, subEspera: casaEsperaVoce(data), acoes }, [
     cabecalho.titulo,
     cabecalho.sobretitulo,
     cabecalho.sub,

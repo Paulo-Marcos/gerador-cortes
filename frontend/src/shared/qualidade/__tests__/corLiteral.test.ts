@@ -60,7 +60,6 @@ const EXCECOES: Record<string, number> = {
   "src/features/shorts/PalcoPrevia.tsx": 1,
   "src/features/shorts/PlayerDoBruto.tsx": 1,
   "src/features/shorts/PresetDoGanchoModal.tsx": 3,
-  "src/features/shorts/ReguaDeOnda.tsx": 2,
   "src/features/shorts/ShortsProntosPage.tsx": 2,
   "src/features/shorts/coresDosShorts.ts": 3,
   "src/features/shorts/ganchoDoShort.ts": 13,
