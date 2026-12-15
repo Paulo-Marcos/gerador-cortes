@@ -163,8 +163,8 @@ function textosDo(elemento: ReactElement): Texto[] {
   return achados;
 }
 
-const SUPERFICIE = /^bg-(painel-solido|painel|vidro-3|vidro-2|vidro|poco|iris-suave)$/;
-const COR_DO_TEXTO = /^text-(fg-3|fg-2|fg|iris-2|iris|ok|aviso|erro|info)$/;
+const SUPERFICIE = /^bg-(painel-solido|painel|vidro-3|vidro-2|vidro|poco|iris-suave|feixe)$/;
+const COR_DO_TEXTO = /^text-(fg-3|fg-2|fg|iris-2|iris|sobre-feixe|ok|aviso|erro|info)$/;
 const TINGIDO_DO_SELO = 'bg-[color-mix(in_srgb,var(--c)_13%,transparent)]';
 const TINGIDO_DO_ESTADO = 'bg-[var(--estado-fundo)]';
 const COR_POR_VARIAVEL = ['text-[color:var(--c)]', 'text-[var(--estado)]'];
@@ -199,7 +199,8 @@ function camadaDe({ classes, estilo }: No, pairando: boolean): Camada | undefine
   const acha = (prefixo: string) =>
     classes.map((c) => (c.startsWith(prefixo) ? SUPERFICIE.exec(c.slice(prefixo.length))?.[1] : undefined)).find(Boolean);
   const nome = (pairando ? acha('hover:') : undefined) ?? acha('');
-  if (nome) return { token: nome };
+  // D-1289: o feixe virou cor cheia: as três paradas têm o mesmo valor.
+  if (nome) return { token: nome === 'feixe' ? 'feixe-b' : nome };
   if (classes.includes('cc-vidro-casca')) return { token: 'painel' };
   if (classes.includes(TINGIDO_DO_SELO)) return { token: tomDoSelo(classes)!, alfa: 0.13 };
   if (classes.includes(TINGIDO_DO_ESTADO)) {

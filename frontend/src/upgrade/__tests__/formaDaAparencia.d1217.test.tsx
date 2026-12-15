@@ -38,14 +38,15 @@ describe('Aparência: o seletor de tema é o Segmented da Sala', () => {
   const opcoes = (marcacao: string) =>
     (marcacao.match(/<button\b[\s\S]*?<\/button>/g) ?? []).filter((b) => b.includes('role="radio"'));
 
-  it('é um grupo nomeado "Tema" com Escuro, Claro e Auto, e a escolha salva marcada', async () => {
+  it('é um grupo nomeado "Tema" com Ardósia, Névoa, Cinza 18% e Auto, e a escolha salva marcada', async () => {
     janela('light');
     const marcacao = await aparencia();
     expect(marcacao).toMatch(/<div [^>]*role="(radiogroup|group)"[^>]*aria-label="Tema"/);
-    expect(opcoes(marcacao).map(textoDe)).toEqual(['Escuro', 'Claro', 'Auto']);
+    expect(opcoes(marcacao).map(textoDe)).toEqual(['Ardósia', 'Névoa', 'Cinza 18%', 'Auto']);
     expect(opcoes(marcacao).map((b) => /aria-checked="(true|false)"/.exec(b)?.[1])).toEqual([
       'false',
       'true',
+      'false',
       'false',
     ]);
   });
@@ -54,7 +55,7 @@ describe('Aparência: o seletor de tema é o Segmented da Sala', () => {
     janela(null);
     const marcacao = await aparencia();
     const trilho = /<div [^>]*role="(?:radiogroup|group)"[^>]*aria-label="Tema"[^>]*>/.exec(marcacao)?.[0];
-    expect(opcoes(marcacao)).toHaveLength(3);
+    expect(opcoes(marcacao)).toHaveLength(4);
     for (const pedaco of [trilho ?? '', ...opcoes(marcacao).map(abertura)]) {
       expect(pedaco).toContain('rounded-pilula');
       expect(pedaco).not.toMatch(RAIO_DE_CAIXA);
@@ -64,8 +65,8 @@ describe('Aparência: o seletor de tema é o Segmented da Sala', () => {
   it('cada opção continua com o ícone dela, e só a escolhida leva o visto', async () => {
     janela('auto');
     const botoes = opcoes(await aparencia());
-    expect(botoes.map((b) => (b.match(/<svg\b/g) ?? []).length)).toEqual([1, 1, 2]);
-    expect(botoes.map((b) => b.includes('data-marca="visto"'))).toEqual([false, false, true]);
+    expect(botoes.map((b) => (b.match(/<svg\b/g) ?? []).length)).toEqual([1, 1, 1, 2]);
+    expect(botoes.map((b) => b.includes('data-marca="visto"'))).toEqual([false, false, false, true]);
   });
 
   it('escolher uma opção continua gravando a preferência', async () => {

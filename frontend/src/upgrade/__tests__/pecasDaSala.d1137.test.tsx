@@ -26,10 +26,10 @@ describe('cabeçalho de tela', () => {
     expect(sobretituloDaTela('erro', [{ texto: 'Biblioteca' }, { texto: 'Página não encontrada' }])).toBe('Biblioteca');
   });
 
-  it('um h1 com a palavra no feixe, o sobretítulo e a busca Ctrl K em pílula', () => {
+  it('um h1 com a última palavra mais pesada, o sobretítulo e a busca Ctrl K em pílula', () => {
     const html = renderToStaticMarkup(<ScreenHeader titulo="Biblioteca de lives" sobretitulo="Produção" sub="219 lives" onAbrirBusca={vi.fn()} />);
     expect(html.match(/<h1/g)).toHaveLength(1);
-    expect(html).toMatch(/<h1 class="[^"]*font-light[^"]*">Biblioteca de <span class="font-extrabold text-feixe">lives<\/span><\/h1>/);
+    expect(html).toMatch(/<h1 class="[^"]*text-display[^"]*">Biblioteca de <span class="text-feixe">lives<\/span><\/h1>/);
     expect(html).toMatch(/<p class="[^"]*text-iris[^"]*">Produção<\/p>/);
     expect(html).toContain('219 lives');
     expect(html).toMatch(/aria-keyshortcuts="Control\+K"(?:(?!<\/button>).)*<kbd[^>]*>Ctrl K<\/kbd>/);

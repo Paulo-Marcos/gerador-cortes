@@ -22,8 +22,8 @@ describe('Aurora — halos, véu e força', () => {
     }
   });
 
-  it('o token trava a força em 0,5 no escuro e 0,3 no claro', () => {
+  it('o token apaga a aurora nos três temas (D-1289)', () => {
     const css = readFileSync(resolve(__dirname, '../../../styles/tokens.css'), 'utf8');
-    expect([...css.matchAll(/--cc-aurora-forca:\s*([\d.]+)/g)].map((m) => m[1])).toEqual(['0.5', '0.3']);
+    expect([...css.matchAll(/--cc-aurora-forca:\s*([\d.]+)/g)].map((m) => m[1])).toEqual(['0', '0', '0']);
   });
 });
