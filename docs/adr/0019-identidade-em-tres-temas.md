@@ -20,11 +20,11 @@ selecionado, a ação primária e a palavra do título. Com tudo aceso, nada cha
 
 1. **Três temas:** Ardósia (escuro, padrão), Névoa (claro) e Cinza 18% (meio-tom). O Auto alterna entre os
    dois primeiros.
-2. **Cada cor tem uma voz.** O destaque pinta só o que espera pelo operador; o azul, o trabalho do app; o
+2. **Cada cor tem uma voz.** O destaque aponta a decisão que é do operador; o azul, o trabalho do app; o
    neutro, a posição e a seleção; verde é pronto e vermelho é falha.
 3. **Barlow** e **Roboto Mono** no lugar de Plus Jakarta Sans e JetBrains Mono.
 4. **Papel e ferramenta, não vidro e luz:** cantos de 4 a 10 px, sem aurora, brilho ou vinheta; o selo vira a
-   fita da etiquetadora, e só a que espera pelo operador vem torta.
+   fita da etiquetadora, e só a que espera uma decisão dele vem torta.
 5. **Instrumento é neutro e reto:** agulha, bordas de trecho e linha do tempo não levam estilo.
 6. **Os nomes dos tokens e das classes ficam.** Troca-se o valor na raiz (`tokens.css`, `tailwind.config.ts`).
 

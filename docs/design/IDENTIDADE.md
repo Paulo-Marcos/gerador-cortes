@@ -39,8 +39,10 @@ abriria com todas as fitas tortas.
 **As exceções**, em que a cor do destaque aparece sem pedir decisão:
 
 - no editor, o contorno do trecho sob a agulha e a faixa de aviso da onda, que precisam se soltar do véu neutro;
-- na régua de avaliação (nota do corte, estrelas e gravidade do bruto), onde ela é o degrau do meio, entre `ok`
-  e `erro`;
+- na avaliação: a nota baixa do corte (menos de 20), as estrelas, e o degrau médio do veredito e da gravidade
+  do bruto;
+- no sinal de que falta ou se perdeu alguma coisa: texto que falta e capa pendente antes de publicar, Fire sem
+  bruto, trabalho perdido na fila, dado desatualizado;
 - na cor de um tipo de cena, que é só para distinguir um tipo do outro.
 
 ## 3. A letra
@@ -67,7 +69,9 @@ aparecem como são, sem vinheta nem filtro.
 ## 6. Contraste
 
 Texto e vozes em 4,5:1 ou mais sobre toda superfície, nos três temas; voz sobre o próprio tingido de 13%, também,
-no fundo, no painel, no poço e no que flutua. Borda de campo e onda em 3:1 ou mais. Quem mede são o `identidade.d1289.test.ts` e o `identidadePintada.d1289.test.ts`, lendo o `tokens.css` e o `index.css`: cor nova que não passe reprova.
+no fundo, no painel, no poço e no que flutua. Borda de campo e onda em 3:1 ou mais. Quem mede são o
+`identidade.d1289.test.ts` e o `identidadePintada.d1289.test.ts`, lendo o `tokens.css` e o `index.css`: cor nova
+que não passe reprova.
 
 ## 7. Os nomes antigos
 

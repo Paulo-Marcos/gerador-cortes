@@ -16,11 +16,11 @@ import { cn } from '@/lib/utils';
 //
 // `<nav>` com um `<a>` por corte. A posição vem de `posicaoNoMapa` e entra no CSS por
 // `--inicio` e `--largura` (geometria de execução; a catraca `estiloInline` só aceita `--x`).
-// ACESO × APAGADO (§3.3): proposto e aprovado são vidro; pronto é pílula clara com halo; riscado
+// ACESO × APAGADO (§3.3): proposto e aprovado são vidro; pronto é pílula cheia; riscado
 // é contorno tracejado. Em Cortes da live, o aprovado (D-1152) ainda está em produção: não
 // acende, só muda a palavra. No Editor e na Biblioteca ele acende (`aceso`, D-1150 e D-1213).
-// O corte ABERTO (`aria-current`) guarda a luz do estado e ganha o contorno de foco: "onde estou" é neutro (D-1289). O mapa
-// fala em LUZ, o selo fala em COR: por isso o estado do corte aberto aparece num `Selo`
+// O corte ABERTO (`aria-current`) guarda a luz do estado e ganha um contorno: "onde
+// estou" é neutro (D-1289). O mapa fala em LUZ, o selo fala em COR: por isso o estado do corte aberto aparece num `Selo`
 // ao lado e os cortes não ganham verde nem âmbar.
 // Sem `backdrop-filter` (§3.6): a pista é `poco` chapado.
 
@@ -118,8 +118,9 @@ const NUMERO_ABERTO = 'group-aria-[current=true]:font-bold';
 
 // O corte aberto: o contorno cheio na tinta de foco, por fora da pílula e separado dela
 // por um vão: sem o vão ele se funde com a pílula acesa, que já é da mesma tinta.
+// O foco do teclado, que é da mesma cor, se afasta para não cair em cima dele.
 const PILULA_ABERTA =
-  'aria-[current=true]:z-[1] aria-[current=true]:ring-2 aria-[current=true]:ring-foco aria-[current=true]:ring-offset-2 aria-[current=true]:ring-offset-[var(--cc-painel)]';
+  'aria-[current=true]:z-[1] aria-[current=true]:ring-2 aria-[current=true]:ring-foco aria-[current=true]:ring-offset-2 aria-[current=true]:ring-offset-[var(--cc-painel)] aria-[current=true]:focus-visible:outline-offset-[6px]';
 
 const TAMANHO = {
   normal: {

@@ -1,5 +1,6 @@
 import { SEM_BACKEND } from '@/lib/mensagemErro';
 import { aindaPedeAlgo } from '@/features/projetos/limpezaDoProjeto';
+import { passoEsperaVoce, proximoPasso } from '@/features/projetos/proximoPasso';
 import { estadoDoProjeto } from '@/features/projetos/statusMaps';
 import { estaProntoPraYoutube } from '@/features/projetos/useProjetos';
 import type { Projeto } from '@/types/models';
@@ -26,6 +27,8 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
 
 const espera = (frase: string) => ({ frase, espera: true });
 const semPressa = (frase: string) => ({ frase, espera: false });
+/** A mesma pergunta que acende a ação do cartão: a casa e o cartão não se contradizem. */
+const temDecisao = (projetos: Projeto[]) => projetos.some((p) => passoEsperaVoce(proximoPasso(p)));
 
 /** O que a casa pede agora e se é uma decisão sua (D-1289: só o ok e a publicação acendem a frase). */
 function leituraDaCasa(todas: Projeto[]): { frase: string; espera: boolean } {
@@ -40,10 +43,12 @@ function leituraDaCasa(todas: Projeto[]): { frase: string; espera: boolean } {
   if (prontas > 0) return espera(`${plural(prontas, 'live está pronta', 'lives estão prontas')} para publicar.`);
   const emCurso = estados.filter(({ e }) => EM_CURSO.has(e)).length;
   if (emCurso > 0) return semPressa(`${plural(emCurso, 'live está', 'lives estão')} a caminho.`);
-  const pendentes = projetos.filter((p) => p.rebaixando_video || (!estaProntoPraYoutube(p) && !p.arquivos_limpos)).length;
-  if (pendentes > 0) return semPressa(`${plural(pendentes, 'live espera', 'lives esperam')} você.`);
-  const comFire = projetos.filter((p) => p.fires_pendentes > 0).length;
-  if (comFire > 0) return semPressa(`${plural(comFire, 'live tem', 'lives têm')} Fire pendente.`);
+  const pendentes = projetos.filter((p) => p.rebaixando_video || (!estaProntoPraYoutube(p) && !p.arquivos_limpos));
+  if (pendentes.length > 0)
+    return { frase: `${plural(pendentes.length, 'live espera', 'lives esperam')} você.`, espera: temDecisao(pendentes) };
+  const comFire = projetos.filter((p) => p.fires_pendentes > 0);
+  if (comFire.length > 0)
+    return { frase: `${plural(comFire.length, 'live tem', 'lives têm')} Fire pendente.`, espera: temDecisao(comFire) };
   return semPressa(todas.every(estaProntoPraYoutube) ? 'Tudo no ar.' : 'Nenhuma live espera você.');
 }
 
