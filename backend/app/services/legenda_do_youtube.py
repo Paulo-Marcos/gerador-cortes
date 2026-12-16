@@ -45,22 +45,31 @@ async def _baixar_um_formato(cmd: list[str], sub_format: str) -> str:
         )
     except NotImplementedError:
         return await _baixar_sem_event_loop(cmd, sub_format)
-    # D-653: `communicate` e não `wait`. Com o cano aberto e ninguém lendo, o
-    # buffer do sistema enche e o yt-dlp PARA de escrever — fica pendurado para
-    # sempre, sem erro nenhum para mostrar.
+    saida = await esperar_o_yt_dlp(processo, _PRAZO_DA_LEGENDA_S)
+    if saida is None:
+        # D-753: segue para o outro formato, como numa falha comum.
+        _avisar_prazo(sub_format)
+        return ""
+    return saida.decode("utf-8", errors="replace")
+
+
+async def esperar_o_yt_dlp(processo: asyncio.subprocess.Process, prazo_s: float) -> bytes | None:
+    """A saída do yt-dlp, ou `None` se passou do prazo; nos dois casos a árvore é encerrada.
+
+    D-653: `communicate` e não `wait`. Com o cano aberto e ninguém lendo, o buffer do
+    sistema enche e o yt-dlp PARA de escrever: fica pendurado para sempre, sem erro.
+    D-1295: cancelada a ingestão, ele não pode seguir escrevendo na pasta, que pode já ser
+    de uma ingestão recomeçada. Sempre pelo PID, nunca pelo nome.
+    """
     try:
-        saida, _ = await asyncio.wait_for(processo.communicate(), _PRAZO_DA_LEGENDA_S)
+        saida, _ = await asyncio.wait_for(processo.communicate(), prazo_s)
     except asyncio.CancelledError:
-        # D-1295: cancelada a ingestão, o yt-dlp não segue escrevendo na pasta, que pode
-        # já ser de uma ingestão recomeçada. Pelo PID, nunca pelo nome.
         encerrar_arvore(processo.pid)
         raise
     except TimeoutError:
-        # D-753: segue para o outro formato, como numa falha comum.
         await asyncio.to_thread(encerrar_arvore, processo.pid)
-        _avisar_prazo(sub_format)
-        return ""
-    return (saida or b"").decode("utf-8", errors="replace")
+        return None
+    return saida or b""
 
 
 async def _baixar_sem_event_loop(cmd: list[str], sub_format: str) -> str:

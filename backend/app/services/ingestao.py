@@ -28,7 +28,7 @@ from app.infrastructure.ytdlp import argv_do_chat, argv_do_video
 from app.models import Projeto, StatusProjeto
 from app.services import progresso_do_projeto
 from app.services.ciclo_de_vida import mudar_projeto
-from app.services.legenda_do_youtube import baixar_legenda
+from app.services.legenda_do_youtube import baixar_legenda, esperar_o_yt_dlp
 
 # O canal mora em `progresso_do_projeto` (D-1286). O nome antigo tipa o
 # `_baixar_video` e segue importável daqui, como o teste da D-656 o lê.
@@ -273,6 +273,8 @@ class IngestaoService:
                     transcricao = await transcrever_no_lugar_da_legenda(video_path, motivo, queue)
 
                 # Ainda dentro: cancelar nestas gravações também tira a live de `transcrevendo`.
+                # D-1295: ainda dentro do bloco, porque cancelar nestas gravações também
+                # deixaria a live em `transcrevendo`.
                 await IngestaoService._salvar_transcricao(projeto_id, transcricao, video_path)
                 await IngestaoService._atualizar_status(projeto_id, StatusProjeto.PRONTO)
             await queue.put({"status": "pronto", "progresso": 100})
@@ -551,16 +553,8 @@ class IngestaoService:
             processo = await asyncio.create_subprocess_exec(
                 *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT
             )
-            try:
-                # D-653: sem ler o cano, o processo trava. D-753: com prazo.
-                await asyncio.wait_for(processo.communicate(), _PRAZO_DO_CHAT_S)
-            except asyncio.CancelledError:
-                # D-1295: cancelada a ingestão, o yt-dlp não segue escrevendo na pasta,
-                # que pode já ser de uma ingestão recomeçada. Pelo PID, nunca pelo nome.
-                encerrar_arvore(processo.pid)
-                raise
-            except TimeoutError:
-                await asyncio.to_thread(encerrar_arvore, processo.pid)
+            # D-653/D-753: lê o cano, com prazo; cancelada, encerra o yt-dlp (D-1295).
+            if await esperar_o_yt_dlp(processo, _PRAZO_DO_CHAT_S) is None:
                 operational_info(
                     "INGESTAO", f"Chat replay passou de {_PRAZO_DO_CHAT_S}s; seguindo sem ele."
                 )
