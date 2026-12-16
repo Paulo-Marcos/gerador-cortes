@@ -8,6 +8,13 @@ _PALAVRAS_NO_LOG = 5
 _TOLERANCIA_SEG = 0.005
 
 
+def _tempo_da_fala(valor: object) -> float:
+    try:
+        return float(valor)  # type: ignore[arg-type]
+    except ValueError:
+        return hms_to_seg(str(valor))
+
+
 def _numero(valor: object) -> float | None:
     try:
         return float(valor)  # type: ignore[arg-type]
@@ -60,84 +67,123 @@ class TimelineMath:
         carrega. A transcrição de saída é reordenada no fim pelos tempos NOVOS,
         porque a leitura da live deixa de valer como ordem quando os blocos trocam
         de lugar.
+
+        D-1293: a fala que um trecho removido (ou o limite do corte) corta numa das
+        pontas mantém a parte que ficou. Antes, cada ponta era mapeada sozinha; a que
+        caía fora copiava a outra, a duração dava zero e a fala inteira — com as
+        palavras que continuavam no vídeo — era descartada.
         """
-        min_start = min((float(s["start"]) for s in segmentos_mantidos), default=0.0)
-        epsilon = _TOLERANCIA_SEG
-        nova_transcricao = []
-
+        nova_transcricao: list[dict] = []
         for item in transcricao_original:
-            try:
-                # O backend usa "inicio" e "fim" ou "start" e "end"
-                val_start = item.get("start", item.get("inicio", 0))
-                val_end = item.get("end", item.get("fim", 0))
-
-                try:
-                    t_start = float(val_start)
-                except ValueError:
-                    t_start = hms_to_seg(str(val_start))
-
-                try:
-                    t_end = float(val_end)
-                except ValueError:
-                    t_end = hms_to_seg(str(val_end))
-
-            except (AttributeError, TypeError, ValueError):
+            fala = TimelineMath._fala_no_corte(item, segmentos_mantidos)
+            if fala is None:
                 continue
-
-            # Se o tempo original da palavra está ANTES do primeiro segmento mantido, ela deve sumir
-            if t_start < (min_start - epsilon):
-                continue
-
-            novo_inicio = TimelineMath.mapear_tempo_linear(t_start, segmentos_mantidos)
-            novo_fim = TimelineMath.mapear_tempo_linear(t_end, segmentos_mantidos)
-
-            # Log apenas para as primeiras 5 palavras para não inundar o console
+            # Log apenas para as primeiras 5 falas para não inundar o console
             if len(nova_transcricao) < _PALAVRAS_NO_LOG:
-                novo_inicio_fmt = round(novo_inicio, 3) if novo_inicio is not None else "None"
                 operational_debug(
-                    "TimelineMath",
-                    f"Remap: '{item.get('texto')}' {t_start} -> {novo_inicio_fmt}",
+                    "TimelineMath", f"Remap: '{item.get('texto')}' -> {fala['start']}"
                 )
-
-            if novo_inicio is not None or novo_fim is not None:
-                novo_item = item.copy()
-
-                # Se início ou fim caírem num buraco (desvio),
-                # ajustamos para o limite do que foi mantido.
-                if novo_inicio is None:
-                    novo_inicio = novo_fim
-                if novo_fim is None:
-                    novo_fim = novo_inicio
-
-                # Se, após o ajuste, a duração for zero ou invertida, ignoramos
-                if novo_inicio >= novo_fim:
-                    continue
-
-                novo_item["start"] = round(novo_inicio, 3)
-                novo_item["end"] = round(novo_fim, 3)
-                novo_item["inicio"] = novo_item["start"]
-                novo_item["fim"] = novo_item["end"]
-
-                # As `palavras` (D-337) vem em tempo ABSOLUTO, igual ao `start` do
-                # segmento, e o `item.copy()` acima as trazia INTACTAS para uma
-                # transcricao ja rebaseada. A granularizacao corta pelas bordas
-                # reais (`_dividir_por_bordas_reais`), entao todo segmento longo o
-                # bastante para ser dividido saia em tempo de LIVE no meio de uma
-                # transcricao relativa — e as cenas geradas dali nasciam com a
-                # posicao na live. Segmento curto passava intacto, o que produzia a
-                # mistura observada (cena 11 em 8804s num corte de 613s).
-                palavras_remapeadas = TimelineMath._remapear_palavras(
-                    item.get("palavras"), segmentos_mantidos
-                )
-                if palavras_remapeadas:
-                    novo_item["palavras"] = palavras_remapeadas
-                else:
-                    novo_item.pop("palavras", None)
-
-                nova_transcricao.append(novo_item)
+            nova_transcricao.append(fala)
 
         nova_transcricao.sort(key=lambda item: float(item["start"]))
         return nova_transcricao
+
+    @staticmethod
+    def _fala_no_corte(item: dict, segmentos_mantidos: list[dict[str, float]]) -> dict | None:
+        """A fala no tempo do corte, só com a parte que ficou; `None` se nada ficou."""
+        try:
+            # O backend usa "inicio" e "fim" ou "start" e "end"
+            t_start = _tempo_da_fala(item.get("start", item.get("inicio", 0)))
+            t_end = _tempo_da_fala(item.get("end", item.get("fim", 0)))
+        except (AttributeError, TypeError, ValueError):
+            return None
+
+        janela = TimelineMath._janela_da_fala(t_start, t_end, segmentos_mantidos)
+        if janela is None:
+            return None
+        inicio, fim, mantido, pontas_no_corte = janela
+
+        novo_item = item.copy()
+        novo_item["start"] = novo_item["inicio"] = round(inicio, 3)
+        novo_item["end"] = novo_item["fim"] = round(fim, 3)
+
+        # As `palavras` (D-337) vem em tempo ABSOLUTO, igual ao `start` do
+        # segmento, e o `item.copy()` acima as trazia INTACTAS para uma
+        # transcricao ja rebaseada. A granularizacao corta pelas bordas
+        # reais (`_dividir_por_bordas_reais`), entao todo segmento longo o
+        # bastante para ser dividido saia em tempo de LIVE no meio de uma
+        # transcricao relativa — e as cenas geradas dali nasciam com a
+        # posicao na live. Segmento curto passava intacto, o que produzia a
+        # mistura observada (cena 11 em 8804s num corte de 613s).
+        original = item.get("palavras")
+        remapeadas = TimelineMath._remapear_palavras(original, segmentos_mantidos)
+        ficaram = [
+            p
+            for p in remapeadas
+            if inicio - _TOLERANCIA_SEG <= p["inicio_seg"] <= fim + _TOLERANCIA_SEG
+        ]
+        tinha_palavras = any(
+            isinstance(p, dict) and _numero(p.get("inicio_seg")) is not None
+            for p in (original if isinstance(original, list) else [])
+        )
+        if ficaram:
+            novo_item["palavras"] = ficaram
+            if len(ficaram) < len(original):
+                novo_item["texto"] = " ".join(str(p.get("texto", "")).strip() for p in ficaram)
+            return novo_item
+        novo_item.pop("palavras", None)
+        # Com palavras e nenhuma ficou, a fala toda está fora. Sem palavras (dado
+        # legado) o texto não se divide: leva-se a frase quando as duas pontas dela
+        # estão no corte (era assim antes, e o operador já validou cortes assim) ou
+        # quando a maior parte ficou; senão o corte mostraria o que foi dito fora dele.
+        if tinha_palavras or not (pontas_no_corte or mantido * 2 >= t_end - t_start):
+            return None
+        return novo_item
+
+    @staticmethod
+    def _janela_da_fala(
+        t_start: float, t_end: float, segmentos_mantidos: list[dict[str, float]]
+    ) -> tuple[float, float, float, bool] | None:
+        """Começo e fim da fala no corte, quantos segundos dela ficaram e se as duas
+        pontas dela estão no corte.
+
+        A fala é cortada pelos trechos mantidos. Vale a primeira sequência de
+        pedaços que tocam colados no vídeo (a emenda de um trecho removido é uma
+        sequência só); pedaços que o arranjo de blocos (D-576) levou para outro
+        lugar ficam de fora, porque uma fala não toca em dois lugares.
+        """
+        # (onde começa na live, posição na lista, início no corte, fim no corte, onde acaba na live)
+        pedacos = []
+        acumulado = 0.0
+        for posicao, seg in enumerate(segmentos_mantidos):
+            comeca, acaba = float(seg["start"]), float(seg["end"])
+            de, ate = max(t_start, comeca), min(t_end, acaba)
+            if ate > de:
+                pedacos.append(
+                    (de, posicao, acumulado + (de - comeca), acumulado + (ate - comeca), ate)
+                )
+            acumulado += acaba - comeca
+        if not pedacos:
+            return None
+        pedacos.sort()
+        sequencia = [pedacos[0]]
+        for pedaco in pedacos[1:]:
+            if pedaco[1] != sequencia[-1][1] + 1:
+                break
+            sequencia.append(pedaco)
+        # Mesmo arredondamento do `mapear_tempo_linear`: o que não encosta em
+        # trecho removido sai igual ao de antes.
+        inicio = round(sequencia[0][2], 4)
+        fim = round(sequencia[-1][3], 4)
+        if round(fim, 3) <= round(inicio, 3):
+            return None
+        # Quanto da fala ficou (soma do tamanho dos pedaços da sequência).
+        mantido = sum(p[3] - p[2] for p in sequencia)
+        pontas = (
+            sequencia[0][0] <= t_start + _TOLERANCIA_SEG
+            and sequencia[-1][4] >= t_end - _TOLERANCIA_SEG
+        )
+        return inicio, fim, mantido, pontas
 
     @staticmethod
     def _remapear_palavras(
@@ -175,11 +221,15 @@ class TimelineMath:
                 return None
             return {**palavra, "inicio_seg": janela[0], "fim_seg": janela[1]}
 
-        novo = TimelineMath.mapear_tempo_linear(inicio, segmentos_mantidos)
-        if novo is None:
+        # A palavra que começa na borda final de um trecho mantido não tem som ali:
+        # o trecho removido é encaixado no começo de uma palavra (`snap_desvios`),
+        # e `mapear_tempo_linear` inclui a borda final, então a primeira palavra do
+        # que saiu sobrava na emenda.
+        janela = TimelineMath._janela_no_corte(inicio, inicio, segmentos_mantidos)
+        if janela is None:
             return None
         sem_fim = {chave: valor for chave, valor in palavra.items() if chave != "fim_seg"}
-        return {**sem_fim, "inicio_seg": round(novo, 3)}
+        return {**sem_fim, "inicio_seg": janela[0]}
 
     @staticmethod
     def _janela_no_corte(
