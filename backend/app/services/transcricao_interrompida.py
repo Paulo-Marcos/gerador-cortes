@@ -18,13 +18,15 @@ Cancelar a transcrição pela Fila deixava a live no mesmo lugar, sem reinício 
 import asyncio
 from collections.abc import AsyncIterator, Coroutine
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Any, TypeVar
 
 from app.database import AsyncSessionLocal
 from app.models import Projeto, StatusProjeto
 from app.services.ciclo_de_vida import mudar_projeto
 from app.services.progresso_do_projeto import CanalDeProgresso
 from sqlalchemy import select
+
+_T = TypeVar("_T")
 
 # Com o vídeo registrado, o Refazer transcreve no computador sem rebaixar nada.
 MOTIVO_COM_VIDEO = (
@@ -76,7 +78,7 @@ async def encerrando_se_cancelada(projeto_id: str, canal: CanalDeProgresso) -> A
         raise
 
 
-async def _concluir_apesar_de_cancelar[T](trabalho: Coroutine[Any, Any, T]) -> T:
+async def _concluir_apesar_de_cancelar(trabalho: Coroutine[Any, Any, _T]) -> _T:
     """Roda `trabalho` até o fim mesmo que a tarefa seja cancelada de novo (D-1295).
 
     Um segundo cancelamento, colado no primeiro, cairia dentro da gravação do status e a
