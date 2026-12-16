@@ -33,7 +33,7 @@ export function ComoApareceNoYouTube({
       aria-label="Como aparece no YouTube"
       className={cn('grid gap-2 rounded-bloco border border-fio bg-vidro p-3', className)}
     >
-      <h3 className="text-pequeno text-fg-2">Como aparece no YouTube</h3>
+      <h2 className="text-pequeno text-fg-2">Como aparece no YouTube</h2>
       <div className="flex items-start gap-3">
         <Miniatura src={capaUrl ?? undefined} alt="" proporcao="16/9" className="w-[168px] flex-none" />
         <div className="min-w-0 flex-1">
