@@ -24,6 +24,7 @@ from app.services import progresso_do_projeto
 from app.services.ciclo_de_vida import mudar_projeto
 from app.services.projeto import ProjetoService
 from app.services.tasks import fire_and_forget
+from app.services.transcricao_interrompida import encerrando_se_cancelada
 from app.services.transcricao_local import pode_transcrever, transcrever_no_lugar_da_legenda
 
 logger = logging.getLogger(__name__)
@@ -68,7 +69,8 @@ async def _transcrever_e_gravar(
 ) -> None:
     canal = progresso_do_projeto.abrir(projeto_id)
     try:
-        transcricao = await transcrever_no_lugar_da_legenda(video_path, motivo, canal)
+        async with encerrando_se_cancelada(projeto_id, canal):
+            transcricao = await transcrever_no_lugar_da_legenda(video_path, motivo, canal)
         await ProjetoService.atualizar_transcricao(projeto_id, transcricao)
         await _sair_do_erro(projeto_id)
         await canal.put({"status": "pronto", "progresso": 100})

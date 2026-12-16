@@ -9,7 +9,11 @@ import asyncio
 import pytest
 from app.core.tarefas_ativas import TarefasAtivas
 from app.models import Projeto, StatusProjeto
-from app.services import progresso_do_projeto, transcricao_em_segundo_plano
+from app.services import (
+    progresso_do_projeto,
+    transcricao_em_segundo_plano,
+    transcricao_interrompida,
+)
 from app.services.cancelamento_jobs import cancelar_job
 from app.services.ingestao import IngestaoService
 from app.services.tasks import fire_and_forget
@@ -112,3 +116,63 @@ async def test_cancelar_na_ingestao_tira_a_live_de_transcrevendo(
     assert "Refazer transcrição" in projeto.erro_msg
     assert projeto.arquivo_video_path == "video.mkv"
     assert _mensagens(no_meio["fila"])[-1]["status"] == "erro"
+
+
+@pytest.mark.asyncio
+async def test_cancelar_durante_a_legenda_tambem_solta_a_live(
+    fabrica,  # noqa: F811
+    monkeypatch,
+    tmp_path,
+):
+    """O yt-dlp da legenda e do chat leva minutos, com a live já em `transcrevendo`."""
+    na_legenda = asyncio.Event()
+
+    async def baixar(*_a, **_kw):
+        return str(tmp_path / "p1" / "video.mkv")
+
+    async def extrair(*_a, **_kw):
+        na_legenda.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(IngestaoService, "_baixar_video", staticmethod(baixar))
+    monkeypatch.setattr(IngestaoService, "_extrair_legenda", staticmethod(extrair))
+    async with fabrica() as db, db.begin():
+        (await db.get(Projeto, "p1")).arquivo_video_path = ""
+    tarefa = fire_and_forget(IngestaoService.processar_projeto("p1", _URL), name="ingestao-p1")
+    await asyncio.wait_for(na_legenda.wait(), 5)
+
+    await _cancelar_pela_fila(tarefa)
+
+    async with fabrica() as db:
+        projeto = await db.get(Projeto, "p1")
+    assert projeto.status == StatusProjeto.ERRO
+    # O vídeo ainda não foi registrado: o botão que serve é o da Biblioteca.
+    assert "Reiniciar falhados" in projeto.erro_msg
+
+
+@pytest.mark.asyncio
+async def test_o_status_e_gravado_antes_de_a_tela_ser_avisada(
+    fabrica,  # noqa: F811
+    monkeypatch,
+):
+    """Ao receber o fim, a tela relê o projeto: avisada antes, leria `transcrevendo`."""
+    async with fabrica() as db, db.begin():
+        (await db.get(Projeto, "p1")).status = StatusProjeto.TRANSCREVENDO
+    ordem: list[str] = []
+
+    class _Canal:
+        def put_nowait(self, update):
+            ordem.append(update["status"])
+
+    original = transcricao_interrompida.mudar_projeto
+
+    def anotar(projeto, novo, *, origem):
+        ordem.append("gravou")
+        original(projeto, novo, origem=origem)
+
+    monkeypatch.setattr(transcricao_interrompida, "mudar_projeto", anotar)
+    with pytest.raises(asyncio.CancelledError):
+        async with transcricao_interrompida.encerrando_se_cancelada("p1", _Canal()):
+            raise asyncio.CancelledError
+
+    assert ordem == ["gravou", "erro"]

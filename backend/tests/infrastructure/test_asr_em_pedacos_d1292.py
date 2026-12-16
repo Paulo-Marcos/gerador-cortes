@@ -180,14 +180,36 @@ async def test_cada_pedaco_leva_o_fim_do_texto_do_anterior(live):
 
     do_primeiro = [f["texto"] for f in falas if f["start"] < len(_Modelo.recebidos[0]) / _TAXA]
     assert _Modelo.contextos[0] is None
-    assert _Modelo.contextos[1] == " ".join(do_primeiro[-5:])
+    assert _Modelo.contextos[1] == " ".join(do_primeiro[-10:])
+
+
+@pytest.mark.asyncio
+async def test_pedaco_sem_fala_nao_escolhe_o_idioma_da_live(live, monkeypatch):
+    """Num trecho mudo a detecção chuta: português saía em inglês (auditoria do #541)."""
+    monkeypatch.setattr(asr_local.settings, "asr_idioma", "")
+    transcrever = _Modelo.transcribe
+
+    def com_abertura_muda(self, audio, **opcoes):
+        falas, info = transcrever(self, audio, **opcoes)
+        if len(_Modelo.recebidos) == 1:
+            return iter(()), _Info(info.duration, language="en")
+        return falas, info
+
+    monkeypatch.setattr(_Modelo, "transcribe", com_abertura_muda)
+
+    await asr_local.transcrever_falas(live["video"], _ignorar)
+
+    assert _Modelo.idiomas[:2] == [None, None]
+    assert set(_Modelo.idiomas[2:]) == {"pt"}
 
 
 # ─── cancelar ────────────────────────────────────────────────────────────────
 
 
 @pytest.mark.asyncio
-async def test_cancelar_para_o_modelo_e_apaga_o_audio(live):
+async def test_cancelar_para_o_modelo_e_apaga_o_audio(live, monkeypatch):
+    # Um pedaço só, com dez falas: quem para é a conferência entre falas.
+    monkeypatch.setattr(audio_em_pedacos, "PEDACO_SEG", 10)
     _Modelo.soltar = threading.Event()
     tarefa = asyncio.create_task(asr_local.transcrever_falas(live["video"], _ignorar))
     await _ate(_Modelo.na_primeira_fala.is_set)
@@ -199,7 +221,6 @@ async def test_cancelar_para_o_modelo_e_apaga_o_audio(live):
     await _ate(lambda: not asr_local._UM_POR_VEZ.locked())
 
     assert _Modelo.falas_feitas == 2, "parou na fala em que estava"
-    assert len(_Modelo.recebidos) == 1, "nem começou o pedaço seguinte"
     await _ate(lambda: not list(live["video"].parent.glob("*.wav")))
 
 
@@ -213,6 +234,8 @@ async def test_cancelada_a_proxima_live_ganha_a_vez(live):
     assert _Modelo.criados == 1, "a segunda espera a vez"
 
     primeira.cancel()
+    # `cancel()` só agenda: sem esperar, o modelo seria solto antes do aviso.
+    await asyncio.wait([primeira], timeout=5)
     _Modelo.soltar.set()
     falas = await asyncio.wait_for(segunda, 5)
 

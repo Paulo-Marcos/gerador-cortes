@@ -54,8 +54,9 @@ _THREADS = min(8, os.cpu_count() or 4)
 _UM_POR_VEZ = threading.Lock()
 # De quanto em quanto tempo quem espera a vez confere se ainda é para esperar.
 _ESPERA_PELA_VEZ_S = 0.5
-# O modelo lê até 223 tokens do que veio antes; cinco falas passam disso em fala corrida.
-_FALAS_DE_CONTEXTO = 5
+# O modelo aproveita até 223 tokens do que veio antes e descarta o resto. Medido: cerca
+# de 24 tokens por fala.
+_FALAS_DE_CONTEXTO = 10
 
 
 class TranscricaoParada(Exception):
@@ -235,14 +236,16 @@ def _transcrever_audio(
             vad_filter=True,
             initial_prompt=_contexto(falas),
         )
-        # Sem idioma configurado, o do primeiro pedaço vale para a live inteira.
-        idioma = idioma or info.language
         falas += _falas(
             _ate_parar(segmentos, parar),
             float(info.duration),
             _avanco_na_live(pedaco, total, ao_avancar),
             pedaco.inicio_seg,
         )
+        # Sem idioma configurado, vale o do primeiro pedaço com fala: num trecho mudo a
+        # detecção chuta, e o chute iria para a live inteira.
+        if falas:
+            idioma = idioma or info.language
     return falas
 
 

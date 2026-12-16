@@ -7,8 +7,6 @@ no formato da legenda, e a régua da RN-47 vale para o resultado.
 Leva tempo: medido em 13/12/2026 na máquina da PROD (Core 5 120U, sem GPU), cerca de
 metade da duração da live. Por isso a barra diz por que está transcrevendo e que a
 primeira vez baixa o modelo.
-
-Cancelar pela Fila para o modelo e encerra a barra da tela (D-1292).
 """
 
 import asyncio
@@ -18,7 +16,6 @@ from app.domain.projeto.legenda_com_fala import exigir_fala_do_audio
 from app.domain.projeto.transcricao_utils import TranscricaoIndisponivelError
 from app.infrastructure import asr_local
 from app.services.progresso_do_projeto import CanalDeProgresso
-from app.services.transcricao_interrompida import MOTIVO_CANCELADA, registrar_cancelamento
 
 _COMPLETO = 100.0
 # A barra anda de ponto em ponto: o modelo avisa a cada fala, centenas numa live.
@@ -52,26 +49,11 @@ async def transcrever_no_lugar_da_legenda(
     publicar(0.0)
     try:
         falas = await asr_local.transcrever_falas(Path(video_path), publicar)
-    except asyncio.CancelledError:
-        # Sem um estado final, a barra "Transcrevendo" ficava parada na tela.
-        canal.put_nowait({"status": "erro", "mensagem": MOTIVO_CANCELADA})
-        raise
     except Exception as exc:  # noqa: BLE001 — a falha vira o motivo na tela, como a da legenda
         raise TranscricaoIndisponivelError(
             f"{motivo} A transcrição no computador também falhou: {exc}"
         ) from exc
     return exigir_fala_do_audio(falas)
-
-
-async def transcrever_na_ingestao(
-    projeto_id: str, video_path: str, motivo: TranscricaoIndisponivelError, canal: CanalDeProgresso
-) -> list[dict]:
-    """O mesmo, com o projeto em `transcrevendo`: cancelada, a live não fica presa nele."""
-    try:
-        return await transcrever_no_lugar_da_legenda(video_path, motivo, canal)
-    except asyncio.CancelledError:
-        await registrar_cancelamento(projeto_id)
-        raise
 
 
 def _mensagem_da_barra(motivo: TranscricaoIndisponivelError) -> str:
