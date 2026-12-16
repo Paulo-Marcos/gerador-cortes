@@ -33,14 +33,20 @@ export function formatarDuracaoHMS(segundos: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+const doisDigitos = (n: number) => String(n).padStart(2, '0');
+
+/** D-1296: com hora, o dado é um instante em UTC e vai para o fuso do computador. Só com o dia,
+ *  não há hora para converter. */
 export function formatarDataLive(dataLive: string): string {
   if (!dataLive) return '';
 
   const compactMatch = dataLive.trim().match(/^(\d{4})(\d{2})(\d{2})(?:(\d{2})(\d{2})(\d{2}))?$/);
   if (compactMatch) {
-    const [, ano, mes, dia, hora, minuto] = compactMatch;
-    const data = `${dia}/${mes}/${ano}`;
-    return hora && minuto ? `${data} ${hora}:${minuto}` : data;
+    const [, ano, mes, dia, hora, minuto, segundo] = compactMatch;
+    if (!hora) return `${dia}/${mes}/${ano}`;
+    const local = new Date(Date.UTC(+ano, +mes - 1, +dia, +hora, +minuto, +segundo));
+    const data = `${doisDigitos(local.getDate())}/${doisDigitos(local.getMonth() + 1)}/${local.getFullYear()}`;
+    return `${data} ${doisDigitos(local.getHours())}:${doisDigitos(local.getMinutes())}`;
   }
 
   const parsed = new Date(dataLive);
