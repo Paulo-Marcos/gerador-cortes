@@ -122,13 +122,15 @@ class TimelineMath:
             for p in remapeadas
             if inicio - _TOLERANCIA_SEG <= p["inicio_seg"] <= fim + _TOLERANCIA_SEG
         ]
-        tinha_palavras = any(
-            isinstance(p, dict) and _numero(p.get("inicio_seg")) is not None
+        com_tempo = [
+            p
             for p in (original if isinstance(original, list) else [])
-        )
+            if isinstance(p, dict) and _numero(p.get("inicio_seg")) is not None
+        ]
+        tinha_palavras = bool(com_tempo)
         if ficaram:
             novo_item["palavras"] = ficaram
-            if len(ficaram) < len(original):
+            if len(ficaram) < len(com_tempo):
                 novo_item["texto"] = " ".join(str(p.get("texto", "")).strip() for p in ficaram)
             return novo_item
         novo_item.pop("palavras", None)
@@ -229,7 +231,10 @@ class TimelineMath:
         if janela is None:
             return None
         sem_fim = {chave: valor for chave, valor in palavra.items() if chave != "fim_seg"}
-        return {**sem_fim, "inicio_seg": janela[0]}
+        # Mesmo arredondamento de sempre (4 casas, depois 3): a fala que não encosta
+        # em trecho removido sai igual.
+        novo = TimelineMath.mapear_tempo_linear(inicio, segmentos_mantidos)
+        return {**sem_fim, "inicio_seg": round(novo or 0.0, 3)}
 
     @staticmethod
     def _janela_no_corte(

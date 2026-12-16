@@ -161,6 +161,24 @@ def test_o_rotulo_de_falante_acompanha_a_parte_que_ficou():
 # ─── o que não encosta em trecho removido sai igual ao de antes ──────────────
 
 
+def _palavras_antes_da_d1293(palavras, segmentos: list[dict]) -> list[dict]:
+    """O mapa de palavras de main: sem `fim_seg`, a borda final do trecho valia."""
+    saida = []
+    for palavra in palavras or []:
+        inicio = palavra["inicio_seg"]
+        fim = palavra.get("fim_seg")
+        if fim is not None and fim > inicio:
+            janela = TimelineMath._janela_no_corte(inicio, fim, segmentos)
+            if janela is not None:
+                saida.append({**palavra, "inicio_seg": janela[0], "fim_seg": janela[1]})
+            continue
+        novo = TimelineMath.mapear_tempo_linear(inicio, segmentos)
+        if novo is not None:
+            sem_fim = {k: v for k, v in palavra.items() if k != "fim_seg"}
+            saida.append({**sem_fim, "inicio_seg": round(novo, 3)})
+    return saida
+
+
 def _recalcular_antes_da_d1293(transcricao: list[dict], segmentos: list[dict]) -> list[dict]:
     """O comportamento anterior (D-1291), só para a prova de equivalência."""
     min_start = min((float(s["start"]) for s in segmentos), default=0.0)
@@ -181,7 +199,7 @@ def _recalcular_antes_da_d1293(transcricao: list[dict], segmentos: list[dict]) -
         novo = item.copy()
         novo["start"], novo["end"] = round(ini, 3), round(fim, 3)
         novo["inicio"], novo["fim"] = novo["start"], novo["end"]
-        palavras = TimelineMath._remapear_palavras(item.get("palavras"), segmentos)
+        palavras = _palavras_antes_da_d1293(item.get("palavras"), segmentos)
         if palavras:
             novo["palavras"] = palavras
         else:
@@ -291,3 +309,16 @@ def test_o_texto_do_segmento_bate_com_as_palavras_quando_alguma_saiu():
                 elif palavras:
                     assert item["texto"] == fala["texto"]
     assert reconstruidos > 100
+
+
+def test_blocos_fora_de_ordem_levam_a_fala_para_onde_ela_toca():
+    # D-576: o bloco [102, 120] toca primeiro, o [90, 101] depois. A fala de 100 a
+    # 104 s só tem o pedaço 100 → 101 no segundo bloco (28 → 29 no vídeo): as
+    # palavras de depois do 101 tocam em outro lugar e não entram nela.
+    final = _corte(_fala_do_youtube(), (102.0, 120.0), (90.0, 101.0))
+
+    assert len(final) == 1
+    segundo = final[0]
+    assert (segundo["start"], segundo["end"]) == (28.0, 29.0)
+    assert segundo["texto"] == "um dois"
+    assert [p["inicio_seg"] for p in segundo["palavras"]] == [28.0, 28.8]
