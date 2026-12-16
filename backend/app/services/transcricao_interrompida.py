@@ -16,8 +16,9 @@ Cancelar a transcrição pela Fila deixava a live no mesmo lugar, sem reinício 
 """
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Coroutine
 from contextlib import asynccontextmanager
+from typing import Any
 
 from app.database import AsyncSessionLocal
 from app.models import Projeto, StatusProjeto
@@ -70,9 +71,25 @@ async def encerrando_se_cancelada(projeto_id: str, canal: CanalDeProgresso) -> A
     try:
         yield
     except asyncio.CancelledError:
-        motivo = await _registrar_cancelamento(projeto_id)
+        motivo = await _concluir_apesar_de_cancelar(_registrar_cancelamento(projeto_id))
         canal.put_nowait({"status": "erro", "mensagem": motivo})
         raise
+
+
+async def _concluir_apesar_de_cancelar[T](trabalho: Coroutine[Any, Any, T]) -> T:
+    """Roda `trabalho` até o fim mesmo que a tarefa seja cancelada de novo (D-1295).
+
+    Um segundo cancelamento, colado no primeiro, cairia dentro da gravação do status e a
+    cortaria no meio: a live ficaria em `transcrevendo`. O cancelamento extra é absorvido
+    porque o `raise` do chamador já devolve a saída que ele pediu.
+    """
+    tarefa = asyncio.ensure_future(trabalho)
+    while not tarefa.done():
+        try:
+            await asyncio.shield(tarefa)
+        except asyncio.CancelledError:
+            continue
+    return tarefa.result()
 
 
 async def _registrar_cancelamento(projeto_id: str) -> str:

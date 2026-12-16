@@ -272,8 +272,9 @@ class IngestaoService:
                     await IngestaoService._salvar_transcricao(projeto_id, [], video_path)
                     transcricao = await transcrever_no_lugar_da_legenda(video_path, motivo, queue)
 
-            await IngestaoService._salvar_transcricao(projeto_id, transcricao, video_path)
-            await IngestaoService._atualizar_status(projeto_id, StatusProjeto.PRONTO)
+                # Ainda dentro: cancelar nestas gravações também tira a live de `transcrevendo`.
+                await IngestaoService._salvar_transcricao(projeto_id, transcricao, video_path)
+                await IngestaoService._atualizar_status(projeto_id, StatusProjeto.PRONTO)
             await queue.put({"status": "pronto", "progresso": 100})
 
             # Pipeline para aqui: análise/desvios/brutos são disparados manualmente
@@ -553,6 +554,11 @@ class IngestaoService:
             try:
                 # D-653: sem ler o cano, o processo trava. D-753: com prazo.
                 await asyncio.wait_for(processo.communicate(), _PRAZO_DO_CHAT_S)
+            except asyncio.CancelledError:
+                # D-1295: cancelada a ingestão, o yt-dlp não segue escrevendo na pasta,
+                # que pode já ser de uma ingestão recomeçada. Pelo PID, nunca pelo nome.
+                encerrar_arvore(processo.pid)
+                raise
             except TimeoutError:
                 await asyncio.to_thread(encerrar_arvore, processo.pid)
                 operational_info(

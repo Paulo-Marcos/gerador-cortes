@@ -50,6 +50,11 @@ async def _baixar_um_formato(cmd: list[str], sub_format: str) -> str:
     # sempre, sem erro nenhum para mostrar.
     try:
         saida, _ = await asyncio.wait_for(processo.communicate(), _PRAZO_DA_LEGENDA_S)
+    except asyncio.CancelledError:
+        # D-1295: cancelada a ingestão, o yt-dlp não segue escrevendo na pasta, que pode
+        # já ser de uma ingestão recomeçada. Pelo PID, nunca pelo nome.
+        encerrar_arvore(processo.pid)
+        raise
     except TimeoutError:
         # D-753: segue para o outro formato, como numa falha comum.
         await asyncio.to_thread(encerrar_arvore, processo.pid)
