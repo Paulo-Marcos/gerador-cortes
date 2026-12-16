@@ -31,7 +31,7 @@ import os
 import threading
 import uuid
 import wave
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager, suppress
 from pathlib import Path
 
@@ -237,11 +237,46 @@ def _transcrever_audio(
         )
         # Sem idioma configurado, o do primeiro pedaço vale para a live inteira.
         idioma = idioma or info.language
-        for segmento in segmentos:
-            _conferir_parada(parar)
-            falas.append(_fala(segmento, pedaco.inicio_seg))
-            feito = pedaco.duracao_seg * float(segmento.end) / float(info.duration)
-            ao_avancar(min(_COMPLETO, _COMPLETO * (pedaco.inicio_seg + feito) / total))
+        falas += _falas(
+            _ate_parar(segmentos, parar),
+            float(info.duration),
+            _avanco_na_live(pedaco, total, ao_avancar),
+            pedaco.inicio_seg,
+        )
+    return falas
+
+
+def _ate_parar(segmentos: Iterable, parar: threading.Event) -> Iterator:
+    """Os segmentos saem de um gerador: é ao pedir o próximo que o modelo trabalha."""
+    for segmento in segmentos:
+        _conferir_parada(parar)
+        yield segmento
+
+
+def _avanco_na_live(
+    pedaco: audio_em_pedacos.Pedaco, total_seg: float, ao_avancar: Callable[[float], None]
+) -> Callable[[float], None]:
+    """Traduz a porcentagem do pedaço na da live inteira, que é a da barra."""
+
+    def avancar(no_pedaco: float) -> None:
+        feito_seg = pedaco.inicio_seg + pedaco.duracao_seg * no_pedaco / _COMPLETO
+        ao_avancar(min(_COMPLETO, _COMPLETO * feito_seg / total_seg))
+
+    return avancar
+
+
+def _falas(
+    segmentos: Iterable,
+    duracao: float,
+    ao_avancar: Callable[[float], None],
+    inicio_do_pedaco: float = 0.0,
+) -> list[dict]:
+    """Cada segmento do modelo vira uma fala, e o fim dele diz quanto do áudio já foi."""
+    falas: list[dict] = []
+    for segmento in segmentos:
+        falas.append(_fala(segmento, inicio_do_pedaco))
+        if duracao > 0:
+            ao_avancar(min(_COMPLETO, _COMPLETO * float(segmento.end) / duracao))
     return falas
 
 
