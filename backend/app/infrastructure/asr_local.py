@@ -103,6 +103,7 @@ async def _extrair_audio(video_path: Path, nome: str) -> Path:
     wav_path = video_path.with_name(nome)
     await run_ffmpeg_simple(
         [
+            "ffmpeg",
             "-y",
             "-i",
             str(video_path),
