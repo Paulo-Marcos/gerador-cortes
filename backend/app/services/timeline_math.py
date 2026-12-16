@@ -4,6 +4,16 @@ from app.domain.compartilhado.time_convert import hms_to_seg
 # Só as primeiras palavras vão ao log, para não inundar o console.
 _PALAVRAS_NO_LOG = 5
 
+# Folga para o arredondamento de float na borda de um trecho.
+_TOLERANCIA_SEG = 0.005
+
+
+def _numero(valor: object) -> float | None:
+    try:
+        return float(valor)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+
 
 class TimelineMath:
     @staticmethod
@@ -23,7 +33,7 @@ class TimelineMath:
         casa com nenhum segmento e cai no `None` do fim).
         """
         tempo_acumulado = 0.0
-        epsilon = 0.005  # 5ms de tolerância
+        epsilon = _TOLERANCIA_SEG
 
         for seg in segmentos_mantidos:
             start = float(seg["start"])
@@ -52,7 +62,7 @@ class TimelineMath:
         de lugar.
         """
         min_start = min((float(s["start"]) for s in segmentos_mantidos), default=0.0)
-        epsilon = 0.005
+        epsilon = _TOLERANCIA_SEG
         nova_transcricao = []
 
         for item in transcricao_original:
@@ -140,19 +150,58 @@ class TimelineMath:
         """
         if not isinstance(palavras, list):
             return []
-        remapeadas = []
-        for palavra in palavras:
-            if not isinstance(palavra, dict):
-                continue
-            try:
-                original = float(palavra["inicio_seg"])
-            except (KeyError, TypeError, ValueError):
-                continue
-            novo = TimelineMath.mapear_tempo_linear(original, segmentos_mantidos)
-            if novo is None:
-                continue
-            remapeadas.append({**palavra, "inicio_seg": round(novo, 3)})
-        return remapeadas
+        remapeadas = (
+            TimelineMath._remapear_palavra(palavra, segmentos_mantidos)
+            for palavra in palavras
+            if isinstance(palavra, dict)
+        )
+        return [palavra for palavra in remapeadas if palavra is not None]
+
+    @staticmethod
+    def _remapear_palavra(palavra: dict, segmentos_mantidos: list[dict[str, float]]) -> dict | None:
+        """A palavra no tempo do corte, ou `None` quando ela não toca nele.
+
+        Só a live transcrita no computador (RN-49) traz `fim_seg`; a legenda do
+        YouTube diz apenas o começo. O fim que não vem depois do começo é descartado:
+        deixado no tempo da live, ele pareceria válido no corte (D-1291).
+        """
+        inicio = _numero(palavra.get("inicio_seg"))
+        if inicio is None:
+            return None
+        fim = _numero(palavra.get("fim_seg"))
+        if fim is not None and fim > inicio:
+            janela = TimelineMath._janela_no_corte(inicio, fim, segmentos_mantidos)
+            if janela is None:
+                return None
+            return {**palavra, "inicio_seg": janela[0], "fim_seg": janela[1]}
+
+        novo = TimelineMath.mapear_tempo_linear(inicio, segmentos_mantidos)
+        if novo is None:
+            return None
+        sem_fim = {chave: valor for chave, valor in palavra.items() if chave != "fim_seg"}
+        return {**sem_fim, "inicio_seg": round(novo, 3)}
+
+    @staticmethod
+    def _janela_no_corte(
+        inicio: float, fim: float, segmentos_mantidos: list[dict[str, float]]
+    ) -> tuple[float, float] | None:
+        """Começo e fim no corte do pedaço da palavra que toca onde ela começa.
+
+        O fim para na borda do trecho mantido: o que vem depois foi removido ou, com
+        os blocos fora de ordem (D-576), toca em outro lugar. A palavra que começa na
+        borda final não tem som ali. É o caso comum, porque o trecho removido é
+        encaixado no começo de uma palavra (`snap_desvios`).
+        """
+        acumulado = 0.0
+        for seg in segmentos_mantidos:
+            comeca, acaba = float(seg["start"]), float(seg["end"])
+            if comeca - _TOLERANCIA_SEG <= inicio < acaba - _TOLERANCIA_SEG:
+                return (
+                    round(acumulado + max(0.0, inicio - comeca), 3),
+                    round(acumulado + min(fim, acaba) - comeca, 3),
+                )
+            acumulado += acaba - comeca
+        return None
 
     @staticmethod
     def gerar_ffconcat_file(
