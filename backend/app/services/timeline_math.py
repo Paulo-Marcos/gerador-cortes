@@ -8,9 +8,9 @@ _PALAVRAS_NO_LOG = 5
 _TOLERANCIA_SEG = 0.005
 
 
-def _tempo_da_fala(valor: object) -> float:
+def _tempo_da_fala(valor: float | str) -> float:
     try:
-        return float(valor)  # type: ignore[arg-type]
+        return float(valor)
     except ValueError:
         return hms_to_seg(str(valor))
 
