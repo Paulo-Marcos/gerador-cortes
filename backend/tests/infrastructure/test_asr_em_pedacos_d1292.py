@@ -175,7 +175,7 @@ async def test_sem_idioma_configurado_vale_o_do_primeiro_pedaco(live, monkeypatc
 
 @pytest.mark.asyncio
 async def test_cada_pedaco_leva_o_fim_do_texto_do_anterior(live):
-    """Sem o contexto, o modelo recomeça sem o assunto e erra mais (medido: 10,0% a 9,4%)."""
+    """Como o modelo já faz entre as janelas de um áudio só: o corte não apaga o assunto."""
     falas = await asr_local.transcrever_falas(live["video"], _ignorar)
 
     do_primeiro = [f["texto"] for f in falas if f["start"] < len(_Modelo.recebidos[0]) / _TAXA]

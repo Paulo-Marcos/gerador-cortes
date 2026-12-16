@@ -215,10 +215,8 @@ def _transcrever_audio(
 ) -> list[dict]:
     """As falas de todos os pedaços, com o tempo contado do começo da live.
 
-    Cada pedaço leva o fim do texto do anterior, como o modelo faz sozinho entre as
-    janelas de 30 s. Medido em 16/12/2026 em 30 min de voz sintética com o texto
-    conhecido: 9,3% de palavras erradas com o áudio inteiro, 9,4% em pedaços com o
-    contexto e 10,0% sem ele.
+    Cada pedaço leva o fim do texto do anterior, como o modelo já faz sozinho entre as
+    janelas de 30 s de um áudio só.
 
     O modelo recebe o áudio já decodificado: o faster-whisper 1.2.1 abre um caminho com
     `av.open(metadata_errors=...)`, e o PyAV 19 (o do lock em Python 3.12+) não aceita

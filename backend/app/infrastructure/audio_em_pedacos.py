@@ -14,8 +14,8 @@ from dataclasses import dataclass
 import numpy as np
 
 TAXA = 16000
-# Medido em 16/12/2026 com o modelo small: 0,72 GB residentes com 5 min e 0,98 GB com
-# 10 min, com o mesmo acerto no texto.
+# Medido em 16/12/2026 com o modelo small: pico de 0,72 GB residentes com 5 min e de
+# 0,98 GB com 10 min, sem diferença no texto acima do ruído entre duas rodadas.
 PEDACO_SEG = 300
 # Onde se procura o silêncio do corte. Numa live há uma pausa entre palavras a cada
 # poucos segundos; com 30 s a busca também passa por uma música curta.
