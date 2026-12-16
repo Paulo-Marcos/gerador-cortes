@@ -18,7 +18,7 @@ import { ICONE_DO_CONCEITO } from '@/upgrade/Icon';
 import { COR_DO_SELO } from '@/upgrade/SeloDeEstado';
 
 function metadadoStatus(meta?: MetadadoCorte, status?: StatusExportCorte) {
-  if (status?.metadados_completos || meta?.titulo_youtube) return 'ready';
+  if (status?.metadados_completos || meta?.titulo_youtube) return 'com-titulo';
   if (meta?.prompt_thumbnail || meta?.texto_capa) return 'partial';
   return 'empty';
 }
@@ -47,17 +47,41 @@ function useCorteAtivoNaUrl(): [string, (corteId: string) => void] {
   return [activeId, ativarCorte];
 }
 
-// A bolinha de cada corte na coluna de contexto: pronto (ok), em andamento (convida) ou vazio (inerte).
+// A bolinha de cada corte na coluna de contexto: com título (ok), em andamento (convida) ou vazio (inerte).
 const DOT = {
-  ready: COR_DO_SELO.ok.cor,
+  'com-titulo': COR_DO_SELO.ok.cor,
   partial: COR_DO_SELO.aviso.cor,
   empty: COR_DO_SELO.inerte.cor,
 } as const;
 
-/** D-1204: sem a lista, "0 de 0 cortes prontos" afirmaria o que ninguém sabe. */
-function subDosMetadados(semLista: boolean, stats: { ready: number; total: number; thumbs: number }) {
+/** D-1204: sem a lista, "0 de 0 cortes com título" afirmaria o que ninguém sabe. */
+function subDosMetadados(semLista: boolean, stats: { comTitulo: number; total: number; thumbs: number }) {
   if (semLista) return 'sem a lista de cortes';
-  return `${stats.ready} de ${stats.total} cortes prontos · ${stats.thumbs} capas`;
+  return `${stats.comTitulo} de ${stats.total} cortes com título · ${stats.thumbs} capas`;
+}
+
+/**
+ * O que está pronto para o YouTube, ao lado do botão de publicar. D-1296: "pronto" é o do botão
+ * (vídeo, título e capa), e o que já subiu sai das duas contas.
+ */
+function ProntosParaOYoutube({ prontos, faltamSubir }: { prontos: number; faltamSubir: number }) {
+  if (faltamSubir === 0) return <span className="text-pequeno text-fg-2">Todos já estão no YouTube</span>;
+  return (
+    <span className="inline-flex items-center gap-2.5">
+      <span className="text-pequeno text-fg-2">
+        <b className="num text-fg">
+          {prontos} de {faltamSubir}
+        </b>{' '}
+        prontos para o YouTube
+      </span>
+      <Progresso
+        className="w-[140px]"
+        rotulo="Cortes prontos para o YouTube"
+        valor={(prontos / faltamSubir) * 100}
+        mostrarValor={false}
+      />
+    </span>
+  );
 }
 
 /**
@@ -98,11 +122,13 @@ export function MetadataPage() {
 
   const stats = useMemo(() => {
     const total = cuts.length;
-    const ready = cuts.filter((cut) => metadadoStatus(metaById[cut.id], statusMap.get(cut.id)) === 'ready').length;
+    const comTitulo = cuts.filter(
+      (cut) => metadadoStatus(metaById[cut.id], statusMap.get(cut.id)) === 'com-titulo',
+    ).length;
     const thumbs = cuts.filter((cut) =>
       Boolean(statusMap.get(cut.id)?.thumbnail_pronta || metaById[cut.id]?.thumbnail_path),
     ).length;
-    return { total, ready, thumbs };
+    return { total, comTitulo, thumbs };
   }, [cuts, metaById, statusMap]);
 
   // Prontos = pronto_publicar e ainda não publicados (mesma regra do Workspace).
@@ -110,6 +136,7 @@ export function MetadataPage() {
     () => (exportQuery.data?.cortes ?? []).filter((c) => c.pronto_publicar && !c.youtube_url_publicado),
     [exportQuery.data],
   );
+  const faltamSubir = cuts.filter((cut) => !statusMap.get(cut.id)?.youtube_url_publicado).length;
 
   // D-599: a lista de cortes é a COLUNA DE CONTEXTO da casca, a troca de corte é o seletor
   // com J/K, e o rodapé "pronto para o YouTube" + publicar é a barra de ações fixa.
@@ -131,11 +158,11 @@ export function MetadataPage() {
           ? {
               cabecalho: {
                 titulo: projetoQuery.data?.titulo_live ?? 'Cortes aprovados',
-                sub: `${stats.total} cortes · ${stats.ready} prontos`,
+                sub: `${stats.total} cortes · ${stats.comTitulo} com título`,
                 thumb: thumbnailUrl(projetoQuery.data?.youtube_url ?? '', 'mq') ?? undefined,
               },
               titulo: 'Cortes aprovados',
-              resumo: `${stats.ready} de ${stats.total} prontos`,
+              resumo: `${stats.comTitulo} com título`,
               itens: cuts.map((c) => ({
                 id: c.id,
                 num: String(c.numero),
@@ -160,22 +187,10 @@ export function MetadataPage() {
       barra:
         cuts.length > 0
           ? {
-              extra: (
-                <span className="inline-flex items-center gap-2.5">
-                  <span className="text-pequeno text-fg-2">
-                    <b className="num text-fg">
-                      {stats.ready} de {stats.total}
-                    </b>{' '}
-                    prontos para o YouTube
-                  </span>
-                  <Progresso
-                    className="w-[140px]"
-                    rotulo="Cortes prontos para o YouTube"
-                    valor={stats.total > 0 ? (stats.ready / stats.total) * 100 : 0}
-                    mostrarValor={false}
-                  />
-                </span>
-              ),
+              // D-1296: sem o status de exportação ninguém sabe quantos estão prontos.
+              extra: exportQuery.data ? (
+                <ProntosParaOYoutube prontos={cortesProntos.length} faltamSubir={faltamSubir} />
+              ) : undefined,
               primario: {
                 texto:
                   cortesProntos.length === 0
