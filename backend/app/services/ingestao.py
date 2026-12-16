@@ -34,6 +34,7 @@ from app.services.legenda_do_youtube import baixar_legenda
 # `_baixar_video` e segue importável daqui, como o teste da D-656 o lê.
 from app.services.progresso_do_projeto import CanalDeProgresso as _CanalDeProgresso
 from app.services.tasks import fire_and_forget
+from app.services.transcricao_interrompida import encerrando_se_cancelada
 from app.services.transcricao_local import transcrever_no_lugar_da_legenda
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -262,15 +263,14 @@ class IngestaoService:
             video_path = await IngestaoService._baixar_video(projeto_id, youtube_url, queue)
 
             await IngestaoService._atualizar_status(projeto_id, StatusProjeto.TRANSCREVENDO)
-            try:
-                transcricao = await IngestaoService._extrair_legenda(projeto_id, youtube_url)
-            except TranscricaoIndisponivelError as motivo:
-                # O vídeo é o ativo caro da ingestão (dezenas de minutos, GBs).
-                # Grava-o antes de transcrevê-lo no computador (RN-49): se isso
-                # também falhar, o projeto termina em `erro` com o motivo na tela, e
-                # 'Refazer transcrição' encontra o arquivo sem rebaixar nada (D-444).
-                await IngestaoService._salvar_transcricao(projeto_id, [], video_path)
-                transcricao = await transcrever_no_lugar_da_legenda(video_path, motivo, queue)
+            async with encerrando_se_cancelada(projeto_id, queue):
+                try:
+                    transcricao = await IngestaoService._extrair_legenda(projeto_id, youtube_url)
+                except TranscricaoIndisponivelError as motivo:
+                    # Grava o vídeo, o ativo caro, antes de transcrevê-lo no computador (RN-49):
+                    # se falhar, 'Refazer transcrição' o encontra sem rebaixar nada (D-444).
+                    await IngestaoService._salvar_transcricao(projeto_id, [], video_path)
+                    transcricao = await transcrever_no_lugar_da_legenda(video_path, motivo, queue)
 
             await IngestaoService._salvar_transcricao(projeto_id, transcricao, video_path)
             await IngestaoService._atualizar_status(projeto_id, StatusProjeto.PRONTO)
