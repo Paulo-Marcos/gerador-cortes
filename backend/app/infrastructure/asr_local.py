@@ -13,6 +13,9 @@ async simples, no mesmo arranjo do `diarizacao_client` (D-286). Dois usos:
 O modelo (`settings.asr_modelo`, `small` = equilíbrio entre grafia e tempo em CPU)
 é baixado do HuggingFace na primeira execução, cerca de 460 MB, e fica em cache.
 
+A live vai ao modelo em pedaços (D-1292): inteira, a memória crescia com a duração.
+Cancelar quem espera para o modelo na fala seguinte, e a vez fica livre.
+
 POR QUE ASR local e não a auto-legenda: 85% das visualizações de short são no
 mudo, então a legenda é o conteúdo. Erro de grafia do YouTube, que passa
 despercebido num texto auxiliar, vira o próprio produto quando está queimado no
@@ -26,20 +29,20 @@ import importlib.util
 import logging
 import os
 import threading
+import uuid
 import wave
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager, suppress
 from pathlib import Path
 
-import numpy as np
 from app.config import settings
+from app.infrastructure import audio_em_pedacos
 from app.infrastructure.ffmpeg_runner import run_ffmpeg_simple
 
 logger = logging.getLogger(__name__)
 
-_AUDIO_DO_SHORT = "asr_audio.wav"
-_AUDIO_DA_LIVE = "asr_live.wav"
-_TAXA = 16000
-_ESCALA_PCM16 = 32768.0
+_AUDIO_DO_SHORT = "asr_audio"
+_AUDIO_DA_LIVE = "asr_live"
 _COMPLETO = 100.0
 
 # Medido em 13/12/2026 na máquina da PROD (Core 5 120U, 12 threads lógicas), 3 min
@@ -49,6 +52,14 @@ _THREADS = min(8, os.cpu_count() or 4)
 
 # Duas lives ao mesmo tempo dividiriam a CPU e dobrariam o tempo das duas.
 _UM_POR_VEZ = threading.Lock()
+# De quanto em quanto tempo quem espera a vez confere se ainda é para esperar.
+_ESPERA_PELA_VEZ_S = 0.5
+# O modelo lê até 223 tokens do que veio antes; cinco falas passam disso em fala corrida.
+_FALAS_DE_CONTEXTO = 5
+
+
+class TranscricaoParada(Exception):
+    """Pararam a transcrição: ninguém mais espera o resultado."""
 
 
 def instalado() -> bool:
@@ -67,16 +78,12 @@ async def transcrever_palavras(video_path: Path) -> list[dict] | None:
         logger.info("[ASR] faster-whisper nao instalado; usando a auto-legenda como fonte")
         return None
 
-    wav_path: Path | None = None
     try:
-        wav_path = await _extrair_audio(video_path, _AUDIO_DO_SHORT)
-        falas = await asyncio.to_thread(_transcrever_sync, wav_path, _sem_progresso)
+        wav_path = await _extrair_audio(video_path, _nome_unico(_AUDIO_DO_SHORT))
+        falas = await _transcrever_em_thread(wav_path, _sem_progresso)
     except Exception as exc:  # noqa: BLE001 — ASR nunca derruba a geracao do short
         logger.warning("[ASR] falhou em %s: %s", video_path.name, exc)
         return None
-    finally:
-        if wav_path is not None:
-            wav_path.unlink(missing_ok=True)
     return [palavra for fala in falas for palavra in fala["palavras"]]
 
 
@@ -87,37 +94,103 @@ async def transcrever_falas(video_path: Path, ao_avancar: Callable[[float], None
     do modelo. Levanta a exceção de qualquer falha (ffmpeg, download do modelo,
     inferência).
     """
-    wav_path = await _extrair_audio(video_path, _AUDIO_DA_LIVE)
-    try:
-        return await asyncio.to_thread(_transcrever_sync, wav_path, ao_avancar)
-    finally:
-        wav_path.unlink(missing_ok=True)
+    _apagar_sobras(video_path.parent)
+    wav_path = await _extrair_audio(video_path, _nome_unico(_AUDIO_DA_LIVE))
+    return await _transcrever_em_thread(wav_path, ao_avancar)
 
 
 def _sem_progresso(_progresso: float) -> None:
     """O short não mostra barra: o avanço do modelo não tem para onde ir."""
 
 
+def _nome_unico(prefixo: str) -> str:
+    """Um nome por transcrição: a cancelada ainda apaga o seu áudio alguns segundos
+    depois, e com nome fixo apagaria o de quem recomeçou a mesma live."""
+    return f"{prefixo}_{uuid.uuid4().hex[:8]}.wav"
+
+
+def _apagar_sobras(pasta: Path) -> None:
+    """O áudio que um app derrubado no meio deixou (115 MB por hora de live).
+
+    Só há uma transcrição por live; o áudio ainda aberto por uma que está parando
+    o Windows não deixa apagar, e ela mesma o apaga.
+    """
+    for sobra in pasta.glob(f"{_AUDIO_DA_LIVE}*.wav"):
+        with suppress(OSError):
+            sobra.unlink()
+
+
 async def _extrair_audio(video_path: Path, nome: str) -> Path:
     """WAV mono 16 kHz — o formato que os modelos de ASR esperam."""
     wav_path = video_path.with_name(nome)
-    await run_ffmpeg_simple(
-        [
-            "ffmpeg",
-            "-y",
-            "-i",
-            str(video_path),
-            "-vn",
-            "-ac",
-            "1",
-            "-ar",
-            str(_TAXA),
-            "-c:a",
-            "pcm_s16le",
-            str(wav_path),
-        ]
-    )
+    try:
+        await run_ffmpeg_simple(
+            [
+                "ffmpeg",
+                "-y",
+                "-i",
+                str(video_path),
+                "-vn",
+                "-ac",
+                "1",
+                "-ar",
+                str(audio_em_pedacos.TAXA),
+                "-c:a",
+                "pcm_s16le",
+                str(wav_path),
+            ]
+        )
+    except BaseException:
+        # Falha ou cancelamento: o áudio pela metade não serve a ninguém.
+        with suppress(OSError):
+            wav_path.unlink()
+        raise
     return wav_path
+
+
+async def _transcrever_em_thread(wav_path: Path, ao_avancar: Callable[[float], None]) -> list[dict]:
+    """Roda o modelo numa thread e, se quem espera for cancelado, manda o modelo parar.
+
+    `asyncio.to_thread` não é cancelável: sem o aviso, a thread seguia até o fim da
+    live com a vez presa (D-1292). O cancelamento volta na hora; a thread para na fala
+    seguinte, apaga o áudio e solta a vez.
+    """
+    parar = threading.Event()
+    try:
+        return await asyncio.to_thread(_transcrever_sync, wav_path, ao_avancar, parar)
+    except asyncio.CancelledError:
+        parar.set()
+        raise
+
+
+def _transcrever_sync(
+    wav_path: Path, ao_avancar: Callable[[float], None], parar: threading.Event
+) -> list[dict]:
+    """Espera a vez, transcreve e apaga o áudio (bloqueante, por isso vive numa thread)."""
+    try:
+        with _na_vez(parar), wave.open(str(wav_path), "rb") as audio:
+            falas = _transcrever_audio(audio, ao_avancar, parar)
+    finally:
+        wav_path.unlink(missing_ok=True)
+    logger.info("[ASR] %d falas transcritas de %s", len(falas), wav_path.name)
+    return falas
+
+
+@contextmanager
+def _na_vez(parar: threading.Event) -> Iterator[None]:
+    while not _UM_POR_VEZ.acquire(timeout=_ESPERA_PELA_VEZ_S):
+        _conferir_parada(parar)
+    try:
+        _conferir_parada(parar)
+        yield
+    finally:
+        _UM_POR_VEZ.release()
+
+
+def _conferir_parada(parar: threading.Event) -> None:
+    if parar.is_set():
+        logger.info("[ASR] transcrição parada a pedido")
+        raise TranscricaoParada
 
 
 def _classe_do_modelo():
@@ -126,63 +199,69 @@ def _classe_do_modelo():
     return WhisperModel
 
 
-def _carregar_audio(wav_path: Path) -> np.ndarray:
-    """O WAV como float32 em [-1, 1], que o modelo aceita direto.
+def _carregar_modelo():
+    logger.info(
+        "[ASR] carregando o modelo '%s' (na primeira vez o faster-whisper o baixa, "
+        "cerca de 460 MB)",
+        settings.asr_modelo,
+    )
+    return _classe_do_modelo()(
+        settings.asr_modelo, device="auto", compute_type="int8", cpu_threads=_THREADS
+    )
 
-    O faster-whisper 1.2.1 abre um caminho com `av.open(metadata_errors=...)`, e o
-    PyAV 19 (o do lock em Python 3.12+) não aceita mais esse argumento: TypeError,
-    medido em 13/12/2026. Com o áudio já decodificado, o PyAV não é chamado.
+
+def _transcrever_audio(
+    audio: wave.Wave_read, ao_avancar: Callable[[float], None], parar: threading.Event
+) -> list[dict]:
+    """As falas de todos os pedaços, com o tempo contado do começo da live.
+
+    Cada pedaço leva o fim do texto do anterior, como o modelo faz sozinho entre as
+    janelas de 30 s. Medido em 16/12/2026 em 30 min de voz sintética com o texto
+    conhecido: 9,3% de palavras erradas com o áudio inteiro, 9,4% em pedaços com o
+    contexto e 10,0% sem ele.
+
+    O modelo recebe o áudio já decodificado: o faster-whisper 1.2.1 abre um caminho com
+    `av.open(metadata_errors=...)`, e o PyAV 19 (o do lock em Python 3.12+) não aceita
+    mais esse argumento: TypeError, medido em 13/12/2026.
     """
-    with wave.open(str(wav_path), "rb") as arquivo:
-        quadros = arquivo.readframes(arquivo.getnframes())
-    return np.frombuffer(quadros, dtype=np.int16).astype(np.float32) / _ESCALA_PCM16
-
-
-def _transcrever_sync(wav_path: Path, ao_avancar: Callable[[float], None]) -> list[dict]:
-    """Roda o modelo (bloqueante, por isso vive numa thread) e devolve as falas."""
-    audio = _carregar_audio(wav_path)
-    with _UM_POR_VEZ:
-        logger.info(
-            "[ASR] carregando o modelo '%s' (na primeira vez o faster-whisper o baixa, "
-            "cerca de 460 MB)",
-            settings.asr_modelo,
-        )
-        modelo = _classe_do_modelo()(
-            settings.asr_modelo, device="auto", compute_type="int8", cpu_threads=_THREADS
-        )
+    modelo = _carregar_modelo()
+    total = audio_em_pedacos.duracao_seg(audio)
+    idioma = settings.asr_idioma or None
+    falas: list[dict] = []
+    for pedaco in audio_em_pedacos.em_pedacos(audio):
+        _conferir_parada(parar)
         segmentos, info = modelo.transcribe(
-            audio,
-            language=settings.asr_idioma or None,
+            pedaco.amostras,
+            language=idioma,
             word_timestamps=True,
             vad_filter=True,
+            initial_prompt=_contexto(falas),
         )
-        falas = _falas(segmentos, float(info.duration or 0.0), ao_avancar)
-    logger.info("[ASR] %d falas transcritas de %s", len(falas), wav_path.name)
+        # Sem idioma configurado, o do primeiro pedaço vale para a live inteira.
+        idioma = idioma or info.language
+        for segmento in segmentos:
+            _conferir_parada(parar)
+            falas.append(_fala(segmento, pedaco.inicio_seg))
+            feito = pedaco.duracao_seg * float(segmento.end) / float(info.duration)
+            ao_avancar(min(_COMPLETO, _COMPLETO * (pedaco.inicio_seg + feito) / total))
     return falas
 
 
-def _falas(segmentos: Iterable, duracao: float, ao_avancar: Callable[[float], None]) -> list[dict]:
-    """Cada segmento do modelo vira uma fala `start`/`end`/`texto`/`palavras`.
-
-    Os segmentos saem de um gerador: é ao consumi-lo que o modelo trabalha, e o
-    fim de cada um diz quanto do áudio já foi.
-    """
-    falas: list[dict] = []
-    for segmento in segmentos:
-        falas.append(
-            {
-                "start": float(segmento.start),
-                "end": float(segmento.end),
-                "texto": str(segmento.text).strip(),
-                "palavras": _palavras(segmento),
-            }
-        )
-        if duracao > 0:
-            ao_avancar(min(_COMPLETO, _COMPLETO * float(segmento.end) / duracao))
-    return falas
+def _contexto(falas: list[dict]) -> str | None:
+    return " ".join(fala["texto"] for fala in falas[-_FALAS_DE_CONTEXTO:]) or None
 
 
-def _palavras(segmento) -> list[dict]:
+def _fala(segmento, inicio_do_pedaco: float) -> dict:
+    """Um segmento do modelo no formato da legenda: `start`/`end`/`texto`/`palavras`."""
+    return {
+        "start": inicio_do_pedaco + float(segmento.start),
+        "end": inicio_do_pedaco + float(segmento.end),
+        "texto": str(segmento.text).strip(),
+        "palavras": _palavras(segmento, inicio_do_pedaco),
+    }
+
+
+def _palavras(segmento, inicio_do_pedaco: float) -> list[dict]:
     palavras: list[dict] = []
     for palavra in getattr(segmento, "words", None) or []:
         texto = str(getattr(palavra, "word", "")).strip()
@@ -190,8 +269,8 @@ def _palavras(segmento) -> list[dict]:
             palavras.append(
                 {
                     "texto": texto,
-                    "inicio_seg": float(getattr(palavra, "start", 0.0) or 0.0),
-                    "fim_seg": float(getattr(palavra, "end", 0.0) or 0.0),
+                    "inicio_seg": inicio_do_pedaco + float(getattr(palavra, "start", 0.0) or 0.0),
+                    "fim_seg": inicio_do_pedaco + float(getattr(palavra, "end", 0.0) or 0.0),
                 }
             )
     return palavras

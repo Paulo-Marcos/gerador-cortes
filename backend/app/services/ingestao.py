@@ -34,7 +34,7 @@ from app.services.legenda_do_youtube import baixar_legenda
 # `_baixar_video` e segue importável daqui, como o teste da D-656 o lê.
 from app.services.progresso_do_projeto import CanalDeProgresso as _CanalDeProgresso
 from app.services.tasks import fire_and_forget
-from app.services.transcricao_local import transcrever_no_lugar_da_legenda
+from app.services.transcricao_local import transcrever_na_ingestao
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -270,7 +270,7 @@ class IngestaoService:
                 # também falhar, o projeto termina em `erro` com o motivo na tela, e
                 # 'Refazer transcrição' encontra o arquivo sem rebaixar nada (D-444).
                 await IngestaoService._salvar_transcricao(projeto_id, [], video_path)
-                transcricao = await transcrever_no_lugar_da_legenda(video_path, motivo, queue)
+                transcricao = await transcrever_na_ingestao(projeto_id, video_path, motivo, queue)
 
             await IngestaoService._salvar_transcricao(projeto_id, transcricao, video_path)
             await IngestaoService._atualizar_status(projeto_id, StatusProjeto.PRONTO)
