@@ -178,7 +178,10 @@ export default function ShortsPage() {
   const fires = useMemo(() => data?.fires ?? [], [data]);
   const prontos = useMemo(() => contarPorFiltro(fires).prontos, [fires]);
 
-  const sub = isError ? 'sem a lista de Fires' : `${fires.length} fire com bruto · ${prontos} com short pronto`;
+  // D-1296: a lista traz também o fire sem bruto (D-502); a frase conta só quem tem.
+  const comBruto = fires.filter((fire) => fire.tem_bruto).length;
+
+  const sub = isError ? 'sem a lista de Fires' : `${comBruto} fire com bruto · ${prontos} com short pronto`;
   useDefinirChrome({ sub }, [sub]);
 
   const estado: EstadoDosShorts = {

@@ -204,8 +204,8 @@ export default function ShortsProntosPage() {
             <Icon name="layout-grid" ilustracao={28} className="mx-auto text-fg-2" />
             <p className="mt-3 text-linha font-semibold">Nada esperando publicação</p>
             <p className="mt-2 text-corpo leading-relaxed text-fg-2">
-              Todo short renderizado já está no YouTube, no TikTok e no Instagram. Os próximos que
-              você renderizar na fábrica aparecem aqui.
+              Nenhum short renderizado está faltando no YouTube, no TikTok ou no Instagram. Os
+              próximos que você renderizar na fábrica aparecem aqui.
             </p>
             <Button variant="secundario" size="pq" className="mt-3" asChild>
               <Link to="/shorts">Ir para os Shorts</Link>
