@@ -121,7 +121,7 @@ export function ChannelCard({
         <AvatarDoCanal nome={nome} luz={luz} tamanho={72} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="truncate text-secao text-fg">{nome}</h3>
+            <h2 className="truncate text-secao text-fg">{nome}</h2>
             {canal.ativo && <Selo tom="ok">Canal ativo</Selo>}
           </div>
           <p className="mt-0.5 truncate text-corpo text-fg-2">

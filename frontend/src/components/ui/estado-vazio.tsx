@@ -44,7 +44,7 @@ export const EstadoVazio = React.forwardRef<HTMLDivElement, EstadoVazioProps>(fu
       >
         <Icon name={icone} className="size-6" />
       </span>
-      <h3 className="text-linha text-fg">{titulo}</h3>
+      <h2 className="text-linha text-fg">{titulo}</h2>
       {descricao && <p className="max-w-[44ch] text-corpo text-fg-3">{descricao}</p>}
       {acao && aoAgir && (
         <Button variant={acaoPrimaria ? 'primario' : 'secundario'} onClick={aoAgir} className="mt-2">

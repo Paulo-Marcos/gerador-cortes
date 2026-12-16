@@ -168,6 +168,19 @@
     word-spacing: -0.2em;
   }
 
+  /* O aperto é da letra de máquina, que é larga; herdado pela Barlow, comia o espaço (D-1294). */
+  .num .font-sans {
+    letter-spacing: normal;
+    word-spacing: normal;
+  }
+
+  /* Sobre o fundo de escolhido, o texto secundário sobe um degrau para se ler a 4,5:1 (D-1294). */
+  .bg-iris-suave,
+  .aria-checked\:bg-iris-suave[aria-checked='true'],
+  .aria-pressed\:bg-iris-suave[aria-pressed='true'] {
+    --cc-fg-3: var(--cc-fg-2);
+  }
+
   /* A palavra acesa do título: pesa mais e não muda de cor (D-1289). O nome vem da Sala escura. */
   .text-feixe {
     font-weight: 700;

@@ -69,9 +69,10 @@ aparecem como são, sem vinheta nem filtro.
 ## 6. Contraste
 
 Texto e vozes em 4,5:1 ou mais sobre toda superfície, nos três temas; voz sobre o próprio tingido de 13%, também,
-no fundo, no painel, no poço e no que flutua. Borda de campo e onda em 3:1 ou mais. Quem mede são o
-`identidade.d1289.test.ts` e o `identidadePintada.d1289.test.ts`, lendo o `tokens.css` e o `index.css`: cor nova
-que não passe reprova.
+no fundo, no painel, no poço e no que flutua. Sobre o fundo de escolhido (`iris-suave`), o texto secundário sobe
+de `fg-3` para `fg-2`; o `index.css` faz a troca sozinho. Borda de campo e onda em 3:1 ou mais. Quem mede são o
+`identidade.d1289.test.ts`, o `identidadePintada.d1289.test.ts` e o `textoLegivelNoEscolhido.d1294.test.tsx`,
+lendo o `tokens.css` e o `index.css`: cor nova que não passe reprova.
 
 ## 7. Os nomes antigos
 

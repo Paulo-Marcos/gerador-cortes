@@ -36,7 +36,7 @@ export const EstadoDeErro = React.forwardRef<HTMLDivElement, EstadoDeErroProps>(
       <span aria-hidden className="inline-grid size-14 place-items-center rounded-bloco border border-fio-2 bg-vidro-2 text-erro">
         <Icon name="triangle-alert" className="size-6" />
       </span>
-      <h3 className="text-linha text-fg">{titulo}</h3>
+      <h2 className="text-linha text-fg">{titulo}</h2>
       {motivo && <p className="max-w-[44ch] text-corpo text-fg-2">{motivo}</p>}
       {aoTentar && (
         <Button variant="secundario" onClick={aoTentar} className="mt-2">
