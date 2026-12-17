@@ -64,7 +64,7 @@ const EXCECOES: Record<string, number> = {
   "src/features/lives/RankingLivesPage.tsx::RankingLivesPage": 114,
   "src/features/metadata/CapaTikTokSlot.tsx::CapaTikTokSlot": 247,
   "src/features/metadata/MetadadosDoCorteModal.tsx::MetadadosDoCorteModal": 147,
-  "src/features/metadata/MetadataPage.tsx::MetadataPage": 170,
+  "src/features/metadata/MetadataPage.tsx::MetadataPage": 161,
   "src/features/metadata/ThumbnailAvaliacaoPanel.tsx::ThumbnailAvaliacaoPanel": 138,
   "src/features/metadata/useMetadataCard.tsx::useMetadataCard": 303,
   "src/features/post-production/RenderStepsModal.tsx::RenderStepsModal": 149,
