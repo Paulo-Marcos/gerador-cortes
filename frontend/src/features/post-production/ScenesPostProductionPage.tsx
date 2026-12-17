@@ -10,7 +10,6 @@ import { useGerarBruto, useStatusBruto } from '@/features/editor/useBruto';
 import { mensagemDaFalhaDoBruto } from '@/features/editor/editorEditState';
 import { finalVideoUrl, gradedVideoUrl, rawVideoBustedUrl } from '@/lib/api';
 import { mensagemErro } from '@/lib/mensagemErro';
-import { EstadoDeErro } from '@/components/ui/estado-de-erro';
 import { useToast } from '@/components/ui/toaster';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog, useConfirmacao } from '@/components/ui/confirm-dialog';
@@ -28,6 +27,7 @@ import { TiraDoCorteAp } from '@/upgrade/TiraDoCorteAp';
 import { useWorkbenchQueueOptional } from '@/shared/filaGlobal/useWorkbenchQueue';
 import { rotuloCurtoProjeto } from '@/shared/filaGlobal/rotulo';
 import { RenderStepsModal } from './RenderStepsModal';
+import { CarregandoCenas, FalhaDaPos } from './esperaDaPos';
 
 // D-599: com a casca nova quem desenha a lista de cortes, a trilha e a barra
 // de decisao e a CASCA — a tela apenas a alimenta (BancadaChrome).
@@ -51,32 +51,6 @@ import {
   resolverVideoFonteEfetiva,
   type VideoFontePos,
 } from './postProductionNavigation';
-
-interface ConsultaComFalha {
-  error: unknown;
-  refetch: () => unknown;
-}
-
-/** D-1297: só quando não há nada a mostrar; uma releitura que falha não fecha a tela aberta. */
-function FalhaDaPos({ consultas }: { consultas: ConsultaComFalha[] }) {
-  return (
-    <EstadoDeErro
-      className="min-h-[calc(100vh-3.5rem)] rounded-none"
-      titulo="Não consegui abrir a Pós"
-      motivo={mensagemErro(consultas[0].error, 'O backend não respondeu. Tente de novo.')}
-      aoTentar={() => consultas.forEach((consulta) => void consulta.refetch())}
-    />
-  );
-}
-
-function CarregandoCenas() {
-  return (
-    <div className="flex min-h-[calc(100vh-3.5rem)] items-center justify-center text-corpo text-fg-3">
-      <Icon name="loader-2" size={20} className="mr-2 animate-spin" />
-      Carregando cenas...
-    </div>
-  );
-}
 
 export function ScenesPostProductionPage() {
   const { id: projetoId = '' } = useParams<{ id: string }>();
