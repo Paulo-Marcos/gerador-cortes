@@ -54,8 +54,8 @@ from app.routers import (
 from app.routers.errors import registrar_tratadores
 from app.routers.resposta_api import RespostaApi
 from app.routers.seguranca_local import ORIGEM_LOCAL_REGEX, GuardaDeOrigemLocal
+from app.services import cache_dos_perfis, encerramento, transcricao_interrompida, youtube_stats
 from app.services import channels as channels_service
-from app.services import encerramento, transcricao_interrompida, youtube_stats
 from app.services.app_settings import AppSettingsService
 from app.services.canal import editorial_scaffolds
 from app.services.canal import editorial_skills as editorial_skills_service
@@ -113,6 +113,12 @@ async def lifespan(app: FastAPI):
     # 10/07 a 27/10 nasceu de ela depender de um clique). Task de fundo: não segura
     # o boot, e o encerramento a cancela.
     fire_and_forget(youtube_stats.sincronizar_periodicamente(), name="youtube-stats-periodico")
+
+    # D-1297: o cache dos perfis do navegador do robô que estão fechados. Em
+    # fundo: o primeiro boot pode apagar gigabytes.
+    fire_and_forget(
+        asyncio.to_thread(cache_dos_perfis.limpar_perfis_fechados), name="cache-dos-perfis"
+    )
 
     yield
 
