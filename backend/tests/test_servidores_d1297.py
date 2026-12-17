@@ -154,7 +154,10 @@ def test_subir_registra_e_parar_solta_a_porta(checkout, capsys):
     ((arquivo, entrada),) = servidores.ler_registro(pasta)
     assert entrada["porta"] == porta
     assert entrada["nome"] == "http"
-    assert (pasta / f"{entrada['pid']}.log").is_file()
+    # O log fica onde o registro diz, com o nome decidido antes de lançar: no
+    # Windows o arquivo aberto pelo filho não pode ser renomeado (WinError 32).
+    assert Path(entrada["log"]).parent == pasta
+    assert Path(entrada["log"]).is_file()
 
     assert servidores.parar(checkout, pasta, com_varredura=False) == 0
     assert not servidores.escutando(porta)

@@ -10,8 +10,8 @@ encerrar "todo node" derrubaria a PROD e apps de terceiros.
 ## O que este script faz
 
 - `subir`: lança o servidor desacoplado do terminal e REGISTRA o PID em
-  `.guia/servidores/<pid>.json` (o log vai ao lado, `<pid>.log`). O `dev.ps1`
-  e o `studio.ps1` gravam no mesmo registro.
+  `.guia/servidores/<pid>.json`; o log vai ao lado, `<nome>-<data>.log`, e o
+  caminho fica na entrada. O `dev.ps1` e o `studio.ps1` gravam no mesmo registro.
 - `parar`: encerra, pela árvore, cada PID registrado. Com `--varrer`, também
   qualquer processo cuja LINHA DE COMANDO cite este checkout (é o `stop-dev`).
   No fim, lista as portas que ainda escutam por um processo deste checkout:
@@ -113,7 +113,12 @@ def alvo_da_varredura(nome: str, linha_de_comando: str, checkout: Path | str) ->
 
 
 def registrar(
-    processo: psutil.Process, nome: str, porta: int | None, comando: str, pasta: Path
+    processo: psutil.Process,
+    nome: str,
+    porta: int | None,
+    comando: str,
+    pasta: Path,
+    log: Path | None = None,
 ) -> Path:
     """Grava a entrada do servidor; devolve o arquivo."""
     pasta.mkdir(parents=True, exist_ok=True)
@@ -124,6 +129,7 @@ def registrar(
         "porta": porta,
         "comando": comando,
         "inicio": datetime.now().isoformat(timespec="seconds"),
+        "log": str(log) if log else None,
     }
     arquivo = pasta / f"{processo.pid}.json"
     arquivo.write_text(json.dumps(entrada, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -297,8 +303,12 @@ def subir(nome: str, porta: int | None, comando: list[str], pasta: Path, espera_
     # `npm` no Windows é `npm.cmd`: sem shell, só o caminho resolvido o acha.
     executavel = shutil.which(comando[0]) or comando[0]
     pasta.mkdir(parents=True, exist_ok=True)
-    temporario = pasta / f"subindo-{os.getpid()}.log"
-    with temporario.open("wb") as log:
+    # O nome do log se decide ANTES de lançar: o PID ainda não existe, e no
+    # Windows um arquivo aberto pelo filho não pode ser renomeado depois
+    # (WinError 32). Quem procura o log acha o caminho no registro.
+    seguro = re.sub(r"[^\w.-]", "_", nome)
+    arquivo_de_log = pasta / f"{seguro}-{datetime.now():%Y%m%d-%H%M%S}-{os.getpid()}.log"
+    with arquivo_de_log.open("wb") as log:
         filho = subprocess.Popen(
             [executavel, *comando[1:]],
             stdin=subprocess.DEVNULL,
@@ -306,10 +316,8 @@ def subir(nome: str, porta: int | None, comando: list[str], pasta: Path, espera_
             stderr=subprocess.STDOUT,
             **_opcoes_de_desacoplar(),
         )
-    log_final = pasta / f"{filho.pid}.log"
-    temporario.replace(log_final)
-    registrar(psutil.Process(filho.pid), nome, porta, " ".join(comando), pasta)
-    sys.stdout.write(f"{nome} subiu: PID {filho.pid}, log em {log_final}\n")
+    registrar(psutil.Process(filho.pid), nome, porta, " ".join(comando), pasta, arquivo_de_log)
+    sys.stdout.write(f"{nome} subiu: PID {filho.pid}, log em {arquivo_de_log}\n")
     if porta is None:
         return 0
     limite = time.monotonic() + espera_s
@@ -318,7 +326,7 @@ def subir(nome: str, porta: int | None, comando: list[str], pasta: Path, espera_
             sys.stdout.write(f"{nome} escutando em http://localhost:{porta}\n")
             return 0
         if filho.poll() is not None:
-            sys.stderr.write(f"{nome} saiu com código {filho.returncode}; veja {log_final}\n")
+            sys.stderr.write(f"{nome} saiu com código {filho.returncode}; veja {arquivo_de_log}\n")
             return 1
         time.sleep(_INTERVALO_DA_SONDA_S)
     sys.stderr.write(f"{nome} não abriu a porta {porta} em {espera_s:.0f}s (segue registrado).\n")
