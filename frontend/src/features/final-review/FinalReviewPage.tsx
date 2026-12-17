@@ -13,6 +13,7 @@ import { useRenderFinal } from '@/features/editor/useRender';
 import { useAtualizarCorte, useToggleFire, useCorte, useCortesProjeto } from '@/features/editor/useCortes';
 import { useQuery } from '@tanstack/react-query';
 import { finalVideoUrl, resolveThumbUrl } from '@/lib/api';
+import { mensagemErro } from '@/lib/mensagemErro';
 import { BancadaChrome } from '@/features/editor/BancadaChrome';
 import { useShortcuts, type ShortcutBinding } from '@/shared/atalhos/shortcuts';
 import { SceneTimeline } from '@/features/editor/fase2/SceneTimeline';
@@ -153,29 +154,28 @@ export function FinalReviewPage() {
 
   if (!projetoId) return <Navigate to="/projetos" replace />;
 
-  if (!corteId && !cortesQuery.isLoading && cortes.length === 0) {
-    return (
-      <EstadoVazio
-        className="min-h-screen"
-        titulo="Este projeto ainda não tem cortes"
-        descricao="Gere ou importe cortes antes de abrir a revisão final."
-      />
-    );
-  }
-
   if (corteQuery.isError || cortesQuery.isError || exportStatusQ.isError) {
     const failed = corteQuery.error ?? cortesQuery.error ?? exportStatusQ.error;
     return (
       <EstadoDeErro
         className="min-h-screen rounded-none"
         titulo="Erro ao carregar revisão final"
-        motivo={failed instanceof Error ? failed.message : 'Tente novamente em instantes.'}
-        acao="Tentar novamente"
+        motivo={mensagemErro(failed, 'O backend não respondeu. Tente de novo.')}
         aoTentar={() => {
           void corteQuery.refetch();
           void cortesQuery.refetch();
           void exportStatusQ.refetch();
         }}
+      />
+    );
+  }
+
+  if (!corteId && !cortesQuery.isLoading && cortes.length === 0) {
+    return (
+      <EstadoVazio
+        className="min-h-screen"
+        titulo="Este projeto ainda não tem cortes"
+        descricao="Gere ou importe cortes antes de abrir a revisão final."
       />
     );
   }
@@ -249,7 +249,7 @@ export function FinalReviewPage() {
     // roda depois disso. A promessa roda, e a falha não some em silêncio.
     atualizarCorte.mutateAsync({ status: 'aprovado' }).then(
       () => notify('Corte aprovado.', { tone: 'success' }),
-      (e) => notify(e instanceof Error ? e.message : 'Erro ao aprovar.', { tone: 'error' }),
+      (e) => notify(mensagemErro(e, 'Erro ao aprovar.'), { tone: 'error' }),
     );
   }
 

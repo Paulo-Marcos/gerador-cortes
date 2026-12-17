@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/tabela';
 import { Tooltip } from '@/components/ui/tooltip';
 import { useToast } from '@/components/ui/toaster';
+import { mensagemErro } from '@/lib/mensagemErro';
 import { livesApi, type RankingLive, type RankingLivesResponse } from './api';
 import { RankingEmbasamentoPanel } from './RankingEmbasamentoPanel';
 import { useDefinirChrome } from '@/upgrade/UpgradeChrome';
@@ -94,7 +95,7 @@ function useRanking() {
       notify('Ranking atualizado.', { tone: 'success' });
     },
     onError: (err) => {
-      notify(err instanceof Error ? err.message : 'Falha ao atualizar ranking.', {
+      notify(mensagemErro(err, 'Falha ao atualizar ranking.'), {
         tone: 'error',
       });
     },
@@ -113,7 +114,7 @@ function useRanking() {
       });
     },
     onError: (err) => {
-      notify(err instanceof Error ? err.message : 'Falha ao rejeitar.', { tone: 'error' });
+      notify(mensagemErro(err, 'Falha ao rejeitar.'), { tone: 'error' });
     },
   });
 
@@ -135,7 +136,7 @@ function useRanking() {
       );
     },
     onError: (err) => {
-      notify(err instanceof Error ? err.message : 'Falha ao baixar.', { tone: 'error' });
+      notify(mensagemErro(err, 'Falha ao baixar.'), { tone: 'error' });
     },
   });
 
@@ -152,7 +153,7 @@ export function RankingLivesPage() {
 
   useDefinirChrome(
     {
-      sub: `top ${lives.length} · audiência · engajamento · tom dos comentários · recência`,
+      sub: rankingQuery.isLoadingError ? 'sem o ranking' : `top ${lives.length} · audiência · engajamento · tom dos comentários · recência`,
       acoes: [
         {
           icone: 'sliders-horizontal',
@@ -166,7 +167,7 @@ export function RankingLivesPage() {
         },
       ],
     },
-    [lives.length, refreshMutation.isPending],
+    [rankingQuery.isLoadingError, lives.length, refreshMutation.isPending],
   );
 
   const gerando = (rankingQuery.isLoading || refreshMutation.isPending) && lives.length === 0;
@@ -189,7 +190,7 @@ export function RankingLivesPage() {
       {rankingQuery.isError && (
         <EstadoDeErro
           titulo="Não foi possível carregar o ranking"
-          motivo={rankingQuery.error instanceof Error ? rankingQuery.error.message : undefined}
+          motivo={mensagemErro(rankingQuery.error, 'O backend não respondeu. Tente de novo.')}
           aoTentar={() => void rankingQuery.refetch()}
         />
       )}

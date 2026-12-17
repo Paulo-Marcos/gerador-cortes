@@ -8,6 +8,7 @@ import type { GanchoShortPreset } from '@/types/presets';
 import type { Segmento } from './segmentosDoShort';
 import type { ProviderIA } from '@/lib/providerIa';
 import { API_BASE } from '@/lib/apiBase';
+import { fraseDoCorpo, mensagemErro } from '@/lib/mensagemErro';
 import { api, dados, type Schema } from '@/shared/api';
 
 /**
@@ -20,21 +21,8 @@ export function motivoDoErro(erro: unknown, padrao: string): string {
   if (!(erro instanceof Error) || !erro.message) return padrao;
 
   const inicioDoCorpo = erro.message.indexOf('{');
-  if (inicioDoCorpo < 0) return erro.message;
-
-  try {
-    const { detail } = JSON.parse(erro.message.slice(inicioDoCorpo)) as { detail?: unknown };
-    if (typeof detail === 'string' && detail) return detail;
-    if (Array.isArray(detail)) {
-      const mensagens = detail
-        .map((item) => (item as { msg?: unknown })?.msg)
-        .filter((msg): msg is string => typeof msg === 'string');
-      if (mensagens.length) return mensagens.join('; ');
-    }
-  } catch {
-    // Corpo que não é JSON: a mensagem crua ainda diz mais que o texto padrão.
-  }
-  return erro.message;
+  const frase = inicioDoCorpo < 0 ? null : fraseDoCorpo(erro.message.slice(inicioDoCorpo));
+  return frase ?? mensagemErro(erro, padrao);
 }
 
 // ─── Contratos ─────────────────────────────────────────────────────────────
