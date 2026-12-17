@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { useAuditoriaAnalise } from '@/features/projeto-detalhe/useProjetoDetalhe';
 import type { AuditoriaCorteItem } from '@/features/projetos/analise';
 import { Icon, ICONE_DO_CONCEITO } from '@/upgrade/Icon';
+import { mensagemErro } from '@/lib/mensagemErro';
 
 interface Props {
   open: boolean;
@@ -50,7 +51,7 @@ export function AuditoriaAnaliseModal({ open, onClose, projetoId }: Props) {
       {query.isError && (
         <div className="flex items-start gap-2 rounded-md border border-erro/30 bg-erro/10 px-3 py-2 text-sm text-erro">
           <Icon name="triangle-alert" size={16} className="mt-0.5 shrink-0" />
-          <span>Falha ao carregar a auditoria: {(query.error as Error).message}</span>
+          <span>Falha ao carregar a auditoria: {mensagemErro(query.error, 'erro desconhecido')}</span>
         </div>
       )}
 

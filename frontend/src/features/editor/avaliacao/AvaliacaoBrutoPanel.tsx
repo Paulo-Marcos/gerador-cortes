@@ -15,6 +15,7 @@ import { AcaoDeIa } from '@/components/ui/acao-de-ia';
 import { SeloDeProvider } from '@/components/ui/selo-provider';
 import { providerDoModelo, providerEmVoo } from '@/lib/providerIa';
 import { Icon } from '@/upgrade/Icon';
+import { mensagemErro } from '@/lib/mensagemErro';
 
 // D-447: o parecer automático sobre a ESTRUTURA do bruto — nota, veredito e os
 // pontos que não fecham. Irmão do "o que você mudou" (D-999, o diff sobre a
@@ -139,7 +140,7 @@ export function AvaliacaoBrutoPanel({ corteId }: Props) {
       )}
 
       {reavaliar.isError && (
-        <p className="text-micro text-erro">{(reavaliar.error as Error).message}</p>
+        <p className="text-micro text-erro">{mensagemErro(reavaliar.error, 'Não consegui reavaliar.')}</p>
       )}
 
       {!query.isLoading && !avaliacao && (

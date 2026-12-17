@@ -9,6 +9,7 @@ import {
   extrairPartesPrompt,
 } from '@/components/PromptManualPanel';
 import { Icon } from '@/upgrade/Icon';
+import { mensagemErro } from '@/lib/mensagemErro';
 
 interface Props {
   open: boolean;
@@ -65,10 +66,10 @@ export function TrechosManualModal({ open, onClose, corteId }: Props) {
           setJsonPorParte({});
           onClose();
         },
-        onError: (e) => setErro((e as Error).message),
+        onError: (e) => setErro(mensagemErro(e, 'Erro ao importar os trechos.')),
       });
     } catch (e) {
-      setErro((e as Error).message);
+      setErro(mensagemErro(e, 'Erro ao importar os trechos.'));
     }
   };
 

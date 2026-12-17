@@ -24,6 +24,7 @@ import { AcaoDeIa } from '@/components/ui/acao-de-ia';
 import { SeloDeProvider } from '@/components/ui/selo-provider';
 import { providerEmVoo } from '@/lib/providerIa';
 import { useUltimaGeracao } from '@/features/ia';
+import { mensagemErro } from '@/lib/mensagemErro';
 import type { ShortIdentificado } from './shortsApi';
 
 // D-565 (onda 3): o texto que acompanha o short no feed.
@@ -110,7 +111,7 @@ export function PostModal({ open, onClose, short }: Props) {
           )}
           {gerar.isError && (
             <span className="text-micro text-fg-3">
-              {(gerar.error as Error)?.message ?? 'não consegui escrever'}
+              {mensagemErro(gerar.error, 'não consegui escrever')}
             </span>
           )}
         </div>
@@ -217,7 +218,7 @@ export function PostModal({ open, onClose, short }: Props) {
           )}
           {salvar.isError && (
             <span className="text-micro text-fg-3">
-              {(salvar.error as Error)?.message ?? 'não consegui gravar'}
+              {mensagemErro(salvar.error, 'não consegui gravar')}
             </span>
           )}
         </div>

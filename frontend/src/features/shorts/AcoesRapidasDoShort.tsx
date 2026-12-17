@@ -8,6 +8,7 @@ import {
   usePedidoDaCapa,
 } from '@/features/capa-chatgpt/useCapaNoChatGPT';
 import { Icon, ICONE_DO_CONCEITO } from '@/upgrade/Icon';
+import { mensagemErro } from '@/lib/mensagemErro';
 import { shortsApi, type ShortSugerido } from './shortsApi';
 import {
   capaDoShortKey,
@@ -109,7 +110,7 @@ export function GerarCapaComIA({
       </Button>
       {escrever.isError ? (
         <span role="alert" className="text-micro leading-snug text-erro">
-          {(escrever.error as Error).message}
+          {mensagemErro(escrever.error, 'não consegui escrever')}
         </span>
       ) : (
         <AndamentoDoPedido pedido={pedido} />
@@ -158,7 +159,7 @@ function GerarGancho({ short, corteId }: { short: ShortSugerido; corteId: string
       </Button>
       {escrever.isError && (
         <span role="alert" className="text-micro leading-snug text-erro">
-          {(escrever.error as Error).message}
+          {mensagemErro(escrever.error, 'não consegui escrever')}
         </span>
       )}
       {escrever.isSuccess && !escrever.data && (

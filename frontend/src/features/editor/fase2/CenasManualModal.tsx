@@ -10,6 +10,7 @@ import {
 } from '@/components/PromptManualPanel';
 import type { CenaRemotion, CenasRemotionPayload } from '@/types/models';
 import { Icon } from '@/upgrade/Icon';
+import { mensagemErro } from '@/lib/mensagemErro';
 
 interface Props {
   open: boolean;
@@ -86,7 +87,7 @@ export function CenasManualModal({ open, onClose, corteId }: Props) {
         },
       });
     } catch (e) {
-      setErro((e as Error).message);
+      setErro(mensagemErro(e, 'Erro ao importar as cenas.'));
     }
   };
 

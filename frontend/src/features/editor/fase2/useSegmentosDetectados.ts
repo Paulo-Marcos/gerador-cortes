@@ -4,6 +4,7 @@ import { cortesApi } from '@/features/editor/api/cortes';
 import { corteKey } from '@/features/editor/useCortes';
 import { useToast } from '@/components/ui/toaster';
 import type { Corte, DecisaoSegmentoDetectado, SegmentoDetectado } from '@/types/models';
+import { mensagemErro } from '@/lib/mensagemErro';
 
 // F-054: hook único para o painel de YT layout. Expõe:
 //  - segmentos: lista atual (vinda do corte no cache).
@@ -45,7 +46,7 @@ export function useSegmentosDetectados(corteId: string, projetoId: string) {
       }, 8000);
     },
     onError: (error) => {
-      notify(error instanceof Error ? error.message : 'Erro ao detectar segmentos.', {
+      notify(mensagemErro(error, 'Erro ao detectar segmentos.'), {
         tone: 'error',
       });
     },
@@ -63,7 +64,7 @@ export function useSegmentosDetectados(corteId: string, projetoId: string) {
       void qc.invalidateQueries({ queryKey: ['projeto', projetoId] });
     },
     onError: (error) => {
-      notify(error instanceof Error ? error.message : 'Erro ao decidir segmento.', {
+      notify(mensagemErro(error, 'Erro ao decidir segmento.'), {
         tone: 'error',
       });
     },

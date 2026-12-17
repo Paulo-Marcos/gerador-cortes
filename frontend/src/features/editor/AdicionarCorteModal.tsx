@@ -9,6 +9,7 @@ import { corteKey, cortesProjetoKey } from '@/features/editor/useCortes';
 import type { Corte } from '@/types/models';
 import { hmsParaSeg, segParaHms, validarHms } from './timeUtils';
 import { Icon } from '@/upgrade/Icon';
+import { mensagemErro } from '@/lib/mensagemErro';
 
 // F-056: criar corte manualmente a partir de [inicio_hms, fim_hms].
 // D-382: nao dispara mais a busca automatica de trechos a remover via Gemini
@@ -83,7 +84,7 @@ export function AdicionarCorteModal({
       });
     } catch (e) {
       setFase('form');
-      setErro(e instanceof Error ? e.message : 'Falha ao criar corte.');
+      setErro(mensagemErro(e, 'Falha ao criar corte.'));
       return;
     }
 

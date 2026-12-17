@@ -23,6 +23,7 @@ import { esperaVoce, idDaLinha, SELO_DO_CORTE } from './leituraDoMapa';
 import { acentoDaLinha, CapaDaLinha, classeDaAcao, miudoDaLinha, NotaDaLinha, OrdemDaLinha, SeloDaLinha, tintaDoTitulo } from './PartesDaLinha';
 import { SeloDaOrigem } from './SeloDaOrigem';
 import { PorQueDoCorteModal } from '@/features/porque-do-corte/PorQueDoCorteModal';
+import { mensagemErro } from '@/lib/mensagemErro';
 
 // ─────────────────────────────────────────────────────────────────
 // D-599 · A linha do corte no Workspace.
@@ -177,7 +178,7 @@ export function CorteLinhaAp({
   // D-746: aprovar/voltar que falhava não dizia nada — o operador achava que
   // tinha dado certo.
   const avisarFalha = (acao: string) => (erro: unknown) =>
-    notify(`Não consegui ${acao} o corte #${status.numero}: ${erro instanceof Error ? erro.message : 'erro'}.`, {
+    notify(`Não consegui ${acao} o corte #${status.numero}: ${mensagemErro(erro, 'erro.')}`, {
       tone: 'error',
     });
 

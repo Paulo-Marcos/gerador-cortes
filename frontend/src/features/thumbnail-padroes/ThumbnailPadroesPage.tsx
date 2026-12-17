@@ -18,6 +18,7 @@ import { padroesThumbnailApi, type PadroesThumbnailResponse } from './api';
 import { providerEmVoo, type ProviderIA } from '@/lib/providerIa';
 import { eixosComOcorrencias, rotuloEixo } from './thumbnailPadroes';
 import { useDefinirChrome } from '@/upgrade/UpgradeChrome';
+import { mensagemErro } from '@/lib/mensagemErro';
 
 const TOM_DA_FORCA: Record<string, TomDoSelo> = {
   alta: 'ok',
@@ -108,7 +109,7 @@ export function ThumbnailPadroesPage() {
   const analise = useMutation<PadroesThumbnailResponse, Error, ProviderIA>({
     mutationFn: (provider: ProviderIA) => padroesThumbnailApi.analisar(provider),
     onError: (error) =>
-      notify(error instanceof Error ? error.message : 'Erro ao analisar padrões.', {
+      notify(mensagemErro(error, 'Erro ao analisar padrões.'), {
         tone: 'error',
       }),
   });

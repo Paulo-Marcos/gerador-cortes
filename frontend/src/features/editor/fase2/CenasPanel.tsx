@@ -220,7 +220,7 @@ export const CenasPanel = forwardRef<CenasPanelHandle, Props>(function CenasPane
         });
       },
       onError: (error) => {
-        notify(error instanceof Error ? error.message : 'Erro ao atualizar validacao das cenas.', {
+        notify(mensagemErro(error, 'Erro ao atualizar validacao das cenas.'), {
           tone: 'error',
         });
       },

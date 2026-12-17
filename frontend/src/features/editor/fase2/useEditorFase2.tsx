@@ -21,6 +21,7 @@ import {
   type YoutubeLayoutRegion,
 } from '@/shared/palco/youtubeLayout';
 import { settingsApi } from '@/features/settings/api';
+import { mensagemErro } from '@/lib/mensagemErro';
 import type { AbaDireita, Props } from './EditorFase2';
 
 
@@ -194,7 +195,7 @@ export function useEditorFase2({
           notify(`Região ${modo} adicionada à timeline.`, { tone: 'success' });
         },
         onError: (error) => {
-          notify(error instanceof Error ? error.message : 'Erro ao adicionar região.', {
+          notify(mensagemErro(error, 'Erro ao adicionar região.'), {
             tone: 'error',
           });
         },
@@ -243,7 +244,7 @@ export function useEditorFase2({
         onError: (error) => {
           if (previous) queryClient.setQueryData(corteKey(corte.id), previous);
           void queryClient.invalidateQueries({ queryKey: corteKey(corte.id) });
-          notify(error instanceof Error ? error.message : 'Erro ao ajustar regiao.', {
+          notify(mensagemErro(error, 'Erro ao ajustar regiao.'), {
             tone: 'error',
           });
         },
@@ -441,7 +442,7 @@ export function useEditorFase2({
       },
       onError: (error) => {
         isUndoingRef.current = false;
-        notify(error instanceof Error ? error.message : 'Erro ao desfazer.', { tone: 'error' });
+        notify(mensagemErro(error, 'Erro ao desfazer.'), { tone: 'error' });
       },
     });
   }, [atualizarCorte, corte.id, notify, queryClient]);

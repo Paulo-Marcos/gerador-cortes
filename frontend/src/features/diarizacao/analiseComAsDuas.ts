@@ -1,4 +1,5 @@
 import type { ProviderIA } from '@/lib/providerIa';
+import { mensagemErro } from '@/lib/mensagemErro';
 
 // D-977: a análise da live com as duas IAs, uma depois da outra.
 //
@@ -65,7 +66,7 @@ export async function analisarComAsDuas(
         ...(aviso ? { aviso } : {}),
       });
     } catch (erro) {
-      const motivo = erro instanceof Error ? erro.message : 'erro desconhecido';
+      const motivo = mensagemErro(erro, 'erro desconhecido');
       desfechos.push({ provider, ok: false, erro: motivo });
     }
   }

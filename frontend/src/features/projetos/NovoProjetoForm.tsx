@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/toaster';
 import { useCriarProjeto } from '@/features/projetos/useProjetos';
 import { cn } from '@/lib/utils';
+import { mensagemErro } from '@/lib/mensagemErro';
 
 // D-1148 (E-069 H-15; DIRECAO §7.1 e §7.12) · Colar o link de uma live.
 //
@@ -44,7 +45,7 @@ export function NovoProjetoForm({ primaria = false, onClose, className }: Props)
           navigate(`/projetos/${projeto.id}`);
         },
         onError: (erro) =>
-          notify(erro instanceof Error ? erro.message : 'Não consegui adicionar a live.', { tone: 'error' }),
+          notify(mensagemErro(erro, 'Não consegui adicionar a live.'), { tone: 'error' }),
       },
     );
   };
@@ -54,7 +55,7 @@ export function NovoProjetoForm({ primaria = false, onClose, className }: Props)
       <Field
         rotulo="Link da live no YouTube"
         obrigatorio
-        erro={criar.isError ? `Não deu para adicionar: ${(criar.error as Error).message}` : undefined}
+        erro={criar.isError ? `Não deu para adicionar: ${mensagemErro(criar.error, 'erro desconhecido.')}` : undefined}
       >
         <Input name="youtube_url" inputMode="url"
           aparencia="sala"

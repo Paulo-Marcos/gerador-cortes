@@ -5,6 +5,7 @@ import type { AdicionarDesvioRequest, Corte } from '@/types/models';
 import { cortesApi, type AtualizarCorteRequest } from './api/cortes';
 import { metadadosApi } from '@/features/metadata/api/metadados';
 import { atualizarLegendasDoCorte } from '@/features/shorts/legendasDoCorte';
+import { mensagemErro } from '@/lib/mensagemErro';
 import { avisarDaJuncao } from './avisoDaJuncao';
 
 // O corte na edição: ler, editar, reordenar, dividir, juntar, aprovar, excluir,
@@ -123,7 +124,7 @@ export function useDividirCorte(corteId: string, projetoId?: string) {
       notify('Corte dividido em dois.', { tone: 'success' });
     },
     onError: (error) => {
-      notify(error instanceof Error ? error.message : 'Erro ao dividir corte.', { tone: 'error' });
+      notify(mensagemErro(error, 'Erro ao dividir corte.'), { tone: 'error' });
     },
   });
 }
@@ -154,7 +155,7 @@ export function useJuntarCortes(corteId: string, projetoId?: string) {
       );
     },
     onError: (error) => {
-      notify(error instanceof Error ? error.message : 'Erro ao juntar cortes.', { tone: 'error' });
+      notify(mensagemErro(error, 'Erro ao juntar cortes.'), { tone: 'error' });
     },
   });
 }

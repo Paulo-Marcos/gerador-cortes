@@ -5,6 +5,7 @@ import { Icon } from '@/components/ui/icon';
 import { Modal } from '@/components/ui/modal';
 import { useToast } from '@/components/ui/toaster';
 import { PromptManualPanel } from '@/components/PromptManualPanel';
+import { mensagemErro } from '@/lib/mensagemErro';
 import { metadadosApi } from './api/metadados';
 
 export type PromptModalKind = 'metadata' | 'thumbnail' | 'thumbnail-agent' | 'thumbnail-agent-livre';
@@ -58,7 +59,7 @@ function useImportarResultado(corteId: string, kind: PromptModalKind | null, onI
       onImported();
     },
     onError: (error) =>
-      notify(error instanceof Error ? error.message : 'Erro ao importar resultado.', {
+      notify(mensagemErro(error, 'Erro ao importar resultado.'), {
         tone: 'error',
       }),
   });

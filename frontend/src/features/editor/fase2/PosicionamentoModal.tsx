@@ -15,7 +15,6 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-
 import { Button } from '@/components/ui/button';
 import { Tooltip } from '@/components/ui/tooltip';
 import { useToast } from '@/components/ui/toaster';
@@ -74,6 +73,7 @@ import {
 } from '@/shared/palco/youtubeLayout';
 import type { LayoutPreset, LayoutPresetTipo } from '@/types/presets';
 import { ICONE_DO_CONCEITO, Icon } from '@/upgrade/Icon';
+import { mensagemErro } from '@/lib/mensagemErro';
 import { FOCO } from '../salaDoEditor';
 
 /** Resultado da confirmação do modal (F-060: inclui fundo e placa). */
@@ -267,7 +267,7 @@ export function PosicionamentoModal({
         setPresetSelecionado('');
       },
       onError: (error) => {
-        notify(error instanceof Error ? error.message : 'Erro ao remover preset.', {
+        notify(mensagemErro(error, 'Erro ao remover preset.'), {
           tone: 'error',
         });
       },
@@ -298,7 +298,7 @@ export function PosicionamentoModal({
           setNomeRenomear('');
         },
         onError: (error) => {
-          notify(error instanceof Error ? error.message : 'Erro ao renomear preset.', {
+          notify(mensagemErro(error, 'Erro ao renomear preset.'), {
             tone: 'error',
           });
         },
@@ -343,7 +343,7 @@ export function PosicionamentoModal({
           notify(`Preset "${presetSelecionadoObj.nome}" atualizado.`, { tone: 'success' });
         },
         onError: (error) => {
-          notify(error instanceof Error ? error.message : 'Erro ao atualizar preset.', {
+          notify(mensagemErro(error, 'Erro ao atualizar preset.'), {
             tone: 'error',
           });
         },
@@ -364,7 +364,7 @@ export function PosicionamentoModal({
           setPresetSelecionado(created.id);
         },
         onError: (error) => {
-          notify(error instanceof Error ? error.message : 'Erro ao salvar preset.', {
+          notify(mensagemErro(error, 'Erro ao salvar preset.'), {
             tone: 'error',
           });
         },

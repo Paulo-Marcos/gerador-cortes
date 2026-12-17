@@ -27,6 +27,7 @@ import {
   type HistoricoDeEdicao,
   type MudancaDoShort,
 } from './historicoDeEdicao';
+import { mensagemErro } from '@/lib/mensagemErro';
 
 /** O que o selo de salvamento mostra. */
 export type EstadoDaGravacao = 'parado' | 'gravando' | 'gravado' | 'falhou' | 'em-dia';
@@ -160,6 +161,6 @@ export function useEdicaoDoShort(corteId: string, shorts: ShortSugerido[]): Edic
     proximoDesfazer: historico.passados.at(-1)?.rotulo ?? '',
     estado,
     ocupado: atualizar.isPending,
-    erro: atualizar.isError ? ((atualizar.error as Error)?.message ?? 'não consegui salvar') : '',
+    erro: atualizar.isError ? mensagemErro(atualizar.error, 'não consegui salvar') : '',
   };
 }

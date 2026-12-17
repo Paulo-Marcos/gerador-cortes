@@ -149,7 +149,7 @@ export function YoutubeDesempenhoTab() {
         }
       },
       onError: (error) =>
-        notify(error instanceof Error ? error.message : 'Erro ao sincronizar.', {
+        notify(mensagemErro(error, 'Erro ao sincronizar.'), {
           tone: 'error',
         }),
     });

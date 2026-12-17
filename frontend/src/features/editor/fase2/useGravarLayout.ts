@@ -2,6 +2,7 @@ import { useCallback, type MutableRefObject } from 'react';
 import { useToast } from '@/components/ui/toaster';
 import { normalizeYoutubeLayout, type YoutubeLayout } from '@/shared/palco/youtubeLayout';
 import type { Corte } from '@/types/models';
+import { mensagemErro } from '@/lib/mensagemErro';
 import { useSalvarAoSair } from '../useSalvarAoSair';
 
 interface Opcoes {
@@ -36,7 +37,7 @@ export function useGravarLayout({ draft, dirty, mudadasRef, setDirty, gravarNoCo
     gravar().then(
       () => notify('Layout YouTube salvo.', { tone: 'success' }),
       (error) => {
-        notify(error instanceof Error ? error.message : 'Erro ao salvar layout.', { tone: 'error' });
+        notify(mensagemErro(error, 'Erro ao salvar layout.'), { tone: 'error' });
       },
     );
   }, [gravar, notify]);
