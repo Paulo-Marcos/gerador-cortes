@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from app.domain.publicacao.tiktok_studio import mesma_pasta, portas_do_perfil
-from app.services import janela_do_robo, navegador_assistido
+from app.services import cache_dos_perfis, janela_do_robo, navegador_assistido
 
 logger = logging.getLogger(__name__)
 
@@ -77,16 +77,22 @@ def fechar_abas_que_sobraram(
     """
     if not janela_do_robo.livre_depois_de_usado(perfil) or not _chrome_no_ar(perfil):
         return 0
-    fechadas = 0
+    fechadas = ficaram = 0
     try:
         with navegador_assistido.sessao_no_chrome(perfil) as (navegador, _):
             for contexto in navegador.contexts:
                 for pagina in list(contexto.pages):
-                    if not _fica(fica, pagina):
+                    if _fica(fica, pagina):
+                        ficaram += 1
+                    else:
                         janela_do_robo.fechar_aba(pagina)
                         fechadas += 1
     except Exception as exc:  # noqa: BLE001 — faxina nunca derruba o lote
         logger.info("[Abas] nao consegui fechar as abas do robo: %s", exc)
+        return fechadas
+    if fechadas and not ficaram:
+        # D-1299: sem aba, o navegador sai; é a vez de o cache do perfil sair também.
+        cache_dos_perfis.limpar_quando_fechar(perfil)
     return fechadas
 
 
