@@ -43,6 +43,7 @@ from app.services.ciclo_de_vida import marcar_corte
 from app.services.export_bruto import _ExportBrutoMixin
 from app.services.export_bulk_queue import _ExportBulkQueueMixin
 from app.services.export_processamento import _ExportProcessamentoMixin
+from app.services.pasta_de_rerender import pasta_de_rerender
 from app.services.tasks import fire_and_forget
 
 # O worker que falha às vezes deixa um arquivo quase vazio no lugar do bruto.
@@ -358,41 +359,35 @@ def _enfileirar_bruto(
 
     # Pipeline única: per-segment com PTS contíguo + concat estilo
     # LosslessCut.  Detalhes em app.infrastructure.render.bruto_pipeline.
-    import tempfile as _temp
+    with pasta_de_rerender(out_dir, job_id) as tmp_dir:
+        pipeline = build_bruto_pipeline(
+            video_path=video_path,
+            out_path=out_path,
+            work_dir=out_dir,
+            tmp_dir=tmp_dir,
+            segmentos=segmentos,
+        )
+        for path, content in pipeline.files.items():
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+            Path(path).write_text(content, encoding="utf-8")
 
-    # Diretório temporário único DENTRO da pasta do corte (não no tempdir
-    # global, que é world-writable e tem nome previsível → colisão/TOCTOU
-    # entre jobs). mkdtemp garante nome imprevisível e criação atômica.
-    tmp_dir = Path(_temp.mkdtemp(prefix=f"tmp_rerender_{job_id}_", dir=str(out_dir)))
+        if _log_detalhado():
+            _registrar_pipeline(pipeline, out_path, log_path)
 
-    pipeline = build_bruto_pipeline(
-        video_path=video_path,
-        out_path=out_path,
-        work_dir=out_dir,
-        tmp_dir=tmp_dir,
-        segmentos=segmentos,
-    )
-    for path, content in pipeline.files.items():
-        Path(path).parent.mkdir(parents=True, exist_ok=True)
-        Path(path).write_text(content, encoding="utf-8")
+        job_data = {
+            "id": job_id,
+            "cwd": str(out_dir.absolute()),
+            "cmd": [str(c) for c in pipeline.cmd],
+            "log_level": str(current_log_level()),
+        }
 
-    if _log_detalhado():
-        _registrar_pipeline(pipeline, out_path, log_path)
-
-    job_data = {
-        "id": job_id,
-        "cwd": str(out_dir.absolute()),
-        "cmd": [str(c) for c in pipeline.cmd],
-        "log_level": str(current_log_level()),
-    }
-
-    if _log_detalhado():
-        logger.info(f"[ExportService] Enfileirando geração de bruto para {corte_id}...")
-    # Escrita ATOMICA (.tmp + rename): o worker reage ao evento de
-    # CRIACAO do arquivo, entao um `open(...,'w')` — que trunca para 0
-    # bytes antes de gravar — fazia o `JSON.parse` estourar com
-    # "Unexpected end of JSON input" e o job ser descartado.
-    escrever_json_atomico(req_file, job_data)
+        if _log_detalhado():
+            logger.info(f"[ExportService] Enfileirando geração de bruto para {corte_id}...")
+        # Escrita ATOMICA (.tmp + rename): o worker reage ao evento de
+        # CRIACAO do arquivo, entao um `open(...,'w')` — que trunca para 0
+        # bytes antes de gravar — fazia o `JSON.parse` estourar com
+        # "Unexpected end of JSON input" e o job ser descartado.
+        escrever_json_atomico(req_file, job_data)
     return res_file
 
 

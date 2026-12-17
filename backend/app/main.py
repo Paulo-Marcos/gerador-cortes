@@ -55,7 +55,12 @@ from app.routers.errors import registrar_tratadores
 from app.routers.resposta_api import RespostaApi
 from app.routers.seguranca_local import ORIGEM_LOCAL_REGEX, GuardaDeOrigemLocal
 from app.services import channels as channels_service
-from app.services import encerramento, transcricao_interrompida, youtube_stats
+from app.services import (
+    encerramento,
+    pasta_de_rerender,
+    transcricao_interrompida,
+    youtube_stats,
+)
 from app.services.app_settings import AppSettingsService
 from app.services.canal import editorial_scaffolds
 from app.services.canal import editorial_skills as editorial_skills_service
@@ -108,6 +113,12 @@ async def lifespan(app: FastAPI):
         await RemotionRenderService.sincronizar_tarefas_concluidas()
     except Exception as e:  # noqa: BLE001 — a sincronização do boot não impede o app de subir
         logger.warning("[Main] Erro na sincronização inicial: %s", e)
+
+    # D-1298: a pasta temporária do bruto que um worker derrubado no meio deixou.
+    try:
+        await asyncio.to_thread(pasta_de_rerender.varrer_sobras_de_rerender)
+    except Exception as e:  # noqa: BLE001 — recolher sobra não impede o app de subir
+        logger.warning("[Main] Erro ao varrer as sobras de re-render: %s", e)
 
     # D-994: a sync das métricas do YouTube roda sozinha (a falha silenciosa de
     # 10/07 a 27/10 nasceu de ela depender de um clique). Task de fundo: não segura

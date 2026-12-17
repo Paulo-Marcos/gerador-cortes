@@ -7,12 +7,14 @@ const { configureLogLevel, instalarConsoleFiltrado, anotarNoLogDoJob } = require
 const { removerSeExistir, escreverJsonAtomico, criarFila } = require("./worker/fila.js");
 const { categoryOf, ehExclusiva, criarAgenda } = require("./worker/agenda.js");
 const { comJob, matarFilhos, esquecerFilhos, jobsComFilhos, runCommand } = require("./worker/processos.js");
+const { apagarPastaDeRerender } = require("./worker/pasta_de_rerender.js");
 
 // D-732: este arquivo é só o maestro — pastas, partida, o ciclo de vida de um
 // job, a varredura da fila e a saída. O resto mora em worker/: log.js (nível e
 // worker_debug.log), fila.js (arquivos da fila e o porteiro das respostas),
-// agenda.js (quem roda junto com quem), processos.js (filhos, kill, watchdog)
-// e ambiente.js (configuração lida do ambiente).
+// agenda.js (quem roda junto com quem), processos.js (filhos, kill, watchdog),
+// pasta_de_rerender.js (a temporária do bruto) e ambiente.js (configuração lida
+// do ambiente).
 
 const repoRoot = path.resolve(__dirname, "..");
 const backendDir = path.join(repoRoot, "backend");
@@ -123,6 +125,7 @@ async function processJob(jobData, jobFile) {
     esquecerFilhos(id);
     removerSeExistir(ackPath(id));
     removerSeExistir(cancelPath(id));
+    await apagarPastaDeRerender(jobData);
   }
 }
 
