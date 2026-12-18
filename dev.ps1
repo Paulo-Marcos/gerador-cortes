@@ -103,10 +103,17 @@ function Test-CortadorProcess {
     # derruba o supervisor a forca deixava worker acumulado a cada inicio.
     param([string]$CommandLine, [string]$ExecutablePath)
 
-    $cl  = if ($CommandLine)    { $CommandLine }    else { "" }
-    $exe = if ($ExecutablePath) { $ExecutablePath } else { "" }
-
-    return ($cl -like "*$BASE*" -or $exe -like "*$BASE*")
+    # D-1299: o caminho casa ate a FRONTEIRA da pasta - seguido de barra, aspas,
+    # espaco ou fim do texto. Como texto solto, C:\DEV\gerador-cortes casava
+    # C:\DEV\gerador-cortes-worktrees\<id>, e a limpeza da arvore principal
+    # derrubava os servidores dos worktrees. Mesmo criterio do
+    # pertence_ao_checkout do bin\servidores.py (D-1297): barra e caixa normalizadas.
+    $pasta  = [regex]::Escape(($BASE -replace '\\', '/').TrimEnd('/'))
+    $padrao = $pasta + '(?=[/"''\s]|$)'
+    foreach ($texto in @($CommandLine, $ExecutablePath)) {
+        if ($texto -and (($texto -replace '\\', '/') -match $padrao)) { return $true }
+    }
+    return $false
 }
 
 function Clear-DevEnvironment {
@@ -142,7 +149,7 @@ function Clear-DevEnvironment {
 
     # FFmpeg: apenas os deste projeto (nunca global - poderia matar render de PROD).
     Get-CimInstance Win32_Process -Filter "Name = 'ffmpeg.exe'" -ErrorAction SilentlyContinue |
-        Where-Object { $_.CommandLine -like "*$BASE*" } |
+        Where-Object { Test-CortadorProcess -CommandLine $_.CommandLine -ExecutablePath $_.ExecutablePath } |
         ForEach-Object { try { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } catch {} }
 }
 
