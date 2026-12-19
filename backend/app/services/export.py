@@ -136,7 +136,7 @@ class ExportService(
             if not video_path:
                 return {"status": "erro", "mensagem": "Arquivo de vídeo original não encontrado."}
 
-            out_dir = projetos_dir() / corte.projeto_id / "cortes" / corte_id
+            out_dir = projetos_dir() / corte.projeto_id / "cortes" / corte.id
             out_dir.mkdir(parents=True, exist_ok=True)
             out_path = _caminho_do_novo_bruto(out_dir)
 
@@ -164,7 +164,7 @@ class ExportService(
                 )
 
             erro = await _renderizar_no_worker(
-                corte_id, video_path, out_path, out_dir, segmentos, log_path
+                corte.id, video_path, out_path, out_dir, segmentos, log_path
             )
             if erro:
                 return erro
