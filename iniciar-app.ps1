@@ -350,8 +350,10 @@ Start-Process -FilePath 'powershell' -WindowStyle Hidden -ArgumentList @(
 )
 
 # Espera os DOIS: so o backend de pe ainda abriria a janela em branco. O
-# primeiro boot inclui o bundle do Remotion, dai a folga de 2 minutos.
-$limite = (Get-Date).AddSeconds(120)
+# primeiro boot inclui o bundle do Remotion e, na PROD, o primeiro depois de um
+# pull recompila o frontend (D-1297): dai a folga de 5 minutos. O inicio comum
+# so confere o carimbo do build e abre em segundos.
+$limite = (Get-Date).AddSeconds(300)
 while ((Get-Date) -lt $limite) {
     if ((Test-NoAr -Url $healthUrl) -and (Test-NoAr -Url $appUrl)) { break }
     Start-Sleep -Seconds 1

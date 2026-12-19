@@ -106,14 +106,36 @@ O mesmo vale para `requirements-dev.in` → `requirements-dev.txt`. Um teste rep
 .\dev.ps1
 ```
 
-Sobe os quatro serviços num terminal só e encerra tudo com `Ctrl+C`:
+Sobe os serviços num terminal só e encerra tudo com `Ctrl+C`. O que sobe depende do
+modo (D-1297), que o `dev.ps1` decide sozinho pelo `dev.ports.local.ps1`:
 
-| Serviço | Endereço |
-|---|---|
-| Frontend | http://localhost:4300 |
-| Backend (documentação da API em `/docs`) | http://localhost:8000 |
-| Remotion Studio | http://localhost:3200 |
-| Worker de render | processo em segundo plano |
+| Serviço | Modo PRD (sem `dev.ports.local.ps1`) | Modo DEV (com ele) |
+|---|---|---|
+| Frontend | http://localhost:4300, **compilado** (`bin/frontend_prd.py`, ~20 MB) | Vite com recarregamento (0,3–1,2 GB) |
+| Backend (documentação da API em `/docs`) | http://localhost:8000 | idem, na porta do arquivo |
+| Remotion Studio | **sob demanda**: `.\studio.ps1` | http://localhost:3200 |
+| Worker de render | processo em segundo plano | idem |
+
+`.\dev.ps1 -Modo dev` ou `-Modo prod` força o modo.
+
+**Modo PRD.** O build roda no início só quando ficou velho: outro commit (depois de um
+`git pull`), edição local em `frontend/` ou `video-renderer/src`, outra URL da API ou o
+mascote ligado/desligado. No início comum ele só confere o carimbo em
+`frontend/dist/.carimbo-prd`. Para recompilar à força:
+`backend\.venv\Scripts\python bin\frontend_prd.py compilar --api-url http://localhost:8000/api --forcar`.
+O endereço continua `localhost:4300`, então o app instalado no Edge e o que o navegador
+guarda (fila, painéis, atalhos) seguem valendo.
+
+**Studio sob demanda.** O botão "Abrir no Studio" da Pós-produção precisa do Remotion
+Studio. Na PROD, rode `.\studio.ps1` antes de usar o botão; `Ctrl+C` na janela dele o
+encerra. Sem ele no ar, o botão abre uma aba que não carrega.
+
+**Encerrar.** `.\stop-dev.ps1` encerra os processos **deste checkout** e confere que as
+portas soltaram: os servidores registrados em `.guia/servidores/` (pelo `dev.ps1`, pelo
+`studio.ps1` e pelo `bin/servidores.py subir`) e qualquer `python`, `node` ou `ffmpeg`
+com o caminho do checkout na linha de comando. Nunca encerra por nome: a PROD, outros
+worktrees e apps de terceiros na mesma máquina ficam de pé. Sai com `0` só quando
+nenhuma porta deste checkout ficou escutando.
 
 Na primeira vez o `dev.ps1` baixa o Chrome Headless Shell que o Remotion usa (~110 MB).
 
@@ -234,7 +256,7 @@ cd backend
 cd frontend
 npm run dev
 
-# Remotion Studio
+# Remotion Studio (ou .\studio.ps1, na raiz)
 cd video-renderer
 npm run dev
 
@@ -242,6 +264,10 @@ npm run dev
 cd video-renderer
 node native_worker.js
 ```
+
+Num worktree, suba pelo registro, para o `stop-dev.ps1` achar o PID depois:
+`..\backend\.venv\Scripts\python ..\bin\servidores.py subir --nome vite --porta 4391 -- npm run dev -- --port 4391`
+(de dentro de `frontend/`). `python bin\servidores.py listar` mostra o que está registrado.
 
 **Um processo de backend só**: nada de `--workers 2`. O app tem um escritor único por
 banco e tarefas em segundo plano no próprio processo

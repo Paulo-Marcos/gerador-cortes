@@ -10,7 +10,9 @@
 
 ## Como rodar
 
-`.\dev.ps1` sobe backend (8000), frontend (4300), Remotion Studio (3200) e o worker de render. DEV em outra porta: `dev.ports.local.ps1`. **A PROD mora em `C:\PRD\gerador-cortes`, nas mesmas portas padrão: nunca a derrube.** Instalação: [`docs/SETUP.md`](docs/SETUP.md).
+`.\dev.ps1` sobe backend (8000), frontend (4300) e o worker de render. Sem `dev.ports.local.ps1` é o **modo PRD**: frontend compilado (`bin/frontend_prd.py`), sem Vite e sem Remotion Studio, que sobe sob demanda com `.\studio.ps1`. Com ele é o **modo DEV**: Vite com recarregamento e Studio (3200), em outras portas. `-Modo dev|prod` força. **A PROD mora em `C:\PRD\gerador-cortes`, nas mesmas portas padrão: nunca a derrube.** Instalação: [`docs/SETUP.md`](docs/SETUP.md).
+
+**Servidor que você sobe, você derruba (D-1297).** Num worktree, suba servidor pelo registro, que guarda o PID em `.guia/servidores/`: `backend\.venv\Scripts\python bin\servidores.py subir --nome vite --porta 4391 -- npm run dev -- --port 4391` (rode de `frontend/`). **Ao concluir a tarefa, encerre tudo o que iniciou** com `.\stop-dev.ps1` (ou `python bin/servidores.py parar --varrer`), que só toca processos deste checkout, e só declare pronto com a saída 0: "nenhuma porta deste checkout ficou escutando".
 
 ## Arquitetura
 
