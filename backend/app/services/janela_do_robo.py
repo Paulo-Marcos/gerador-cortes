@@ -3,7 +3,8 @@
 A regra do porquê está em `domain/publicacao/janela_do_robo.py`. Aqui fica o
 braço que a executa:
 
-- `abrir_escondido` lança o Chrome com a oclusão desligada e fora da tela;
+- `abrir_escondido` lança o Chrome com a oclusão desligada e fora da tela,
+  depois de esvaziar o cache do perfil e com o cache limitado (D-1299);
 - `devolver_foco` desfaz o roubo de foco do nascimento;
 - `fechar_se_antigo` troca o Chrome de uma versão anterior, que ainda fica
   branco quando coberto, por um novo — só quando ninguém está usando;
@@ -22,6 +23,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
+from app.domain.publicacao.cache_do_perfil import argumento_do_limite
 from app.domain.publicacao.janela_do_robo import (
     POSICAO_DE_REVISAO,
     TAMANHO_DA_JANELA,
@@ -29,6 +31,7 @@ from app.domain.publicacao.janela_do_robo import (
     falta_modo_invisivel,
 )
 from app.infrastructure import foco_do_windows
+from app.services import cache_dos_perfis
 
 logger = logging.getLogger(__name__)
 
@@ -86,22 +89,27 @@ def abrir_escondido(
 
     `popen` vem de quem chama para que o lançamento continue substituível nos
     testes pelo mesmo ponto de sempre (`navegador_assistido.subprocess`).
+
+    D-1299: é o único momento em que o perfil está garantidamente fechado — o
+    robô está prestes a abri-lo —, então é aqui que o cache sai.
     """
     import subprocess
 
     foco_antes = foco_do_windows.janela_da_frente()
-    processo = popen(  # noqa: S603 — caminho conhecido, argumentos nossos
-        [
-            str(chrome),
-            f"--remote-debugging-port={porta}",
-            f"--user-data-dir={perfil}",
-            "--no-first-run",
-            "--no-default-browser-check",
-            *argumentos_da_janela(),
-            url,
-        ],
-        creationflags=getattr(subprocess, "DETACHED_PROCESS", 0),
-    )
+    with cache_dos_perfis.limpo_para_abrir(perfil):
+        processo = popen(  # noqa: S603 — caminho conhecido, argumentos nossos
+            [
+                str(chrome),
+                f"--remote-debugging-port={porta}",
+                f"--user-data-dir={perfil}",
+                "--no-first-run",
+                "--no-default-browser-check",
+                argumento_do_limite(),
+                *argumentos_da_janela(),
+                url,
+            ],
+            creationflags=getattr(subprocess, "DETACHED_PROCESS", 0),
+        )
     return ChromeAberto(pid=int(getattr(processo, "pid", 0) or 0), foco_antes=foco_antes)
 
 
