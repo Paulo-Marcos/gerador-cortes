@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { getManualPromptText } from '@/lib/manualPrompt';
 import { Icon } from '@/upgrade/Icon';
+import { mensagemErro } from '@/lib/mensagemErro';
 
 export type PromptParte = { parte: number; total_partes: number; texto: string };
 
@@ -270,7 +271,7 @@ export function PromptManualPanel({
                   prompt.isLoading
                     ? 'Carregando prompt...'
                     : prompt.error
-                      ? `Erro: ${(prompt.error as Error).message}`
+                      ? `Erro: ${mensagemErro(prompt.error, 'erro desconhecido')}`
                       : promptTextoParte
                 }
                 className="h-32 w-full resize-none border-t border-fio-2 bg-app px-2 py-1.5 font-mono text-micro text-fg-2 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foco"

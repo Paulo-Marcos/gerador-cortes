@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { EstadoDeErro } from '@/components/ui/estado-de-erro';
+import { mensagemErro } from '@/lib/mensagemErro';
 import type { ShortSugerido, VereditoDoRosto } from './shortsApi';
 import { janelaNova, mmss } from './linhaDoTempoShort';
 import { comSegmentoNovo, efetivos, MAX_SEGMENTOS, resumo } from './segmentosDoShort';
@@ -28,14 +30,25 @@ function textoDoVeredito(v: VereditoDoRosto): string {
   return v.aviso ? `${onde} ${v.aviso}` : onde;
 }
 
+function FalhaDosCandidatos({ erro, aoTentar }: { erro: Error; aoTentar: () => void }) {
+  return (
+    <EstadoDeErro
+      titulo="Não consegui carregar os candidatos"
+      motivo={mensagemErro(erro, 'O backend não respondeu. Tente de novo.')}
+      aoTentar={aoTentar}
+    />
+  );
+}
+
 interface Props {
   corteId: string;
   shorts: ShortSugerido[];
   /** Qual candidato o resto da tela está editando. */
   emFocoId: string | undefined;
   carregando: boolean;
-  falhou: boolean;
-  erroDaLista: unknown;
+  /** O erro da consulta dos candidatos, ou `null` quando ela respondeu. */
+  falhaDaLista: Error | null;
+  onTentarLista: () => void;
   /** O caminho ÚNICO de escrita: status e palco dos candidatos passam por ele. */
   edicao: EdicaoDoShort;
   tempoAtual: number;
@@ -68,8 +81,8 @@ export function ColunaDeDecisoes({
   shorts,
   emFocoId,
   carregando,
-  falhou,
-  erroDaLista,
+  falhaDaLista,
+  onTentarLista,
   edicao,
   tempoAtual,
   duracaoRegua,
@@ -177,7 +190,7 @@ export function ColunaDeDecisoes({
           )}
 
           {/* D-746: o motivo do "Novo trecho" apagado, escrito. */}
-          {duracaoRegua <= 0 && (
+          {!falhaDaLista && duracaoRegua <= 0 && (
             <span className="flex items-center gap-1 text-micro text-aviso">
               <Icon name="ban" />
               Sem bruto na régua: gere o bruto antes de marcar um trecho.
@@ -186,7 +199,7 @@ export function ColunaDeDecisoes({
 
           {criarManual.isError && (
             <span className="text-micro text-aviso">
-              {(criarManual.error as Error)?.message ?? 'não consegui criar'}
+              {mensagemErro(criarManual.error, 'não consegui criar')}
             </span>
           )}
         </div>
@@ -200,14 +213,9 @@ export function ColunaDeDecisoes({
 
       {/* Falha de rede NÃO pode se parecer com "não há candidatos": a
           primeira pede para tentar de novo, a segunda pede para gerar. */}
-      {falhou && (
-        <p className="py-8 text-center text-corpo leading-relaxed text-fg-3">
-          Não consegui carregar os candidatos:{' '}
-          {(erroDaLista as Error)?.message ?? 'erro desconhecido'}
-        </p>
-      )}
+      {falhaDaLista && <FalhaDosCandidatos erro={falhaDaLista} aoTentar={onTentarLista} />}
 
-      {!carregando && !falhou && shorts.length === 0 && (
+      {!carregando && !falhaDaLista && shorts.length === 0 && (
         <p className="py-8 text-center text-corpo leading-relaxed text-fg-2">
           Nenhum candidato ainda. Gere o bruto de novo para a IA propor os trechos, ou marque
           um trecho à mão.
@@ -267,7 +275,7 @@ export function ColunaDeDecisoes({
       {(previa.isError || renderizar.isError) && (
         <p className="rounded-ladrilho border border-aviso bg-aviso/13 p-2 text-pequeno leading-relaxed text-aviso">
           <span className="font-bold">Não consegui iniciar.</span>{' '}
-          {((previa.error ?? renderizar.error) as Error)?.message ?? 'erro desconhecido'}
+          {mensagemErro(previa.error ?? renderizar.error, 'erro desconhecido')}
         </p>
       )}
     </aside>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { novidadesKey, novidadesResumoKey } from '@/shared/chavesDeCache';
+import { mensagemErro } from '@/lib/mensagemErro';
 import { novidadesApi, type VersaoDasNovidades } from './api';
 import { avisoDasNovidades } from './rotulos';
 
@@ -86,7 +87,7 @@ export function useTraducaoAutomatica(versoes: VersaoDasNovidades[], abertas: Se
     },
     onError: (falha, versao) => {
       setParadas((atual) => new Set(atual).add(versao));
-      setErro(falha instanceof Error ? falha.message : 'A IA não respondeu.');
+      setErro(mensagemErro(falha, 'A IA não respondeu.'));
     },
     onSettled: () => {
       emCurso.current = false;

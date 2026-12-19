@@ -4,6 +4,7 @@ import { useToast } from '@/components/ui/toaster';
 import { corteKey, cortesProjetoKey } from '@/shared/chavesDeCache';
 import { atualizarLegendasDoCorte } from '@/features/shorts/legendasDoCorte';
 import type { ArranjoBlocos } from '@/types/models';
+import { mensagemErro } from '@/lib/mensagemErro';
 
 /**
  * D-576 — a ordem de exibição dos blocos de um corte.
@@ -40,7 +41,7 @@ export function useArranjoOps(corteId: string, projetoId?: string) {
   }
 
   function aoFalhar(erro: unknown, acao: string) {
-    notify(erro instanceof Error ? erro.message : `Erro ao ${acao}.`, { tone: 'error' });
+    notify(mensagemErro(erro, `Erro ao ${acao}.`), { tone: 'error' });
   }
 
   const dividir = useMutation({

@@ -22,6 +22,7 @@ import { useConfirmarPublicacao, usePublicacoesDoCorte, usePublicarEAtualizar } 
 import { plataformasJaPublicadas } from './selecaoDoLote';
 import type { ShortSugerido } from './shortsApi';
 import { Icon, ICONE_DO_CONCEITO } from '@/upgrade/Icon';
+import { mensagemErro } from '@/lib/mensagemErro';
 
 interface Props {
   /** D-565: o short inteiro, e nao so o id — o modal do post precisa dele. */
@@ -109,7 +110,7 @@ export function PainelPublicacao({ short, corteId, onEscreverPost, onEscolherCap
       )}
       {previa.isError && (
         <p className="text-pequeno text-fg-3">
-          {(previa.error as Error)?.message ?? 'nao consegui montar os pacotes'}
+          {mensagemErro(previa.error, 'nao consegui montar os pacotes')}
         </p>
       )}
 
@@ -139,7 +140,7 @@ export function PainelPublicacao({ short, corteId, onEscreverPost, onEscolherCap
         ))}
       {publicar.isError && (
         <p className="text-pequeno text-fg-3">
-          {(publicar.error as Error)?.message ?? 'falhou'}
+          {mensagemErro(publicar.error, 'falhou')}
         </p>
       )}
     </div>

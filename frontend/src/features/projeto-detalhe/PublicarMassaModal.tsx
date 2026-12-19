@@ -13,6 +13,7 @@ import { QuandoDoLote } from '@/features/shorts/QuandoDoLote';
 import { useQuandoDoLote } from '@/features/shorts/useQuandoDoLote';
 import { Icon, ICONE_DO_CONCEITO } from '@/upgrade/Icon';
 import { pedirGavetaDaFila } from '@/upgrade/useGavetaDaFila';
+import { mensagemErro } from '@/lib/mensagemErro';
 import { pedidoDoLoteYoutube } from './pedidoDoLoteYoutube';
 
 // D-934: o lote do YouTube longo respeita a janela do público, como o de shorts.
@@ -93,7 +94,7 @@ export function PublicarMassaModal({ open, onClose, projetoId, cortesProntos }: 
       onClose();
       pedirGavetaDaFila();
     } catch (err) {
-      setErro((err as Error).message);
+      setErro(mensagemErro(err, 'erro desconhecido'));
     }
     setEnviando(false);
   };

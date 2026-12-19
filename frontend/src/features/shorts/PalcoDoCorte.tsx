@@ -2,6 +2,7 @@ import { cn } from '@/lib/utils';
 import type { EstadoPalco } from './shortsApi';
 import { useEscolherPreset, usePalcoDoCorte } from './useShortsDoCorte';
 import { Icon } from '@/upgrade/Icon';
+import { mensagemErro } from '@/lib/mensagemErro';
 
 // E-036/D-487: de onde saem as regiões que o palco recorta.
 //
@@ -36,7 +37,7 @@ export function PalcoDoCorte({ corteId }: { corteId: string }) {
   if (palco.isError) {
     return (
       <p className="text-micro text-fg-3">
-        Nao consegui ler o palco: {(palco.error as Error)?.message ?? 'erro desconhecido'}
+        Nao consegui ler o palco: {mensagemErro(palco.error, 'erro desconhecido')}
       </p>
     );
   }
@@ -93,7 +94,7 @@ export function PalcoDoCorte({ corteId }: { corteId: string }) {
 
       {escolher.isError && (
         <span className="text-micro text-aviso">
-          {(escolher.error as Error)?.message ?? 'nao consegui trocar'}
+          {mensagemErro(escolher.error, 'nao consegui trocar')}
         </span>
       )}
     </div>

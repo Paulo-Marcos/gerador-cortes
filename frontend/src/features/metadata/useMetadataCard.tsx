@@ -11,6 +11,7 @@ import { useRascunhoDoCard } from './rascunhoDoCard';
 import { useVersaoDoDesfazer } from './versaoDoDesfazer';
 import { applyCoverEmojis, applyReadingTitlePrefix } from '@/lib/readingMetadata';
 import type { Corte, StatusExportCorte } from '@/types/models';
+import { mensagemErro } from '@/lib/mensagemErro';
 import type { PromptModalKind } from './PromptImportModal';
 
 
@@ -110,7 +111,7 @@ export function useMetadataCard({
       notify('Metadados salvos.', { tone: 'success' });
     },
     onError: (error) =>
-      notify(error instanceof Error ? error.message : 'Erro ao salvar metadados.', {
+      notify(mensagemErro(error, 'Erro ao salvar metadados.'), {
         tone: 'error',
       }),
   });
@@ -148,7 +149,7 @@ export function useMetadataCard({
       invalidate();
     },
     onError: (error) =>
-      notify(error instanceof Error ? error.message : 'Erro ao gerar metadados por IA.', {
+      notify(mensagemErro(error, 'Erro ao gerar metadados por IA.'), {
         tone: 'error',
       }),
   });
@@ -170,7 +171,7 @@ export function useMetadataCard({
       invalidate();
     },
     onError: (error) =>
-      notify(error instanceof Error ? error.message : 'Erro ao gerar por IA.', { tone: 'error' }),
+      notify(mensagemErro(error, 'Erro ao gerar por IA.'), { tone: 'error' }),
   });
 
   // Uma mutation serve aos dois providers: o `variables` diz quem disparou,
@@ -188,7 +189,7 @@ export function useMetadataCard({
       setConferindoCapa(true);
     },
     onError: (error) =>
-      notify(error instanceof Error ? error.message : 'Erro ao gerar thumbnail.', {
+      notify(mensagemErro(error, 'Erro ao gerar thumbnail.'), {
         tone: 'error',
       }),
   });
@@ -202,7 +203,7 @@ export function useMetadataCard({
       notify('Thumbnail enviada.', { tone: 'success' });
     },
     onError: (error) =>
-      notify(error instanceof Error ? error.message : 'Erro ao enviar thumbnail.', {
+      notify(mensagemErro(error, 'Erro ao enviar thumbnail.'), {
         tone: 'error',
       }),
   });
@@ -217,7 +218,7 @@ export function useMetadataCard({
       notify(res.message || 'Moldura aplicada.', { tone: 'success' });
     },
     onError: (error) =>
-      notify(error instanceof Error ? error.message : 'Erro ao aplicar a moldura.', {
+      notify(mensagemErro(error, 'Erro ao aplicar a moldura.'), {
         tone: 'error',
       }),
   });
@@ -229,7 +230,7 @@ export function useMetadataCard({
       notify(res.message || 'Thumbnail comprimida.', { tone: 'success' });
     },
     onError: (error) =>
-      notify(error instanceof Error ? error.message : 'Erro ao comprimir thumbnail.', {
+      notify(mensagemErro(error, 'Erro ao comprimir thumbnail.'), {
         tone: 'error',
       }),
   });
@@ -243,7 +244,7 @@ export function useMetadataCard({
       });
     },
     onError: (error) =>
-      notify(error instanceof Error ? error.message : 'Erro ao remover thumbnail.', {
+      notify(mensagemErro(error, 'Erro ao remover thumbnail.'), {
         tone: 'error',
       }),
   });

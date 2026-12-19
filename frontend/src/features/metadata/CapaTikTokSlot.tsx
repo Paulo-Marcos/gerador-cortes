@@ -14,6 +14,7 @@ import { useUltimaGeracao } from '@/features/ia';
 import { lerImagemColada, SemImagemColada } from '@/features/shorts/imagemDaAreaDeTransferencia';
 import { exportStatusKey } from '@/features/projeto-detalhe/useProjetoDetalhe';
 import { GerarNoChatGPT } from '@/features/capa-chatgpt/GerarNoChatGPT';
+import { mensagemErro } from '@/lib/mensagemErro';
 import { metadadosApi } from './api/metadados';
 import { EstiloDaCapaModal } from './EstiloDaCapaModal';
 import { MaisDaCapa, type GrupoDoMais } from './MaisDaCapa';
@@ -107,7 +108,7 @@ export function CapaTikTokSlot({
     mutationFn: (provider: ProviderIA = 'claude') =>
       shortsApi.gerarPromptCapaTiktok(corteId, provider),
     onSuccess: aoTerminar,
-    onError: (e: Error) => setErro(e.message),
+    onError: (e) => setErro(mensagemErro(e, 'erro desconhecido')),
   });
 
   const promptEmVoo = providerEmVoo(escreverPrompt);
@@ -117,7 +118,7 @@ export function CapaTikTokSlot({
   const subirArte = useMutation({
     mutationFn: (arquivo: File) => shortsApi.subirArteCapaTiktok(corteId, arquivo),
     onSuccess: aoTerminar,
-    onError: (e: Error) => setErro(e.message),
+    onError: (e) => setErro(mensagemErro(e, 'erro desconhecido')),
   });
 
   const colar = useMutation({
@@ -131,8 +132,8 @@ export function CapaTikTokSlot({
       // copiar de novo, ou liberar o acesso no navegador.
       setErro(
         e instanceof SemImagemColada
-          ? e.message
-          : `Não consegui ler a área de transferência: ${e.message}`,
+          ? mensagemErro(e, 'erro desconhecido')
+          : `Não consegui ler a área de transferência: ${mensagemErro(e, 'erro desconhecido')}`,
       );
     },
   });
@@ -140,7 +141,7 @@ export function CapaTikTokSlot({
   const subirCapaPronta = useMutation({
     mutationFn: (arquivo: File) => shortsApi.subirCapaTiktok(corteId, arquivo),
     onSuccess: aoTerminar,
-    onError: (e: Error) => setErro(e.message),
+    onError: (e) => setErro(mensagemErro(e, 'erro desconhecido')),
   });
 
   const montar = useMutation({
@@ -149,7 +150,7 @@ export function CapaTikTokSlot({
     mutationFn: (opcoes: { origem?: 'ia' | 'frame' } = {}) =>
       shortsApi.gerarCapaTiktok(corteId, { etiqueta: textoCapa?.trim() || '', ...opcoes }),
     onSuccess: aoTerminar,
-    onError: (e: Error) => setErro(e.message),
+    onError: (e) => setErro(mensagemErro(e, 'erro desconhecido')),
   });
 
   const ocupado =

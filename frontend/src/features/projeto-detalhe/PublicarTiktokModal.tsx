@@ -16,6 +16,7 @@ import { LoteDoTiktokHorizontal } from './LoteDoTiktokHorizontal';
 import { ICONE_DO_CONCEITO, Icon } from '@/upgrade/Icon';
 import { pedirGavetaDaFila } from '@/upgrade/useGavetaDaFila';
 import { ErroDaApi } from '@/shared/api';
+import { mensagemErro } from '@/lib/mensagemErro';
 
 // D-510/D-516/D-517: o TikTok horizontal, no workspace do projeto.
 //
@@ -452,7 +453,7 @@ function LinhaDoCorte({
       )}
       {abrir.isError && (
         <span className="w-full text-micro text-aviso">
-          {(abrir.error as Error)?.message ?? 'não consegui montar o pacote'}
+          {mensagemErro(abrir.error, 'não consegui montar o pacote')}
         </span>
       )}
       {abrir.isSuccess && !publicado && (

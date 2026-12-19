@@ -5,6 +5,7 @@ import { useAlteracaoPendente } from '@/components/ui/dialog';
 import { useToast } from '@/components/ui/toaster';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/upgrade/Icon';
+import { mensagemErro } from '@/lib/mensagemErro';
 
 // ─────────────────────────────────────────────────────────────
 // F-058 — Influência manual na thumbnail.
@@ -74,7 +75,7 @@ export function ThumbnailHintsEditor({
       notify('Influência da capa salva.', { tone: 'success' });
     },
     onError: (error) =>
-      notify(error instanceof Error ? error.message : 'Erro ao salvar a influência da capa.', {
+      notify(mensagemErro(error, 'Erro ao salvar a influência da capa.'), {
         tone: 'error',
       }),
   });

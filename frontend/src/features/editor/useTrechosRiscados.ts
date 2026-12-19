@@ -9,6 +9,7 @@ import {
   type DecisaoDoSilencio,
 } from '@/features/editor/useCortes';
 import type { Corte, Desvio } from '@/types/models';
+import { mensagemErro } from '@/lib/mensagemErro';
 import type { EditHistory } from './useEditHistory';
 
 // D-1017 (RN-36): riscar, restaurar, desfazer a rodada e (D-1089) voltar à borda da IA
@@ -84,7 +85,7 @@ export function useTrechosRiscados(
         aoMudarALista();
       })
       .catch((erro: unknown) => {
-        notify(erro instanceof Error ? erro.message : falha, { tone: 'error' });
+        notify(mensagemErro(erro, falha), { tone: 'error' });
       });
   }
 

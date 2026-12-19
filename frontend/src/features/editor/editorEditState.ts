@@ -1,5 +1,6 @@
 import { ErroDaApi } from '@/shared/api';
 import type { Corte } from '@/types/models';
+import { mensagemErro } from '@/lib/mensagemErro';
 
 export type WaveformWindow = {
   corteId: string;
@@ -163,7 +164,7 @@ export function salvarAntesDe(
         depois();
       },
       onError: (erro) => {
-        const motivo = erro instanceof Error ? erro.message : 'erro';
+        const motivo = mensagemErro(erro, 'erro');
         avisar(`Não consegui salvar os ajustes (${motivo}), então o bruto não foi gerado.`, { tone: 'error' });
       },
     },

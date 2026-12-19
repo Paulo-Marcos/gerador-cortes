@@ -20,6 +20,7 @@ import { copyTextToClipboard } from '@/lib/clipboard';
 import type { PacotePublicacao, ShortIdentificado } from './shortsApi';
 import { usePreviaPublicacao } from './useShortsDoCorte';
 import { Icon } from '@/upgrade/Icon';
+import { mensagemErro } from '@/lib/mensagemErro';
 
 interface Props {
   open: boolean;
@@ -55,7 +56,7 @@ export function KitDoShortModal({ open, onClose, short }: Props) {
       )}
       {previa.isError && (
         <p className="text-pequeno text-fg-3">
-          {(previa.error as Error)?.message ?? 'não consegui montar os textos'}
+          {mensagemErro(previa.error, 'não consegui montar os textos')}
         </p>
       )}
       <div className="grid gap-3 md:grid-cols-3">

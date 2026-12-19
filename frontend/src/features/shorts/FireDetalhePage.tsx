@@ -110,7 +110,7 @@ export default function FireDetalhePage() {
     }
   }, [velocidade]);
 
-  const { data, isLoading, isError, error } = useShortsDoCorte(corteId);
+  const { data, isLoading, error, refetch } = useShortsDoCorte(corteId);
   const fires = useFires();
   const descartar = useDescartarBruto();
   const marcarFinalizado = useMarcarFinalizado();
@@ -412,8 +412,8 @@ export default function FireDetalhePage() {
           shorts={shorts}
           emFocoId={emQuadro?.id}
           carregando={isLoading}
-          falhou={isError}
-          erroDaLista={error}
+          falhaDaLista={data ? null : error}
+          onTentarLista={() => void refetch()}
           edicao={edicao}
           tempoAtual={tempoAtual}
           duracaoRegua={duracaoRegua}

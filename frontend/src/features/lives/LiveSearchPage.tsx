@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/tabela';
 import { ThumbnailPlaceholder } from '@/components/ui/thumbnail-placeholder';
 import { useToast } from '@/components/ui/toaster';
+import { mensagemErro } from '@/lib/mensagemErro';
 import { livesApi, type YoutubeLive, type YoutubeLivesResponse } from './api';
 import { useDefinirChrome } from '@/upgrade/UpgradeChrome';
 import { Icon } from '@/upgrade/Icon';
@@ -53,6 +54,12 @@ function formatDuration(iso: string) {
 
 function hueFromId(id: string) {
   return id.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0) % 360;
+}
+
+/** D-1297: sem resposta, "0 lives encontradas" seria dizer que o canal não tem nenhuma. */
+function resumoDaBusca(semResposta: boolean, lives: YoutubeLive[]) {
+  if (semResposta) return 'sem a lista de lives';
+  return `${lives.length} lives encontradas · ${lives.filter((live) => live.ja_baixado).length} já no app`;
 }
 
 export function LiveSearchPage() {
@@ -107,7 +114,7 @@ export function LiveSearchPage() {
       });
     },
     onError: (error) => {
-      notify(error instanceof Error ? error.message : 'Erro ao enfileirar lives.', {
+      notify(mensagemErro(error, 'Erro ao enfileirar lives.'), {
         tone: 'error',
       });
     },
@@ -144,9 +151,9 @@ export function LiveSearchPage() {
   // deixaria dois titulos identicos empilhados na mesma janela.
   useDefinirChrome(
     {
-      sub: `${lives.length} lives encontradas · ${lives.filter((live) => live.ja_baixado).length} já no app`,
+      sub: resumoDaBusca(livesQuery.isLoadingError, lives),
     },
-    [lives],
+    [livesQuery.isLoadingError, lives],
   );
 
   return (
@@ -172,7 +179,7 @@ export function LiveSearchPage() {
       <section className="grid gap-3">
         <div className="flex items-center gap-2">
           <span className="text-corpo text-fg-2">
-            {livesQuery.isLoading ? 'Buscando lives…' : `${lives.length} live(s) encontrada(s)`}
+            {livesQuery.isLoading ? 'Buscando lives…' : !livesQuery.isLoadingError && `${lives.length} live(s) encontrada(s)`}
           </span>
           <div className="flex-1" />
           {lives.length > 0 && (
@@ -188,7 +195,7 @@ export function LiveSearchPage() {
         {livesQuery.isError && (
           <EstadoDeErro
             titulo="Não foi possível buscar as lives"
-            motivo={livesQuery.error instanceof Error ? livesQuery.error.message : undefined}
+            motivo={mensagemErro(livesQuery.error, 'O backend não respondeu. Tente de novo.')}
             aoTentar={() => void livesQuery.refetch()}
           />
         )}

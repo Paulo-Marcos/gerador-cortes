@@ -10,6 +10,7 @@ import {
 } from '@/shared/palco/useLayoutPresets';
 import type { EstiloDaCapaTiktok } from '@/types/presets';
 import { Icon, ICONE_DO_CONCEITO } from '@/upgrade/Icon';
+import { mensagemErro } from '@/lib/mensagemErro';
 
 // D-933: os presets da capa do TikTok — o mesmo catálogo de presets de layout,
 // tipo `capa_tiktok`. Escolher um aplica o estilo dele ao rascunho; salvar
@@ -71,7 +72,7 @@ export function PresetsDaCapa({
         <Icon name="bookmark" />
         Salvar como preset
       </Button>
-      {erro && <p role="alert" className="w-full text-pequeno text-erro">{erro.message}</p>}
+      {erro && <p role="alert" className="w-full text-pequeno text-erro">{mensagemErro(erro, 'erro desconhecido')}</p>}
       {dialogo && (
         <NomeDoPresetDialog
           titulo={dialogo === 'novo' ? 'Novo preset da capa' : 'Renomear preset'}

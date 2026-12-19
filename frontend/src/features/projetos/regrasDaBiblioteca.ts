@@ -1,4 +1,4 @@
-import { SEM_BACKEND } from '@/lib/mensagemErro';
+import { SEM_BACKEND, mensagemErro } from '@/lib/mensagemErro';
 import { aindaPedeAlgo } from '@/features/projetos/limpezaDoProjeto';
 import { passoEsperaVoce, proximoPasso } from '@/features/projetos/proximoPasso';
 import { estadoDoProjeto } from '@/features/projetos/statusMaps';
@@ -90,5 +90,6 @@ export function cabecalhoDaBiblioteca(agora: Date, nome: string, projetos: Proje
 /** O motivo do erro em palavras do operador: a falha de rede chega como "Failed to fetch". */
 export function motivoDoErro(erro: unknown): string {
   if (erro instanceof TypeError) return SEM_BACKEND;
-  return erro instanceof Error && erro.message ? erro.message : 'A lista de lives não chegou.';
+  const alternativa = 'A lista de lives não chegou.';
+  return mensagemErro(erro, alternativa) || alternativa;
 }

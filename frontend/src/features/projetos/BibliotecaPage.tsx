@@ -14,6 +14,7 @@ import { temFalhados, useProjetos, useReiniciarFalhados } from '@/features/proje
 import type { Projeto } from '@/types/models';
 import type { ScreenAction } from '@/upgrade/ScreenHeader';
 import { useDefinirChrome } from '@/upgrade/UpgradeChrome';
+import { mensagemErro } from '@/lib/mensagemErro';
 
 // ─────────────────────────────────────────────────────────────────
 // D-599 · A Biblioteca, primeira tela da casca. O cabeçalho é a saudação (o `h1` do
@@ -57,7 +58,7 @@ function useReiniciarFalhadosComAviso() {
           r.total === 0 ? 'Nenhum projeto com falha de download para reiniciar.' : `${r.total} download(s) reiniciado(s).`,
           { tone: r.total === 0 ? 'info' : 'success' },
         ),
-      onError: (err) => notify(err instanceof Error ? err.message : 'Erro ao reiniciar downloads.', { tone: 'error' }),
+      onError: (err) => notify(mensagemErro(err, 'Erro ao reiniciar downloads.'), { tone: 'error' }),
     });
 }
 

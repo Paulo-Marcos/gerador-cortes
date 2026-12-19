@@ -9,6 +9,7 @@ import { FOCO } from '@/features/editor/salaDoEditor';
 import { metaCena, TIPOS_CENA } from './sceneTypes';
 import { SceneTypeIcon } from './SceneTypeIcon';
 import { Icon } from '@/upgrade/Icon';
+import { mensagemErro } from '@/lib/mensagemErro';
 
 // ─────────────────────────────────────────────────────────────
 // CenaItem — replica `design_reference/src/v3_pos.jsx > CenaListItem (709-867)`.
@@ -401,7 +402,7 @@ function RetratoBlock({
       onChange(trimmed);
       notify(
         error instanceof Error
-          ? `Nao deu pra salvar no banco (${error.message}). URL guardada so na cena.`
+          ? `Nao deu pra salvar no banco (${mensagemErro(error, 'erro desconhecido')}). URL guardada so na cena.`
           : 'Nao deu pra salvar no banco. URL guardada so na cena.',
         { tone: 'warning' },
       );

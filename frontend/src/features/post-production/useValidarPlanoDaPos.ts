@@ -1,6 +1,7 @@
 import { useValidarCenasRemotion } from '@/features/editor/useCenas';
 import { useCenasEmGeracao } from '@/features/editor/useGeracoesDaIa';
 import { useToast } from '@/components/ui/toaster';
+import { mensagemErro } from '@/lib/mensagemErro';
 
 export type DecisaoDeValidar = 'esperar-geracao' | 'salvar-antes' | 'ja-validando' | 'validar';
 
@@ -30,7 +31,7 @@ export function useValidarPlanoDaPos(corteId: string, projetoId: string, cenasNa
     validar.mutate(true, {
       onSuccess: () => notify('Plano de cenas validado.', { tone: 'success' }),
       onError: (erro) =>
-        notify(erro instanceof Error ? erro.message : 'Erro ao validar o plano de cenas.', { tone: 'error' }),
+        notify(mensagemErro(erro, 'Erro ao validar o plano de cenas.'), { tone: 'error' }),
     });
   };
 

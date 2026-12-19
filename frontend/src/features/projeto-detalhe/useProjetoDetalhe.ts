@@ -123,7 +123,7 @@ export function useAnalisarViaClaude(projetoId: string) {
       void esquecerLegendasDosCortes(qc);
     },
     onError: (error) => {
-      notify(error instanceof Error ? error.message : 'Erro na análise via Claude.', {
+      notify(mensagemErro(error, 'Erro na análise via Claude.'), {
         tone: 'error',
       });
     },

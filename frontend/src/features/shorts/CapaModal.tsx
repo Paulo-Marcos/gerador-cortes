@@ -28,6 +28,7 @@ import {
   useSubirArteDaCapa,
 } from './useShortsDoCorte';
 import { Icon } from '@/upgrade/Icon';
+import { mensagemErro } from '@/lib/mensagemErro';
 import type { CSSProperties } from 'react';
 
 // D-565 (onda 4): escolher o quadro de capa do short.
@@ -298,7 +299,7 @@ export function CapaModal({ open, onClose, short }: Props) {
             </Button>
             {gerar.isError && (
               <span className="text-micro text-fg-3">
-                {(gerar.error as Error)?.message ?? 'não consegui tirar o quadro'}
+                {mensagemErro(gerar.error, 'não consegui tirar o quadro')}
               </span>
             )}
             {/* Sem capa escolhida a publicação NÃO quebra: a plataforma congela
@@ -410,7 +411,7 @@ function ArteDaCapa({
 
         {gerarPrompt.isError && (
           <p className="text-micro leading-relaxed text-fg-3">
-            {(gerarPrompt.error as Error)?.message ?? 'não consegui escrever o prompt'}
+            {mensagemErro(gerarPrompt.error, 'não consegui escrever o prompt')}
           </p>
         )}
 
@@ -469,7 +470,7 @@ function ArteDaCapa({
         </div>
         {subir.isError && (
           <p className="text-micro leading-relaxed text-fg-3">
-            {(subir.error as Error)?.message ?? 'não consegui subir a arte'}
+            {mensagemErro(subir.error, 'não consegui subir a arte')}
           </p>
         )}
         <p className="text-micro leading-relaxed text-fg-2">

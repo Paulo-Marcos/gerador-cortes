@@ -5,6 +5,7 @@ import type { StatusBrutoResponse } from '@/types/models';
 import { brutoApi, type GerarBrutoOpcoes } from './api/bruto';
 import { invalidaCorte, useCorte } from './useCortes';
 import { atualizarLegendasDoCorte } from '@/features/shorts/legendasDoCorte';
+import { mensagemErro } from '@/lib/mensagemErro';
 
 // O vídeo bruto do corte: o status, os passos e a geração. D-723: saiu do useEditor.
 
@@ -126,7 +127,7 @@ export function useGerarBruto(corteId: string, projetoId?: string) {
         if (previous) qc.setQueryData(statusBrutoKey(corteId), previous);
         else qc.invalidateQueries({ queryKey: statusBrutoKey(corteId) });
       }
-      notify(error instanceof Error ? error.message : 'Erro ao gerar bruto.', { tone: 'error' });
+      notify(mensagemErro(error, 'Erro ao gerar bruto.'), { tone: 'error' });
     },
   });
 }

@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Modal } from '@/components/ui/modal';
 import type { EstiloDaCapaTiktok } from '@/types/presets';
+import { mensagemErro } from '@/lib/mensagemErro';
 import { ComponentesDaCapa, EscolhaDoEstilo } from './ControlesDaCapa';
 import { comPosicao, rascunhoDoSalvo } from './estiloDaCapa';
 import { PresetsDaCapa } from './PresetsDaCapa';
@@ -110,7 +111,7 @@ export function EstiloDaCapaModal({
             <PresetsDaCapa rascunho={atual} onAplicar={setRascunho} />
             {gravar.error && (
               <p role="alert" className="text-pequeno text-erro">
-                {gravar.error.message}
+                {mensagemErro(gravar.error, 'erro desconhecido')}
               </p>
             )}
           </div>

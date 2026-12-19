@@ -26,10 +26,12 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { EstadoDeErro } from '@/components/ui/estado-de-erro';
+import { mensagemErro } from '@/lib/mensagemErro';
 import { SeloDeEstado } from '@/upgrade/SeloDeEstado';
 import { APARENCIA } from './estadoDoCandidato';
 import { cn, formatarDuracao } from '@/lib/utils';
-import { capaImagemUrl, shortVideoUrl, type ShortSugerido } from './shortsApi';
+import { capaImagemUrl, shortVideoUrl, type FireComBruto, type ShortSugerido } from './shortsApi';
 import { mmss } from './linhaDoTempoShort';
 import { PainelPublicacao } from './PainelPublicacao';
 import { ProgressoRenderPanel } from './ProgressoRenderPanel';
@@ -214,10 +216,28 @@ function CartaoDoPronto({
 // "Publicar em massa" no topo some justamente quando a pessoa chega ao ultimo
 // short e decide publicar.
 
+/** D-1297: sem resposta, "0 prontos" seria dizer que não há nada a publicar. */
+function resumoDaPrateleira(semResposta: boolean, prontos: number, aguardando: number, fire?: FireComBruto) {
+  return [
+    semResposta ? 'sem a lista de shorts' : `${prontos} pronto${prontos === 1 ? '' : 's'} para publicar`,
+    aguardando > 0 ? `${aguardando} aguardando render` : null,
+    fire ? `bruto de ${formatarDuracao(fire.duracao_seg)}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+function textoDoPublicar(semResposta: boolean, prontos: number) {
+  if (semResposta) return 'Publicar shorts';
+  if (prontos === 0) return 'Nada pronto para publicar';
+  return `Publicar ${prontos} short${prontos === 1 ? '' : 's'}`;
+}
+
 export default function WorkspaceDoFirePage() {
 
   const { corteId = '' } = useParams();
-  const { data, isLoading, isError, error } = useShortsDoCorte(corteId);
+  const { data, isLoading, error, refetch } = useShortsDoCorte(corteId);
+  const semResposta = Boolean(error) && !data;
   const fires = useFires();
   const publicacoes = usePublicacoesDoCorte(corteId);
   const [publicandoEmLote, setPublicandoEmLote] = useState(false);
@@ -248,13 +268,7 @@ export default function WorkspaceDoFirePage() {
   useDefinirChrome(
     {
       titulo: fire?.titulo || 'Prateleira do Fire',
-      sub: [
-        `${publicaveis.length} pronto${publicaveis.length === 1 ? '' : 's'} para publicar`,
-        aguardando > 0 ? `${aguardando} aguardando render` : null,
-        fire ? `bruto de ${formatarDuracao(fire.duracao_seg)}` : null,
-      ]
-        .filter(Boolean)
-        .join(' · '),
+      sub: resumoDaPrateleira(semResposta, publicaveis.length, aguardando, fire),
       // R4: idem à tela de curadoria — a live de origem é clicável.
       rotulos: rotulosDoFire(fire),
       acoes: [
@@ -268,17 +282,14 @@ export default function WorkspaceDoFirePage() {
         },
         terciario: { titulo: 'Ver na fila', icone: 'loader', onClick: () => navigate('/fila') },
         primario: {
-          texto:
-            publicaveis.length === 0
-              ? 'Nada pronto para publicar'
-              : `Publicar ${publicaveis.length} short${publicaveis.length === 1 ? '' : 's'}`,
+          texto: textoDoPublicar(semResposta, publicaveis.length),
           icone: ICONE_DO_CONCEITO.publicar,
           onClick: () => setPublicandoEmLote(true),
           desabilitado: publicaveis.length === 0,
         },
       },
     },
-    [fire?.titulo, fire?.projeto_titulo, fire?.duracao_seg, publicaveis.length, aguardando, corteId],
+    [semResposta, fire?.titulo, fire?.projeto_titulo, fire?.duracao_seg, publicaveis.length, aguardando, corteId],
   );
 
   return (
@@ -297,13 +308,15 @@ export default function WorkspaceDoFirePage() {
           </p>
         )}
 
-        {isError && (
-          <p className="py-16 text-center text-corpo leading-relaxed text-fg-3">
-            Não consegui carregar os shorts: {(error as Error)?.message ?? 'erro desconhecido'}
-          </p>
+        {semResposta && (
+          <EstadoDeErro
+            titulo="Não consegui carregar os shorts"
+            motivo={mensagemErro(error, 'O backend não respondeu. Tente de novo.')}
+            aoTentar={() => void refetch()}
+          />
         )}
 
-        {!isLoading && !isError && naPrateleira.length === 0 && (
+        {!isLoading && !semResposta && naPrateleira.length === 0 && (
           <div className="mx-auto max-w-md py-16 text-center">
             <Icon name="layout-grid" ilustracao={28} className="mx-auto text-fg-2" />
             <p className="mt-3 text-linha font-semibold text-fg">

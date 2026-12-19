@@ -20,6 +20,7 @@ import {
   esquecerLegendasDosCortes,
 } from '@/features/shorts/legendasDoCorte';
 import type { ProviderIA } from '@/lib/providerIa';
+import { mensagemErro } from '@/lib/mensagemErro';
 import {
   analisarComAsDuas,
   avisoDaAnalise,
@@ -60,7 +61,7 @@ export function useDiarizarProjeto(projetoId: string) {
       }
     },
     onError: (error) => {
-      notify(error instanceof Error ? error.message : 'Erro na diarização.', { tone: 'error' });
+      notify(mensagemErro(error, 'Erro na diarização.'), { tone: 'error' });
     },
   });
 }
@@ -87,7 +88,7 @@ export function useDiarizarCorte(corteId: string, projetoId: string | undefined)
       }
     },
     onError: (error) => {
-      notify(error instanceof Error ? error.message : 'Erro na diarização do corte.', {
+      notify(mensagemErro(error, 'Erro na diarização do corte.'), {
         tone: 'error',
       });
     },
@@ -105,7 +106,7 @@ export function useAtualizarFalantes(projetoId: string) {
       qc.invalidateQueries({ queryKey: falantesKey(projetoId) });
     },
     onError: (error) => {
-      notify(error instanceof Error ? error.message : 'Erro ao salvar falantes.', {
+      notify(mensagemErro(error, 'Erro ao salvar falantes.'), {
         tone: 'error',
       });
     },
@@ -148,7 +149,7 @@ export function useAnalisarComDiarizacao(projetoId: string) {
       aoConcluirAnalise(qc, projetoId);
     },
     onError: (error) => {
-      notify(error instanceof Error ? error.message : 'Erro na análise por IA.', {
+      notify(mensagemErro(error, 'Erro na análise por IA.'), {
         tone: 'error',
       });
     },

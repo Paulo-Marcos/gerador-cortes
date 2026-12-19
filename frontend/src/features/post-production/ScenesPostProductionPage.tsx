@@ -9,6 +9,7 @@ import { useValidarPlanoDaPos } from './useValidarPlanoDaPos';
 import { useGerarBruto, useStatusBruto } from '@/features/editor/useBruto';
 import { mensagemDaFalhaDoBruto } from '@/features/editor/editorEditState';
 import { finalVideoUrl, gradedVideoUrl, rawVideoBustedUrl } from '@/lib/api';
+import { mensagemErro } from '@/lib/mensagemErro';
 import { useToast } from '@/components/ui/toaster';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog, useConfirmacao } from '@/components/ui/confirm-dialog';
@@ -26,6 +27,7 @@ import { TiraDoCorteAp } from '@/upgrade/TiraDoCorteAp';
 import { useWorkbenchQueueOptional } from '@/shared/filaGlobal/useWorkbenchQueue';
 import { rotuloCurtoProjeto } from '@/shared/filaGlobal/rotulo';
 import { RenderStepsModal } from './RenderStepsModal';
+import { CarregandoCenas, FalhaDaPos } from './esperaDaPos';
 
 // D-599: com a casca nova quem desenha a lista de cortes, a trilha e a barra
 // de decisao e a CASCA — a tela apenas a alimenta (BancadaChrome).
@@ -148,7 +150,7 @@ export function ScenesPostProductionPage() {
       }),
     aoFalharAoIniciar: (erro) =>
       notifyToast(
-        `Não consegui iniciar o render: ${erro instanceof Error ? erro.message : 'erro desconhecido'}.`,
+        `Não consegui iniciar o render: ${mensagemErro(erro, 'erro desconhecido.')}`,
         { tone: 'error' },
       ),
   });
@@ -254,6 +256,9 @@ export function ScenesPostProductionPage() {
 
   if (!projetoId) return <Navigate to="/projetos" replace />;
 
+  const semResposta = [corteQuery, cortesQuery].filter((consulta) => consulta.isError && !consulta.data);
+  if (semResposta.length > 0) return <FalhaDaPos consultas={semResposta} />;
+
   if (!corteId && !cortesQuery.isLoading && cortes.length === 0) {
     return (
       <div className="flex min-h-[calc(100vh-3.5rem)] flex-col items-center justify-center gap-3 p-8 text-center text-fg-2">
@@ -264,12 +269,7 @@ export function ScenesPostProductionPage() {
   }
 
   if (corteQuery.isLoading || cortesQuery.isLoading || !corte) {
-    return (
-      <div className="flex min-h-[calc(100vh-3.5rem)] items-center justify-center text-corpo text-fg-3">
-        <Icon name="loader-2" size={20} className="mr-2 animate-spin" />
-        Carregando cenas...
-      </div>
-    );
+    return <CarregandoCenas />;
   }
 
   function abrirStudio() {
@@ -293,7 +293,7 @@ export function ScenesPostProductionPage() {
       onError: (erro) => {
         popup?.close();
         notifyToast(
-          `Não consegui abrir o Studio: ${erro instanceof Error ? erro.message : 'erro desconhecido'}.`,
+          `Não consegui abrir o Studio: ${mensagemErro(erro, 'erro desconhecido.')}`,
           { tone: 'error' },
         );
       },

@@ -107,7 +107,7 @@ export function useGerarCenasClaude(corteId: string, projetoId?: string) {
       invalidaCorte(qc, corteId, projetoId);
     },
     onError: (error) => {
-      notify(error instanceof Error ? error.message : 'Erro ao gerar cenas via IA.', {
+      notify(mensagemErro(error, 'Erro ao gerar cenas via IA.'), {
         tone: 'error',
       });
     },
@@ -166,7 +166,7 @@ export function useGerarMetadadosClaude(corteId: string) {
       qc.invalidateQueries({ queryKey: ['metadado', corteId] });
     },
     onError: (error) => {
-      notify(error instanceof Error ? error.message : 'Erro ao gerar metadados via IA.', {
+      notify(mensagemErro(error, 'Erro ao gerar metadados via IA.'), {
         tone: 'error',
       });
     },

@@ -43,6 +43,7 @@ import type { Corte, DestinoPublicacao, StatusExportCorte } from '@/types/models
 import { useCanais } from '@/features/channels/useChannels';
 import { filtroNoArLigado } from '@/upgrade/trilhaDaLive';
 import { useDefinirChrome } from '@/upgrade/UpgradeChrome';
+import { mensagemErro } from '@/lib/mensagemErro';
 import type { CorteFiltro } from './WorkspaceProjetoPage';
 import { avisoDoRefazerTranscricao } from './avisoDoProgresso';
 import { useHorarioSugerido } from './useHorarioSugerido';
@@ -252,7 +253,7 @@ export function useWorkspaceProjeto() {
           atualizarTudo();
         },
         onError: (error) =>
-          notify(error instanceof Error ? error.message : 'Falha ao enviar para o YouTube.', {
+          notify(mensagemErro(error, 'Falha ao enviar para o YouTube.'), {
             tone: 'error',
           }),
         onSettled: () => setEnviandoId(null),
@@ -282,7 +283,7 @@ export function useWorkspaceProjeto() {
           atualizarTudo();
         },
         onError: (error) =>
-          notify(error instanceof Error ? error.message : 'Falha ao confirmar video no YouTube.', {
+          notify(mensagemErro(error, 'Falha ao confirmar video no YouTube.'), {
             tone: 'error',
           }),
       },
@@ -300,7 +301,7 @@ export function useWorkspaceProjeto() {
           atualizarTudo();
         },
         onError: (error) =>
-          notify(error instanceof Error ? error.message : 'Falha ao liberar a publicacao.', {
+          notify(mensagemErro(error, 'Falha ao liberar a publicacao.'), {
             tone: 'error',
           }),
       },
@@ -329,7 +330,7 @@ export function useWorkspaceProjeto() {
           { tone: 'success' },
         ),
       onError: (error) =>
-        notify(error instanceof Error ? error.message : 'Falha ao refazer transcricao.', {
+        notify(mensagemErro(error, 'Falha ao refazer transcricao.'), {
           tone: 'error',
         }),
     });

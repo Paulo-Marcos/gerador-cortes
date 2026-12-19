@@ -1,5 +1,4 @@
 import {
-  
   useEffect,
   useImperativeHandle,
   useMemo,
@@ -53,6 +52,7 @@ import { useSegmentosDetectados } from './useSegmentosDetectados';
 import { MODE_LABEL, round } from './youtubeLayoutPanel/shared';
 import { settingsApi } from '@/features/settings/api';
 import { limitar } from '@/lib/limitar';
+import { mensagemErro } from '@/lib/mensagemErro';
 import type { Props, YoutubeLayoutPanelHandle } from './YoutubeLayoutPanel';
 import type { ForwardedRef } from 'react';
 
@@ -177,7 +177,7 @@ export function useYoutubeLayoutPanel({ corteId, projetoId, layout, currentTime,
         void queryClient.invalidateQueries({ queryKey: ['app-settings'] });
       },
       onError: (error) => {
-        notify(error instanceof Error ? error.message : 'Erro ao definir padrão global.', {
+        notify(mensagemErro(error, 'Erro ao definir padrão global.'), {
           tone: 'error',
         });
       },
@@ -194,7 +194,7 @@ export function useYoutubeLayoutPanel({ corteId, projetoId, layout, currentTime,
         queryClient.setQueryData(['projeto', projetoId], updated);
       },
       onError: (error) => {
-        notify(error instanceof Error ? error.message : 'Erro ao definir padrão do projeto.', {
+        notify(mensagemErro(error, 'Erro ao definir padrão do projeto.'), {
           tone: 'error',
         });
       },
@@ -272,7 +272,7 @@ export function useYoutubeLayoutPanel({ corteId, projetoId, layout, currentTime,
     // Só com o painel limpo (`podeVoltarAHerdar`): a resposta do servidor substitui o cache.
     const herdarModo = () =>
       atualizar.mutate({ layout_youtube: { modo_padrao: null } as Record<string, unknown> } as Partial<Corte>, {
-        onError: (error) => notify(error instanceof Error ? error.message : 'Erro ao voltar a herdar o modo.', { tone: 'error' }),
+        onError: (error) => notify(mensagemErro(error, 'Erro ao voltar a herdar o modo.'), { tone: 'error' }),
       });
 
     const handleRegion = (index: number, region: YoutubeLayoutRegion) => {

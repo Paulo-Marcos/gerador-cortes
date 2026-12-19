@@ -11,8 +11,7 @@ import {
   DURACAO_MIN_SEG,
   DURACAO_PASSO_SEG,
   duracaoEfetiva,
-  PALAVRAS_MAX,
-  PALAVRAS_MIN,
+  PALAVRAS_MAX, PALAVRAS_MIN,
   LARGURA_MAX,
   LARGURA_MIN,
   LARGURA_PASSO,
@@ -35,6 +34,7 @@ import { useUltimaGeracao } from '@/features/ia';
 import { useSugerirGanchos } from './useShortsDoCorte';
 import type { PalavraTranscrita, PlanoDesenhavel, ShortSugerido } from './shortsApi';
 import { Icon } from '@/upgrade/Icon';
+import { mensagemErro } from '@/lib/mensagemErro';
 import type { CSSProperties } from 'react';
 
 // D-565: onde o título-gancho é escrito.
@@ -336,7 +336,7 @@ export function GanchoModal({
 
             {gerar.isError && (
               <p className="text-micro leading-relaxed text-fg-3">
-                {(gerar.error as Error)?.message ?? 'não consegui gerar'}
+                {mensagemErro(gerar.error, 'não consegui gerar')}
               </p>
             )}
 

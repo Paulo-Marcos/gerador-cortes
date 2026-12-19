@@ -11,6 +11,7 @@ import { Icon } from '@/components/ui/icon';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/toaster';
 import { cn } from '@/lib/utils';
+import { mensagemErro } from '@/lib/mensagemErro';
 import {
   CRITERIOS,
   VEREDITOS,
@@ -88,7 +89,7 @@ export function ThumbnailAvaliacaoPanel({ corteId }: { corteId: string }) {
       void queryClient.invalidateQueries({ queryKey: avaliacoesKey(corteId) });
     },
     onError: (error) =>
-      notify(error instanceof Error ? error.message : 'Erro ao registrar avaliação.', {
+      notify(mensagemErro(error, 'Erro ao registrar avaliação.'), {
         tone: 'error',
       }),
   });
