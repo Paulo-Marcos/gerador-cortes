@@ -240,6 +240,15 @@ def marca_da_aba(identificador: str) -> str:
     return f"{PREFIXO_DA_MARCA}{identificador}" if identificador else ""
 
 
+# D-1301: onde o Chrome do robô NASCE — a aba de lançamento, que o roteiro não
+# usa e que só fecha no fim do lote (D-1003). Nascia na página de upload, e uma
+# aba em /upload é o que faz a faxina das cópias (D-598) desistir: com ela
+# aberta, os vídeos enviados nunca saíam do perfil (1,84 GB na PROD em
+# 17/12/2026). Fora do upload, só as abas dos roteiros seguram a faxina — a do
+# próximo do lote, subindo ou esperando o Publicar —, que é a garantia dela.
+URL_DE_LANCAMENTO = "https://www.tiktok.com/tiktokstudio/content"
+
+
 def espera_o_operador(url: str, nome_da_janela: str) -> bool:
     """Esta aba ainda guarda um upload pronto, esperando o Publicar? (D-1003)
 
