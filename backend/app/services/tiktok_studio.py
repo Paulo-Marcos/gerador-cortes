@@ -56,6 +56,7 @@ from app.domain.publicacao.agendamento import Agendamento
 from app.domain.publicacao.publicacao import pode_publicar_sozinho
 from app.domain.publicacao.tiktok_studio import (
     PORTA_MINIMA_DE_DEPURACAO,
+    URL_DE_LANCAMENTO,
     Passo,
     RoteiroInterrompido,
     descricao_do_progresso,
@@ -80,12 +81,6 @@ logger = logging.getLogger(__name__)
 URL_DO_UPLOAD = "https://www.tiktok.com/tiktokstudio/upload?from=upload"
 ORIGEM_DO_TIKTOK = "https://www.tiktok.com"
 TRECHO_DA_ABA_DE_UPLOAD = "tiktokstudio/upload"
-# D-1301: onde o Chrome do robô NASCE — a aba de lançamento, que o roteiro não
-# usa e que só fecha no fim do lote (D-1003). Nascia em URL_DO_UPLOAD, e uma aba
-# em /upload é o que faz a faxina da D-598 desistir: com ela aberta, as cópias
-# dos vídeos nunca saíam do perfil (1,84 GB na PROD em 17/12/2026). Fora do
-# upload, só as abas dos roteiros seguram a faxina, que é a garantia dela.
-URL_DE_LANCAMENTO = "https://www.tiktok.com/tiktokstudio/content"
 
 # Porta do protocolo de depuração do Chrome. Alta e PREVISÍVEL para reaproveitar
 # a janela já aberta entre um corte e o seguinte — mas previsível POR PERFIL, e
@@ -658,8 +653,7 @@ def _assistir(
             perfil_do_chrome(), abrir_em=URL_DE_LANCAMENTO, executavel=executavel_escolhido()
         ) as (navegador, abriu_agora):
             contexto = navegador.contexts[0] if navegador.contexts else navegador.new_context()
-            # A vigilia so apaga a copia quando VE a publicacao; o "publiquei" clicado
-            # a mao escapa dela. Antes de subir o proximo, a sobra do anterior sai.
+            # A sobra do envio anterior sai antes deste: o "publiquei" a mao escapa da vigilia.
             apagar_copias_do_upload(contexto, ORIGEM_DO_TIKTOK, TRECHO_DA_ABA_DE_UPLOAD)
             page = contexto.new_page()
             relatorio = executar_roteiro(
