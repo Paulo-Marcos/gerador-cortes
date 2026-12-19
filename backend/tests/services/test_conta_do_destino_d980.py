@@ -243,7 +243,7 @@ def test_navegador_que_nao_abre_nao_deixa_enviar(canal, monkeypatch):
 # ─── Os robôs conferem antes de subir ────────────────────────────────────────
 
 ROBOS = [
-    pytest.param(tiktok_studio, "tiktok", tiktok_studio.URL_DO_UPLOAD, id="tiktok"),
+    pytest.param(tiktok_studio, "tiktok", tiktok_studio.URL_DE_LANCAMENTO, id="tiktok"),
     pytest.param(instagram_reels, "instagram_web", instagram_reels.URL_INICIAL, id="instagram"),
 ]
 
