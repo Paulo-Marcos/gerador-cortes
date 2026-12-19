@@ -87,8 +87,9 @@ MEDIA_PESADA_SUFIXOS = frozenset(
 
 # Diretorios que sao PURO scratch: nada la dentro sobrevive a limpeza terminal.
 # `tmp_rerender_*` sao os `mkdtemp` que `ExportService` cria dentro da pasta do
-# corte a cada re-render do bruto e nunca remove; `versoes/` guarda previews de
-# filtro; `proxies/` e cache de audio regeravel a partir da live.
+# corte a cada re-render do bruto: o worker os apaga no fim (D-1298), e aqui sai o
+# que tiver sobrado; `versoes/` guarda previews de filtro; `proxies/` e cache de
+# audio regeravel a partir da live.
 SCRATCH_GLOBS = (
     "cortes/*/tmp_rerender_*",
     "cortes/*/versoes",
