@@ -15,6 +15,7 @@ monkeypatch em globais deste módulo (`AsyncSessionLocal`, `build_bruto_pipeline
 import asyncio
 import json
 import logging
+import time
 from pathlib import Path
 
 from app.config import settings
@@ -34,7 +35,7 @@ from app.domain.corte.segment_calculator import (
 )
 from app.infrastructure import trechos_do_bruto
 from app.infrastructure.render.bruto_pipeline import build_bruto_pipeline
-from app.infrastructure.worker_queue import escrever_json_atomico
+from app.infrastructure.worker_queue import em_voo, escrever_json_atomico, esperar_o_anterior_parar
 from app.models import Corte, Projeto, StatusCorte
 from app.services.bruto_progress import BrutoProgress
 from app.services.cenas_da_cadeia import gerar_cenas_da_cadeia
@@ -57,6 +58,7 @@ logger = logging.getLogger(__name__)
 # A mensagem de timeout ("10 minutos") depende deste número.
 _ESPERA_PELO_WORKER_S = 600
 _INTERVALO_DE_CONSULTA_S = 2
+_ANTERIOR_NAO_PAROU = "O bruto anterior ainda não parou no worker. Tente de novo em instantes."
 
 
 class ExportService(
@@ -183,6 +185,7 @@ class ExportService(
 
             _gravar_bruto_no_corte(corte, out_path, duracao_real, segmentos)
             await db.commit()
+            _apagar_brutos_antigos(out_dir, out_path)
             BrutoProgress.marcar(corte_id, "render", "concluido")
 
             await _etapas_derivadas(
@@ -230,17 +233,14 @@ async def _salvaguarda_de_silencios(db, corte: Corte, corte_id: str) -> None:
 
 
 def _caminho_do_novo_bruto(out_dir: Path) -> Path:
-    # Nome único por geração — evita conflito de lock com o player
-    # do navegador, que segura o `clip_raw.mkv` carregado enquanto a
-    # aba está aberta.  Cada `gerar-bruto` escreve em um arquivo novo
-    # e o DB aponta pro mais recente.  Limpeza best-effort dos antigos.
-    import time as _time
+    # Nome único por geração: o player do navegador segura o arquivo carregado
+    # enquanto a aba está aberta. O banco aponta para o mais recente.
+    return out_dir / f"clip_raw_{int(time.time() * 1000)}.mkv"
 
-    out_path = out_dir / f"clip_raw_{int(_time.time() * 1000)}.mkv"
 
-    # Cleanup best-effort de arquivos clip_raw* antigos.  Os que estão
-    # lockados (player aberto) são ignorados; a próxima geração tenta
-    # de novo eventualmente.
+def _apagar_brutos_antigos(out_dir: Path, out_path: Path) -> None:
+    # Só com o novo pronto (D-1300): cancelar uma regeração não deixa o corte sem bruto.
+    # O que o player segura fica para a próxima geração.
     for old in out_dir.glob("clip_raw*.mkv"):
         if old == out_path:
             continue
@@ -251,7 +251,6 @@ def _caminho_do_novo_bruto(out_dir: Path) -> Path:
                 logger.info(
                     f"[ExportService] Arquivo bruto antigo lockado: {old.name} ({e})",
                 )
-    return out_path
 
 
 def _desvios_do_corte(corte: Corte, corte_id: str) -> list[dict]:
@@ -324,8 +323,12 @@ async def _renderizar_no_worker(
     log_path: Path,
 ) -> dict | None:
     """Despacha o bruto ao Native Worker e espera; devolve o erro, ou None se o arquivo saiu."""
-    res_file = _enfileirar_bruto(corte_id, video_path, out_path, out_dir, segmentos, log_path)
-    erro = await _erro_na_resposta_do_worker(res_file)
+    fila_dir, job_id = projetos_dir() / "fila_remotion", f"{corte_id}_bruto"
+    if not await esperar_o_anterior_parar(fila_dir, job_id):
+        return {"status": "erro", "mensagem": _ANTERIOR_NAO_PAROU}
+    with em_voo(job_id, fila_dir):
+        res_file = _enfileirar_bruto(corte_id, video_path, out_path, out_dir, segmentos, log_path)
+        erro = await _erro_na_resposta_do_worker(res_file)
     if erro:
         return erro
     # Garantia 1: arquivo de saída foi criado com tamanho mínimo.
@@ -352,10 +355,8 @@ def _enfileirar_bruto(
     req_file = fila_dir / f"req_{job_id}.json"
     res_file = fila_dir / f"res_{job_id}.json"
 
-    if req_file.exists():
-        req_file.unlink()
-    if res_file.exists():
-        res_file.unlink()
+    req_file.unlink(missing_ok=True)
+    res_file.unlink(missing_ok=True)
 
     # Pipeline única: per-segment com PTS contíguo + concat estilo
     # LosslessCut.  Detalhes em app.infrastructure.render.bruto_pipeline.
@@ -383,10 +384,9 @@ def _enfileirar_bruto(
 
         if _log_detalhado():
             logger.info(f"[ExportService] Enfileirando geração de bruto para {corte_id}...")
-        # Escrita ATOMICA (.tmp + rename): o worker reage ao evento de
-        # CRIACAO do arquivo, entao um `open(...,'w')` — que trunca para 0
-        # bytes antes de gravar — fazia o `JSON.parse` estourar com
-        # "Unexpected end of JSON input" e o job ser descartado.
+        # Escrita ATÔMICA (.tmp + rename): o worker reage à CRIAÇÃO do arquivo, e um
+        # `open(...,'w')`, que trunca antes de gravar, fazia o `JSON.parse` estourar
+        # com "Unexpected end of JSON input" e o job ser descartado.
         escrever_json_atomico(req_file, job_data)
     return res_file
 

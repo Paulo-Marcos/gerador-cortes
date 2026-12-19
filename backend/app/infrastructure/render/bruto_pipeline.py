@@ -209,7 +209,11 @@ def build_bruto_pipeline(
         _per_segment_cmd(video_path, seg_i, seg_f, parts[i])
         for i, (seg_i, seg_f) in enumerate(segmentos)
     ]
-    cmds.append(_concat_cmd_losslesscut_style(concat_list, out_path))
+    # D-1300: o concat escreve na temporária e só o `move` (renomeio, mesmo volume)
+    # entrega. Morto no meio, não sobra um `clip_raw` pela metade com cara de pronto.
+    montado = (tmp_dir / "bruto_montado.mkv").resolve()
+    concat = _concat_cmd_losslesscut_style(concat_list, montado)
+    cmds.append(f'{concat} && move /y "{montado}" "{out_path}" >nul')
 
     concat_content = "\n".join(f"file '{str(p).replace(chr(92), '/')}'" for p in parts)
 
