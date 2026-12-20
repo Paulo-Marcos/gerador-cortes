@@ -6,6 +6,9 @@ chcp 65001 | Out-Null
 $BASE = $PSScriptRoot
 $projectPorts = @(8000, 4300, 3200, 3201)
 
+# D-1306: o processo que cita este checkout pode ser de um worktree (as juncoes).
+. (Join-Path $BASE "bin/dono-do-processo.ps1")
+
 function Stop-ProcessTree {
     param([int]$ProcessId)
 
@@ -49,7 +52,7 @@ $pidsByPort = foreach ($port in $projectPorts) {
 }
 
 $pidsByCmd = Get-CimInstance Win32_Process -Filter "Name = 'python.exe' OR Name = 'node.exe'" -ErrorAction SilentlyContinue |
-    Where-Object { Test-CortadorProcess -CommandLine $_.CommandLine -ExecutablePath $_.ExecutablePath } |
+    Where-Object { Test-ProcessoDoCheckout -Processo $_ -Base $BASE } |
     Select-Object -ExpandProperty ProcessId
 
 $allPids = ($pidsByPort + $pidsByCmd) |
@@ -61,7 +64,7 @@ if ($allPids) {
         $cim = Get-CimInstance Win32_Process -Filter "ProcessId=$targetPid" -ErrorAction SilentlyContinue
         if (-not $cim) { continue }
 
-        if (Test-CortadorProcess -CommandLine $cim.CommandLine -ExecutablePath $cim.ExecutablePath) {
+        if (Test-ProcessoDoCheckout -Processo $cim -Base $BASE) {
             Write-Host "Encerrando: $($cim.Name) (PID $targetPid)..." -ForegroundColor Yellow
             Stop-ProcessTree -ProcessId $targetPid
         } else {
@@ -74,7 +77,7 @@ if ($allPids) {
 
 # FFmpeg: apenas os deste projeto (nunca global - poderia matar render de PROD).
 $ffmpegs = Get-CimInstance Win32_Process -Filter "Name = 'ffmpeg.exe'" -ErrorAction SilentlyContinue |
-    Where-Object { Test-CortadorProcess -CommandLine $_.CommandLine -ExecutablePath $_.ExecutablePath }
+    Where-Object { Test-ProcessoDoCheckout -Processo $_ -Base $BASE }
 if ($ffmpegs) {
     Write-Host "Limpando FFmpeg do projeto..." -ForegroundColor Yellow
     $ffmpegs | ForEach-Object { try { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } catch {} }
