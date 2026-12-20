@@ -113,7 +113,11 @@ $respostas = @(foreach ($caso in $casos) {{
 
 
 def _ambiente_do_backend(porta_do_studio: int, tmp_path: Path) -> dict[str, str]:
-    """As `EnvVars` do serviço `backend`, da lista `$services` que o dev.ps1 monta."""
+    """As `EnvVars` do serviço `backend`, da lista `$services` que o dev.ps1 monta.
+
+    O `$BASE` é a raiz de verdade: a lista usa `Join-Path`, que recusa um drive
+    inexistente, e o `C:\\` não existe no Linux do CI.
+    """
     return _rodar_powershell(
         f"""
 $ast = [System.Management.Automation.Language.Parser]::ParseFile('{RAIZ / "dev.ps1"}', [ref]$null, [ref]$null)
@@ -122,7 +126,7 @@ $lista = $ast.Find({{
     $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq '$services'
 }}, $true)
 if (-not $lista) {{ throw 'a lista de servicos nao foi encontrada' }}
-$BASE = '{DEV}'; $CMD = 'cmd.exe'; $PythonExe = 'python.exe'; $LogLevel = 'disabled'
+$BASE = '{RAIZ}'; $CMD = 'cmd.exe'; $PythonExe = 'python.exe'; $LogLevel = 'disabled'
 $BackendPort = 8047; $FrontendPort = 4347; $RemotionPort = {porta_do_studio}; $WorkerPort = 3047
 . ([scriptblock]::Create($lista.Extent.Text))
 $backend = $services | Where-Object {{ $_.Name -eq 'backend' }}
@@ -153,6 +157,9 @@ def test_aninhado_e_dono_dos_proprios_processos(script, tmp_path):
     # E só dos próprios: nem os do vizinho, nem os da árvore que o contém.
     respostas = _respostas_da_funcao(script, OUTRO_ANINHADO, DO_ANINHADO, tmp_path)
     assert _casos_com_resposta(DO_ANINHADO, respostas, True) == []
+    so_da_arvore = [caso for caso in DA_ARVORE_PRINCIPAL if ANINHADO not in caso[0]]
+    respostas = _respostas_da_funcao(script, ANINHADO, so_da_arvore, tmp_path)
+    assert _casos_com_resposta(so_da_arvore, respostas, True) == []
 
 
 @precisa_de_powershell
