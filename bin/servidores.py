@@ -127,8 +127,9 @@ def prova_que_e_do_checkout(nome: str, linha_de_comando: str, checkout: Path | s
         return False
     pasta = re.escape(normalizar(str(checkout)))
     aninhado = re.escape(_WORKTREES_ANINHADOS)
-    por_juncao = r"/[^\"'\s]*(?:node_modules|\.venv)/"
-    padrao = pasta + rf"(?!{aninhado})(?!{por_juncao})(?=[/\"'\s]|$)"
+    fronteira = r"(?=[/\"'\s]|$)"
+    por_juncao = r"/[^\"'\s]*(?:node_modules|\.venv)" + fronteira
+    padrao = pasta + rf"(?!{aninhado})(?!{por_juncao}){fronteira}"
     return re.search(padrao, normalizar(linha_de_comando)) is not None
 
 

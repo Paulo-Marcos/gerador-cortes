@@ -14,11 +14,13 @@ function Get-WorktreesDoCheckout {
     # lista sai vazia: as juncoes apontam sempre para a principal.
     param([string]$Base)
 
-    foreach ($registro in @(Get-ChildItem -Path "$Base/.git/worktrees/*/gitdir" -ErrorAction SilentlyContinue)) {
-        $alvo = "$(Get-Content -LiteralPath $registro.FullName -Encoding UTF8 -TotalCount 1)".Trim()
+    # LiteralPath: um [ no caminho do checkout viraria curinga, e a lista sairia vazia.
+    foreach ($pasta in @(Get-ChildItem -LiteralPath "$Base/.git/worktrees" -Directory -ErrorAction SilentlyContinue)) {
+        $registro = Join-Path $pasta.FullName "gitdir"
+        $alvo = "$(Get-Content -LiteralPath $registro -Encoding UTF8 -TotalCount 1 -ErrorAction SilentlyContinue)".Trim()
         if (-not $alvo) { continue }
         # O git grava absoluto ou relativo a esta pasta (worktree.useRelativePaths).
-        Split-Path -Parent ([IO.Path]::GetFullPath([IO.Path]::Combine($registro.DirectoryName, $alvo)))
+        Split-Path -Parent ([IO.Path]::GetFullPath([IO.Path]::Combine($pasta.FullName, $alvo)))
     }
 }
 
@@ -29,7 +31,7 @@ function Test-LancadoPorWorktree {
 
     $fronteira  = '(?=[/"''\s]|$)'
     $aninhado   = '(?!/\.claude/worktrees/)'
-    $porJuncao  = '(?!/[^"''\s]*(node_modules|\.venv)/)'
+    $porJuncao  = '(?!/[^"''\s]*(node_modules|\.venv)' + $fronteira + ')'
     $escapar    = { param($pasta) [regex]::Escape(($pasta -replace '\\', '/').TrimEnd('/')) }
     $daqui      = (& $escapar $Base) + $aninhado + $porJuncao + $fronteira
     $deWorktree = @($Worktrees | Where-Object { $_ } | ForEach-Object { (& $escapar $_) + $aninhado + $fronteira })

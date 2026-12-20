@@ -21,6 +21,7 @@ Pedido → teste:
 
 import importlib.util
 import json
+import os
 import shutil
 import socket
 import subprocess
@@ -83,7 +84,7 @@ def _processos(c) -> list[dict]:
         (13, 999, 100, "ffmpeg.exe", f"{ffmpeg} -i - -y saida.mov"),
         (14, 20, 50, "ffmpeg.exe", f"{ffmpeg} -i - -y saida.mov"),
         # O Vite da principal, num dev.ps1 que um agente subiu de dentro do worktree.
-        (15, 1, 100, "bash.exe", f'bash -c "cd {c.irmao}; subir a principal"'),
+        (15, 1, 100, "bash.exe", f'bash -c "cd {c.irmao} && subir a principal"'),
         (16, 15, 110, "powershell.exe", f"powershell -Command {c.principal / 'dev.ps1'}"),
         (17, 16, 120, "cmd.exe", "cmd /c npm run dev"),
         (
@@ -108,6 +109,15 @@ def _processos(c) -> list[dict]:
             "node.exe",
             f"node {c.principal / 'frontend/node_modules/vitest/dist/forks.js'}",
         ),
+        # A pasta compartilhada no fim da linha, sem nada depois dela.
+        (
+            25,
+            20,
+            120,
+            "python.exe",
+            f"python servir {c.principal / 'frontend/node_modules'}{os.sep}",
+        ),
+        (26, 20, 120, "python.exe", f"python servir {c.principal / 'backend/.venv'}"),
         # O render do worktree aninhado em .claude/worktrees.
         (30, 1, 100, "node.exe", f"node {c.aninhado / worker}"),
         (31, 30, 110, "ffmpeg.exe", f"{ffmpeg} -i - -y saida.mov"),
@@ -330,12 +340,21 @@ def test_worktrees_de_quem_nao_e_a_arvore_principal_sao_nenhum(checkouts, tmp_pa
 @precisa_de_powershell
 @pytest.mark.integration  # sobe o PowerShell de verdade
 def test_worktrees_iguais_no_powershell(checkouts, tmp_path):
+    # Colchete é curinga no PowerShell; e o git pode gravar o caminho relativo.
+    com_colchete = tmp_path / "ger[x]cortes"
+    registro = com_colchete / ".git" / "worktrees" / "d-2"
+    registro.mkdir(parents=True)
+    (registro / "gitdir").write_text("../../../../d-2/.git\n", encoding="utf-8")
     corpo = (
         ". '{base}/bin/dono-do-processo.ps1'\n"
-        f"$bases = @('{{base}}', '{checkouts.irmao}')\n"
+        f"$bases = @('{{base}}', '{checkouts.irmao}', '{com_colchete}')\n"
         "$achados = @(foreach ($b in $bases) {{ ,@(Get-WorktreesDoCheckout -Base $b) }})\n"
         "[Console]::Out.Write('RESPOSTA=' + (ConvertTo-Json -InputObject $achados -Compress -Depth 3))"
     )
-    da_principal, do_irmao = _rodar_powershell(checkouts, tmp_path, corpo)
+    da_principal, do_irmao, do_colchete = _rodar_powershell(checkouts, tmp_path, corpo)
     assert _normalizados(da_principal) == _normalizados([checkouts.irmao, checkouts.aninhado])
     assert do_irmao == []
+    assert _normalizados(do_colchete) == _normalizados([tmp_path / "d-2"])
+    assert _normalizados(servidores.worktrees_do_checkout(com_colchete)) == _normalizados(
+        do_colchete
+    )
