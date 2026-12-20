@@ -45,13 +45,24 @@ Por pasta, as rules em `.claude/rules/` e `.agents/rules/` trazem o essencial do
 | `frontend/**` | `react-frontend-engineer` | `ux-usability`, `react-best-practices` |
 | `video-renderer/**` | `remotion-best-practices` | `react-best-practices` |
 
-Fluxo: `pr-audit` antes de integrar, `security-audit` em fronteira sensível, `pr-bump` para dependências, `release` para publicar (`bin\release.ps1`), `kaizen` ao fechar com retrabalho.
+Por etapa (D-1268): o mesmo padrão no PC e na nuvem, sem depender do Guia.
+
+| Etapa | Skill |
+|---|---|
+| Implementar e revisar a qualidade | as da pasta, na tabela acima |
+| Commit | `conventional-commit-gitmoji` |
+| Fechar a entrega | `delivery-report` |
+| Auditar antes do merge | `pr-audit` (Dependabot: `pr-bump`), por outra sessão; `security-audit` em fronteira sensível |
+| Publicar | `release` (`bin\release.ps1`) |
+| Fechou com retrabalho | `kaizen` |
+
+Na nuvem, as skills globais chegam pela conta do claude.ai: o `my-skills` é privado e este repositório é público, então nunca as copie para cá.
 
 ## Fluxo de entrega, travas e commit
 
 Detalhe em [`docs/processo-de-trabalho.md`](docs/processo-de-trabalho.md). O essencial:
 
-- **Nada entra na `main` sem PR.** Toda implementação nasce num worktree próprio, numa branch `d-NNN-slug` a partir da `origin/main`; vai por PR, o CI roda (`CI ok` + travas), a aprovação passa **sempre** pela `pr-audit` (`pr-bump` no Dependabot) e o merge é squash, com o ok do Paulo. **Sessão na nuvem abre o PR e para**: nunca faz merge, porque as skills de auditoria moram no PC; o check `Auditoria registrada` só fica verde com o relatório comentado no PR com o SHA auditado (D-838). Conflito se resolve na branch (rebase), antes da aprovação. PR não é release: a release é quando o lote usado na PROD está bom.
+- **Nada entra na `main` sem PR.** Toda implementação nasce num worktree próprio, numa branch `d-NNN-slug` a partir da `origin/main`; vai por PR, o CI roda (`CI ok` + travas), a aprovação passa **sempre** pela `pr-audit` (`pr-bump` no Dependabot) e o merge é squash, com o ok do Paulo. O check `Auditoria registrada` só fica verde com o relatório comentado no PR com o SHA auditado (D-838). **Sessão na nuvem** (piloto D-1268): a demanda é o número do GitHub (`#N`, nunca `D-<N>`), branch `nuvem-<slug>`, auditoria por outra sessão e nunca faz merge. Conflito se resolve na branch (rebase), antes da aprovação. PR não é release: a release é quando o lote usado na PROD está bom.
 - **Antes de editar, `python bin/check-lock.py check <arquivo>`.** Travado: os testes existentes (`testes-sao-contrato`, D-925), a configuração da coleta de testes (`coleta-dos-testes`, D-1241), os workflows (`fluxos-do-github`, D-1242) e o próprio Lock Check (`regras-das-travas`, D-1227). Não edite, apague, mova nem recrie sem autorização explícita do dono. Arquivo novo é livre, menos `conftest.py`, config do pytest e workflow. O commit leva `[unlock:<id>] motivo: ...` para cada trava tocada.
 - Commit: `<emoji> <tipo>(<D-NNN>): <descrição imperativa>`, em português, um por funcionalidade; tabela de tipos no documento acima.
 - Na árvore principal, que outras sessões também usam: commit **com pathspec**, nunca `git add -A` nem `git stash`; confira a HEAD antes de commitar índice montado à mão.
