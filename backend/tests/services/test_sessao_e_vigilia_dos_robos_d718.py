@@ -172,7 +172,7 @@ def test_porta_ocupada_sobe_crua_e_desconecta(robo, dominio, playwright, ambient
 @pytest.mark.parametrize(
     ("robo", "url", "escapar"),
     [
-        (tiktok_studio, tiktok_studio.URL_DO_UPLOAD, True),
+        (tiktok_studio, tiktok_studio.URL_DE_LANCAMENTO, True),
         (instagram_reels, instagram_reels.URL_INICIAL, False),
     ],
     ids=["tiktok", "instagram"],

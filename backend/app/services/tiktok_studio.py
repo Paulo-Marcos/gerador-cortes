@@ -56,6 +56,7 @@ from app.domain.publicacao.agendamento import Agendamento
 from app.domain.publicacao.publicacao import pode_publicar_sozinho
 from app.domain.publicacao.tiktok_studio import (
     PORTA_MINIMA_DE_DEPURACAO,
+    URL_DE_LANCAMENTO,
     Passo,
     RoteiroInterrompido,
     descricao_do_progresso,
@@ -649,11 +650,10 @@ def _assistir(
     """
     try:
         with sessao_no_chrome(
-            perfil_do_chrome(), abrir_em=URL_DO_UPLOAD, executavel=executavel_escolhido()
+            perfil_do_chrome(), abrir_em=URL_DE_LANCAMENTO, executavel=executavel_escolhido()
         ) as (navegador, abriu_agora):
             contexto = navegador.contexts[0] if navegador.contexts else navegador.new_context()
-            # A vigilia so apaga a copia quando VE a publicacao; o "publiquei" clicado
-            # a mao escapa dela. Antes de subir o proximo, a sobra do anterior sai.
+            # A sobra do envio anterior sai antes deste: o "publiquei" a mao escapa da vigilia.
             apagar_copias_do_upload(contexto, ORIGEM_DO_TIKTOK, TRECHO_DA_ABA_DE_UPLOAD)
             page = contexto.new_page()
             relatorio = executar_roteiro(
@@ -753,7 +753,7 @@ async def subir_assistido(
     """
     if not video.is_file():
         raise RoteiroInterrompido(Passo.ARQUIVO, "o MP4 do pacote nao esta em disco")
-    await conta_do_destino.conferir_no_navegador("tiktok", perfil_do_chrome(), URL_DO_UPLOAD)
+    await conta_do_destino.conferir_no_navegador("tiktok", perfil_do_chrome(), URL_DE_LANCAMENTO)
 
     logger.info("[TikTokStudio] subindo %s", video.name)
     return await asyncio.to_thread(
