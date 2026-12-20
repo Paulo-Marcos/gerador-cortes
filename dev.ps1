@@ -135,8 +135,10 @@ function Test-CortadorProcess {
     # C:\DEV\gerador-cortes-worktrees\<id>, e a limpeza da arvore principal
     # derrubava os servidores dos worktrees. Mesmo criterio do
     # pertence_ao_checkout do bin\servidores.py (PR #548): barra e caixa normalizadas.
+    # D-1305: .claude\worktrees\ nao conta, mesmo passando a fronteira: ali o app
+    # do Claude cria os worktrees das sessoes, e cada um e outro checkout.
     $pasta  = [regex]::Escape(($BASE -replace '\\', '/').TrimEnd('/'))
-    $padrao = $pasta + '(?=[/"''\s]|$)'
+    $padrao = $pasta + '(?!/\.claude/worktrees/)(?=[/"''\s]|$)'
     foreach ($texto in @($CommandLine, $ExecutablePath)) {
         if ($texto -and (($texto -replace '\\', '/') -match $padrao)) { return $true }
     }
@@ -518,6 +520,9 @@ $services = @(
             PYTHONUTF8 = "1"
             PYTHONIOENCODING = "utf-8"
             BACKEND_PUBLIC_URL = "http://localhost:$BackendPort"
+            # D-1305: o botao "Abrir no Remotion Studio" monta a URL com esta
+            # porta; sem ela o DEV apontava para a 3200, a da PROD.
+            REMOTION_STUDIO_PORT = "$RemotionPort"
         }
     },
     @{
