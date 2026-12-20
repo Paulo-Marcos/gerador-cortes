@@ -61,9 +61,10 @@ GitHub faz o papel do Guia:
 
 1. **O número é do GitHub.** A demanda é o PR, `#N`. Ideia que fica para depois
    vira issue, que usa o mesmo contador, e o PR que a resolve diz `Closes #N`.
-   Nunca escreva `D-<N>`: de D-1 a D-1305 já existem. A branch é
-   `nuvem-<slug>`. O commit leva a área no escopo (`🐛 fix(fila): ...`), e o
-   squash acrescenta o ` (#N)` ao assunto. Depois de abrir o PR, a sessão
+   Nunca escreva `D-<N>`: os `D-NNN` já passam de 1.300, e o `D-560` existe.
+   O nome da branch é o que a nuvem criar (sai `claude/<nome>`, mesmo quando o
+   prompt pede outro): depois do squash ele não conta. O commit leva a área no
+   escopo (`🐛 fix(fila): ...`), e o squash acrescenta o ` (#N)` ao assunto. Depois de abrir o PR, a sessão
    acrescenta o fragmento `changelog.d/PR-<N>.<categoria>.md`, com o texto
    terminando em `(#N)`. Na nuvem, o `gh pr` não funciona (o proxy recusa
    GraphQL); a sessão abre o PR pela ferramenta dela ou pelo `gh api`.
@@ -72,9 +73,12 @@ GitHub faz o papel do Guia:
 3. **Quem escreveu não audita.** Uma segunda sessão, em Opus e com contexto
    limpo, roda a `pr-audit` no head do PR e comenta o relatório com o marcador
    `<!-- auditoria-aprovada sha=<head> -->`. Os comentários da nuvem saem com a
-   conta do dono, por isso o `auditoria.yml` os aceita. Essa separação é
-   garantida pela regra, e não por trava técnica. Commit novo pede auditoria
-   nova.
+   conta do dono, por isso o `auditoria.yml` os aceita. Isso afrouxa a D-838,
+   que proibia a nuvem de comentar o marcador: agora qualquer sessão da nuvem,
+   inclusive a autora, consegue acender `Auditoria registrada`. A separação é
+   garantida pela regra, e não por trava técnica. Por isso o relatório abre
+   dizendo o modelo e a sessão que auditaram, e o ok do Paulo no merge confere
+   que não foi a autora. Commit novo pede auditoria nova.
 4. **O merge segue com o ok do Paulo**, por squash. A prova de tela no
    navegador e o unlock de teste travado continuam no PC, onde estão os dados
    dos canais e o Windows.
@@ -198,7 +202,8 @@ Co-Authored-By: <nome> <email>           ← em commit assistido por IA
 | `ci` | 👷 | pipeline de CI |
 | `merge` | 🔀 | merge de branch ou worktree |
 
-Escopo `(D-NNN)` sempre que houver tarefa (`(E-NNN)` para épico). **Um commit por funcionalidade**: stage misturado se divide antes de commitar.
+Escopo `(D-NNN)` sempre que houver tarefa (`(E-NNN)` para épico). Na sessão
+da nuvem, o escopo é a área, nunca um `D-NNN` (piloto D-1268, acima). **Um commit por funcionalidade**: stage misturado se divide antes de commitar.
 
 ---
 
