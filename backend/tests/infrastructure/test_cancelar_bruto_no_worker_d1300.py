@@ -24,6 +24,9 @@ from app.services.tasks import fire_and_forget
 RENDERER = Path(__file__).resolve().parents[3] / "video-renderer"
 pytestmark = [
     pytest.mark.skipif(shutil.which("node") is None, reason="node não está no PATH"),
+    # O bruto roda só no Windows (`cmd /c job_bruto.bat`, ADR-0008), e só lá o worker
+    # derruba a árvore inteira (`taskkill /T`); fora dele mata o filho e o neto fica.
+    pytest.mark.skipif(sys.platform != "win32", reason="o bruto e o taskkill /T são do Windows"),
     pytest.mark.integration,  # sobe o worker Node de verdade (D-751)
     pytest.mark.asyncio,
 ]
@@ -49,12 +52,6 @@ async def _ate(condicao: Callable[[], bool], motivo: str, prazo: float = _PRAZO_
 
 
 def _vivo(pid: int) -> bool:
-    if sys.platform != "win32":
-        try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
-            return False
-        return True
     saida = subprocess.run(
         ["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True, timeout=30
     ).stdout
@@ -136,11 +133,13 @@ async def test_cancelar_mata_o_processo_e_gerar_de_novo_na_hora_funciona(bancada
     pid = int(marca.read_text())
 
     await _cancelar("c1", tarefa)
+    # Antes de pedir de novo: quem mata tem de ser o cancelamento, não a regeração
+    # (ela também manda parar o anterior, e esconderia um cancelar que não avisa).
+    await _ate(lambda: not _vivo(pid), "o processo do bruto cancelado continuou rodando", 10.0)
     segunda, saida = bancada.gerar("c1", _ENTREGA)
 
     assert await segunda is None, "a geração pedida logo depois do cancelamento falhou"
     assert saida.stat().st_size == 4096
-    assert not _vivo(pid), "o processo do bruto cancelado continuou rodando"
     await _ate(
         lambda: not list(bancada.corte_dir("c1").glob("tmp_rerender_*")), "sobrou tmp_rerender_*"
     )
@@ -163,7 +162,6 @@ async def test_cancelado_ainda_na_fila_nao_emudece_o_seguinte(bancada):
     assert saida.exists()
 
 
-@pytest.mark.skipif(sys.platform != "win32", reason="só o Windows segura a pasta de arquivo aberto")
 async def test_cancelamento_no_ultimo_instante_nao_marca_o_seguinte(bancada):
     """Chega com o job já respondido, enquanto o worker ainda apaga a pasta temporária."""
     pasta = bancada.corte_dir("tarde")
