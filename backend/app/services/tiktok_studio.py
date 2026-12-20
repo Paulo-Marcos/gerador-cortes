@@ -165,14 +165,14 @@ SEGUNDOS_PARA_CONFIRMAR_PUBLICACAO = 120.0
 #    substring com "Salvar rascunho", que está na MESMA página: um
 #    `has-text("Salvar")` solto salvaria um rascunho em vez de aplicar a capa.
 #    Daí a âncora no diálogo e na classe `header-button`.
-# 3. O `<input type=file>` do vídeo é invisível por CSS, e some do DOM depois do
-#    upload — o da capa, que nasce no lugar dele, aceita só imagem. Por isso os
-#    dois filtram por `accept`, e não por posição.
+# 3. O `<input type=file>` do vídeo é invisível e some do DOM depois do upload;
+#    o da capa, que nasce no lugar dele, só aceita imagem: daí filtrar por
+#    `accept`. D-1303: o do vídeo trocou `video/...` por ".mp4,..."; casa os dois.
 SELETORES: dict[str, str] = {
     # As duas chaves de ARQUIVO tem de ser CSS puro: quem as resolve e o
     # `querySelector` do navegador, via CDP (D-544), e nao o Playwright — nada
     # de `:has-text` aqui.
-    "campo_do_arquivo": 'input[type="file"][accept*="video"]',
+    "campo_do_arquivo": 'input[type="file"][accept*="video"], input[type="file"][accept*=".mp4"]',
     "tutorial": (
         '.react-joyride__tooltip button:has-text("Entendi"), '
         '.react-joyride__tooltip button:has-text("Got it")'
