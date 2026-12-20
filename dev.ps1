@@ -8,7 +8,16 @@
 # Read-Host: um prompt invisivel deixaria o supervisor pendurado para sempre
 # segurando as portas. Em troca, a saida vai para logs/app-<data>.log - sem
 # console na tela, o log e o unico jeito de ver o que aconteceu.
-param([switch]$Silent)
+#
+# D-1304: -Modo escolhe o que sobe. 'prod' serve o frontend COMPILADO (sem o
+# Vite de desenvolvimento, que ocupava ate 1,2 GB) e deixa o Remotion Studio
+# de fora - ele sobe sob demanda pelo studio.ps1. 'dev' e o de sempre: Vite com
+# recarregamento e Studio. 'auto' (padrao) decide pelo dev.ports.local.ps1, que
+# so existe nos checkouts de desenvolvimento: sem ele, e a PROD.
+param(
+    [switch]$Silent,
+    [ValidateSet('auto', 'dev', 'prod')][string]$Modo = 'auto'
+)
 
 if ($Silent) {
     $logDir = Join-Path $PSScriptRoot "logs"
@@ -71,7 +80,25 @@ $WorkerPort   = 3001
 $portsOverride = Join-Path $PSScriptRoot "dev.ports.local.ps1"
 if (Test-Path $portsOverride) { . $portsOverride }
 
-$projectPorts = @($BackendPort, $FrontendPort, $RemotionPort, $WorkerPort)
+if ($Modo -eq 'auto') {
+    $Modo = if (Test-Path $portsOverride) { 'dev' } else { 'prod' }
+}
+
+# Na PROD a porta do Studio nao e do start: um Studio aberto pelo studio.ps1 e
+# encerrado pela limpeza por caminho, e uma porta 3200 de outro app nao impede
+# o app de subir.
+$projectPorts = if ($Modo -eq 'prod') {
+    @($BackendPort, $FrontendPort, $WorkerPort)
+} else {
+    @($BackendPort, $FrontendPort, $RemotionPort, $WorkerPort)
+}
+
+# D-1304: cada servico lancado deixa o PID em .guia\servidores\ - o mesmo
+# registro do bin\servidores.py. Assim o stop-dev.ps1 encerra exatamente o que
+# este checkout subiu, inclusive quando o supervisor foi derrubado a forca e o
+# finally la embaixo nunca rodou.
+. (Join-Path $BASE "bin\registro-de-servidores.ps1")
+$RegistroDir = Join-Path $BASE ".guia\servidores"
 
 function Stop-ProcessTree {
     param(
@@ -238,6 +265,19 @@ function Confirm-RemotionReady {
     & (Join-Path $BASE "bin\ensure-remotion-browser.ps1")
     if ($LASTEXITCODE -ne 0) {
         throw "ensure-remotion-browser falhou (exit $LASTEXITCODE) - overlays nao renderizariam."
+    }
+}
+
+# D-1304: na PROD o frontend e o build, servido pelo bin\frontend_prd.py.
+# O build so roda quando ficou velho (outro commit, edicao local, outra URL da
+# API ou o mascote ligado/desligado); no inicio comum ele so confere o carimbo.
+function Confirm-FrontendCompilado {
+    $compilador = Join-Path $BASE "bin\frontend_prd.py"
+    # Pelo Write-Host: em -Silent so o que passa pelo host entra no log.
+    & $PythonExe $compilador compilar --api-url "http://localhost:$BackendPort/api" 2>&1 |
+        ForEach-Object { Write-Host "  $_" -ForegroundColor DarkGray }
+    if ($LASTEXITCODE -ne 0) {
+        throw "O build do frontend falhou (exit $LASTEXITCODE). Rode 'npm ci' em frontend\ e tente de novo."
     }
 }
 
@@ -440,6 +480,7 @@ if ($portasOcupadas.Count -gt 0) {
 }
 
 Confirm-RemotionReady
+if ($Modo -eq 'prod') { Confirm-FrontendCompilado }
 
 # Lido uma vez: o banner mostra e o worker recebe o mesmo valor.
 $LogLevel = Get-ConfiguredLogLevel
@@ -447,8 +488,14 @@ $LogLevel = Get-ConfiguredLogLevel
 Write-Host ""
 Write-Host "  Backend        " -ForegroundColor DarkCyan -NoNewline; Write-Host "http://localhost:$BackendPort"
 Write-Host "  API Docs       " -ForegroundColor DarkCyan -NoNewline; Write-Host "http://localhost:$BackendPort/docs"
-Write-Host "  Frontend React " -ForegroundColor Green    -NoNewline; Write-Host "http://localhost:$FrontendPort"
-Write-Host "  Remotion       " -ForegroundColor Magenta  -NoNewline; Write-Host "http://localhost:$RemotionPort"
+if ($Modo -eq 'prod') {
+    Write-Host "  Frontend React " -ForegroundColor Green    -NoNewline; Write-Host "http://localhost:$FrontendPort (compilado)"
+    Write-Host "  Remotion       " -ForegroundColor Magenta  -NoNewline; Write-Host "sob demanda: .\studio.ps1"
+} else {
+    Write-Host "  Frontend React " -ForegroundColor Green    -NoNewline; Write-Host "http://localhost:$FrontendPort"
+    Write-Host "  Remotion       " -ForegroundColor Magenta  -NoNewline; Write-Host "http://localhost:$RemotionPort"
+}
+Write-Host "  Modo           " -ForegroundColor DarkCyan -NoNewline; Write-Host $Modo
 Write-Host "  Log atual      " -ForegroundColor Yellow   -NoNewline; Write-Host $LogLevel
 Write-Host ""
 Write-Host "  Ctrl+C para encerrar tudo" -ForegroundColor DarkGray
@@ -516,11 +563,31 @@ $services = @(
     }
 )
 
+if ($Modo -eq 'prod') {
+    # D-1304: o frontend e o build, por um servidor da biblioteca padrao
+    # (~20 MB) na MESMA porta - a origem do app, e com ela o localStorage e o
+    # app instalado no Edge, nao muda. O caminho absoluto do script poe o
+    # checkout na linha de comando, como no backend e no worker (D-436).
+    $frontend = $services | Where-Object { $_.Name -eq 'frontend-react' }
+    $frontend.Arguments = "/d /s /c `"`"$PythonExe`" `"$(Join-Path $BASE 'bin\frontend_prd.py')`" servir --porta $FrontendPort`""
+    $frontend.EnvVars = @{ PYTHONUNBUFFERED = "1"; PYTHONUTF8 = "1" }
+
+    # O Studio nao sobe junto: so o botao "Abrir no Studio" da Pos-producao o
+    # usa, e quem vai usar o botao roda o .\studio.ps1.
+    $services = @($services | Where-Object { $_.Name -ne 'remotion' })
+}
+
+$portaDoServico = @{ "backend" = $BackendPort; "frontend-react" = $FrontendPort; "remotion" = $RemotionPort }
 $running = @()
+$registrados = @(Register-Servidor -Pasta $RegistroDir -ProcessId $PID -Nome "dev.ps1 (supervisor)" -Comando "dev.ps1 -Modo $Modo")
 
 try {
     foreach ($svc in $services) {
         $running += Start-DevProcess @svc
+    }
+    foreach ($entry in $running) {
+        $registrados += Register-Servidor -Pasta $RegistroDir -ProcessId $entry.Process.Id `
+            -Nome $entry.Name -Porta $portaDoServico[$entry.Name] -Comando $entry.Process.StartInfo.Arguments
     }
 
     while ($true) {
@@ -555,6 +622,8 @@ try {
         }
         $entry.Process.Dispose()
     }
+    # Saida limpa: o registro so guarda o que ainda pode estar rodando.
+    $registrados | Where-Object { $_ } | ForEach-Object { Remove-Item -LiteralPath $_ -ErrorAction SilentlyContinue }
 
     Write-Host "  Pronto." -ForegroundColor DarkGray
     Write-Host ""
