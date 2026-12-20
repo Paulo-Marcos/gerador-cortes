@@ -56,6 +56,11 @@ def _find_clip_raw(corte_dir: Path) -> Path | None:
 
 
 def _find_registered_clip_raw(corte: Corte) -> Path | None:
+    """O bruto que o corte registra, se o arquivo existe. Vem antes da busca na pasta (D-1300).
+
+    Uma regeração recusada ou cancelada deixa um `clip_raw_*` mais novo ao lado do bom:
+    o editor mostra o registrado, e o render tem de usar o mesmo.
+    """
     if not corte.arquivo_clip_path:
         return None
 
