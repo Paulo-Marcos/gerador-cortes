@@ -322,7 +322,7 @@ async def _preparar_contexto(
     graded_dir = corte_dir / "graded"
     overlays_dir = corte_dir / "overlays"
     upload_dir = corte_dir / "upload_ready"
-    clip_raw = _find_clip_raw(corte_dir) or _find_registered_clip_raw(corte)
+    clip_raw = _find_registered_clip_raw(corte) or _find_clip_raw(corte_dir)
 
     for d in (graded_dir, overlays_dir, upload_dir):
         d.mkdir(parents=True, exist_ok=True)

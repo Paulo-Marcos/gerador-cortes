@@ -37,6 +37,8 @@ import json
 import logging
 import os
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from enum import StrEnum
@@ -45,6 +47,8 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 _POLL_INTERVAL_SEC = 0.5
+# Matar a árvore do ffmpeg leva menos de 1 s; a folga é para o disco soltar os arquivos.
+_ESPERA_PELA_PARADA_SEG = 30
 
 
 def _teto_da_espera_na_fila_seg() -> int:
@@ -188,6 +192,46 @@ def jobs_em_voo(owner: str) -> int:
     return len(_EM_VOO.get(owner, {}))
 
 
+@contextmanager
+def em_voo(queue_id: str, fila_dir: Path, *, owner: str = "") -> Iterator[None]:
+    """Enquanto durar, `cancelar_owner` alcança este job.
+
+    Público porque o bruto grava o próprio `req_`: fora deste registro, cancelar
+    soltava a tarefa e o ffmpeg seguia no worker até o fim (D-1300).
+    """
+    dono = owner or _DONO_ATUAL.get()
+    _registrar_em_voo(dono, queue_id, fila_dir)
+    try:
+        yield
+    finally:
+        _esquecer_em_voo(dono, queue_id)
+
+
+async def esperar_o_anterior_parar(fila_dir: Path, queue_id: str) -> bool:
+    """Deixa o id livre para um pedido novo; False se o job anterior não parou (D-1300).
+
+    Para quem repete o id entre rodadas. Com o anterior rodando (`ack_`), o worker
+    ignora o `req_` novo e ainda o apaga ao terminar o velho. Como quem chama é o
+    único dono do id, um anterior vivo é resto: de um cancelamento, do timeout ou de
+    um backend reiniciado. Ele recebe o `cancel_` e sai antes.
+
+    Um `cancel_` sem job que o consuma (worker desligado) é apagado, para não
+    derrubar o pedido novo.
+    """
+    ack_file = fila_dir / f"ack_{queue_id}.json"
+    cancel_file = fila_dir / f"cancel_{queue_id}.json"
+    if ack_file.exists():
+        escrever_json_atomico(cancel_file, {"id": queue_id})
+    for _ in range(int(_ESPERA_PELA_PARADA_SEG / _POLL_INTERVAL_SEC)):
+        if not ack_file.exists() and not cancel_file.exists():
+            return True
+        await asyncio.sleep(_POLL_INTERVAL_SEC)
+    if ack_file.exists():
+        return False
+    _remover_se_existir(cancel_file)
+    return True
+
+
 class RemotionWorkerQueue:
     """Cliente fino para a fila de jobs do `native_worker.js`.
 
@@ -231,18 +275,13 @@ class RemotionWorkerQueue:
             job.category.value,
         )
         escrever_json_atomico(req_file, payload)
-        owner = job.owner or _DONO_ATUAL.get()
-        _registrar_em_voo(owner, queue_id, self._fila_dir)
-
-        try:
+        with em_voo(queue_id, self._fila_dir, owner=job.owner):
             respondeu = await _aguardar_arquivo_de_resposta(
                 res_file,
                 ack_file,
                 timeout=job.timeout_sec,
                 espera_na_fila=_teto_da_espera_na_fila_seg(),
             )
-        finally:
-            _esquecer_em_voo(owner, queue_id)
 
         if not respondeu:
             # Pede o cancelamento antes de desistir: sem isso o job continua

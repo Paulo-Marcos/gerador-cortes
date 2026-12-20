@@ -102,6 +102,12 @@ async function processJob(jobData, jobFile) {
   const { id } = jobData;
   const caminhoDaResposta = resPath(id);
 
+  // D-1300: o bruto repete o id a cada geração. O cancelado ainda na fila deixava
+  // o id como "já respondido" (o seguinte rodava e ninguém sabia), e o cancelado
+  // no último instante o deixava marcado (o seguinte saía como cancelado).
+  esquecerResposta(id);
+  cancelados.delete(id);
+
   try {
     escreverJsonAtomico(ackPath(id), { id, started_at: Date.now() });
   } catch (e) {
