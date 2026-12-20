@@ -27,6 +27,9 @@ encerrar "todo node" derrubaria a PROD e apps de terceiros.
   `dev.ps1`/`studio.ps1` deste checkout. O caminho casa até a FRONTEIRA da
   pasta: `C:\\DEV\\gerador-cortes` não casa `C:\\DEV\\gerador-cortes-worktrees\\x`,
   nem o worktree de sessão aninhado em `.claude\\worktrees\\`.
+- O caminho de pasta compartilhada (`node_modules`, `.venv`) não basta: o worktree
+  as usa por junção, e o ffmpeg que o Remotion lança num render de lá aparece com
+  o caminho da árvore principal. Ali quem decide é quem o lançou (D-1306).
 - Nunca o próprio processo nem quem o chamou (o terminal do agente).
 
 Uso (de dentro do checkout, pelo `backend/.venv`, que tem o psutil):
@@ -74,6 +77,8 @@ _SHELLS = ("powershell", "pwsh")
 _SUPERVISORES = ("dev.ps1", "studio.ps1")
 # Onde o app do Claude põe os worktrees das sessões, dentro do checkout principal.
 _WORKTREES_ANINHADOS = "/.claude/worktrees/"
+# Só leem e gravam arquivos: citar uma mídia do checkout não diz quem os lançou.
+_FERRAMENTAS = ("ffmpeg", "ffprobe")
 
 
 # --- quem é deste checkout --------------------------------------------------
@@ -96,6 +101,52 @@ def pertence_ao_checkout(linha_de_comando: str, checkout: Path | str) -> bool:
     aninhado = re.escape(_WORKTREES_ANINHADOS)
     padrao = pasta + rf"(?!{aninhado})(?=[/\"'\s]|$)"
     return re.search(padrao, normalizar(linha_de_comando)) is not None
+
+
+def worktrees_do_checkout(checkout: Path) -> list[Path]:
+    """Os outros worktrees, quando este checkout é a árvore principal (D-1306).
+
+    Lê o registro do git, `.git/worktrees/<nome>/gitdir`, que guarda o caminho do
+    `.git` de cada um. Num worktree o `.git` é um arquivo, e a lista sai vazia:
+    as junções apontam sempre para a principal, nunca para ele.
+    """
+    achados = []
+    for registro in sorted((checkout / ".git" / "worktrees").glob("*/gitdir")):
+        try:
+            alvo = registro.read_text(encoding="utf-8").strip()
+        except OSError:
+            continue
+        # O git grava absoluto ou relativo a esta pasta (`worktree.useRelativePaths`).
+        achados.append(Path(os.path.normpath(registro.parent / alvo)).parent)
+    return achados
+
+
+def prova_que_e_do_checkout(nome: str, linha_de_comando: str, checkout: Path | str) -> bool:
+    """Se a linha cita o checkout fora das pastas que os worktrees usam por junção."""
+    if _programa(nome).startswith(_FERRAMENTAS):
+        return False
+    pasta = re.escape(normalizar(str(checkout)))
+    aninhado = re.escape(_WORKTREES_ANINHADOS)
+    por_juncao = r"/[^\"'\s]*(?:node_modules|\.venv)/"
+    padrao = pasta + rf"(?!{aninhado})(?!{por_juncao})(?=[/\"'\s]|$)"
+    return re.search(padrao, normalizar(linha_de_comando)) is not None
+
+
+def lancado_por_worktree(
+    linhagem: Iterable[tuple[str, str]], checkout: Path | str, worktrees: list[Path]
+) -> bool:
+    """Se o processo é de um worktree, embora cite este checkout (D-1306).
+
+    `linhagem` são os (nome, linha de comando) do processo e dos pais vivos, do
+    mais próximo ao mais distante. Decide o primeiro que se identifica; se
+    ninguém se identifica (o órfão), vale o caminho, e ele é deste checkout.
+    """
+    for nome, linha in linhagem:
+        if any(pertence_ao_checkout(linha, worktree) for worktree in worktrees):
+            return True
+        if prova_que_e_do_checkout(nome, linha, checkout):
+            return False
+    return False
 
 
 def e_supervisor(linha_de_comando: str, checkout: Path | str) -> bool:
@@ -208,6 +259,20 @@ def _linha(processo: psutil.Process) -> str:
         return ""
 
 
+def linhagem(processo: psutil.Process) -> Iterable[tuple[str, str]]:
+    """(nome, linha de comando) do processo e dos pais vivos, um a um."""
+    try:
+        familia = [processo, *processo.parents()]
+    except psutil.Error:
+        familia = [processo]
+    for membro in familia:
+        try:
+            nome = membro.name()
+        except psutil.Error:
+            nome = ""
+        yield nome, _linha(membro)
+
+
 def parar_registrados(pasta: Path) -> list[str]:
     """Encerra cada servidor do registro e apaga a entrada. Devolve o relato."""
     poupar = protegidos()
@@ -233,6 +298,7 @@ def parar_registrados(pasta: Path) -> list[str]:
 def varrer(checkout: Path, processos: Iterable[psutil.Process] | None = None) -> list[str]:
     """Encerra o que sobrou deste checkout pela linha de comando."""
     poupar = protegidos()
+    worktrees = worktrees_do_checkout(checkout)
     relato = []
     for processo in processos if processos is not None else psutil.process_iter(["name"]):
         if processo.pid in poupar:
@@ -242,7 +308,9 @@ def varrer(checkout: Path, processos: Iterable[psutil.Process] | None = None) ->
         except psutil.Error:
             continue
         linha = _linha(processo)
-        if linha and alvo_da_varredura(nome, linha, checkout):
+        if not linha or not alvo_da_varredura(nome, linha, checkout):
+            continue
+        if not lancado_por_worktree(linhagem(processo), checkout, worktrees):
             encerrar_arvore(processo)
             relato.append(f"{nome} (PID {processo.pid}) encerrado: {linha[:120]}")
     return relato
@@ -254,15 +322,19 @@ def portas_do_checkout(checkout: Path) -> list[tuple[int, int, str]]:
         conexoes = psutil.net_connections(kind="inet")
     except psutil.Error:
         return []
+    worktrees = worktrees_do_checkout(checkout)
     achadas = set()
     for conexao in conexoes:
         if conexao.status != psutil.CONN_LISTEN or not conexao.pid:
             continue
         try:
-            linha = _linha(psutil.Process(conexao.pid))
+            processo = psutil.Process(conexao.pid)
         except psutil.NoSuchProcess:
             continue
-        if pertence_ao_checkout(linha, checkout):
+        linha = _linha(processo)
+        if not pertence_ao_checkout(linha, checkout):
+            continue
+        if not lancado_por_worktree(linhagem(processo), checkout, worktrees):
             achadas.add((conexao.laddr.port, conexao.pid, linha))
     return sorted(achadas)
 

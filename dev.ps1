@@ -99,6 +99,8 @@ $projectPorts = if ($Modo -eq 'prod') {
 # finally la embaixo nunca rodou.
 . (Join-Path $BASE "bin\registro-de-servidores.ps1")
 $RegistroDir = Join-Path $BASE ".guia\servidores"
+# D-1306: o processo que cita este checkout pode ser de um worktree (as juncoes).
+. (Join-Path $BASE "bin/dono-do-processo.ps1")
 
 function Stop-ProcessTree {
     param(
@@ -157,7 +159,7 @@ function Clear-DevEnvironment {
     }
 
     $pidsByCmd = Get-CimInstance Win32_Process -Filter "Name = 'python.exe' OR Name = 'node.exe'" -ErrorAction SilentlyContinue |
-        Where-Object { Test-CortadorProcess -CommandLine $_.CommandLine -ExecutablePath $_.ExecutablePath } |
+        Where-Object { Test-ProcessoDoCheckout -Processo $_ -Base $BASE } |
         Select-Object -ExpandProperty ProcessId
 
     $allPids = @($pidsByPort) + @($pidsByCmd) |
@@ -168,7 +170,7 @@ function Clear-DevEnvironment {
         $cim = Get-CimInstance Win32_Process -Filter "ProcessId=$targetPid" -ErrorAction SilentlyContinue
         if (-not $cim) { continue }
 
-        if (Test-CortadorProcess -CommandLine $cim.CommandLine -ExecutablePath $cim.ExecutablePath) {
+        if (Test-ProcessoDoCheckout -Processo $cim -Base $BASE) {
             Write-Host "  Encerrando $($cim.Name) (PID $targetPid)" -ForegroundColor DarkYellow
             Stop-ProcessTree -ProcessId $targetPid -IncludeRoot
         } else {
@@ -178,7 +180,7 @@ function Clear-DevEnvironment {
 
     # FFmpeg: apenas os deste projeto (nunca global - poderia matar render de PROD).
     Get-CimInstance Win32_Process -Filter "Name = 'ffmpeg.exe'" -ErrorAction SilentlyContinue |
-        Where-Object { Test-CortadorProcess -CommandLine $_.CommandLine -ExecutablePath $_.ExecutablePath } |
+        Where-Object { Test-ProcessoDoCheckout -Processo $_ -Base $BASE } |
         ForEach-Object { try { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } catch {} }
 }
 
@@ -193,7 +195,7 @@ function Get-PortasOcupadasAlheias {
                 Select-Object -First 1 | ForEach-Object {
                     $dono = Get-CimInstance Win32_Process -Filter "ProcessId=$($_.OwningProcess)" -ErrorAction SilentlyContinue
                     # Processo nosso ainda morrendo nao e "alheio": so espera.
-                    if ($dono -and (Test-CortadorProcess -CommandLine $dono.CommandLine -ExecutablePath $dono.ExecutablePath)) { return }
+                    if ($dono -and (Test-ProcessoDoCheckout -Processo $dono -Base $BASE)) { return }
                     [pscustomobject]@{
                         Porta = $port
                         Nome  = if ($dono) { $dono.Name } else { "desconhecido" }
