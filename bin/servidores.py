@@ -25,7 +25,8 @@ encerrar "todo node" derrubaria a PROD e apps de terceiros.
 - Na varredura, só `python`, `node` e `ffmpeg` com o caminho do checkout na
   linha de comando — nunca por nome sozinho — e o `powershell -File` do
   `dev.ps1`/`studio.ps1` deste checkout. O caminho casa até a FRONTEIRA da
-  pasta: `C:\\DEV\\gerador-cortes` não casa `C:\\DEV\\gerador-cortes-worktrees\\x`.
+  pasta: `C:\\DEV\\gerador-cortes` não casa `C:\\DEV\\gerador-cortes-worktrees\\x`,
+  nem o worktree de sessão aninhado em `.claude\\worktrees\\`.
 - Nunca o próprio processo nem quem o chamou (o terminal do agente).
 
 Uso (de dentro do checkout, pelo `backend/.venv`, que tem o psutil):
@@ -71,6 +72,8 @@ _TEMPO_DA_SONDA_S = 0.5
 _PROGRAMAS_DO_PROJETO = ("python", "node", "ffmpeg", "ffprobe")
 _SHELLS = ("powershell", "pwsh")
 _SUPERVISORES = ("dev.ps1", "studio.ps1")
+# Onde o app do Claude põe os worktrees das sessões, dentro do checkout principal.
+_WORKTREES_ANINHADOS = "/.claude/worktrees/"
 
 
 # --- quem é deste checkout --------------------------------------------------
@@ -82,9 +85,17 @@ def normalizar(texto: str) -> str:
 
 
 def pertence_ao_checkout(linha_de_comando: str, checkout: Path | str) -> bool:
-    """Se a linha de comando cita o checkout até a fronteira da pasta."""
+    """Se a linha de comando cita o checkout até a fronteira da pasta.
+
+    O caminho que segue para `.claude/worktrees/` não conta: ali o app do Claude
+    cria os worktrees das sessões, DENTRO da árvore principal, e cada um é
+    outro checkout — o `stop-dev` da árvore principal derrubava os servidores
+    deles.
+    """
     pasta = re.escape(normalizar(str(checkout)))
-    return re.search(pasta + r"(?=[/\"'\s]|$)", normalizar(linha_de_comando)) is not None
+    aninhado = re.escape(_WORKTREES_ANINHADOS)
+    padrao = pasta + rf"(?!{aninhado})(?=[/\"'\s]|$)"
+    return re.search(padrao, normalizar(linha_de_comando)) is not None
 
 
 def e_supervisor(linha_de_comando: str, checkout: Path | str) -> bool:
