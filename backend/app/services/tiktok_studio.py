@@ -172,7 +172,10 @@ SELETORES: dict[str, str] = {
     # As duas chaves de ARQUIVO tem de ser CSS puro: quem as resolve e o
     # `querySelector` do navegador, via CDP (D-544), e nao o Playwright — nada
     # de `:has-text` aqui.
-    "campo_do_arquivo": 'input[type="file"][accept*="video"]',
+    # D-1303, MEDIDO em 19/12/2026: o `accept` deixou o MIME (`video/...`) e
+    # virou lista de extensões (".mp4,.mov,..."); o seletor só com `video`
+    # achava zero campos. Ficam as duas formas: o TikTok testa versões por conta.
+    "campo_do_arquivo": 'input[type="file"][accept*="video"], input[type="file"][accept*=".mp4"]',
     "tutorial": (
         '.react-joyride__tooltip button:has-text("Entendi"), '
         '.react-joyride__tooltip button:has-text("Got it")'
