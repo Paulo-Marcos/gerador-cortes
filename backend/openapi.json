@@ -23412,7 +23412,7 @@
     },
     "/api/projetos/{projeto_id}/rebaixar-video": {
       "post": {
-        "description": "Traz de volta o video de uma live ja limpa, preservando o resto (D-527).\n\nExiste porque a limpeza e um caminho de mao unica hoje: liberado o disco, o\nprojeto perde a materia-prima de qualquer bruto novo e nao ha como reaver.\n\nNao confundir com `reiniciar-download`: aquele zera transcricao, titulo e\nduracao, e serve a download que falhou. Este preserva tudo — os cortes\napontam para tempos daquela transcricao, e uma nova deslocaria todos.",
+        "description": "Traz de volta o video de uma live ja limpa, preservando o resto (D-527).\n\nExiste porque a limpeza e um caminho de mao unica hoje: liberado o disco, o\nprojeto perde a materia-prima de qualquer bruto novo e nao ha como reaver.\n\nPreserva transcricao, titulo e duracao: os cortes apontam para tempos\ndaquela transcricao, e uma nova deslocaria todos.",
         "operationId": "rebaixar_video_api_projetos__projeto_id__rebaixar_video_post",
         "parameters": [
           {
@@ -23534,49 +23534,6 @@
           }
         },
         "summary": "Reiniciar Live",
-        "tags": [
-          "Projetos"
-        ]
-      }
-    },
-    "/api/projetos/{projeto_id}/reiniciar-download": {
-      "post": {
-        "description": "Reseta projeto com erro/baixando para pendente e reinicia o download.",
-        "operationId": "reiniciar_download_api_projetos__projeto_id__reiniciar_download_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "projeto_id",
-            "required": true,
-            "schema": {
-              "title": "Projeto Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DownloadReiniciadoResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Reiniciar Download",
         "tags": [
           "Projetos"
         ]

@@ -72,37 +72,6 @@ async def criar_projeto(body: CriarProjetoRequest):
 
 
 @router.post(
-    "/{projeto_id}/reiniciar-download",
-    response_model=projetos_schemas.DownloadReiniciadoResponse,
-)
-async def reiniciar_download(projeto_id: str, db: AsyncSession = Depends(get_db)):
-    """Reseta projeto com erro/baixando para pendente e reinicia o download."""
-    projeto = await db.get(Projeto, projeto_id)
-    if not projeto:
-        raise HTTPException(status_code=404, detail="Projeto não encontrado")
-    if projeto.status not in (StatusProjeto.ERRO, StatusProjeto.BAIXANDO, StatusProjeto.PENDENTE):
-        raise HTTPException(
-            status_code=400,
-            detail=f"Projeto está em status '{projeto.status}' — só é possível reiniciar quando em erro, baixando ou pendente",
-        )
-
-    mudar_projeto(projeto, StatusProjeto.PENDENTE, origem="reiniciar-download")
-    projeto.erro_msg = ""
-    projeto.arquivo_video_path = ""
-    projeto.transcricao_raw = None
-    projeto.titulo_live = ""
-    projeto.duracao_segundos = 0
-    projeto.progresso_download = 0
-    await db.commit()
-
-    fire_and_forget(
-        IngestaoService.processar_projeto(projeto_id, projeto.youtube_url),
-        name=f"ingestao-retry-{projeto_id[:8]}",
-    )
-    return {"message": "Download reiniciado", "projeto_id": projeto_id}
-
-
-@router.post(
     "/{projeto_id}/rebaixar-video", response_model=projetos_schemas.DownloadReiniciadoResponse
 )
 async def rebaixar_video(projeto_id: str, db: AsyncSession = Depends(get_db)):
@@ -111,9 +80,8 @@ async def rebaixar_video(projeto_id: str, db: AsyncSession = Depends(get_db)):
     Existe porque a limpeza e um caminho de mao unica hoje: liberado o disco, o
     projeto perde a materia-prima de qualquer bruto novo e nao ha como reaver.
 
-    Nao confundir com `reiniciar-download`: aquele zera transcricao, titulo e
-    duracao, e serve a download que falhou. Este preserva tudo — os cortes
-    apontam para tempos daquela transcricao, e uma nova deslocaria todos.
+    Preserva transcricao, titulo e duracao: os cortes apontam para tempos
+    daquela transcricao, e uma nova deslocaria todos.
     """
     projeto = await db.get(Projeto, projeto_id)
     if not projeto:

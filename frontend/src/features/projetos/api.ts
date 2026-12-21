@@ -23,9 +23,8 @@ export const projetosApi = {
 
   removerProjeto: (id: string) => dados(api.DELETE('/api/projetos/{projeto_id}', doProjeto(id))),
 
-  // D-527: traz de volta o vídeo de uma live já limpa, preservando o resto.
-  // NÃO confundir com a rota `reiniciar-download`, que zera transcrição, título
-  // e duração — os cortes apontam para tempos daquela transcrição.
+  // D-527: traz de volta o vídeo de uma live já limpa, preservando o resto:
+  // os cortes apontam para tempos daquela transcrição.
   rebaixarVideoProjeto: (id: string) =>
     dados(api.POST('/api/projetos/{projeto_id}/rebaixar-video', doProjeto(id))),
 
