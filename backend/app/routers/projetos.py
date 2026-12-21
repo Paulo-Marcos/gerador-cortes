@@ -6,7 +6,7 @@ from app.database import get_db
 from app.domain.compartilhado.erros import NaoEncontrado
 from app.domain.projeto.analise_aditiva import normalizar_descartados
 from app.domain.projeto.transcricao_utils import TranscricaoIndisponivelError
-from app.models import Corte, Projeto, StatusProjeto
+from app.models import Corte, Projeto
 from app.routers import analises_schemas, projetos_schemas
 from app.routers.errors import erro_interno
 from app.routers.projetos_schemas import (
@@ -18,7 +18,6 @@ from app.routers.resposta_api import MensagemResponse, PromptEmPartesResponse
 from app.services import abrir_no_sistema, listagem_de_projetos
 from app.services.analise import AnaliseService
 from app.services.app_settings import AppSettingsService
-from app.services.ciclo_de_vida import mudar_projeto
 from app.services.ingestao import IngestaoService
 from app.services.projeto import ProjetoService
 from app.services.refazer_transcricao import refazer_transcricao_da_live
