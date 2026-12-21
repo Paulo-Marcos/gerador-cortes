@@ -33,7 +33,9 @@ def tem_transcricao_gravada(transcricao_raw: str | None) -> bool:
         return True
 
 
-def etapa_da_retomada(*, tem_transcricao: bool, tem_video_no_disco: bool) -> EtapaDaRetomada:
+def escolher_etapa_da_retomada(
+    *, tem_transcricao: bool, tem_video_no_disco: bool
+) -> EtapaDaRetomada:
     """A etapa de onde a live em erro recomeça, pelo ativo mais adiantado que guarda."""
     if tem_transcricao:
         return EtapaDaRetomada.ANALISAR

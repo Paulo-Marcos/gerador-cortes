@@ -13,7 +13,7 @@ from app.database import AsyncSessionLocal
 from app.domain.compartilhado.erros import NaoEncontrado, PedidoInvalido
 from app.domain.projeto.retomada_da_live import (
     EtapaDaRetomada,
-    etapa_da_retomada,
+    escolher_etapa_da_retomada,
     tem_transcricao_gravada,
 )
 from app.domain.projeto.transcricao_utils import TranscricaoIndisponivelError
@@ -43,9 +43,9 @@ async def reiniciar_live(projeto_id: str) -> LiveReiniciada:
             raise PedidoInvalido(
                 f"Só a live em erro se reinicia por aqui: esta está em '{projeto.status}'."
             )
-        etapa = etapa_da_retomada(
+        etapa = escolher_etapa_da_retomada(
             tem_transcricao=tem_transcricao_gravada(projeto.transcricao_raw),
-            tem_video_no_disco=_video_no_disco(projeto),
+            tem_video_no_disco=_tem_video_no_disco(projeto),
         )
         if etapa is EtapaDaRetomada.TRANSCREVER:
             message = await _transcrever(projeto, db)
@@ -56,7 +56,7 @@ async def reiniciar_live(projeto_id: str) -> LiveReiniciada:
     return LiveReiniciada(projeto_id=projeto_id, etapa=etapa, message=message)
 
 
-def _video_no_disco(projeto: Projeto) -> bool:
+def _tem_video_no_disco(projeto: Projeto) -> bool:
     caminho = projeto.arquivo_video_path
     return bool(caminho) and resolver_do_projeto(caminho, projeto.id).exists()
 

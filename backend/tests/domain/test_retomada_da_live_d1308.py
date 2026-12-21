@@ -9,7 +9,7 @@ dezenas de minutos).
 import pytest
 from app.domain.projeto.retomada_da_live import (
     EtapaDaRetomada,
-    etapa_da_retomada,
+    escolher_etapa_da_retomada,
     tem_transcricao_gravada,
 )
 
@@ -17,24 +17,26 @@ from app.domain.projeto.retomada_da_live import (
 def test_com_transcricao_refaz_a_analise_mesmo_sem_o_video():
     # A análise lê só a transcrição: a mídia limpa não obriga a baixar de novo.
     assert (
-        etapa_da_retomada(tem_transcricao=True, tem_video_no_disco=False)
+        escolher_etapa_da_retomada(tem_transcricao=True, tem_video_no_disco=False)
         is EtapaDaRetomada.ANALISAR
     )
     assert (
-        etapa_da_retomada(tem_transcricao=True, tem_video_no_disco=True) is EtapaDaRetomada.ANALISAR
+        escolher_etapa_da_retomada(tem_transcricao=True, tem_video_no_disco=True)
+        is EtapaDaRetomada.ANALISAR
     )
 
 
 def test_com_o_video_e_sem_transcricao_refaz_a_transcricao():
     assert (
-        etapa_da_retomada(tem_transcricao=False, tem_video_no_disco=True)
+        escolher_etapa_da_retomada(tem_transcricao=False, tem_video_no_disco=True)
         is EtapaDaRetomada.TRANSCREVER
     )
 
 
 def test_sem_nada_baixa_de_novo():
     assert (
-        etapa_da_retomada(tem_transcricao=False, tem_video_no_disco=False) is EtapaDaRetomada.BAIXAR
+        escolher_etapa_da_retomada(tem_transcricao=False, tem_video_no_disco=False)
+        is EtapaDaRetomada.BAIXAR
     )
 
 
