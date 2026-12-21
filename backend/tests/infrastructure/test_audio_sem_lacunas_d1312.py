@@ -10,6 +10,7 @@ nascem juntos na fonte e precisam chegar juntos (no máximo 1 quadro) em cada pa
 """
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -47,6 +48,30 @@ DURACAO_PART = 24.5 / FPS
 SEGMENTOS = [(2 * i + 0.6 + 0.007 * i, 2 * i + 0.6 + 0.007 * i + DURACAO_PART) for i in range(7)]
 GRADE = GradeSpec(encoder=VideoEncoder.LIBX264, hwaccel_decode=False)
 PRAZO = 120
+
+
+def _versao_maior_do_ffmpeg() -> int | None:
+    """O número maior da versão do ffmpeg do PATH (`ffmpeg version 8.1-...` → 8)."""
+    if shutil.which("ffmpeg") is None:
+        return None
+    primeira = (
+        subprocess.run(
+            ["ffmpeg", "-version"], stdin=subprocess.DEVNULL, capture_output=True, timeout=30
+        )
+        .stdout.decode(errors="replace")
+        .splitlines()[:1]
+    )
+    achado = re.match(r"ffmpeg version n?(\d+)\.", primeira[0]) if primeira else None
+    return int(achado.group(1)) if achado else None
+
+
+# D-1316: no ffmpeg 9.1 (o do CI do Windows) a grade trava ao codificar o áudio do
+# bruto, com o filtro novo e com o antigo; no 8.x (o da PROD) roda em segundos. Só a
+# grade fica de fora, pela versão MEDIDA: o estouro do prazo continua falhando.
+GRADE_TRAVA_NESTE_FFMPEG = pytest.mark.skipif(
+    (_versao_maior_do_ffmpeg() or 0) >= 9,
+    reason="D-1316: a grade trava no ffmpeg 9.x ao codificar o áudio do bruto",
+)
 
 
 def _rodar(cmd: list[str], cwd: Path | None = None, env: dict | None = None) -> bytes:
@@ -256,6 +281,7 @@ def test_o_bruto_traz_lacunas_no_audio_mas_bipe_e_clarao_alinhados(bruto):
     assert sum(lacunas) > 0.08
 
 
+@GRADE_TRAVA_NESTE_FFMPEG
 def test_grade_em_comando_unico_mantem_a_voz_no_quadro(bruto):
     saida = bruto.with_name("grade_unica.mp4")
     _rodar(build_cinematic_grade_cmd(bruto, saida, GRADE))
@@ -265,6 +291,7 @@ def test_grade_em_comando_unico_mantem_a_voz_no_quadro(bruto):
     assert _dentro_de_um_quadro(descompassos), descompassos
 
 
+@GRADE_TRAVA_NESTE_FFMPEG
 def test_grade_segmentada_mantem_a_voz_no_quadro_na_ultima_part(bruto):
     saida = bruto.with_name("grade_segmentada.mp4")
     # Um segmento de grade só: o que se mede aqui é o áudio do passo de concat/mux.
