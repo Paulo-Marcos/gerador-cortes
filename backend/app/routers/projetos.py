@@ -6,7 +6,7 @@ from app.database import get_db
 from app.domain.compartilhado.erros import NaoEncontrado
 from app.domain.projeto.analise_aditiva import normalizar_descartados
 from app.domain.projeto.transcricao_utils import TranscricaoIndisponivelError
-from app.models import Corte, Projeto, StatusProjeto
+from app.models import Corte, Projeto
 from app.routers import analises_schemas, projetos_schemas
 from app.routers.errors import erro_interno
 from app.routers.projetos_schemas import (
@@ -18,7 +18,6 @@ from app.routers.resposta_api import MensagemResponse, PromptEmPartesResponse
 from app.services import abrir_no_sistema, listagem_de_projetos
 from app.services.analise import AnaliseService
 from app.services.app_settings import AppSettingsService
-from app.services.ciclo_de_vida import mudar_projeto
 from app.services.ingestao import IngestaoService
 from app.services.projeto import ProjetoService
 from app.services.refazer_transcricao import refazer_transcricao_da_live
@@ -72,37 +71,6 @@ async def criar_projeto(body: CriarProjetoRequest):
 
 
 @router.post(
-    "/{projeto_id}/reiniciar-download",
-    response_model=projetos_schemas.DownloadReiniciadoResponse,
-)
-async def reiniciar_download(projeto_id: str, db: AsyncSession = Depends(get_db)):
-    """Reseta projeto com erro/baixando para pendente e reinicia o download."""
-    projeto = await db.get(Projeto, projeto_id)
-    if not projeto:
-        raise HTTPException(status_code=404, detail="Projeto não encontrado")
-    if projeto.status not in (StatusProjeto.ERRO, StatusProjeto.BAIXANDO, StatusProjeto.PENDENTE):
-        raise HTTPException(
-            status_code=400,
-            detail=f"Projeto está em status '{projeto.status}' — só é possível reiniciar quando em erro, baixando ou pendente",
-        )
-
-    mudar_projeto(projeto, StatusProjeto.PENDENTE, origem="reiniciar-download")
-    projeto.erro_msg = ""
-    projeto.arquivo_video_path = ""
-    projeto.transcricao_raw = None
-    projeto.titulo_live = ""
-    projeto.duracao_segundos = 0
-    projeto.progresso_download = 0
-    await db.commit()
-
-    fire_and_forget(
-        IngestaoService.processar_projeto(projeto_id, projeto.youtube_url),
-        name=f"ingestao-retry-{projeto_id[:8]}",
-    )
-    return {"message": "Download reiniciado", "projeto_id": projeto_id}
-
-
-@router.post(
     "/{projeto_id}/rebaixar-video", response_model=projetos_schemas.DownloadReiniciadoResponse
 )
 async def rebaixar_video(projeto_id: str, db: AsyncSession = Depends(get_db)):
@@ -111,9 +79,8 @@ async def rebaixar_video(projeto_id: str, db: AsyncSession = Depends(get_db)):
     Existe porque a limpeza e um caminho de mao unica hoje: liberado o disco, o
     projeto perde a materia-prima de qualquer bruto novo e nao ha como reaver.
 
-    Nao confundir com `reiniciar-download`: aquele zera transcricao, titulo e
-    duracao, e serve a download que falhou. Este preserva tudo — os cortes
-    apontam para tempos daquela transcricao, e uma nova deslocaria todos.
+    Preserva transcricao, titulo e duracao: os cortes apontam para tempos
+    daquela transcricao, e uma nova deslocaria todos.
     """
     projeto = await db.get(Projeto, projeto_id)
     if not projeto:

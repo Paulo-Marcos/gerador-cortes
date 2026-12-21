@@ -3698,9 +3698,8 @@ export interface paths {
          *     Existe porque a limpeza e um caminho de mao unica hoje: liberado o disco, o
          *     projeto perde a materia-prima de qualquer bruto novo e nao ha como reaver.
          *
-         *     Nao confundir com `reiniciar-download`: aquele zera transcricao, titulo e
-         *     duracao, e serve a download que falhou. Este preserva tudo — os cortes
-         *     apontam para tempos daquela transcricao, e uma nova deslocaria todos.
+         *     Preserva transcricao, titulo e duracao: os cortes apontam para tempos
+         *     daquela transcricao, e uma nova deslocaria todos.
          */
         post: operations["rebaixar_video_api_projetos__projeto_id__rebaixar_video_post"];
         delete?: never;
@@ -3743,26 +3742,6 @@ export interface paths {
          * @description Tira a live do erro pela etapa que falhou: análise, transcrição ou download.
          */
         post: operations["reiniciar_live_api_projetos__projeto_id__reiniciar_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/projetos/{projeto_id}/reiniciar-download": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Reiniciar Download
-         * @description Reseta projeto com erro/baixando para pendente e reinicia o download.
-         */
-        post: operations["reiniciar_download_api_projetos__projeto_id__reiniciar_download_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -17525,37 +17504,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LiveReiniciadaResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    reiniciar_download_api_projetos__projeto_id__reiniciar_download_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projeto_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DownloadReiniciadoResponse"];
                 };
             };
             /** @description Validation Error */

@@ -297,10 +297,9 @@ class IngestaoService:
     async def rebaixar_video(projeto_id: str) -> None:
         """Baixa SÓ o vídeo de uma live já limpa, preservando o resto (D-527).
 
-        Diferente de `processar_projeto`, que é a ingestão inteira, e diferente
-        de `reiniciar-download`, que zera transcrição, título e duração. Aqui a
-        live já foi baixada, transcrita, analisada e cortada uma vez: o que
-        sumiu foi o arquivo pesado, e é só ele que volta.
+        Diferente de `processar_projeto`, que é a ingestão inteira. Aqui a live
+        já foi baixada, transcrita, analisada e cortada uma vez: o que sumiu foi
+        o arquivo pesado, e é só ele que volta.
 
         Refazer a transcrição junto seria pior que inútil — os cortes apontam
         para tempos daquela transcrição, e uma nova (o YouTube reprocessa
