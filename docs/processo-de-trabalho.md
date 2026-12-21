@@ -53,12 +53,40 @@ worktree d-NNN-slug ──PR──▶ CI + pr-audit ──squash──▶ main �
 6. **Depois do merge:** `git worktree remove ..\gerador-cortes-dNNN` e
    `git pull --ff-only` na pasta principal.
 
-**Sessão na nuvem (D-838).** Ela faz os passos 1 a 4 e **para no PR**: nunca
-faz merge, nem comenta o marcador da auditoria. As skills de auditoria moram
-no PC do Paulo, assim como o estado do Guia e os dados dos canais, então a
-auditoria, a prova da tela no navegador e o fechamento da demanda acontecem
-aqui. A demanda nasce no Guia antes, e o prompt da nuvem leva o `D-NNN` e o
-nome da branch.
+**Sessão na nuvem: piloto sem o Guia (D-1268).** O estado do Guia (`.guia/`)
+é ignorado pelo git, então a nuvem não vê o contador das demandas: no #548 ela
+inventou a D-1297, que já era do #547. Ela também não carrega o
+`~/.claude/skills` do PC. Nas próximas 5 demandas que nascerem na nuvem, o
+GitHub faz o papel do Guia:
+
+1. **O número é do GitHub.** A demanda é o PR, `#N`. Ideia que fica para depois
+   vira issue, que usa o mesmo contador, e o PR que a resolve diz `Closes #N`.
+   Nunca escreva `D-<N>`: os `D-NNN` já passam de 1.300, e o `D-560` existe.
+   O nome da branch é o que a nuvem criar (sai `claude/<nome>`, mesmo quando o
+   prompt pede outro): depois do squash ele não conta. O commit leva a área no
+   escopo (`🐛 fix(fila): ...`), e o squash acrescenta o ` (#N)` ao assunto. Depois de abrir o PR, a sessão
+   acrescenta o fragmento `changelog.d/PR-<N>.<categoria>.md`, com o texto
+   terminando em `(#N)`. Na nuvem, o `gh pr` não funciona (o proxy recusa
+   GraphQL); a sessão abre o PR pela ferramenta dela ou pelo `gh api`.
+2. **As skills por etapa** são as da tabela do `AGENTS.md`. As globais chegam
+   pela conta do claude.ai; nunca as copie para este repositório, que é público.
+3. **Quem escreveu não audita.** Uma segunda sessão, em Opus e com contexto
+   limpo, roda a `pr-audit` no head do PR e comenta o relatório com o marcador
+   `<!-- auditoria-aprovada sha=<head> -->`. Os comentários da nuvem saem com a
+   conta do dono, por isso o `auditoria.yml` os aceita. Isso afrouxa a D-838,
+   que proibia a nuvem de comentar o marcador: agora qualquer sessão da nuvem,
+   inclusive a autora, consegue acender `Auditoria registrada`. A separação é
+   garantida pela regra, e não por trava técnica. Por isso o relatório abre
+   dizendo o modelo e a sessão que auditaram, e o ok do Paulo no merge confere
+   que não foi a autora. Commit novo pede auditoria nova.
+4. **O merge segue com o ok do Paulo**, por squash. A prova de tela no
+   navegador e o unlock de teste travado continuam no PC, onde estão os dados
+   dos canais e o Windows.
+
+Demanda que nasce no PC continua no Guia. Cada demanda nasce num lugar só: a
+da nuvem não ganha `D-NNN` nem passa pelo `guia queue import`. No fim das 5, a
+pergunta decide: *senti falta da fila?* Se não, o Guia se aposenta. Se sim,
+fica só a fila de integração, lendo os PRs.
 
 **PR não é release.** A `main` acumula no `[Unreleased]`; a PROD puxa a `main`
 quando o Paulo quer usar o que entrou. A release é a decisão de dizer "este lote
@@ -174,7 +202,8 @@ Co-Authored-By: <nome> <email>           ← em commit assistido por IA
 | `ci` | 👷 | pipeline de CI |
 | `merge` | 🔀 | merge de branch ou worktree |
 
-Escopo `(D-NNN)` sempre que houver tarefa (`(E-NNN)` para épico). **Um commit por funcionalidade**: stage misturado se divide antes de commitar.
+Escopo `(D-NNN)` sempre que houver tarefa (`(E-NNN)` para épico). Na sessão
+da nuvem, o escopo é a área, nunca um `D-NNN` (piloto D-1268, acima). **Um commit por funcionalidade**: stage misturado se divide antes de commitar.
 
 ---
 
