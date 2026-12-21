@@ -70,15 +70,25 @@ GitHub faz o papel do Guia:
    GraphQL); a sessão abre o PR pela ferramenta dela ou pelo `gh api`.
 2. **As skills por etapa** são as da tabela do `AGENTS.md`. As globais chegam
    pela conta do claude.ai; nunca as copie para este repositório, que é público.
-3. **Quem escreveu não audita.** Uma segunda sessão, em Opus e com contexto
-   limpo, roda a `pr-audit` no head do PR e comenta o relatório com o marcador
-   `<!-- auditoria-aprovada sha=<head> -->`. Os comentários da nuvem saem com a
-   conta do dono, por isso o `auditoria.yml` os aceita. Isso afrouxa a D-838,
-   que proibia a nuvem de comentar o marcador: agora qualquer sessão da nuvem,
-   inclusive a autora, consegue acender `Auditoria registrada`. A separação é
-   garantida pela regra, e não por trava técnica. Por isso o relatório abre
-   dizendo o modelo e a sessão que auditaram, e o ok do Paulo no merge confere
-   que não foi a autora. Commit novo pede auditoria nova.
+3. **Quem escreveu não audita, mas chama quem audita** (D-1311). Com o PR
+   aberto, a própria sessão chama uma subagente em Opus, de contexto limpo, com
+   o pedido fixo *"Audite o PR #N, head `<sha>`, com a pr-audit. Abra o
+   relatório com o modelo e 'contexto limpo'; se aprovar, termine com
+   `<!-- auditoria-aprovada sha=<sha> -->`; se reprovar, sem o marcador"*, sem
+   resumo nem opinião da autora. **Uma tentativa por head:** o relatório vai
+   para o PR como veio, aprovado ou reprovado, e só o aprovado termina com o
+   marcador `<!-- auditoria-aprovada sha=<head> -->`. Reprovou, a sessão corrige
+   e chama a subagente de novo para o delta: o que mudou desde o head auditado
+   e o que essa mudança toca. Head novo sem mudança de conteúdo (rebase ou
+   branch atualizada com a `main`) também pede rodada, curta: a subagente
+   confere o range-diff e reaprova. Os comentários da nuvem saem com a conta do
+   dono, por isso o `auditoria.yml` os aceita. Isso afrouxa a D-838, que
+   proibia a nuvem de comentar o marcador: a separação é garantida pela regra,
+   e não por trava técnica. Por isso o relatório abre dizendo o modelo e que o
+   contexto era limpo, e o ok do Paulo no merge confere. Quando a `main` anda
+   depois da auditoria, alguém precisa pedir à sessão "atualize e reaudite":
+   conte quantas vezes isso acontece nas 5 demandas, que é o custo de não ter
+   a fila.
 4. **O merge segue com o ok do Paulo**, por squash. A prova de tela no
    navegador e o unlock de teste travado continuam no PC, onde estão os dados
    dos canais e o Windows.
