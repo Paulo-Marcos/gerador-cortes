@@ -6,6 +6,9 @@ A etapa vem da regra do domínio (`retomada_da_live`). Cada uma reusa o caminho 
 o app já tem para ela: o download da ingestão, o "Refazer transcrição" (D-444) e a
 análise em segundo plano do "Reanalisar", aditiva, que não apaga corte nenhum
 (D-298).
+
+Uma retomada por live (D-1318): ela continua em `erro` enquanto a legenda baixa, e
+sem a marca o card, outra aba ou o botão global a retomariam de novo.
 """
 
 import logging
@@ -22,6 +25,7 @@ from app.domain.projeto.retomada_da_live import (
 )
 from app.domain.projeto.transcricao_utils import TranscricaoIndisponivelError
 from app.models import Projeto, StatusProjeto
+from app.services import transcricao_em_segundo_plano
 from app.services.analise import AnaliseService
 from app.services.ciclo_de_vida import mudar_projeto
 from app.services.ingestao import IngestaoService
@@ -32,6 +36,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 
+# As lives tomadas por um pedido em curso. Vive na memória do único processo que
+# atende, como a fila de `transcricao_em_segundo_plano`.
+_tomadas: set[str] = set()
+
 
 @dataclass(frozen=True)
 class LiveReiniciada:
@@ -40,14 +48,41 @@ class LiveReiniciada:
     message: str
 
 
+class _ForaDoErro(PedidoInvalido):
+    """A live não está mais em `erro`: outro caminho já a tirou de lá."""
+
+
+def _tomar(projeto_id: str) -> bool:
+    """Marca a live como deste pedido; False se ela já está sendo retomada.
+
+    Não há espera entre conferir e marcar: dois pedidos não passam juntos. A
+    transcrição no computador conta, porque a live segue em `erro` até ela acabar
+    (RN-49). Quem toma, solta num `finally`.
+    """
+    if projeto_id in _tomadas or transcricao_em_segundo_plano.em_curso(projeto_id):
+        return False
+    _tomadas.add(projeto_id)
+    return True
+
+
 async def reiniciar_live(projeto_id: str) -> LiveReiniciada:
-    """Tira a live do erro pela etapa que falhou. Só a live em `erro` se reinicia aqui."""
+    """Tira a live do erro pela etapa que falhou, uma retomada por vez."""
+    if not _tomar(projeto_id):
+        raise PedidoInvalido("Esta live já está sendo reiniciada. Aguarde terminar.")
+    try:
+        return await _retomar(projeto_id)
+    finally:
+        _tomadas.discard(projeto_id)
+
+
+async def _retomar(projeto_id: str) -> LiveReiniciada:
+    """Só a live em `erro` se reinicia aqui."""
     async with AsyncSessionLocal() as db:
         projeto = await db.get(Projeto, projeto_id)
         if projeto is None:
             raise NaoEncontrado("Projeto não encontrado")
         if projeto.status != StatusProjeto.ERRO:
-            raise PedidoInvalido(
+            raise _ForaDoErro(
                 f"Só a live em erro se reinicia por aqui: esta está em '{projeto.status}'."
             )
         etapa = escolher_etapa_da_retomada(
@@ -87,23 +122,36 @@ async def reiniciar_falhadas() -> LivesReiniciadas:
             )
         ).all()
 
+    # Toma todas antes da primeira espera: a que aguarda a vez também já é deste pedido.
+    minhas = [(projeto_id, titulo) for projeto_id, titulo in em_erro if _tomar(projeto_id)]
+    a_soltar = {projeto_id for projeto_id, _ in minhas}
+    em_andamento = len(em_erro) - len(minhas)
     retomadas: list[LiveReiniciada] = []
     falhas: list[str] = []
-    for projeto_id, titulo in em_erro:
-        try:
-            retomadas.append(await reiniciar_live(projeto_id))
-        except Exception as motivo:  # noqa: BLE001 — a falha de uma live não para as outras
-            logger.warning("Não retomei a live %s: %s", projeto_id[:8], motivo)
-            falhas.append(f"{titulo or projeto_id[:8]}: {motivo}")
+    try:
+        for projeto_id, titulo in minhas:
+            try:
+                retomadas.append(await _retomar(projeto_id))
+            except _ForaDoErro:
+                em_andamento += 1
+            except Exception as motivo:  # noqa: BLE001 — a falha de uma live não para as outras
+                logger.warning("Não retomei a live %s: %s", projeto_id[:8], motivo)
+                falhas.append(f"{titulo or projeto_id[:8]}: {motivo}")
+            # Cada uma é solta assim que termina: a que falhou já pode ser tentada de novo.
+            a_soltar.discard(projeto_id)
+            _tomadas.discard(projeto_id)
+    finally:
+        # Só o que ainda é deste pedido: a já solta pode ter sido tomada por outro.
+        _tomadas.difference_update(a_soltar)
 
     return LivesReiniciadas(
-        message=_resumo(retomadas, falhas),
+        message=_resumo(retomadas, falhas, em_andamento),
         total=len(retomadas),
         ids=[live.projeto_id for live in retomadas],
     )
 
 
-def _resumo(retomadas: list[LiveReiniciada], falhas: list[str]) -> str:
+def _resumo(retomadas: list[LiveReiniciada], falhas: list[str], em_andamento: int) -> str:
     frases = []
     if retomadas:
         por_etapa = Counter(live.etapa for live in retomadas)
@@ -112,6 +160,10 @@ def _resumo(retomadas: list[LiveReiniciada], falhas: list[str]) -> str:
         )
         quantas = "1 live" if len(retomadas) == 1 else f"{len(retomadas)} lives"
         frases.append(f"Retomei {quantas} ({etapas}).")
+    if em_andamento == 1:
+        frases.append("Deixei 1 live que já estava em andamento.")
+    elif em_andamento:
+        frases.append(f"Deixei {em_andamento} lives que já estavam em andamento.")
     if falhas:
         frases.append(f"Não deu para retomar {len(falhas)}. {' | '.join(falhas)}")
     return " ".join(frases) or "Nenhuma live em erro para reiniciar."
