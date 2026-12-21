@@ -13,6 +13,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from array import array
 from pathlib import Path
 
@@ -45,22 +46,46 @@ TAXA = 48000
 DURACAO_PART = 24.5 / FPS
 SEGMENTOS = [(2 * i + 0.6 + 0.007 * i, 2 * i + 0.6 + 0.007 * i + DURACAO_PART) for i in range(7)]
 GRADE = GradeSpec(encoder=VideoEncoder.LIBX264, hwaccel_decode=False)
+PRAZO = 120
 
 
-def _ffmpeg(*args: str, cwd: Path | None = None) -> None:
-    subprocess.run(
-        ["ffmpeg", "-v", "error", "-y", "-nostdin", *args],
-        cwd=cwd,
-        stdin=subprocess.DEVNULL,
-        check=True,
-        timeout=300,
-    )
+def _rodar(cmd: list[str], cwd: Path | None = None, env: dict | None = None) -> bytes:
+    """Roda um comando e devolve o stdout; travou ou falhou, o teste FALHA com o stderr.
+
+    Saída em arquivo, não em pipe, e a árvore morre pelo PID no prazo: o ffmpeg do
+    choco (CI) é um shim que lança o ffmpeg real como filho, e matar só o shim deixa o
+    filho segurando os pipes, sem o `timeout` voltar. O prazo fica abaixo do
+    `faulthandler_timeout` do pytest.ini (300 s), senão o worker cai antes e a causa
+    some (D-1312).
+    """
+    with tempfile.TemporaryFile() as saida, tempfile.TemporaryFile() as erros:
+        proc = subprocess.Popen(
+            cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=saida, stderr=erros
+        )
+        try:
+            codigo = proc.wait(timeout=PRAZO)
+        except subprocess.TimeoutExpired:
+            subprocess.run(
+                ["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True, timeout=30
+            )
+            proc.wait(timeout=30)
+            codigo = None
+        erros.seek(0)
+        fim = erros.read()[-1500:].decode(errors="replace")
+        if codigo is None:
+            raise AssertionError(f"passou de {PRAZO} s\nCMD: {' '.join(cmd)}\n{fim}")
+        if codigo != 0:
+            raise AssertionError(f"saiu com {codigo}\nCMD: {' '.join(cmd)}\n{fim}")
+        saida.seek(0)
+        return saida.read()
+
+
+def _ffmpeg(*args: str) -> None:
+    _rodar(["ffmpeg", "-v", "error", "-y", "-nostdin", *args])
 
 
 def _saida(*cmd: str) -> bytes:
-    return subprocess.run(
-        list(cmd), stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=300
-    ).stdout
+    return _rodar(list(cmd))
 
 
 @pytest.fixture(scope="module")
@@ -101,15 +126,7 @@ def bruto(tmp_path_factory) -> Path:
     ambiente = {
         k: v for k, v in os.environ.items() if k.upper() != "NODEFAULTCURRENTDIRECTORYINEXEPATH"
     }
-    subprocess.run(
-        pipeline.cmd,
-        cwd=pasta,
-        env=ambiente,
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        check=True,
-        timeout=300,
-    )
+    _rodar(pipeline.cmd, cwd=pasta, env=ambiente)
     return pasta / "clip_raw.mkv"
 
 
@@ -241,13 +258,7 @@ def test_o_bruto_traz_lacunas_no_audio_mas_bipe_e_clarao_alinhados(bruto):
 
 def test_grade_em_comando_unico_mantem_a_voz_no_quadro(bruto):
     saida = bruto.with_name("grade_unica.mp4")
-    subprocess.run(
-        build_cinematic_grade_cmd(bruto, saida, GRADE),
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        check=True,
-        timeout=300,
-    )
+    _rodar(build_cinematic_grade_cmd(bruto, saida, GRADE))
 
     descompassos = _descompassos(saida)
 
@@ -272,14 +283,7 @@ def test_grade_segmentada_mantem_a_voz_no_quadro_na_ultima_part(bruto):
     caminho, conteudo = plano.concat_list
     caminho.write_text(conteudo, encoding="utf-8")
     for passo in plano.steps:
-        subprocess.run(
-            passo.cmd,
-            cwd=saida.parent,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            check=True,
-            timeout=300,
-        )
+        _rodar(passo.cmd, cwd=saida.parent)
 
     descompassos = _descompassos(saida)
 
@@ -290,13 +294,7 @@ def test_grade_segmentada_mantem_a_voz_no_quadro_na_ultima_part(bruto):
 def test_offset_do_operador_fica_constante_em_todas_as_parts(bruto):
     """O offset reescreve o bruto, que os shorts leem: +100 ms tem de valer em toda part."""
     saida = bruto.with_name("clip_raw_offset.mkv")
-    subprocess.run(
-        build_audio_offset_cmd(bruto, saida, 100),
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        check=True,
-        timeout=300,
-    )
+    _rodar(build_audio_offset_cmd(bruto, saida, 100))
 
     descompassos = _descompassos(saida)
 
