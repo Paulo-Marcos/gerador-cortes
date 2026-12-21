@@ -41,7 +41,7 @@ def tem_transcricao_com_fala(transcricao_raw: str | None) -> bool:
     if not tem_transcricao_gravada(transcricao_raw):
         return False
     try:
-        falas = json.loads(transcricao_raw)
+        falas = json.loads(transcricao_raw or "")
     except ValueError:
         return False
     return isinstance(falas, list) and tem_fala(falas)
