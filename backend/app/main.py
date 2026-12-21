@@ -42,6 +42,7 @@ from app.routers import (
     presets,
     projetos,
     ranking_lives,
+    reinicio_da_live,
     retratos,
     riscados,
     shorts,
@@ -167,6 +168,7 @@ app.add_middleware(
 app.add_middleware(GuardaDeOrigemLocal)
 
 app.include_router(projetos.router, prefix="/api/projetos", tags=["Projetos"])
+app.include_router(reinicio_da_live.router, prefix="/api/projetos", tags=["Projetos"])
 app.include_router(cortes.router, prefix="/api/cortes", tags=["Cortes"])
 app.include_router(origem_das_cenas.router, prefix="/api/cortes", tags=["Cortes"])
 app.include_router(faixa_de_quadros.router, prefix="/api/cortes", tags=["Cortes"])

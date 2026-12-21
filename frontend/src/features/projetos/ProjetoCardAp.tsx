@@ -13,6 +13,7 @@ import { passoEsperaVoce, proximoPasso } from '@/features/projetos/proximoPasso'
 import { RedesDoProjeto } from '@/features/projetos/RedesDoProjeto';
 import { estadoDoProjeto, ROTULO_DO_SELO, TOM_DO_ESTADO } from '@/features/projetos/statusMaps';
 import { useLimparArquivos, useRebaixarVideo, useRemoverProjeto } from '@/features/projetos/useProjetos';
+import { useItemReiniciar } from '@/features/projetos/useReiniciarLive';
 import { formatarDataLive } from '@/lib/utils';
 import type { Projeto } from '@/types/models';
 
@@ -122,7 +123,10 @@ function useAcoesDeMidia(projeto: Projeto) {
 
 export function ProjetoCardAp({ projeto }: { projeto: Projeto }) {
   const navigate = useNavigate();
-  const { itens, confirmacao } = useAcoesDeMidia(projeto);
+  const { itens: itensDeMidia, confirmacao } = useAcoesDeMidia(projeto);
+  // D-1308: a live em erro se reinicia daqui, retomando da etapa que falhou.
+  const reiniciar = useItemReiniciar(projeto);
+  const itens = reiniciar ? [reiniciar, ...itensDeMidia] : itensDeMidia;
   const estado = estadoDoProjeto(projeto).key;
   const passo = proximoPasso(projeto);
   // D-1289: a fita só convida se o passo é decisão sua: live analisada sem corte não tem o que rever.

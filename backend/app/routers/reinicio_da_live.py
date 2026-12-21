@@ -1,0 +1,25 @@
+"""Router: reiniciar a live em erro pelo card (D-1308).
+
+Router próprio, como `corte_riscado`: `routers/projetos.py` está no teto da
+catraca de tamanho (D-771).
+"""
+
+from dataclasses import asdict
+
+from app.routers.resposta_api import RespostaApi
+from app.services import reinicio_da_live
+from fastapi import APIRouter
+
+router = APIRouter()
+
+
+class LiveReiniciadaResponse(RespostaApi):
+    projeto_id: str
+    etapa: str
+    message: str
+
+
+@router.post("/{projeto_id}/reiniciar", response_model=LiveReiniciadaResponse)
+async def reiniciar_live(projeto_id: str):
+    """Tira a live do erro pela etapa que falhou: análise, transcrição ou download."""
+    return asdict(await reinicio_da_live.reiniciar_live(projeto_id))
