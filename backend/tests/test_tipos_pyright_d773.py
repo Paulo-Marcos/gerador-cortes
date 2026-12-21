@@ -71,7 +71,6 @@ EXCECOES = {
     "app/routers/metadados.py::reportArgumentType": 1,
     "app/routers/presets.py::reportInvalidTypeForm": 2,
     "app/routers/projetos.py::reportAttributeAccessIssue": 2,
-    "app/routers/projetos.py::reportOptionalMemberAccess": 1,
     "app/routers/projetos_schemas.py::reportInvalidTypeForm": 8,
     "app/routers/ranking_lives.py::reportInvalidTypeForm": 2,
     "app/services/analise.py::reportArgumentType": 1,

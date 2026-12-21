@@ -3380,7 +3380,7 @@ export interface paths {
         put?: never;
         /**
          * Reiniciar Downloads Falhados
-         * @description Reinicia o download de todos os projetos com status 'erro' que não têm vídeo.
+         * @description Tira do erro toda live que falhou, cada uma pela etapa dela (D-1313).
          */
         post: operations["reiniciar_downloads_falhados_api_projetos_reiniciar_downloads_falhados_post"];
         delete?: never;

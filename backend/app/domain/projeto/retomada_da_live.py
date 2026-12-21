@@ -6,13 +6,15 @@ todos nele. O "Reiniciar falhados" da Biblioteca só sabia baixar de novo, e por
 isso só pegava a live sem vídeo: a que falhou depois ficava presa.
 
 A regra lê o que a live já guarda e recomeça do ativo mais adiantado. A
-transcrição basta para a análise, mesmo com a mídia já limpa; o vídeo no disco
+transcrição com fala (RN-47) basta para a análise, mesmo com a mídia já limpa; o vídeo no disco
 basta para transcrever; sem nenhum dos dois, só resta baixar. Assim nada caro se
 refaz à toa: nem o download de horas, nem a transcrição de dezenas de minutos.
 """
 
 import json
 from enum import StrEnum
+
+from app.domain.projeto.legenda_com_fala import tem_fala
 
 
 class EtapaDaRetomada(StrEnum):
@@ -31,6 +33,18 @@ def tem_transcricao_gravada(transcricao_raw: str | None) -> bool:
         return json.loads(texto) != []
     except ValueError:
         return True
+
+
+def tem_transcricao_com_fala(transcricao_raw: str | None) -> bool:
+    """Se a transcrição gravada serve para a análise. Legenda sem fala (RN-47) não
+    serve: reiniciar por ela mandaria o mesmo ruído para a IA."""
+    if not tem_transcricao_gravada(transcricao_raw):
+        return False
+    try:
+        falas = json.loads(transcricao_raw or "")
+    except ValueError:
+        return False
+    return isinstance(falas, list) and tem_fala(falas)
 
 
 def escolher_etapa_da_retomada(

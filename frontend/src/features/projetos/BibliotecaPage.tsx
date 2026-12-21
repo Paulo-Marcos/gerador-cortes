@@ -3,18 +3,17 @@ import { useNavigate } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { EstadoDeErro } from '@/components/ui/estado-de-erro';
 import { EstadoCarregando } from '@/components/ui/estado-vazio';
-import { useToast } from '@/components/ui/toaster';
 import { useCanais } from '@/features/channels/useChannels';
 import { CanalNovo } from '@/features/projetos/CanalNovo';
 import { ListaCompleta } from '@/features/projetos/ListaCompleta';
 import { NovoProjetoForm } from '@/features/projetos/NovoProjetoForm';
 import { cabecalhoDaBiblioteca, casaEsperaVoce, motivoDoErro } from '@/features/projetos/regrasDaBiblioteca';
 import { useNomeDoOperador } from '@/features/projetos/useNomeDoOperador';
-import { temFalhados, useProjetos, useReiniciarFalhados } from '@/features/projetos/useProjetos';
+import { temFalhados, useProjetos } from '@/features/projetos/useProjetos';
+import { useReiniciarFalhadosComAviso } from '@/features/projetos/useReiniciarLive';
 import type { Projeto } from '@/types/models';
 import type { ScreenAction } from '@/upgrade/ScreenHeader';
 import { useDefinirChrome } from '@/upgrade/UpgradeChrome';
-import { mensagemErro } from '@/lib/mensagemErro';
 
 // ─────────────────────────────────────────────────────────────────
 // D-599 · A Biblioteca, primeira tela da casca. O cabeçalho é a saudação (o `h1` do
@@ -46,20 +45,6 @@ export function ConteudoDaBiblioteca({ estado }: { estado: EstadoDaBiblioteca })
     case 'cheio':
       return <ListaCompleta projetos={estado.projetos} />;
   }
-}
-
-function useReiniciarFalhadosComAviso() {
-  const reiniciar = useReiniciarFalhados();
-  const { notify } = useToast();
-  return () =>
-    reiniciar.mutate(undefined, {
-      onSuccess: (r) =>
-        notify(
-          r.total === 0 ? 'Nenhum projeto com falha de download para reiniciar.' : `${r.total} download(s) reiniciado(s).`,
-          { tone: r.total === 0 ? 'info' : 'success' },
-        ),
-      onError: (err) => notify(mensagemErro(err, 'Erro ao reiniciar downloads.'), { tone: 'error' }),
-    });
 }
 
 /** O canal ativo: o "@" para onde os cortes vão, quando ele está ligado ao YouTube. */
