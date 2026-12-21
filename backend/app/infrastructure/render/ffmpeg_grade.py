@@ -11,6 +11,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from app.infrastructure.render.ffmpeg_basic import FILTRO_AUDIO_SEM_LACUNAS
 from app.infrastructure.render.ffmpeg_common import _CANVAS_NORMALIZE, _ffmpeg_filter_thread_args
 from app.infrastructure.render.palco_derivados import PalcoDerivados
 from app.infrastructure.render.video_encoder import (
@@ -148,9 +149,7 @@ def _build_grade_plan_segmentado(
     concat_list_content = "\n".join(list_lines) + "\n"
     temp_files.append(concat_list_path)
 
-    af = (
-        "loudnorm=I=-14:TP=-1.0:LRA=11" if spec.normalize_audio else "aresample=async=1:first_pts=0"
-    )
+    af = "loudnorm=I=-14:TP=-1.0:LRA=11" if spec.normalize_audio else FILTRO_AUDIO_SEM_LACUNAS
     steps.append(
         GradeStep(
             _build_grade_concat_mux_cmd(concat_list_path, input_path, output_path, af=af),

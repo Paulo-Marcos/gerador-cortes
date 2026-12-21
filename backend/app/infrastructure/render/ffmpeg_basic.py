@@ -6,6 +6,13 @@ from pathlib import Path
 
 from app.infrastructure.render.ffmpeg_common import _resolve_filter_arg
 
+# D-1312: o áudio do bruto tem lacunas de timestamp a cada emenda (o vídeo da part
+# arredonda para o quadro seguinte e o PCM fica com a duração exata). Quem reencoda
+# esse áudio tem de PREENCHÊ-las com silêncio. Com o `min_hard_comp` padrão (0,1 s), o
+# `aresample` cola as amostras de lacunas menores e a voz se adianta emenda a emenda,
+# em dente de serra de 0 a -100 ms (D-1309, medido em duas lives).
+FILTRO_AUDIO_SEM_LACUNAS = "aresample=async=1:min_hard_comp=0.001:first_pts=0"
+
 
 def build_lossless_cut_cmd(
     video: Path, output: Path, inicio_seg: float, fim_seg: float
@@ -89,7 +96,7 @@ def build_audio_offset_cmd(input_clip: Path, output: Path, offset_ms: int) -> li
         "-b:a",
         "192k",
         "-af",
-        "aresample=async=1:first_pts=0",
+        FILTRO_AUDIO_SEM_LACUNAS,
         "-avoid_negative_ts",
         "make_zero",
         "-fflags",
