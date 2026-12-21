@@ -27,6 +27,7 @@ from app.domain.corte.youtube_layout import (
 # Re-exports das camadas fatiadas (fachada). Ordem: helpers -> básicos ->
 # grade (puro) -> overlays. Mantém a superfície pública idêntica.
 from app.infrastructure.render.ffmpeg_basic import (
+    FILTRO_AUDIO_SEM_LACUNAS,
     build_audio_offset_cmd,
     build_concat_cmd,
     build_filter_complex_cmd,
@@ -294,9 +295,7 @@ def build_cinematic_grade_cmd(
         >>> "h264_qsv" in cmd
         True
     """
-    af = (
-        "loudnorm=I=-14:TP=-1.0:LRA=11" if spec.normalize_audio else "aresample=async=1:first_pts=0"
-    )
+    af = "loudnorm=I=-14:TP=-1.0:LRA=11" if spec.normalize_audio else FILTRO_AUDIO_SEM_LACUNAS
 
     layout = _resolver_grade_layout(
         spec.layout_youtube, spec.duracao_seg, spec.projeto_padrao, spec.global_padrao
