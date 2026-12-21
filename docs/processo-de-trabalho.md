@@ -72,8 +72,10 @@ GitHub faz o papel do Guia:
    pela conta do claude.ai; nunca as copie para este repositório, que é público.
 3. **Quem escreveu não audita, mas chama quem audita** (D-1311). Com o PR
    aberto, a própria sessão chama uma subagente em Opus, de contexto limpo, com
-   o pedido fixo *"Audite o PR #N com a pr-audit e responda com o relatório"*,
-   sem resumo nem opinião da autora. **Uma tentativa por head:** o relatório vai
+   o pedido fixo *"Audite o PR #N, head `<sha>`, com a pr-audit. Abra o
+   relatório com o modelo e 'contexto limpo'; se aprovar, termine com
+   `<!-- auditoria-aprovada sha=<sha> -->`; se reprovar, sem o marcador"*, sem
+   resumo nem opinião da autora. **Uma tentativa por head:** o relatório vai
    para o PR como veio, aprovado ou reprovado, e só o aprovado termina com o
    marcador `<!-- auditoria-aprovada sha=<head> -->`. Reprovou, a sessão corrige
    e chama a subagente de novo para o delta: o que mudou desde o head auditado
