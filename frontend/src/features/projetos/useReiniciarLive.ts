@@ -1,14 +1,34 @@
+import { useRef } from 'react';
 import type { OverflowMenuItem } from '@/components/ui/overflow-menu';
 import { useToast } from '@/components/ui/toaster';
-import { useReiniciarLive } from '@/features/projetos/useProjetos';
+import { useReiniciarFalhados, useReiniciarLive } from '@/features/projetos/useProjetos';
 import { mensagemErro } from '@/lib/mensagemErro';
 import type { Projeto } from '@/types/models';
 
-// D-1308 · Reiniciar a live em erro pelo próprio card. O "Reiniciar falhados" da
-// Biblioteca só baixa de novo e, por isso, só pega a live sem vídeo: a que falhou
-// depois de baixar (na transcrição ou na análise) ficava presa, com o card oferecendo
-// só "Ver o que falhou". Quem decide de onde recomeçar é o backend; a tela diz o que
-// ele fez ("Recomecei pela transcrição…") ou por que não deu.
+// Reiniciar a live em erro: pelo próprio card (D-1308) ou todas pelo "Reiniciar
+// falhados" da Biblioteca (D-1313). Quem decide de onde cada uma recomeça é o backend;
+// a tela diz o que ele fez ("Recomecei pela transcrição…") ou por que não deu.
+
+/** O "Reiniciar falhados" da Biblioteca: retoma todas e avisa com a frase do backend. */
+export function useReiniciarFalhadosComAviso(): () => void {
+  const reiniciar = useReiniciarFalhados();
+  const { notify } = useToast();
+  // Ref, e não `isPending`: o topo da tela guarda o `onClick` de um render antigo.
+  const emCurso = useRef(false);
+  return () => {
+    if (emCurso.current) return;
+    emCurso.current = true;
+    // O pedido espera o download das legendas: sem isto o clique parece não ter feito nada.
+    notify('Reiniciando as lives em erro…', { tone: 'info' });
+    reiniciar.mutate(undefined, {
+      onSuccess: (r) => notify(r.message, { tone: r.total === 0 ? 'info' : 'success' }),
+      onError: (err) => notify(mensagemErro(err, 'Não deu para reiniciar as lives.'), { tone: 'error' }),
+      onSettled: () => {
+        emCurso.current = false;
+      },
+    });
+  };
+}
 
 /** O item "Reiniciar" do card, só para a live em erro; `null` nas outras. */
 export function useItemReiniciar(projeto: Projeto): OverflowMenuItem | null {

@@ -18,11 +18,11 @@ from app.domain.compartilhado.erros import NaoEncontrado, PedidoInvalido
 from app.domain.projeto.retomada_da_live import EtapaDaRetomada
 from app.domain.projeto.transcricao_utils import TranscricaoIndisponivelError
 from app.models import Base, Corte, Projeto, StatusProjeto
-from app.routers import projetos as projetos_router
+from app.routers import reinicio_da_live as reinicio_router
 from app.services import reinicio_da_live
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-_TRANSCRICAO = json.dumps([{"start": 0.0, "end": 3.0, "text": "boa noite"}])
+_TRANSCRICAO = json.dumps([{"start": 0.0, "end": 3.0, "text": "boa noite, pessoal"}])
 
 
 @pytest_asyncio.fixture
@@ -70,15 +70,23 @@ def _video_no_disco(projeto_id: str) -> None:
 
 
 @pytest.mark.asyncio
-async def test_o_reiniciar_falhados_nao_pega_a_live_que_ja_tem_o_video(fabrica):
-    """A causa: o botão global aparece para esta live e devolve zero."""
+async def test_o_reiniciar_falhados_pega_a_live_que_ja_tem_o_video(fabrica, monkeypatch, disparos):
+    """D-1313: o botão global segue a mesma regra do card."""
     await _gravar(fabrica, id="com-video", arquivo_video_path="video.mkv", erro_msg="falhou")
+    _video_no_disco("com-video")
 
-    async with fabrica() as db:
-        resposta = await projetos_router.reiniciar_downloads_falhados(db=db)
+    async def _refazer(projeto, db):
+        return {"message": "Comecei a transcrever o áudio no computador."}
 
-    assert resposta["total"] == 0
-    assert (await _projeto(fabrica, "com-video")).status == StatusProjeto.ERRO
+    monkeypatch.setattr(reinicio_da_live, "refazer_transcricao_da_live", _refazer)
+
+    resposta = await reinicio_router.reiniciar_downloads_falhados()
+
+    assert resposta["total"] == 1
+    assert resposta["ids"] == ["com-video"]
+    # O vídeo fica onde estava, e nada é baixado de novo.
+    assert (await _projeto(fabrica, "com-video")).arquivo_video_path == "video.mkv"
+    assert disparos == []
 
 
 @pytest.mark.asyncio

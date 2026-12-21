@@ -33,8 +33,8 @@ MOTIVO_COM_VIDEO = (
     "A transcrição foi interrompida pelo reinício do app. "
     "Use 'Refazer transcrição' na tela da live: o vídeo já está no disco."
 )
-# Sem ele (o reinício pegou o instante entre baixar e registrar), só o
-# "Reiniciar falhados" da Biblioteca pega a live: ele busca `erro` sem vídeo.
+# Sem ele (o reinício pegou o instante entre baixar e registrar), não há tela da live
+# para refazer: o "Reiniciar falhados" da Biblioteca baixa de novo (D-1313).
 MOTIVO_SEM_VIDEO = (
     "A transcrição foi interrompida pelo reinício do app antes de o vídeo ser registrado. "
     "Use 'Reiniciar falhados' na Biblioteca."

@@ -22717,7 +22717,7 @@
     },
     "/api/projetos/reiniciar-downloads-falhados": {
       "post": {
-        "description": "Reinicia o download de todos os projetos com status 'erro' que não têm vídeo.",
+        "description": "Tira do erro toda live que falhou, cada uma pela etapa dela (D-1313).",
         "operationId": "reiniciar_downloads_falhados_api_projetos_reiniciar_downloads_falhados_post",
         "responses": {
           "200": {

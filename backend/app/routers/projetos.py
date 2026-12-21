@@ -1,7 +1,7 @@
 import logging
 
 from app.core.channel_paths import projetos_dir, resolver_do_projeto
-from app.core.logging import operational_error, operational_info
+from app.core.logging import operational_error
 from app.database import get_db
 from app.domain.compartilhado.erros import NaoEncontrado
 from app.domain.projeto.analise_aditiva import normalizar_descartados
@@ -30,7 +30,6 @@ from app.services.youtube_stats import YoutubeStatsService
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import RedirectResponse, Response
 from pydantic import BaseModel
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 _MAXIMO_DE_BLOCOS = 20
@@ -142,45 +141,6 @@ async def rebaixar_video(projeto_id: str, db: AsyncSession = Depends(get_db)):
         name=f"rebaixar-{projeto_id[:8]}",
     )
     return {"message": "Download do video reiniciado", "projeto_id": projeto_id}
-
-
-@router.post(
-    "/reiniciar-downloads-falhados", response_model=projetos_schemas.DownloadsFalhadosResponse
-)
-async def reiniciar_downloads_falhados(db: AsyncSession = Depends(get_db)):
-    """Reinicia o download de todos os projetos com status 'erro' que não têm vídeo."""
-    result = await db.execute(
-        select(Projeto).where(
-            Projeto.status == StatusProjeto.ERRO,
-            (Projeto.arquivo_video_path.is_(None) | (Projeto.arquivo_video_path == "")),
-        )
-    )
-    projetos = result.scalars().all()
-    operational_info("REINICIAR-FALHADOS", f"candidatos encontrados: {len(projetos)}")
-    if not projetos:
-        return {"message": "Nenhum projeto com falha de download encontrado", "total": 0, "ids": []}
-
-    ids = []
-    for projeto in projetos:
-        mudar_projeto(projeto, StatusProjeto.PENDENTE, origem="reiniciar-download")
-        projeto.erro_msg = ""
-        projeto.arquivo_video_path = ""
-        projeto.transcricao_raw = ""
-        projeto.titulo_live = ""
-        projeto.duracao_segundos = 0
-        projeto.progresso_download = 0
-        ids.append(projeto.id)
-
-    await db.commit()
-
-    for projeto_id in ids:
-        projeto = await db.get(Projeto, projeto_id)
-        fire_and_forget(
-            IngestaoService.processar_projeto(projeto_id, projeto.youtube_url),
-            name=f"ingestao-retry-{projeto_id[:8]}",
-        )
-
-    return {"message": f"{len(ids)} downloads reiniciados", "total": len(ids), "ids": ids}
 
 
 @router.get("", response_model=list[ProjetoResponse])

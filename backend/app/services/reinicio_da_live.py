@@ -1,4 +1,6 @@
-"""Reiniciar a live em erro pelo card, retomando da etapa que falhou (D-1308).
+"""Reiniciar a live em erro, retomando da etapa que falhou (D-1308, D-1313).
+
+O "Reiniciar" do card pede uma; o "Reiniciar falhados" da Biblioteca pede todas.
 
 A etapa vem da regra do domínio (`retomada_da_live`). Cada uma reusa o caminho que
 o app já tem para ela: o download da ingestão, o "Refazer transcrição" (D-444) e a
@@ -6,6 +8,8 @@ análise em segundo plano do "Reanalisar", aditiva, que não apaga corte nenhum
 (D-298).
 """
 
+import logging
+from collections import Counter
 from dataclasses import dataclass
 
 from app.core.channel_paths import resolver_do_projeto
@@ -14,7 +18,7 @@ from app.domain.compartilhado.erros import NaoEncontrado, PedidoInvalido
 from app.domain.projeto.retomada_da_live import (
     EtapaDaRetomada,
     escolher_etapa_da_retomada,
-    tem_transcricao_gravada,
+    tem_transcricao_com_fala,
 )
 from app.domain.projeto.transcricao_utils import TranscricaoIndisponivelError
 from app.models import Projeto, StatusProjeto
@@ -23,7 +27,10 @@ from app.services.ciclo_de_vida import mudar_projeto
 from app.services.ingestao import IngestaoService
 from app.services.refazer_transcricao import refazer_transcricao_da_live
 from app.services.tasks import fire_and_forget
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -44,7 +51,7 @@ async def reiniciar_live(projeto_id: str) -> LiveReiniciada:
                 f"Só a live em erro se reinicia por aqui: esta está em '{projeto.status}'."
             )
         etapa = escolher_etapa_da_retomada(
-            tem_transcricao=tem_transcricao_gravada(projeto.transcricao_raw),
+            tem_transcricao=tem_transcricao_com_fala(projeto.transcricao_raw),
             tem_video_no_disco=_tem_video_no_disco(projeto),
         )
         if etapa is EtapaDaRetomada.TRANSCREVER:
@@ -54,6 +61,60 @@ async def reiniciar_live(projeto_id: str) -> LiveReiniciada:
         else:
             message = await _baixar(projeto, db)
     return LiveReiniciada(projeto_id=projeto_id, etapa=etapa, message=message)
+
+
+@dataclass(frozen=True)
+class LivesReiniciadas:
+    message: str
+    total: int
+    ids: list[str]
+
+
+_PELA_ETAPA = {
+    EtapaDaRetomada.BAIXAR: "pelo download",
+    EtapaDaRetomada.TRANSCREVER: "pela transcrição",
+    EtapaDaRetomada.ANALISAR: "pela análise",
+}
+
+
+async def reiniciar_falhadas() -> LivesReiniciadas:
+    """Reinicia toda live em `erro`, cada uma pela etapa dela. A que não dá para
+    retomar fica em erro e entra na frase com o motivo, sem segurar as outras."""
+    async with AsyncSessionLocal() as db:
+        em_erro = (
+            await db.execute(
+                select(Projeto.id, Projeto.titulo_live).where(Projeto.status == StatusProjeto.ERRO)
+            )
+        ).all()
+
+    retomadas: list[LiveReiniciada] = []
+    falhas: list[str] = []
+    for projeto_id, titulo in em_erro:
+        try:
+            retomadas.append(await reiniciar_live(projeto_id))
+        except Exception as motivo:  # noqa: BLE001 — a falha de uma live não para as outras
+            logger.warning("Não retomei a live %s: %s", projeto_id[:8], motivo)
+            falhas.append(f"{titulo or projeto_id[:8]}: {motivo}")
+
+    return LivesReiniciadas(
+        message=_resumo(retomadas, falhas),
+        total=len(retomadas),
+        ids=[live.projeto_id for live in retomadas],
+    )
+
+
+def _resumo(retomadas: list[LiveReiniciada], falhas: list[str]) -> str:
+    frases = []
+    if retomadas:
+        por_etapa = Counter(live.etapa for live in retomadas)
+        etapas = ", ".join(
+            f"{por_etapa[etapa]} {nome}" for etapa, nome in _PELA_ETAPA.items() if por_etapa[etapa]
+        )
+        quantas = "1 live" if len(retomadas) == 1 else f"{len(retomadas)} lives"
+        frases.append(f"Retomei {quantas} ({etapas}).")
+    if falhas:
+        frases.append(f"Não deu para retomar {len(falhas)}. {' | '.join(falhas)}")
+    return " ".join(frases) or "Nenhuma live em erro para reiniciar."
 
 
 def _tem_video_no_disco(projeto: Projeto) -> bool:

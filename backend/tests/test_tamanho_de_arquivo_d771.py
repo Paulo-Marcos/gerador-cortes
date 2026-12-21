@@ -42,7 +42,7 @@ EXCECOES = {
     "backend/app/infrastructure/render/ffmpeg_grade.py": 668,
     "backend/app/infrastructure/settings_store.py": 893,
     "backend/app/routers/cortes.py": 680,
-    "backend/app/routers/projetos.py": 699,
+    "backend/app/routers/projetos.py": 659,
     "backend/app/routers/shorts.py": 1192,
     "backend/app/services/analise.py": 863,
     "backend/app/services/canal/editorial_scaffolds.py": 669,
