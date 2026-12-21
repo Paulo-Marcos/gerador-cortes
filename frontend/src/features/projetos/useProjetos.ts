@@ -61,6 +61,15 @@ export function useRebaixarVideo() {
   });
 }
 
+export function useReiniciarLive() {
+  const qc = useQueryClient();
+  return useMutation({
+    // D-1308: o backend decide de onde recomeçar; o card segue pelo polling da lista.
+    mutationFn: (id: string) => projetosApi.reiniciarLive(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: PROJETOS_KEY }),
+  });
+}
+
 export interface LimparArquivosArgs {
   id: string;
 }

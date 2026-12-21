@@ -7005,6 +7005,29 @@
         "title": "LiveDoCanalResponse",
         "type": "object"
       },
+      "LiveReiniciadaResponse": {
+        "properties": {
+          "etapa": {
+            "title": "Etapa",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "projeto_id": {
+            "title": "Projeto Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "projeto_id",
+          "etapa",
+          "message"
+        ],
+        "title": "LiveReiniciadaResponse",
+        "type": "object"
+      },
       "LivesDoCanalResponse": {
         "description": "`channel_id` só vem quando a busca achou lives; sem elas, a chave não vem.",
         "properties": {
@@ -23468,6 +23491,49 @@
           }
         },
         "summary": "Refazer Transcricao",
+        "tags": [
+          "Projetos"
+        ]
+      }
+    },
+    "/api/projetos/{projeto_id}/reiniciar": {
+      "post": {
+        "description": "Tira a live do erro pela etapa que falhou: análise, transcrição ou download.",
+        "operationId": "reiniciar_live_api_projetos__projeto_id__reiniciar_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projeto_id",
+            "required": true,
+            "schema": {
+              "title": "Projeto Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveReiniciadaResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reiniciar Live",
         "tags": [
           "Projetos"
         ]

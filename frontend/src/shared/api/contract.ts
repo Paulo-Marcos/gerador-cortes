@@ -3729,6 +3729,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projetos/{projeto_id}/reiniciar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reiniciar Live
+         * @description Tira a live do erro pela etapa que falhou: análise, transcrição ou download.
+         */
+        post: operations["reiniciar_live_api_projetos__projeto_id__reiniciar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projetos/{projeto_id}/reiniciar-download": {
         parameters: {
             query?: never;
@@ -8193,6 +8213,15 @@ export interface components {
             video_id: string;
             /** Youtube Url */
             youtube_url: string;
+        };
+        /** LiveReiniciadaResponse */
+        LiveReiniciadaResponse: {
+            /** Etapa */
+            etapa: string;
+            /** Message */
+            message: string;
+            /** Projeto Id */
+            projeto_id: string;
         };
         /**
          * LivesDoCanalResponse
@@ -17465,6 +17494,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TranscricaoRefeitaResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reiniciar_live_api_projetos__projeto_id__reiniciar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projeto_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveReiniciadaResponse"];
                 };
             };
             /** @description Validation Error */

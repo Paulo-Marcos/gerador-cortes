@@ -39,6 +39,9 @@ export const projetosApi = {
 
   reiniciarDownloadsFalhados: () => dados(api.POST('/api/projetos/reiniciar-downloads-falhados')),
 
+  /** D-1308: tira a live do erro pela etapa que falhou (análise, transcrição ou download). */
+  reiniciarLive: (id: string) => dados(api.POST('/api/projetos/{projeto_id}/reiniciar', doProjeto(id))),
+
   atualizarRenderConfig: (id: string, body: AtualizarRenderConfigRequest) =>
     dados(
       api.PATCH('/api/projetos/{projeto_id}/render-config', {
