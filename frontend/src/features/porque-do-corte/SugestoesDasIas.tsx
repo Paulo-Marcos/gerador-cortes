@@ -2,7 +2,7 @@ import type { ProviderIA } from '@/lib/providerIa';
 import { formatarDuracao, formatarDuracaoHMS } from '@/lib/utils';
 import type { Corte } from '@/types/models';
 
-// RN-53 (#568): quando o corte do Claude e o do Gemini se sobrepõem, o app grava
+// RN-53 (issue 568): quando o corte do Claude e o do Gemini se sobrepõem, o app grava
 // um só, do começo mais cedo ao fim mais tarde. Aqui o operador vê o que cada IA
 // tinha sugerido, para julgar se o corte ficou longo demais. É só leitura: quem
 // muda as bordas é o editor.
