@@ -3401,6 +3401,18 @@
             "title": "Projeto Id",
             "type": "string"
           },
+          "provedores_sem_trechos": {
+            "default": [],
+            "items": {
+              "enum": [
+                "claude",
+                "gemini"
+              ],
+              "type": "string"
+            },
+            "title": "Provedores Sem Trechos",
+            "type": "array"
+          },
           "resumo": {
             "title": "Resumo",
             "type": "string"

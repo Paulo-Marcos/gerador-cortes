@@ -56,7 +56,7 @@ interface ConteudoDaAbaDecisoesProps {
   desvios: Desvio[];
   selectedDesvioIdx: number | null;
   transcricao?: TranscricaoLinha[];
-  corte?: Pick<Corte, 'desvios_riscados' | 'trechos_da_ultima_rodada'>;
+  corte?: Pick<Corte, 'desvios_riscados' | 'trechos_da_ultima_rodada' | 'provedores_sem_trechos'>;
   /** D-1105: a janela da tela (corteUI), a mesma da faixa O bruto vai ter. */
   janela?: Pick<Corte, 'inicio_seg' | 'fim_seg'>;
   acoes: AcoesDasDecisoes;
@@ -105,6 +105,7 @@ export function conteudoDaAbaDecisoes({
           linhas={transcricao}
           riscados={corte?.desvios_riscados}
           trechosDaUltimaRodada={corte?.trechos_da_ultima_rodada}
+          provedoresSemTrechos={corte?.provedores_sem_trechos}
           onRestaurarDesvio={acoes.restaurar}
           onDesfazerRodada={acoes.desfazerRodada}
           onVoltarABordaDaIa={acoes.voltarABordaDaIa}

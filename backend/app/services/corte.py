@@ -748,7 +748,7 @@ class CorteService:
         # WHY: a `origem` (o provider que propôs) dá o badge na tela (I-020). D-332:
         # aditivo puro, sem revisão dos existentes. D-339: cada desvio NOVO encaixa na
         # borda real de palavra antes do merge; sem timing por palavra o snap é no-op.
-        palavras_corte = palavras_do_corte(transcricao_raw_projeto, corte_inicio_seg, corte_fim_seg)
+        palavras = palavras_do_corte(transcricao_raw_projeto, corte_inicio_seg, corte_fim_seg)
         # D-355: com citação (inicio_texto/fim_texto) a borda ancora na palavra real
         # antes do snap. D-422: a categoria vira o vocabulário canônico antes de tudo.
         # D-998: a imprecisão e a chave `conferir` viram alerta; o trecho fica no corte.
@@ -758,16 +758,16 @@ class CorteService:
             [classificar_desvio(normalizar_desvio({**d, "origem": provider})) for d in desvios_ia],
             palavras_para_conferir(transcricao_raw_projeto),
         )
-        normalizados_novos = [
-            snap_desvio_a_palavras(ancorar_desvio(d, palavras_corte), palavras_corte)
-            for d in aceitas
-        ]
+        novos = [snap_desvio_a_palavras(ancorar_desvio(d, palavras), palavras) for d in aceitas]
 
         async with AsyncSessionLocal() as db:
             corte = await db.get(Corte, corte_id)
             if not corte:
                 raise ValueError("Corte não encontrado")
-            total, adicionados, recusados = registrar_rodada(corte, normalizados_novos, recusadas)
+            # RN-50: vai a resposta bruta; só ela diz se a IA voltou vazia.
+            total, adicionados, recusados = registrar_rodada(
+                corte, novos, recusadas, provider, resultado
+            )
             if alertas_novos:
                 gravados = alerta_conferir.alertas_gravados(corte.alertas_conferir)
                 alertas, _ = alerta_conferir.somar_alertas(gravados, alertas_novos)

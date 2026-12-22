@@ -21,6 +21,7 @@ from app.domain.corte.corte_mapper import normalizar_cenas_remotion_payload, sco
 from app.domain.corte.desvio_categoria import classificar_desvio
 from app.domain.corte.motivo_apagado import ler_motivos_gravados
 from app.domain.corte.riscados import riscados_gravados, trechos_da_ultima_rodada
+from app.domain.corte.rodada_vazia import provedores_sem_trechos
 from app.domain.projeto.entidades_da_legenda import decodificar_entidades_da_legenda
 from app.models import Corte
 from app.services.bruto_do_corte import reservar_cenas_do_operador
@@ -103,7 +104,7 @@ def _ler_motivo_do_riscado(corte: Corte) -> list[str]:
 
 
 def _trechos_do_corte(corte) -> dict:
-    """RN-36: o que sai do corte, o que foi riscado e o que desfazer a rodada leva."""
+    """RN-36: o que sai, o que foi riscado e o que desfazer leva; RN-50: quem voltou vazio."""
     desvios = [classificar_desvio(x) for x in json.loads(corte.desvios or "[]")]
     return {
         "desvios": desvios,
@@ -111,6 +112,10 @@ def _trechos_do_corte(corte) -> dict:
             classificar_desvio(x) for x in riscados_gravados(corte.desvios_riscados)
         ],
         "trechos_da_ultima_rodada": trechos_da_ultima_rodada(desvios),
+        "provedores_sem_trechos": provedores_sem_trechos(
+            _lista_json(corte, "trechos_geracoes_log"),
+            (corte.fim_seg or 0) - (corte.inicio_seg or 0),
+        ),
     }
 
 
