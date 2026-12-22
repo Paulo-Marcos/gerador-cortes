@@ -241,6 +241,60 @@ async def test_o_lote_de_trechos_espera_o_retomar_e_continua_de_onde_parou(
 
 
 @pytest.mark.asyncio
+async def test_suspender_de_novo_no_meio_do_lote_nao_perde_quem_ainda_nao_foi(falso, monkeypatch):
+    """Cada corte da fila é chamado uma vez: nem pulado, nem repetido, a cada "Retomar"."""
+    chamados: list[str] = []
+
+    async def gerar(corte_id, _provider):
+        await cli.generate_text(corte_id, model="m")
+
+    def anota(prompt, **_k):
+        chamados.append(prompt)
+        return falso()
+
+    monkeypatch.setattr(CorteService, "gerar_trechos_via_claude", staticmethod(gerar))
+    monkeypatch.setattr(cli, "_run_sync", anota)
+    await _da_analise(monkeypatch, ["1", "2", "3", "4", "5", "6"])
+    await _ate(lambda: bool(disjuntor_ia.suspensoes()))
+
+    disjuntor_ia.retomar("claude")
+    await _ate(lambda: len(chamados) == 4 and bool(disjuntor_ia.suspensoes()))
+    falso.decidir = lambda _n: "ok"
+    disjuntor_ia.retomar("claude")
+    await _ate(lambda: "proj-578" not in depois_da_analise._pendentes)
+
+    assert chamados == ["1", "2", "3", "4", "5", "6"]
+    assert disjuntor_ia.suspensoes() == []
+
+
+def test_reiniciar_no_meio_da_suspensao_descarta_o_lote_e_deixa_pedir_de_novo(falso, monkeypatch):
+    """A espera vive na memória: o app que volta não lembra dela, nem fica preso a ela."""
+    prontos: list[str] = []
+
+    async def gerar(corte_id, _provider):
+        await cli.generate_text("p", model="m")
+        prontos.append(corte_id)
+
+    monkeypatch.setattr(CorteService, "gerar_trechos_via_claude", staticmethod(gerar))
+
+    async def ate_suspender():
+        await _da_analise(monkeypatch, ["1", "2", "3", "4", "5"])
+        await _ate(lambda: bool(disjuntor_ia.suspensoes()))
+
+    async def app_de_volta():
+        assert disjuntor_ia.suspensoes() == []
+        await asyncio.sleep(0.05)
+        assert (falso.execucoes, prontos) == (N, []), "o lote interrompido não volta sozinho"
+        await _da_analise(monkeypatch, ["4", "5"])
+        await _ate(lambda: prontos == ["4", "5"])
+
+    # Cada `asyncio.run` encerra o que estava em voo, como o processo que fecha.
+    asyncio.run(ate_suspender())
+    falso.decidir = lambda _n: "ok"
+    asyncio.run(app_de_volta())
+
+
+@pytest.mark.asyncio
 async def test_o_ranking_para_e_deixa_o_resto_pendente(falso, monkeypatch):
     async def comentarios(*_a, **_k):
         return [youtube.ComentarioTopo(autor="a", texto="ótima", likes=1, publicado_em="")]
