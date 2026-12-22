@@ -32,13 +32,12 @@ import shutil
 import subprocess
 import tempfile
 import threading
-import time
 from pathlib import Path
 
 from app.config import settings
 from app.core.por_loop import PorLoop
-from app.infrastructure import claude_cli_client, fila_ia
-from app.infrastructure.claude_cli_client import LlmCallContext
+from app.infrastructure import causa_da_falha, claude_cli_client
+from app.infrastructure.chamada_de_ia import Conferencia, LlmCallContext, Resposta, conduzir
 
 # Depois de matar a árvore, quanto esperar o pipe do processo morto fechar.
 _ESPERA_PARA_DRENAR_S = 15
@@ -50,12 +49,8 @@ _TIMEOUT_DA_LISTA_DE_MODELOS_S = 60
 logger = logging.getLogger(__name__)
 
 
-class AntigravityCliError(RuntimeError):
+class AntigravityCliError(causa_da_falha.ErroDoCli):
     """Falha ao invocar o `agy`. `transient=True` marca falhas que valem retry."""
-
-    def __init__(self, message: str, *, transient: bool = False):
-        super().__init__(message)
-        self.transient = transient
 
 
 # Variáveis que desviariam o `agy` da assinatura para a API paga do Gemini. É a
@@ -97,7 +92,8 @@ def _resolver_binario() -> str:
     if padrao.is_file():
         return str(padrao)
     raise AntigravityCliError(
-        "Binário 'agy' não encontrado. Instale o Antigravity CLI ou defina AGY_CLI_PATH no .env."
+        "Binário 'agy' não encontrado. Instale o Antigravity CLI ou defina AGY_CLI_PATH no .env.",
+        causa=causa_da_falha.CONFIGURACAO,
     )
 
 
@@ -208,8 +204,34 @@ def _conversar(proc: subprocess.Popen, prompt: str, limite: float) -> tuple[str,
     for canal in canais:
         canal.join(_ESPERA_PARA_DRENAR_S)
     if not respondeu:
-        raise subprocess.TimeoutExpired(proc.args, limite)
+        raise subprocess.TimeoutExpired(proc.args, limite, stderr=b"".join(erros))
     return "".join(linhas), b"".join(erros).decode("utf-8", errors="replace").strip()
+
+
+def _erro_da_saida(
+    resultado: dict | None, stdout: str, stderr: str, codigo_saida: int | None
+) -> AntigravityCliError:
+    """O erro que a saída do agy conta: falta de login, saída sem `result` ou status ruim."""
+    if resultado is None:
+        dito = f"{stderr}\n{stdout}"
+        mensagem = (
+            f"Antigravity CLI saiu com código {codigo_saida} sem resultado. "
+            f"stderr: {causa_da_falha.sem_segredos(stderr)[:500] or '<vazio>'}"
+        )
+        causa, transient = causa_da_falha.CODIGO_DE_SAIDA, True
+    else:
+        status = resultado.get("status")
+        dito = str(resultado.get("error") or stderr or "")
+        mensagem = (
+            f"Antigravity CLI terminou com status {status}: "
+            f"{causa_da_falha.sem_segredos(dito)[:300]}"
+        )
+        causa, transient = causa_da_falha.ERRO_DO_MODELO, status == "ERROR"
+    if _pede_login(dito):
+        mensagem, causa, transient = _MSG_LOGIN, causa_da_falha.SEM_LOGIN, False
+    return AntigravityCliError(
+        mensagem, transient=transient, causa=causa, codigo_saida=codigo_saida, stderr=stderr
+    )
 
 
 def _run_sync(prompt: str, *, model: str, timeout: float) -> dict:
@@ -232,28 +254,16 @@ def _run_sync(prompt: str, *, model: str, timeout: float) -> dict:
     try:
         stdout, stderr = _conversar(proc, prompt, timeout + _FOLGA_PROCESSO_SEG)
     except subprocess.TimeoutExpired as exc:
-        raise AntigravityCliError(f"Antigravity CLI excedeu o timeout de {timeout}s.") from exc
+        raise AntigravityCliError(
+            f"Antigravity CLI excedeu o timeout de {timeout}s.",
+            causa=causa_da_falha.TIMEOUT,
+            stderr=exc.stderr,
+        ) from exc
 
     resultado = _evento_result(stdout)
 
-    if resultado is None:
-        if _pede_login(stderr) or _pede_login(stdout):
-            raise AntigravityCliError(_MSG_LOGIN)
-        raise AntigravityCliError(
-            f"Antigravity CLI saiu com código {proc.returncode} sem resultado. "
-            f"stderr: {stderr[:500] or '<vazio>'}",
-            transient=True,
-        )
-
-    status = resultado.get("status")
-    if status != "SUCCESS":
-        erro = str(resultado.get("error") or stderr or "")
-        if _pede_login(erro):
-            raise AntigravityCliError(_MSG_LOGIN)
-        raise AntigravityCliError(
-            f"Antigravity CLI terminou com status {status}: {erro[:300]}",
-            transient=status == "ERROR",
-        )
+    if resultado is None or resultado.get("status") != "SUCCESS":
+        raise _erro_da_saida(resultado, stdout, stderr, proc.returncode)
 
     logger.info(
         "[AgyCLI] ok (%.1fs, tokens in=%s out=%s)",
@@ -313,50 +323,28 @@ async def generate_text(
     expertise: str | None = None,
     timeout: float | None = None,
     contexto: LlmCallContext | None = None,
+    conferir: Conferencia | None = None,
 ) -> str:
     """Gera texto livre. `expertise` (corpo da skill) vai à frente do prompt."""
     entrada = f"{expertise}\n\n{prompt}" if expertise else prompt
-    etapa = contexto.etapa if contexto else None
-    projeto_id = contexto.projeto_id if contexto else None
-    corte_id = contexto.corte_id if contexto else None
     limite = claude_cli_client._timeout_para_prompt(
         entrada, timeout if timeout is not None else settings.agy_cli_timeout
     )
 
-    inicio = time.perf_counter()
-    chave_fila = fila_ia.anunciar_inicio(etapa, projeto_id=projeto_id, corte_id=corte_id)
-    try:
+    async def _executar() -> Resposta:
         resultado = await _run(entrada, model=model, timeout=limite)
-    except AntigravityCliError as exc:
-        claude_cli_client._registrar_telemetria(
-            prompt=entrada,
-            resposta="",
-            model=model,
-            skill=None,
-            contexto=contexto,
-            envelope=None,
-            latencia_ms=(time.perf_counter() - inicio) * 1000.0,
-            erro=exc,
-        )
-        fila_ia.anunciar_fim(chave_fila, sucesso=False, erro=fila_ia.mensagem_de(exc))
-        raise
-    except BaseException as exc:
-        fila_ia.anunciar_fim(chave_fila, sucesso=False, erro=fila_ia.mensagem_de(exc))
-        raise
+        texto = str(resultado.get("response") or "").strip()
+        return Resposta(texto, _envelope_telemetria(resultado))
 
-    texto = str(resultado.get("response") or "").strip()
-    claude_cli_client._registrar_telemetria(
+    return await conduzir(
+        _executar,
         prompt=entrada,
-        resposta=texto,
         model=model,
         skill=None,
         contexto=contexto,
-        envelope=_envelope_telemetria(resultado),
-        latencia_ms=(time.perf_counter() - inicio) * 1000.0,
-        erro=None,
+        registrar=claude_cli_client._registrar_telemetria,
+        conferir=conferir,
     )
-    fila_ia.anunciar_fim(chave_fila, sucesso=True)
-    return texto
 
 
 async def generate_json(
@@ -369,22 +357,14 @@ async def generate_json(
 ) -> dict:
     """Gera JSON; tolera a resposta embrulhada em ```json (o modelo costuma fazer)."""
     texto = await generate_text(
-        prompt, model=model, expertise=expertise, timeout=timeout, contexto=contexto
+        prompt,
+        model=model,
+        expertise=expertise,
+        timeout=timeout,
+        contexto=contexto,
+        conferir=claude_cli_client._extract_json,
     )
-    try:
-        return claude_cli_client._extract_json(texto)
-    except Exception as exc:
-        # A chamada deu certo, mas o resultado é inútil: a fila mostra como falha.
-        fila_ia.anunciar_fim(
-            fila_ia.chave(
-                contexto.etapa if contexto else None,
-                projeto_id=contexto.projeto_id if contexto else None,
-                corte_id=contexto.corte_id if contexto else None,
-            ),
-            sucesso=False,
-            erro=fila_ia.mensagem_de(exc),
-        )
-        raise
+    return claude_cli_client._extract_json(texto)
 
 
 def listar_modelos() -> list[tuple[str, str]]:

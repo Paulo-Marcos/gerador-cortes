@@ -15,6 +15,7 @@ import {
   TabelaTitulo,
 } from '@/components/ui/tabela';
 import { type LlmCall } from '@/features/ia';
+import { nomeDaCausa } from './causaDaFalha';
 import { useLlmCalls } from './useLlmCalls';
 import { Icon } from '@/upgrade/Icon';
 
@@ -43,9 +44,25 @@ function SucessoBadge({ call }: { call: LlmCall }) {
   return call.sucesso ? (
     <Selo tom="ok">ok</Selo>
   ) : (
-    <span title={call.erro_tipo ?? undefined}>
-      <Selo tom="erro">{call.erro_tipo ?? 'erro'}</Selo>
+    <span title={call.erro_mensagem ?? call.erro_tipo ?? undefined}>
+      <Selo tom="erro">{nomeDaCausa(call)}</Selo>
     </span>
+  );
+}
+
+/** Issue 578: por que a chamada falhou, por extenso. Falha antiga só tem o tipo do erro. */
+export function CausaDaFalha({ call }: { call: LlmCall }) {
+  if (call.sucesso) return null;
+  return (
+    <>
+      <p className="text-pequeno text-erro [overflow-wrap:anywhere]">
+        {call.erro_mensagem ?? call.erro_tipo ?? 'Falha gravada sem a causa.'}
+      </p>
+      {call.erro_codigo_saida != null && (
+        <p className="num text-pequeno text-fg-3">Código de saída: {call.erro_codigo_saida}</p>
+      )}
+      {call.erro_stderr && <TextoBloco rotulo="Fim da saída de erro" texto={call.erro_stderr} />}
+    </>
   );
 }
 
@@ -96,6 +113,7 @@ function CallRow({ call }: { call: LlmCall }) {
                   <span>servidor: {formatarLatencia(call.duracao_ms_servidor)}</span>
                 )}
               </div>
+              <CausaDaFalha call={call} />
               <TextoBloco rotulo="Prompt" texto={call.prompt} />
               <TextoBloco rotulo="Resposta" texto={call.resposta} />
             </div>

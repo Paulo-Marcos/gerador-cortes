@@ -31,13 +31,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import time
 from typing import TYPE_CHECKING
 
 from app.config import settings
 from app.domain.compartilhado.erros import ConfiguracaoAusente, ServicoExternoFalhou
-from app.infrastructure import claude_cli_client, fila_ia
-from app.infrastructure.claude_cli_client import LlmCallContext
+from app.infrastructure import claude_cli_client
+from app.infrastructure.chamada_de_ia import Conferencia, LlmCallContext, Resposta, conduzir
 
 if TYPE_CHECKING:
     import anthropic
@@ -172,6 +171,7 @@ async def generate_text(
     timeout: float | None = None,
     thinking_tokens: int | None = None,
     contexto: LlmCallContext | None = None,
+    conferir: Conferencia | None = None,
 ) -> str:
     """Gera texto livre. `expertise` (corpo da skill) vai como instrução de sistema."""
     parametros = parametros_da_chamada(
@@ -181,46 +181,20 @@ async def generate_text(
     limite = claude_cli_client._timeout_para_prompt(
         entrada, timeout if timeout is not None else settings.claude_cli_timeout
     )
-    etapa = contexto.etapa if contexto else None
 
-    inicio = time.perf_counter()
-    chave_fila = fila_ia.anunciar_inicio(
-        etapa,
-        projeto_id=contexto.projeto_id if contexto else None,
-        corte_id=contexto.corte_id if contexto else None,
-    )
-    try:
+    async def _executar() -> Resposta:
         mensagem = await _chamar(parametros, limite)
-        texto = _texto_da_mensagem(mensagem)
-    except (ServicoExternoFalhou, ConfiguracaoAusente) as exc:
-        claude_cli_client._registrar_telemetria(
-            prompt=entrada,
-            resposta="",
-            model=parametros["model"],
-            skill=None,
-            contexto=contexto,
-            envelope=None,
-            latencia_ms=(time.perf_counter() - inicio) * 1000.0,
-            erro=exc,
-        )
-        fila_ia.anunciar_fim(chave_fila, sucesso=False, erro=fila_ia.mensagem_de(exc))
-        raise
-    except BaseException as exc:
-        fila_ia.anunciar_fim(chave_fila, sucesso=False, erro=fila_ia.mensagem_de(exc))
-        raise
+        return Resposta(_texto_da_mensagem(mensagem), _envelope_telemetria(mensagem))
 
-    claude_cli_client._registrar_telemetria(
+    return await conduzir(
+        _executar,
         prompt=entrada,
-        resposta=texto,
         model=parametros["model"],
         skill=None,
         contexto=contexto,
-        envelope=_envelope_telemetria(mensagem),
-        latencia_ms=(time.perf_counter() - inicio) * 1000.0,
-        erro=None,
+        registrar=claude_cli_client._registrar_telemetria,
+        conferir=conferir,
     )
-    fila_ia.anunciar_fim(chave_fila, sucesso=True)
-    return texto
 
 
 async def generate_json(
@@ -240,18 +214,6 @@ async def generate_json(
         timeout=timeout,
         thinking_tokens=thinking_tokens,
         contexto=contexto,
+        conferir=claude_cli_client._extract_json,
     )
-    try:
-        return claude_cli_client._extract_json(texto)
-    except Exception as exc:
-        # A chamada deu certo, mas o resultado é inútil: a fila mostra como falha.
-        fila_ia.anunciar_fim(
-            fila_ia.chave(
-                contexto.etapa if contexto else None,
-                projeto_id=contexto.projeto_id if contexto else None,
-                corte_id=contexto.corte_id if contexto else None,
-            ),
-            sucesso=False,
-            erro=fila_ia.mensagem_de(exc),
-        )
-        raise
+    return claude_cli_client._extract_json(texto)

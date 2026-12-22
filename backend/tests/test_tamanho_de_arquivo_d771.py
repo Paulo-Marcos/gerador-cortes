@@ -37,7 +37,7 @@ GERADOS = {"frontend/src/shared/api/contract.ts"}
 EXCECOES = {
     "backend/app/domain/corte/youtube_layout.py": 868,
     "backend/app/domain/short/gancho_short.py": 561,
-    "backend/app/infrastructure/claude_cli_client.py": 646,
+    "backend/app/infrastructure/claude_cli_client.py": 532,
     "backend/app/infrastructure/render/ffmpeg_commands.py": 511,
     "backend/app/infrastructure/render/ffmpeg_grade.py": 667,
     "backend/app/infrastructure/settings_store.py": 893,

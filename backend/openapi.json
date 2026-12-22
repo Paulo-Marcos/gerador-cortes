@@ -7109,6 +7109,50 @@
             ],
             "title": "Duracao Ms Servidor"
           },
+          "erro_causa": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Erro Causa"
+          },
+          "erro_codigo_saida": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Erro Codigo Saida"
+          },
+          "erro_mensagem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Erro Mensagem"
+          },
+          "erro_stderr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Erro Stderr"
+          },
           "erro_tipo": {
             "anyOf": [
               {
@@ -7248,7 +7292,11 @@
           "duracao_ms_servidor",
           "latencia_ms_wall",
           "sucesso",
-          "erro_tipo"
+          "erro_tipo",
+          "erro_causa",
+          "erro_mensagem",
+          "erro_codigo_saida",
+          "erro_stderr"
         ],
         "title": "LlmCallResponse",
         "type": "object"

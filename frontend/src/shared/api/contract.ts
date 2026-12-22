@@ -8230,6 +8230,14 @@ export interface components {
             custo_usd: number | null;
             /** Duracao Ms Servidor */
             duracao_ms_servidor: number | null;
+            /** Erro Causa */
+            erro_causa: string | null;
+            /** Erro Codigo Saida */
+            erro_codigo_saida: number | null;
+            /** Erro Mensagem */
+            erro_mensagem: string | null;
+            /** Erro Stderr */
+            erro_stderr: string | null;
             /** Erro Tipo */
             erro_tipo: string | null;
             /** Etapa */

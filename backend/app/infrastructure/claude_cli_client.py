@@ -23,13 +23,14 @@ import random
 import shutil
 import subprocess
 import tempfile
-import time
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
 
 from app.config import settings
 from app.core.por_loop import PorLoop
-from app.infrastructure import fila_ia, processos_em_voo
+from app.infrastructure import causa_da_falha, processos_em_voo
+from app.infrastructure.chamada_de_ia import Conferencia, Resposta, conduzir
+from app.infrastructure.chamada_de_ia import LlmCallContext as LlmCallContext
+from app.infrastructure.chamada_de_ia import registrar_telemetria as _registrar_telemetria
 from app.infrastructure.claude_cli_erros import ClaudeCliError, erro_do_envelope
 from app.infrastructure.claude_cli_erros import LimiteDoClaude as LimiteDoClaude
 from app.infrastructure.json_da_ia import RespostaSemJson
@@ -38,27 +39,10 @@ from app.infrastructure.json_da_ia import extract_json as _extract_json
 # Depois de matar a árvore, quanto esperar o pipe do processo morto fechar.
 _ESPERA_PARA_DRENAR_S = 15
 
+# A geração é uma pergunta e uma resposta: sem ferramentas, não há segundo turno.
+_UM_TURNO = 1
+
 logger = logging.getLogger(__name__)
-
-
-@dataclass(frozen=True)
-class LlmCallContext:
-    """Contexto editorial de uma chamada, para a telemetria (D-353).
-
-    Todos opcionais — `None` é aceitável e gravado como tal. `etapa` costuma ser a
-    skill_key (ex.: "cortador-expert"); `projeto_id`/`corte_id` amarram a chamada
-    ao trabalho que a originou (quando o caller os conhece).
-    """
-
-    etapa: str | None = None
-    projeto_id: str | None = None
-    corte_id: str | None = None
-    # Nas etapas de short, o corte não basta: dois trechos do mesmo corte
-    # geram separado, e o selo de quem gerou precisa saber de qual.
-    short_id: str | None = None
-    # Trabalho de fundo (varredura de ranking, jobs em lote) cede a vez para o
-    # interativo na fila do CLI. Ver `_GateClaudeCli`.
-    background: bool = False
 
 
 class _GateClaudeCli:
@@ -124,7 +108,8 @@ def _resolver_binario() -> str:
     if not encontrado:
         raise ClaudeCliError(
             "Binário 'claude' não encontrado no PATH. Instale o Claude Code "
-            "ou defina CLAUDE_CLI_PATH no .env. (Provider Claude só roda local.)"
+            "ou defina CLAUDE_CLI_PATH no .env. (Provider Claude só roda local.)",
+            causa=causa_da_falha.CONFIGURACAO,
         )
     return encontrado
 
@@ -289,12 +274,16 @@ def _run_sync(
     except subprocess.TimeoutExpired as exc:
         # Mata a árvore (cmd→claude→node) — senão o timeout não retorna de fato.
         _matar_arvore(proc)
+        stderr_do_morto = None
         try:
-            proc.communicate(timeout=_ESPERA_PARA_DRENAR_S)  # reap; agora o pipe fecha
+            # reap; agora o pipe fecha, e o que o CLI tinha dito até ali se aproveita
+            _, stderr_do_morto = proc.communicate(timeout=_ESPERA_PARA_DRENAR_S)
         except Exception:  # noqa: BLE001
             pass
         raise ClaudeCliError(
-            f"Claude CLI excedeu o timeout de {timeout}s.", transient=False
+            f"Claude CLI excedeu o timeout de {timeout}s.",
+            causa=causa_da_falha.TIMEOUT,
+            stderr=stderr_do_morto,
         ) from exc
 
     stdout = stdout_b.decode("utf-8", errors="replace").strip()
@@ -314,7 +303,7 @@ def _run_sync(
                 "[ClaudeCLI] exit=%s com envelope de sucesso — ignorando exit code "
                 "(hook de sessão cancelado?). stderr: %s",
                 proc.returncode,
-                stderr[:200] or "<vazio>",
+                causa_da_falha.sem_segredos(stderr)[:200] or "<vazio>",
             )
         logger.info(
             "[ClaudeCLI] ok (duration_ms=%s, custo ~$%.4f)",
@@ -326,15 +315,25 @@ def _run_sync(
     # Sem resultado utilizável. Diagnóstico mais específico primeiro: erro do
     # modelo (envelope is_error, ex.: 401/overload) > exit code != 0 > não-JSON.
     if envelope is not None and envelope.get("is_error"):
-        raise erro_do_envelope(envelope)
+        raise erro_do_envelope(envelope, codigo_saida=proc.returncode, stderr=stderr)
 
     if proc.returncode != 0:
+        dito = causa_da_falha.sem_segredos(stderr)[:500] or "<vazio>"
         raise ClaudeCliError(
-            f"Claude CLI saiu com código {proc.returncode}. stderr: {stderr[:500] or '<vazio>'}",
+            f"Claude CLI saiu com código {proc.returncode}. stderr: {dito}",
             transient=True,
+            causa=causa_da_falha.CODIGO_DE_SAIDA,
+            codigo_saida=proc.returncode,
+            stderr=stderr,
         )
 
-    raise ClaudeCliError(f"Resposta do Claude CLI não é JSON: {stdout[:300]}", transient=True)
+    raise ClaudeCliError(
+        f"Resposta do Claude CLI não é JSON: {causa_da_falha.sem_segredos(stdout)[:300]}",
+        transient=True,
+        causa=causa_da_falha.RESPOSTA_INVALIDA,
+        codigo_saida=proc.returncode,
+        stderr=stderr,
+    )
 
 
 # Backoff exponencial (com jitter) entre tentativas em erro transitório. Pensado
@@ -370,7 +369,10 @@ async def _run(
     erros transitórios (overload/529) e, ao cancelar a espera, a morte do processo (D-1045).
     """
     if not settings.claude_cli_enabled:
-        raise ClaudeCliError("Provider Claude desabilitado (CLAUDE_CLI_ENABLED=false).")
+        raise ClaudeCliError(
+            "Provider Claude desabilitado (CLAUDE_CLI_ENABLED=false).",
+            causa=causa_da_falha.CONFIGURACAO,
+        )
 
     tentativas = max(1, settings.claude_cli_retries + 1)
     ultimo_erro: ClaudeCliError | None = None
@@ -429,102 +431,16 @@ def _try_parse_envelope(stdout: str) -> dict | None:
     return None
 
 
-def _tokens_do_envelope(envelope: dict) -> tuple[int | None, int | None]:
-    """Extrai (tokens_in, tokens_out) do `usage` do envelope — BEST-EFFORT.
-
-    O CLI pode ou não emitir `usage`, e o formato varia (chaves estilo Anthropic
-    `input_tokens`/`output_tokens` ou estilo OpenAI `prompt_tokens`/
-    `completion_tokens`). Qualquer ausência/formato inesperado → `None` (a
-    telemetria grava o que houver, sem falhar).
-    """
-    usage = envelope.get("usage")
-    if not isinstance(usage, dict):
-        return None, None
-
-    def _int(*chaves: str) -> int | None:
-        for chave in chaves:
-            valor = usage.get(chave)
-            if isinstance(valor, (int, float)):
-                return int(valor)
-        return None
-
-    return _int("input_tokens", "prompt_tokens"), _int("output_tokens", "completion_tokens")
-
-
-def _registrar_telemetria(
-    *,
-    prompt: str,
-    resposta: str,
-    model: str,
-    skill: str | None,
-    contexto: LlmCallContext | None,
-    envelope: dict | None,
-    latencia_ms: float,
-    erro: BaseException | None,
-) -> None:
-    """Grava a telemetria da chamada — NÃO-FATAL (D-353).
-
-    Qualquer exceção aqui (banco travado, disco cheio, etc.) é engolida com um
-    `logger.warning`: telemetria NUNCA pode quebrar uma geração de produção. A
-    `etapa` cai na `skill` quando o contexto não a informou. `erro` é a exceção
-    da chamada, ou None quando ela deu certo — o sucesso e o tipo saem dele.
-    """
-    try:
-        from app.infrastructure import llm_calls_store
-
-        tokens_in, tokens_out = _tokens_do_envelope(envelope) if envelope else (None, None)
-        etapa = (contexto.etapa if contexto else None) or skill
-        llm_calls_store.gravar_llm_call(
-            llm_calls_store.LlmCallRecord(
-                etapa=etapa,
-                model=model,
-                projeto_id=contexto.projeto_id if contexto else None,
-                corte_id=contexto.corte_id if contexto else None,
-                short_id=contexto.short_id if contexto else None,
-                prompt=prompt,
-                resposta=resposta,
-                tokens_in=tokens_in,
-                tokens_out=tokens_out,
-                custo_usd=(envelope.get("total_cost_usd") if envelope else None),
-                duracao_ms_servidor=(envelope.get("duration_ms") if envelope else None),
-                latencia_ms_wall=latencia_ms,
-                sucesso=erro is None,
-                erro_tipo=type(erro).__name__ if erro is not None else None,
-            )
-        )
-    except Exception as exc:  # noqa: BLE001 — telemetria é best-effort, nunca fatal
-        logger.warning("[ClaudeCLI] falha ao gravar telemetria da chamada: %s", exc)
-
-
-# ── Fila global (D-417) ─────────────────────────────────────────────────────
-# As chamadas daqui rodam SÍNCRONAS dentro do request (a análise da transcrição
-# leva minutos), então sem este anúncio o operador não tem como saber que há IA
-# em andamento. O anúncio em si vive em `fila_ia`, compartilhado com o Gemini.
-
-
-def _etapa_da_chamada(contexto: LlmCallContext | None, skill: str | None) -> str | None:
-    """Etapa da telemetria; cai na skill quando o contexto não a informou."""
-    return (contexto.etapa if contexto else None) or skill
-
-
-def _anunciar_inicio(contexto: LlmCallContext | None, skill: str | None) -> str:
-    return fila_ia.anunciar_inicio(
-        _etapa_da_chamada(contexto, skill),
-        projeto_id=contexto.projeto_id if contexto else None,
-        corte_id=contexto.corte_id if contexto else None,
-    )
-
-
 async def generate_text(
     prompt: str,
     *,
     model: str,
     skill: str | None = None,
     expertise: str | None = None,
-    max_turns: int = 1,
     timeout: float | None = None,
     thinking_tokens: int | None = None,
     contexto: LlmCallContext | None = None,
+    conferir: Conferencia | None = None,
 ) -> str:
     """Gera texto livre. Retorna o conteúdo bruto do modelo (campo `result`).
 
@@ -543,6 +459,8 @@ async def generate_text(
 
     contexto: metadados editoriais (etapa/projeto/corte) só para a TELEMETRIA
     (D-353). Não altera a geração; a gravação é não-fatal.
+
+    conferir: levanta quando o texto não serve ao caller; a chamada conta como falha.
     """
     if expertise:
         # Expertise resolvida pelo caller (banco) → injeta no prompt, sem skill_mode.
@@ -551,53 +469,31 @@ async def generate_text(
     else:
         entrada = f"/{skill}\n\n{prompt}" if skill else prompt
         skill_mode = skill is not None
-    # Latência de parede: cobre subprocess + retries + fila do gate (o que o
-    # operador realmente esperou), complementando o `duration_ms` do envelope.
-    inicio = time.perf_counter()
-    chave_fila = _anunciar_inicio(contexto, skill)
-    try:
+    limite = _timeout_para_prompt(
+        entrada, timeout if timeout is not None else settings.claude_cli_timeout
+    )
+
+    async def _executar() -> Resposta:
         envelope = await _run(
             entrada,
             model=model,
-            max_turns=max_turns,
-            timeout=_timeout_para_prompt(
-                entrada, timeout if timeout is not None else settings.claude_cli_timeout
-            ),
+            max_turns=_UM_TURNO,
+            timeout=limite,
             skill_mode=skill_mode,
             thinking_tokens=thinking_tokens,
             background=bool(contexto and contexto.background),
         )
-    except ClaudeCliError as exc:
-        _registrar_telemetria(
-            prompt=entrada,
-            resposta="",
-            model=model,
-            skill=skill,
-            contexto=contexto,
-            envelope=None,
-            latencia_ms=(time.perf_counter() - inicio) * 1000.0,
-            erro=exc,
-        )
-        fila_ia.anunciar_fim(chave_fila, sucesso=False, erro=fila_ia.mensagem_de(exc))
-        raise
-    except BaseException as exc:
-        # Cancelamento ou erro inesperado: sem isto o job ficaria "rodando" na
-        # fila para sempre.
-        fila_ia.anunciar_fim(chave_fila, sucesso=False, erro=fila_ia.mensagem_de(exc))
-        raise
-    resultado = str(envelope.get("result", "")).strip()
-    _registrar_telemetria(
+        return Resposta(str(envelope.get("result", "")).strip(), envelope)
+
+    return await conduzir(
+        _executar,
         prompt=entrada,
-        resposta=resultado,
         model=model,
         skill=skill,
         contexto=contexto,
-        envelope=envelope,
-        latencia_ms=(time.perf_counter() - inicio) * 1000.0,
-        erro=None,
+        registrar=_registrar_telemetria,
+        conferir=conferir,
     )
-    fila_ia.anunciar_fim(chave_fila, sucesso=True)
-    return resultado
 
 
 async def generate_json(
@@ -606,7 +502,6 @@ async def generate_json(
     model: str,
     skill: str | None = None,
     expertise: str | None = None,
-    max_turns: int = 1,
     timeout: float | None = None,
     thinking_tokens: int | None = None,
     contexto: LlmCallContext | None = None,
@@ -621,26 +516,17 @@ async def generate_json(
         model=model,
         skill=skill,
         expertise=expertise,
-        max_turns=max_turns,
         timeout=timeout,
         thinking_tokens=thinking_tokens,
         contexto=contexto,
+        conferir=_json_da_resposta,
     )
+    return _json_da_resposta(texto)
+
+
+def _json_da_resposta(texto: str) -> dict:
+    """O JSON da resposta; o que a IA disse no lugar dele vai na mensagem do erro."""
     try:
-        try:
-            return _extract_json(texto)
-        except json.JSONDecodeError as exc:
-            raise RespostaSemJson(texto) from exc
-    except Exception as exc:
-        # A chamada em si deu certo, mas o resultado é inútil para o caller — a
-        # fila precisa mostrar isso como falha (a chave é a mesma do início).
-        fila_ia.anunciar_fim(
-            fila_ia.chave(
-                _etapa_da_chamada(contexto, skill),
-                projeto_id=contexto.projeto_id if contexto else None,
-                corte_id=contexto.corte_id if contexto else None,
-            ),
-            sucesso=False,
-            erro=fila_ia.mensagem_de(exc),
-        )
-        raise
+        return _extract_json(texto)
+    except json.JSONDecodeError as exc:
+        raise RespostaSemJson(texto) from exc

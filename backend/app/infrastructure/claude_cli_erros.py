@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 
+from app.infrastructure import causa_da_falha
+
 # O CLI devolve o limite como um envelope de erro comum (`subtype=success`), então
 # só o texto o distingue. Medido em 02/12/2026: "You've hit your 5-hour limit ·
 # resets 3:10pm" e "You've hit your session limit". "reached your … limit" e "out of
@@ -17,16 +19,12 @@ _AVISO_DE_LIMITE = re.compile(
 )
 
 
-class ClaudeCliError(RuntimeError):
+class ClaudeCliError(causa_da_falha.ErroDoCli):
     """Falha ao invocar o Claude CLI.
 
     `transient=True` marca falhas que valem retry (overload, limite de
     concorrência, error_during_execution) — vs. erros de config (não-retryable).
     """
-
-    def __init__(self, message: str, *, transient: bool = False):
-        super().__init__(message)
-        self.transient = transient
 
 
 class LimiteDoClaude(ClaudeCliError):
@@ -36,11 +34,25 @@ class LimiteDoClaude(ClaudeCliError):
     """
 
 
-def erro_do_envelope(envelope: dict) -> ClaudeCliError:
+def erro_do_envelope(
+    envelope: dict, *, codigo_saida: int | None = None, stderr: str | None = None
+) -> ClaudeCliError:
     """O erro que o envelope `is_error` conta."""
-    resultado = str(envelope.get("result"))[:300]
+    # Sem segredo antes do corte: token partido ao meio não seria reconhecido.
+    resultado = causa_da_falha.sem_segredos(str(envelope.get("result")))[:300]
     mensagem = f"Claude CLI erro (subtype={envelope.get('subtype', '?')}): {resultado}"
     if _AVISO_DE_LIMITE.search(resultado):
-        return LimiteDoClaude(mensagem)
+        return LimiteDoClaude(
+            mensagem,
+            causa=causa_da_falha.LIMITE_DA_ASSINATURA,
+            codigo_saida=codigo_saida,
+            stderr=stderr,
+        )
     # is_error costuma ser transitório (overload/concorrência/error_during_execution).
-    return ClaudeCliError(mensagem, transient=True)
+    return ClaudeCliError(
+        mensagem,
+        transient=True,
+        causa=causa_da_falha.ERRO_DO_MODELO,
+        codigo_saida=codigo_saida,
+        stderr=stderr,
+    )

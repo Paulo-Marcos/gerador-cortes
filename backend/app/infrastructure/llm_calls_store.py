@@ -51,6 +51,10 @@ _COLUNAS = (
     "latencia_ms_wall",
     "sucesso",
     "erro_tipo",
+    "erro_causa",
+    "erro_mensagem",
+    "erro_codigo_saida",
+    "erro_stderr",
 )
 
 _DDL = """
@@ -70,7 +74,11 @@ CREATE TABLE IF NOT EXISTS llm_calls (
     duracao_ms_servidor REAL,
     latencia_ms_wall REAL,
     sucesso INTEGER NOT NULL DEFAULT 1,
-    erro_tipo TEXT
+    erro_tipo TEXT,
+    erro_causa TEXT,
+    erro_mensagem TEXT,
+    erro_codigo_saida INTEGER,
+    erro_stderr TEXT
 )
 """
 
@@ -109,22 +117,33 @@ def _connect(db_path: Path) -> sqlite3.Connection:
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute(f"PRAGMA busy_timeout={_ESPERA_PELO_BANCO_MS}")
     conn.execute(_DDL)
-    _garantir_short_id(conn)
+    _garantir_colunas_novas(conn)
     for ddl_indice in _DDL_INDICES:
         conn.execute(ddl_indice)
     conn.commit()
     return conn
 
 
-def _garantir_short_id(conn: sqlite3.Connection) -> None:
-    """Acrescenta `short_id` a um banco criado antes desta coluna existir.
+# Colunas que nasceram depois da tabela: `short_id` e a causa da falha (#578).
+_COLUNAS_NOVAS = {
+    "short_id": "TEXT",
+    "erro_causa": "TEXT",
+    "erro_mensagem": "TEXT",
+    "erro_codigo_saida": "INTEGER",
+    "erro_stderr": "TEXT",
+}
 
-    O `CREATE TABLE IF NOT EXISTS` não altera tabela que já existe, e sem
-    esta coluna o selo de quem gerou não distingue dois shorts do mesmo corte.
+
+def _garantir_colunas_novas(conn: sqlite3.Connection) -> None:
+    """Acrescenta a um banco antigo as colunas que ele ainda não tem.
+
+    O `CREATE TABLE IF NOT EXISTS` não altera tabela que já existe. Sem `short_id`,
+    o selo de quem gerou não distingue dois shorts do mesmo corte.
     """
-    colunas = {linha["name"] for linha in conn.execute("PRAGMA table_info(llm_calls)")}
-    if colunas and "short_id" not in colunas:
-        conn.execute("ALTER TABLE llm_calls ADD COLUMN short_id TEXT")
+    existentes = {linha["name"] for linha in conn.execute("PRAGMA table_info(llm_calls)")}
+    for coluna, tipo in _COLUNAS_NOVAS.items():
+        if coluna not in existentes:
+            conn.execute(f"ALTER TABLE llm_calls ADD COLUMN {coluna} {tipo}")
 
 
 def inicializar(db_path: Path | None = None) -> None:
@@ -154,6 +173,11 @@ class LlmCallRecord:
     latencia_ms_wall: float | None = None
     sucesso: bool = True
     erro_tipo: str | None = None
+    # Por que falhou (#578): a categoria, a frase, e o que o CLI deixou ao sair.
+    erro_causa: str | None = None
+    erro_mensagem: str | None = None
+    erro_codigo_saida: int | None = None
+    erro_stderr: str | None = None
 
 
 def gravar_llm_call(registro: LlmCallRecord, *, db_path: Path | None = None) -> str:
