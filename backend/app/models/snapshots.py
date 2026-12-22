@@ -12,7 +12,8 @@ class CorteSnapshot(Base):
 
     Congela a proposta ANTES da edição humana: é a régua proposta×final da telemetria.
     Só muda se a outra IA entrar no corte antes de o operador mexer nele (RN-53): a
-    proposta passa a ser a dos dois modelos juntos, e a edição se mede contra ela. Corte sem snapshot foi criado na mão ou é anterior a ela.
+    proposta passa a ser a dos dois modelos juntos, e a edição se mede contra ela.
+    Corte sem snapshot foi criado na mão ou é anterior a ela.
     D-993: sobrevive ao corte. Riscar o corte grava `apagado_em` e o motivo
     (`domain/corte/motivo_apagado.py`; D-1088); `corte_id` não é FK (migration
     009), porque a linha guarda o id de um corte que pode não existir mais.

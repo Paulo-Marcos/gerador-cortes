@@ -14,7 +14,7 @@ from app.domain.compartilhado.time_convert import seg_to_hms
 from app.domain.corte import juncao_das_analises as regra
 from app.domain.corte.juncao_cortes import juntar_desvios
 from app.models import Corte, CorteSnapshot, Short
-from app.services import cenas_em_geracao
+from app.services import cenas_em_geracao, metadados_em_geracao
 from app.services.corte import CorteService
 from app.services.export import ExportService
 from sqlalchemy import select
@@ -100,10 +100,11 @@ def _ninguem_mexeu(corte: Corte, snapshot: CorteSnapshot) -> bool:
 
 
 def _tem_geracao_em_curso(corte_id: str) -> bool:
-    """O bruto e as cenas só deixam marca no banco quando terminam."""
+    """O bruto, as cenas e os metadados só deixam marca no banco quando terminam."""
     return (
         ExportService.get_tarefa_corte_status(corte_id) == "cortando"
         or cenas_em_geracao.recusa_ao_bruto(corte_id) is not None
+        or metadados_em_geracao.esta_gerando(corte_id)
     )
 
 

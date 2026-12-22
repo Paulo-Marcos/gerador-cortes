@@ -16,7 +16,7 @@ from app.models import Base, Corte, CorteSnapshot, MetadadoCorte, Projeto, Short
 from app.routers import claude_ia as rota_ia
 from app.routers import cortes as rota_cortes
 from app.routers.errors import registrar_tratadores
-from app.services import cenas_em_geracao, depois_da_analise
+from app.services import cenas_em_geracao, depois_da_analise, metadados_em_geracao
 from app.services.analise import AnaliseService
 from app.services.claude_ia import ClaudeIaService
 from app.services.corte import CorteService
@@ -312,7 +312,7 @@ async def test_corte_em_que_o_operador_mexeu_nao_muda(cliente, analisar, fabrica
     assert next(c for c in depois if c["id"] == antes["id"]) == antes
 
 
-@pytest.mark.parametrize("em_curso", ["bruto", "cenas"])
+@pytest.mark.parametrize("em_curso", ["bruto", "cenas", "metadados"])
 def test_corte_com_geracao_em_curso_espera(cliente, analisar, monkeypatch, em_curso):
     """Quem lê as bordas agora vai gravar por elas daqui a minutos."""
     analisar("claude", (10, 20))
@@ -321,7 +321,8 @@ def test_corte_com_geracao_em_curso_espera(cliente, analisar, monkeypatch, em_cu
         monkeypatch.setattr(ExportService, "get_tarefa_corte_status", lambda _id: "cortando")
         assert analisar("gemini", (15, 25))["juntados"] == 0
     else:
-        with cenas_em_geracao.reservar_ou_recusar(corte["id"]):
+        marca = cenas_em_geracao if em_curso == "cenas" else metadados_em_geracao
+        with marca.reservar_ou_recusar(corte["id"]):
             assert analisar("gemini", (15, 25))["juntados"] == 0
     assert _minutos(_cortes(cliente))[0] == (10, 20)
 

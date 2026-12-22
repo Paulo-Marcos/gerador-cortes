@@ -14,3 +14,4 @@ _marca = MarcaDeGeracao(
 )
 
 reservar_ou_recusar = _marca.reservar_ou_recusar
+esta_gerando = _marca.esta_gerando
