@@ -25,7 +25,6 @@ import {
 } from './agulhaDaOnda';
 import { AlertasConferir } from './AlertasConferir';
 import { LegendaDaTimeline } from './LegendaDaTimeline';
-import { FaixaDeQuadros } from './FaixaDeQuadros';
 import { queryShadow, useArrastoDaOnda } from './arrastoDaOnda';
 import type { PlayerHandle } from '@/hooks/useVideoPlayer';
 import { Tooltip } from '@/components/ui/tooltip';
@@ -166,8 +165,6 @@ export function withAlpha(cor: string, alpha: number): string {
 }
 
 interface WaveformProps {
-  /** D-1159: sem corte não há filmstrip (a onda solta dos testes e das prévias). */
-  corteId?: string;
   audioSrc: string;
   waveformPeaksSrc: string;
   audioOffsetSec: number;
@@ -195,7 +192,6 @@ interface WaveformProps {
 }
 
 function Waveform({
-  corteId,
   audioSrc,
   waveformPeaksSrc,
   audioOffsetSec,
@@ -536,18 +532,6 @@ function Waveform({
         </div>
       )}
 
-      {corteId && (
-        <FaixaDeQuadros
-          corteId={corteId}
-          janelaDaOnda={waveformPeaksSrc}
-          audioOffsetSec={audioOffsetSec}
-          desvios={desvios}
-          currentTime={currentTime}
-          ondaRef={wsRef}
-          ondaPronta={!isLoading}
-          onSeek={onSeek}
-        />
-      )}
       <div className="relative min-h-0 flex-1">
         <div
           ref={containerRef}
@@ -1216,7 +1200,6 @@ export function TimelinePanel({
 
       <div className="flex min-h-0 flex-1 flex-col px-3 pb-3">
         <Waveform
-          corteId={corteId}
           audioSrc={audioSrc}
           waveformPeaksSrc={_waveformPeaksSrc}
           audioOffsetSec={audioOffsetSec}

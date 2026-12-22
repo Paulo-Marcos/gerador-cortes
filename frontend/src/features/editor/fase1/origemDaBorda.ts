@@ -31,7 +31,7 @@ export const VEU_DO_TRECHO =
   'linear-gradient(color-mix(in oklab, var(--cc-veu) 50%, transparent), color-mix(in oklab, var(--cc-veu) 50%, transparent))';
 
 /**
- * Como cada caso se desenha, na onda, na filmstrip e no quadradinho da legenda (a mesma
+ * Como cada caso se desenha, na onda e no quadradinho da legenda (a mesma
  * fonte, para não divergirem). Todo trecho que sai leva o véu; a origem vai na BORDA
  * (§7.3): o fio neutro é da IA, o íris é seu. Por baixo do véu o preenchimento segue a
  * cor da categoria, que liga a barra ao badge do card (D-515). O trecho de dentro é uma

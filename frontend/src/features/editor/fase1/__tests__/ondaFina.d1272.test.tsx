@@ -8,8 +8,6 @@ import { CONTORNO_SOB_AGULHA, marcarSobAgulha } from '../agulhaDaOnda';
 import { LegendaDaTimeline } from '../LegendaDaTimeline';
 import { ESTILO_DO_TRECHO, VEU_DO_TRECHO } from '../origemDaBorda';
 import { drawRegions, tirarFioDasAlcas, type RegionsInstance } from '../regioesDaOnda';
-import { TiraDeQuadros } from '../TiraDeQuadros';
-import type { VistaDaOnda } from '../posicoesDaFaixa';
 
 // D-1272: a onda do editor com o limite lido no pixel. A borda dos trechos é de 1 px (e as
 // alças do wavesurfer perdem o fio preto de 2 px), o véu do que sai é liso, sem hachura, e
@@ -134,25 +132,6 @@ describe('o véu do que sai é liso (D-1272)', () => {
     expect(html).not.toContain('repeating');
     expect(html).toMatch(/data-legenda="voce".*?--borda:1px solid var\(--cc-iris\);--friso:inset 0 2px 0 var\(--cc-iris\)/);
     expect(html).toContain('[box-shadow:var(--friso)]');
-  });
-
-  it('na filmstrip, o mesmo véu liso, o friso e o contorno de aviso de 1 px', () => {
-    const VISTA: VistaDaOnda = { rolagem: 0, larguraVisivel: 300, larguraTotal: 2400, duracao: 120 };
-    const html = renderToStaticMarkup(
-      <TiraDeQuadros
-        estado="pronta"
-        vista={VISTA}
-        audioOffsetSec={90}
-        desvios={[desvio('00:01:40', '00:01:50', { origem: 'manual' })]}
-        sobAgulha={0}
-        onSeek={() => undefined}
-      />,
-    );
-    expect(html).toContain('data-trecho="voce"');
-    expect(html).not.toContain('repeating');
-    expect(html).toContain('--friso:inset 0 2px 0 var(--cc-iris)');
-    expect(html).toContain('outline-1 -outline-offset-1 outline-aviso');
-    expect(html).not.toContain('outline-2');
   });
 });
 
