@@ -100,12 +100,16 @@ async def test_grade_e_overlays_rodam_em_paralelo(tmp_path, monkeypatch):
     resultado = await pr.renderizar_pipeline_otimizado("corteY", continuar=False)
     assert resultado["status"] == "sucesso"
 
-    t = dict(eventos)
-    assert {"grade_start", "grade_end", "ov_start", "ov_end"} <= set(t)
-    # OVERLAP: a grade comecou antes dos overlays terminarem E os overlays
-    # comecaram antes da grade terminar -> houve sobreposicao no tempo.
-    assert t["grade_start"] < t["ov_end"], "grade nao comecou antes dos overlays terminarem"
-    assert t["ov_start"] < t["grade_end"], "overlays nao comecaram antes da grade terminar"
-    # Sequencial levaria ~0.5s; paralelo ~0.25s. Confirma que nao serializou.
-    parede = max(t["grade_end"], t["ov_end"]) - min(t["grade_start"], t["ov_start"])
-    assert parede < 0.45, f"tempo de parede {parede:.2f}s sugere execucao sequencial"
+    # OVERLAP pela ORDEM dos eventos, nao pelo relogio (D-1320): a grade
+    # comecou antes dos overlays terminarem E os overlays comecaram antes da
+    # grade terminar. Serializado, um terminaria antes de o outro comecar.
+    # O teto de tempo de parede que havia aqui (< 0,45 s) reprovava sob a
+    # carga da suite em -n 6 sem que nada tivesse serializado.
+    ordem = [nome for nome, _ in eventos]
+    assert sorted(ordem) == ["grade_end", "grade_start", "ov_end", "ov_start"]
+    assert ordem.index("grade_start") < ordem.index("ov_end"), (
+        "grade nao comecou antes dos overlays terminarem"
+    )
+    assert ordem.index("ov_start") < ordem.index("grade_end"), (
+        "overlays nao comecaram antes da grade terminar"
+    )
