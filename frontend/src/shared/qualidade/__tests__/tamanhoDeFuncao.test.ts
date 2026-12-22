@@ -46,7 +46,7 @@ const EXCECOES: Record<string, number> = {
   "src/features/editor/fase1/TimelinePanel.tsx::AdvancedMenu": 306,
   "src/features/editor/fase1/TimelinePanel.tsx::TimelinePanel": 215,
   "src/features/editor/fase1/TimelinePanel.tsx::Waveform": 365,
-  "src/features/editor/fase1/TimelinePanel.tsx::Waveform.useEffect#2": 103,
+  "src/features/editor/fase1/TimelinePanel.tsx::Waveform.useEffect#2": 101,
   "src/features/editor/fase2/CenaItem.tsx::CenaItem": 215,
   "src/features/editor/fase2/CenaPlayerPanel.tsx::forwardRef": 176,
   "src/features/editor/fase2/CenasPanel.tsx::forwardRef": 352,

@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { Panel, type PanelProps } from 'react-resizable-panels';
 import type { Desvio } from '@/types/models';
 import { descreverOBruto } from './descreverOBruto';
+import { usePisoDaLinhaDoTempo } from './pisoDaLinhaDoTempo';
+import { useTamanhoDaLinhaDoTempo } from './tamanhoDaLinhaDoTempo';
 
 // D-1094 (E4 da D-1082): abaixo da linha do tempo, o que o bruto vai ter quando
 // for gerado: quanto fica, quanto sai e a sincronia do áudio. Só leitura: a
@@ -35,18 +37,23 @@ export function FaixaDoBruto({ corte, audioOffsetMs }: Props) {
 /**
  * O painel da linha do tempo, com a faixa embaixo. A faixa fica fora da
  * TimelinePanel (acima do teto de tamanho), e a linha do tempo encolhe para
- * dar lugar a ela dentro do mesmo painel redimensionável.
+ * dar lugar a ela dentro do mesmo painel redimensionável, até o piso em que a
+ * onda ainda aparece. O tamanho arrastado se guarda aqui, e não no grupo.
  */
 export function PainelComFaixaDoBruto({
   corte,
   audioOffsetMs,
+  defaultSize = 35,
+  minSize = 0,
   children,
   ...painel
 }: PanelProps & Props & { children: ReactNode }) {
+  const [conteudoRef, piso] = usePisoDaLinhaDoTempo(minSize);
+  const tamanho = useTamanhoDaLinhaDoTempo(defaultSize, piso);
   return (
-    <Panel {...painel}>
-      <div className="flex h-full min-h-0 flex-col">
-        <div className="min-h-0 flex-1">{children}</div>
+    <Panel {...painel} {...tamanho} minSize={piso}>
+      <div ref={conteudoRef} className="flex h-full min-h-min flex-col">
+        <div className="flex-1">{children}</div>
         <FaixaDoBruto corte={corte} audioOffsetMs={audioOffsetMs} />
       </div>
     </Panel>

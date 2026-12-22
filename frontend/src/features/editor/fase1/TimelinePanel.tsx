@@ -26,6 +26,7 @@ import {
 import { AlertasConferir } from './AlertasConferir';
 import { LegendaDaTimeline } from './LegendaDaTimeline';
 import { queryShadow, useArrastoDaOnda } from './arrastoDaOnda';
+import { FORCA_DO_TOCADO, ligarCoresDaOnda, useOndaNoTema } from './ondaPorEstado';
 import type { PlayerHandle } from '@/hooks/useVideoPlayer';
 import { Tooltip } from '@/components/ui/tooltip';
 import { fetchWaveformPeaks } from '@/lib/api';
@@ -92,7 +93,6 @@ interface Props {
   proximoInicioSeg?: number;
   proximoNumero?: number;
 }
-
 
 // Estável: um `[]` novo a cada render redesenharia as regiões a cada tique.
 const SEM_ALERTAS: AlertaConferir[] = [];
@@ -220,8 +220,9 @@ function Waveform({
   const sobAgulhaRef = useRef(-1);
   const wsRef = useRef<WaveSurfer | null>(null);
   const regionsRef = useRef<RegionsInstance | null>(null);
+  const repintarRef = useRef<(() => void) | null>(null);
   const wsReadyRef = useRef(false);
-  const lastVideoTimeRef = useRef<number | null>(null);
+  const lastVideoTimeRef = useRef<{ onda: WaveSurfer; tempo: number } | null>(null);
   const ctrlClickRef = useRef(false);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -319,21 +320,18 @@ function Waveform({
     let cancelled = false;
 
     const root = getComputedStyle(document.documentElement);
-    // D-1150: a agulha é traço claro (`--cc-foco`) e a onda tem cor própria (D-1289,
-    // `--cc-onda`), lidos ao vivo: valem nos três temas.
-    const corDaAgulha = root.getPropertyValue(TOKEN_DA_AGULHA).trim() || '#ffffff';
-    const corDaOnda = root.getPropertyValue('--cc-onda').trim();
-    const waveColor = withAlpha(corDaOnda || 'gray', 0.85);
-    const progressColor = withAlpha(corDaOnda || 'gray', 0.42);
+    // D-1289: a onda nasce na cor do que fica (`--cc-onda`); `ligarCoresDaOnda` põe a de cada
+    // estado por cima. A agulha (D-1150) é CSS: o `var()` dela acompanha a troca de tema.
+    const corDaOnda = root.getPropertyValue('--cc-onda').trim() || 'gray';
 
     const regions = RegionsPlugin.create();
     regionsRef.current = regions;
 
     const ws = WaveSurfer.create({
       container: containerRef.current,
-      waveColor,
-      progressColor,
-      cursorColor: corDaAgulha,
+      waveColor: corDaOnda,
+      progressColor: withAlpha(corDaOnda, FORCA_DO_TOCADO),
+      cursorColor: `var(${TOKEN_DA_AGULHA})`,
       cursorWidth: 2,
       barWidth: 1.5,
       barGap: 0.6,
@@ -344,6 +342,7 @@ function Waveform({
     });
 
     ws.registerPlugin(regions);
+    repintarRef.current = ligarCoresDaOnda(ws, regions, containerRef.current);
     ws.setVolume(0);
     wsRef.current = ws;
 
@@ -447,9 +446,12 @@ function Waveform({
         marcarSobAgulha(regionsRef.current?.getRegions() ?? [], sob);
       }
 
+      // A primeira leitura de cada onda também conta como salto: se o vídeo chegou ao
+      // corte antes de ela ficar pronta (ou o áudio foi recarregado com ele parado),
+      // o salto já passou, e a onda ficaria no começo do áudio.
       const prev = lastVideoTimeRef.current;
-      lastVideoTimeRef.current = videoTime;
-      const jumped = prev !== null && Math.abs(videoTime - prev) > 0.75;
+      lastVideoTimeRef.current = { onda: ws, tempo: videoTime };
+      const jumped = prev?.onda !== ws || Math.abs(videoTime - prev.tempo) > 0.75;
       const playing = player?.isPlaying() ?? false;
       if (!jumped && !playing) return;
 
@@ -457,14 +459,10 @@ function Waveform({
       if (!scroller) return;
       const cursorPx = progress * scroller.scrollWidth;
 
-      if (jumped) {
-        scroller.scrollLeft = Math.max(0, cursorPx - scroller.clientWidth / 2);
-        return;
-      }
       const viewLeft = scroller.scrollLeft;
       const viewRight = viewLeft + scroller.clientWidth;
       const margin = 16;
-      if (cursorPx < viewLeft + margin || cursorPx > viewRight - margin) {
+      if (jumped || cursorPx < viewLeft + margin || cursorPx > viewRight - margin) {
         scroller.scrollLeft = Math.max(0, cursorPx - scroller.clientWidth / 2);
       }
     };
@@ -523,6 +521,7 @@ function Waveform({
   const timecodes = useMemo(() => buildTimecodes(inicioSeg, fimSeg), [inicioSeg, fimSeg]);
 
   const arrasto = useArrastoDaOnda(wsRef, containerRef);
+  useOndaNoTema(repintarRef);
 
   return (
     <div ref={wrapperRef} className="relative flex h-full flex-col overflow-hidden rounded-campo border border-fio bg-poco">
@@ -532,7 +531,8 @@ function Waveform({
         </div>
       )}
 
-      <div className="relative min-h-0 flex-1">
+      {/* A altura mínima daqui é a que o piso do painel garante (pisoDaLinhaDoTempo). */}
+      <div data-area-da-onda="" className="relative min-h-12 flex-1">
         <div
           ref={containerRef}
           className={cn('onda-com-foco absolute inset-0', pointer ? 'cursor-crosshair' : arrasto.arrastando ? 'cursor-grabbing' : 'cursor-grab')}
@@ -1198,7 +1198,7 @@ export function TimelinePanel({
 
       {corteId && <AlertasConferir corteId={corteId} alertas={alertas} onSeek={handleSeek} />}
 
-      <div className="flex min-h-0 flex-1 flex-col px-3 pb-3">
+      <div className="flex flex-1 flex-col px-3 pb-3">
         <Waveform
           audioSrc={audioSrc}
           waveformPeaksSrc={_waveformPeaksSrc}

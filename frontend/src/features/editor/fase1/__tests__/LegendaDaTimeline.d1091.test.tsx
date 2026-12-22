@@ -20,6 +20,8 @@ describe('LegendaDaTimeline (D-1091)', () => {
       ' · sai, ajustado por você',
       'faixa mais baixa',
       ' · dentro de outro (conta uma vez)',
+      'apagado, sem faixa',
+      ' · fora do corte',
       'o tom por baixo do véu é a cor da categoria',
     ]);
   });
