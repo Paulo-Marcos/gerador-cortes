@@ -8,6 +8,7 @@ from app.domain.publicacao import business_suite_reels, instagram_reels, tiktok_
 from app.domain.publicacao.conta_do_destino import ContaDivergente, ContaIlegivel
 from app.domain.publicacao.erro_do_robo import CategoriaDoErro
 from app.infrastructure.instagram_graph import ErroDoInstagram
+from app.services import causa_do_erro_do_robo
 from app.services.causa_do_erro_do_robo import (
     classificar,
     mensagem_do_erro,
@@ -105,6 +106,37 @@ def test_so_o_navegador_que_nao_abriu_vale_nova_tentativa(erro, repete):
     ],
 )
 def test_a_mensagem_fica_sem_segredo_e_sem_as_pastas_do_operador(original, guardada):
+    assert mensagem_do_erro(RuntimeError(original)) == guardada
+
+
+@pytest.mark.parametrize(
+    ("original", "guardada"),
+    [
+        (r"sem acesso a C:\Users\Ana Lima", "sem acesso a [pasta do usuário]"),
+        (r"[WinError 5] 'c:\\users\\ana lima'", "[WinError 5] '[pasta do usuário]'"),
+        ("sem acesso a C:/Users/Ana Lima: negado", "sem acesso a [pasta do usuário]: negado"),
+        # Dentro dela, as pastas saem como em qualquer caminho.
+        (r"abri C:\Users\Ana Lima\v.mp4", "abri v.mp4"),
+        # Outra pasta que só começa igual.
+        (r"abri C:\Users\Ana Limao", "abri Ana Limao"),
+    ],
+)
+def test_o_caminho_que_para_na_pasta_do_usuario_nao_deixa_o_nome(monkeypatch, original, guardada):
+    monkeypatch.setattr(causa_do_erro_do_robo, "_pasta_do_usuario", lambda: r"C:\Users\Ana Lima")
+
+    assert mensagem_do_erro(RuntimeError(original)) == guardada
+
+
+@pytest.mark.parametrize(
+    ("original", "guardada"),
+    [
+        (r"nao li \\srv-casa\videos da Ana\v.mp4; tente", "nao li v.mp4; tente"),
+        (r"[Errno 2] '\\\\srv\\videos\\v.mp4'", "[Errno 2] 'v.mp4'"),
+        (r"de \\srv\a\v.mp4 para C:\b\w.mp4", "de v.mp4 para w.mp4"),
+        ("goto https://www.tiktok.com/a/b", "goto https://www.tiktok.com/a/b"),
+    ],
+)
+def test_o_caminho_de_rede_perde_o_servidor_e_as_pastas(original, guardada):
     assert mensagem_do_erro(RuntimeError(original)) == guardada
 
 

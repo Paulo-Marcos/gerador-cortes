@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
+from pathlib import Path
 
 from app.domain.publicacao.conta_do_destino import ContaDivergente, ContaIlegivel
 from app.domain.publicacao.erro_do_robo import CategoriaDoErro, categoria_do_passo
@@ -20,10 +21,12 @@ from app.services.falhas_do_navegador import FALHAS_AO_ABRIR, PlaywrightAusente
 # se reconhece pelo nome da classe.
 _JANELA_FECHADA = "TargetClosedError"
 
-# As pastas de um caminho do Windows (`C:\\Users\\...\\`): trazem o usuário e o perfil do
-# navegador. O nome do arquivo fica, porque é ele que explica o erro.
+# As pastas de um caminho do Windows (`C:\\Users\\...\\`) ou de rede (`\\\\servidor\\...\\`):
+# trazem o usuário e o perfil do navegador. O nome do arquivo fica, porque é ele que
+# explica o erro.
+_PASTA = r"(?:(?![A-Za-z]:[\\/])[^\\/:*?\"<>|\r\n])+[\\/]+"
 _PASTAS = re.compile(
-    r"(?<![A-Za-z])[A-Za-z]:[\\/]+(?:(?:(?![A-Za-z]:[\\/])[^\\/:*?\"<>|\r\n])+[\\/]+)*"
+    rf"(?<![A-Za-z])[A-Za-z]:[\\/]+(?:{_PASTA})*|(?<![\\/\w:])\\{{2,}}(?:{_PASTA})+"
 )
 
 
@@ -65,9 +68,24 @@ def nao_abriu_o_navegador(erro: BaseException) -> bool:
     )
 
 
+def _pasta_do_usuario() -> str:
+    return str(Path.home())
+
+
+def _esconder_a_pasta_do_usuario(texto: str) -> str:
+    """O caminho que PARA nela termina no nome da pessoa, que as `_PASTAS` deixariam."""
+    partes = [re.escape(parte) for parte in re.split(r"[\\/]+", _pasta_do_usuario()) if parte]
+    if not partes[1:]:  # sem nome de pessoa no caminho (`/root`, no Linux)
+        return texto
+    caminho = r"[\\/]+".join(partes)
+    return re.sub(
+        rf"(?<!\w)[\\/]*{caminho}(?![\\/\w])", "[pasta do usuário]", texto, flags=re.IGNORECASE
+    )
+
+
 def limpar_mensagem(texto: str) -> str:
     """O texto original, sem segredo e sem as pastas do operador."""
-    return _PASTAS.sub("", sem_segredos(texto)).strip()
+    return _PASTAS.sub("", _esconder_a_pasta_do_usuario(sem_segredos(texto))).strip()
 
 
 def mensagem_do_erro(erro: BaseException) -> str:
