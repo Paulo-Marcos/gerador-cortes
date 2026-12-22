@@ -896,7 +896,7 @@ async def publicar(short_id: str, plataforma: str):
     try:
         destino = publicacao_destinos.obter_destino(alvo)
         contexto = await publicacao_destinos.montar_contexto(short_id)
-        return await destino.publicar(await destino.preparar(contexto))
+        return await destino.publicar(await publicacao_destinos.preparar_envio(destino, contexto))
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
@@ -1173,7 +1173,7 @@ async def publicar_corte_no_tiktok(corte_id: str):
     try:
         destino = publicacao_destinos.obter_destino(Plataforma.TIKTOK_HORIZONTAL)
         contexto = await publicacao_destinos.montar_contexto_do_corte(corte_id)
-        return await destino.publicar(await destino.preparar(contexto))
+        return await destino.publicar(await publicacao_destinos.preparar_envio(destino, contexto))
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:

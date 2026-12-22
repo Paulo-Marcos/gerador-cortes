@@ -317,7 +317,7 @@ async def _publicar_item(item: ItemDoLote, destino: Destino, ritmo: Cadencia) ->
     await _mudar(item, EstadoItem.PREPARANDO)
     try:
         contexto = await _montar_contexto(item)
-        pacote = await destino.preparar(contexto)
+        pacote = await publicacao_destinos.preparar_envio(destino, contexto)
         item.publicar_na_hora(destino.na_hora_porque)  # D-1281: largou a data (RN-46)
         resultado = await destino.publicar(pacote)
     except destinos_assistidos.ConferirNaAba as exc:

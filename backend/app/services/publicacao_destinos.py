@@ -32,6 +32,7 @@ from app.domain.publicacao.publicacao import (
     adaptar,
     validar,
 )
+from app.domain.publicacao.trava_de_capa import exigir_capa
 from app.domain.short import segmentos_short
 from app.models import Corte, MetadadoCorte, MetadadoShort, Short
 
@@ -162,6 +163,17 @@ def obter_destino(plataforma: Plataforma) -> Destino:
     if destino is None:
         raise LookupError(f"Plataforma {plataforma!r} nao tem destino registrado.")
     return destino
+
+
+async def preparar_envio(
+    destino: Destino, contexto: ContextoPublicacao, *, sem_capa: bool = False
+) -> PacotePublicacao:
+    """O pacote que VAI SER publicado: passa pela trava de capa (RN-51) e se prepara.
+
+    Quem publica chama esta, e não `destino.preparar`, que a prévia usa sem travar.
+    """
+    exigir_capa(destino.plataforma.value, tem_capa=contexto.capa is not None, forcado=sem_capa)
+    return await destino.preparar(contexto)
 
 
 async def montar_contexto(short_id: str) -> ContextoPublicacao:
