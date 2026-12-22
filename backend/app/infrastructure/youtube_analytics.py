@@ -11,8 +11,8 @@ Aqui usamos o TOKEN do canal ATIVO (o mesmo `token.json` do upload) para LER:
    uploads), com título e duração;
 2. as métricas lifetime por vídeo (Analytics API `reports.query`).
 
-O token de upload atual pode não ter o escopo de analytics
-(`yt-analytics.readonly`) — nesse caso NÃO quebramos com 500: levantamos
+Um token emitido antes da lista única de escopos (`youtube_api.ESCOPOS`) pode não
+ter o de analytics (`yt-analytics.readonly`) — nesse caso NÃO quebramos com 500: levantamos
 `YoutubeAnalyticsError(precisa_reautorizar=True)` com a instrução de reautorizar.
 As chamadas ao Google são bloqueantes (googleapiclient); o service as roda fora
 do event loop com `asyncio.to_thread`.
@@ -27,15 +27,11 @@ from http import HTTPStatus
 from app.core.channel_paths import youtube_client_secrets_path, youtube_token_path
 from app.core.logging import operational_error, operational_info
 from app.domain.publicacao.youtube_stats import parsear_duracao_iso8601
+from app.infrastructure.youtube_api import ANALYTICS_SCOPE
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
-
-# Escopo somente-leitura das métricas. O token de upload (escopos `youtube` +
-# `youtube.upload`) NÃO o inclui por padrão — daí a checagem explícita e o
-# passo de reautorização documentado em dev-utils/auth_youtube.py.
-ANALYTICS_SCOPE = "https://www.googleapis.com/auth/yt-analytics.readonly"
 
 # Métricas lifetime pedidas ao Analytics. Impressões/CTR ficam FORA: a YouTube
 # Analytics API pública não as expõe (são exclusivas do Creator Studio) — ver o

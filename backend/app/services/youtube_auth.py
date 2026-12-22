@@ -24,13 +24,7 @@ from app.core.channel_paths import youtube_client_secrets_path, youtube_token_pa
 from app.infrastructure import youtube_api
 from app.infrastructure.youtube_api import Credenciais
 
-# Mesmos escopos do upload (services/youtube.py) — upload + gestão de playlists.
 logger = logging.getLogger(__name__)
-
-SCOPES = [
-    "https://www.googleapis.com/auth/youtube",
-    "https://www.googleapis.com/auth/youtube.upload",
-]
 
 
 def _porta_em_uso(porta: int) -> bool:
@@ -62,7 +56,7 @@ def _carregar_credenciais_validas() -> Credenciais | None:
     if not token_path.exists():
         return None
     try:
-        creds = youtube_api.credenciais_do_arquivo(token_path, SCOPES)
+        creds = youtube_api.credenciais_do_arquivo(token_path)
     except Exception:  # noqa: BLE001 — token ilegível é o mesmo que não ter credencial
         return None
 
@@ -149,7 +143,7 @@ def _executar_fluxo(client_secrets_path: str, token_path_str: str) -> None:
     """Roda o fluxo OAuth bloqueante e grava o token — alvo da thread daemon."""
     try:
         creds = youtube_api.autorizar_no_navegador(
-            client_secrets_path, SCOPES, settings.youtube_oauth_port
+            client_secrets_path, youtube_api.ESCOPOS, settings.youtube_oauth_port
         )
         token_path = Path(token_path_str)
         token_path.parent.mkdir(parents=True, exist_ok=True)
