@@ -46,6 +46,7 @@ import { useDefinirChrome } from '@/upgrade/UpgradeChrome';
 import { mensagemErro } from '@/lib/mensagemErro';
 import type { CorteFiltro } from './WorkspaceProjetoPage';
 import { avisoDoRefazerTranscricao } from './avisoDoProgresso';
+import { tratarFalhaDoEnvio } from './envioSemCapa';
 import { useHorarioSugerido } from './useHorarioSugerido';
 
 
@@ -243,18 +244,18 @@ export function useWorkspaceProjeto() {
     if (novaOrdem) reordenar.mutate(novaOrdem);
   }
 
-  function enviarYoutube(corteId: string, scheduledAt: string | null = null) {
+  function enviarYoutube(corteId: string, scheduledAt: string | null = null, semCapa = false) {
     setEnviandoId(corteId);
     uploadYoutube.mutate(
-      { corteId, body: { scheduled_at: scheduledAt } },
+      { corteId, body: { scheduled_at: scheduledAt, sem_capa: semCapa } },
       {
         onSuccess: (data) => {
           notify(data.mensagem || 'Upload enviado para o YouTube.', { tone: 'success' });
           atualizarTudo();
         },
         onError: (error) =>
-          notify(mensagemErro(error, 'Falha ao enviar para o YouTube.'), {
-            tone: 'error',
+          tratarFalhaDoEnvio(error, {
+            avisar: notify, perguntar: confirmacao.executarOuPedir, enviarSemCapa: () => enviarYoutube(corteId, scheduledAt, true),
           }),
         onSettled: () => setEnviandoId(null),
       },

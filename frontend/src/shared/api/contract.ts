@@ -5282,7 +5282,7 @@ export interface paths {
         put?: never;
         /**
          * Publicar
-         * @description Publica pela API ou monta o pacote manual, conforme o destino.
+         * @description Publica pela API ou monta o pacote manual, conforme o destino (RN-51: `sem_capa` força).
          */
         post: operations["publicar_api_shorts__short_id__publicar__plataforma__post"];
         delete?: never;
@@ -5795,6 +5795,11 @@ export interface components {
              * @default false
              */
             publicar_sozinho: boolean;
+            /**
+             * Sem Capa
+             * @default false
+             */
+            sem_capa: boolean;
         };
         /** AtualizarCorteRequest */
         AtualizarCorteRequest: {
@@ -8405,6 +8410,11 @@ export interface components {
              */
             republicar: boolean;
             /**
+             * Sem Capa
+             * @default false
+             */
+            sem_capa: boolean;
+            /**
              * Tiktok Assistido
              * @default false
              */
@@ -10245,6 +10255,11 @@ export interface components {
              * @default true
              */
             abrir_pasta: boolean;
+            /**
+             * Sem Capa
+             * @default false
+             */
+            sem_capa: boolean;
         };
         /**
          * StatusCorte
@@ -10938,6 +10953,11 @@ export interface components {
         YouTubeUploadRequest: {
             /** Scheduled At */
             scheduled_at?: string | null;
+            /**
+             * Sem Capa
+             * @default false
+             */
+            sem_capa: boolean;
         };
         /**
          * YouTubeUploadResponse
@@ -18832,7 +18852,9 @@ export interface operations {
     };
     publicar_corte_no_tiktok_api_shorts_corte__corte_id__publicar_tiktok_horizontal_post: {
         parameters: {
-            query?: never;
+            query?: {
+                sem_capa?: boolean;
+            };
             header?: never;
             path: {
                 corte_id: string;
@@ -20030,7 +20052,9 @@ export interface operations {
     };
     publicar_api_shorts__short_id__publicar__plataforma__post: {
         parameters: {
-            query?: never;
+            query?: {
+                sem_capa?: boolean;
+            };
             header?: never;
             path: {
                 short_id: string;

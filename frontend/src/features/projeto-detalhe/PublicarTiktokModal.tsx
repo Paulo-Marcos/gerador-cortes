@@ -10,6 +10,7 @@ import { Modal } from '@/components/ui/modal';
 import { cn } from '@/lib/utils';
 import { resolveThumbUrl } from '@/lib/api';
 import { shortsApi, type EnvioAssistido } from '@/features/shorts/shortsApi';
+import { RecusaDoEnvio } from '@/features/shorts/RecusaDoEnvio';
 import type { StatusExportCorte } from '@/types/models';
 import { pendentesNoTiktok } from './listasDePublicacao';
 import { LoteDoTiktokHorizontal } from './LoteDoTiktokHorizontal';
@@ -268,7 +269,7 @@ function LinhaDoCorte({
   // testes passavam, e a tela seguia com os dois manuais. Um botão que não está
   // montado é indistinguível de um botão que não existe.
   const assistido = useMutation({
-    mutationFn: () => shortsApi.assistidoTiktokHorizontal(corte.corte_id, envio),
+    mutationFn: (semCapa: boolean) => shortsApi.assistidoTiktokHorizontal(corte.corte_id, { ...envio, semCapa }),
     onSuccess: (dados) => (dados.publicado ? setConfirmadoAgora(true) : onPreparado()),
   });
 
@@ -288,7 +289,7 @@ function LinhaDoCorte({
   }, [esperandoPublicar, cliente, projetoId]);
 
   const abrir = useMutation({
-    mutationFn: () => shortsApi.stagingTiktokHorizontal(corte.corte_id),
+    mutationFn: (semCapa: boolean) => shortsApi.stagingTiktokHorizontal(corte.corte_id, { semCapa }),
     onSuccess: async (dados) => {
       const legenda = [dados.descricao, (dados.hashtags ?? []).join(' ')]
         .filter(Boolean)
@@ -336,7 +337,7 @@ function LinhaDoCorte({
       ) : (
         <span
           className="inline-flex shrink-0 items-center gap-1 text-micro text-aviso"
-          title="Sem thumbnail gerada: o TikTok vai congelar um frame qualquer do video."
+          title="Sem capa, o envio para e pergunta se é para publicar assim mesmo."
         >
           <Icon name="image-off" />
           sem capa
@@ -380,7 +381,7 @@ function LinhaDoCorte({
           <Button variant="secundario"
             size="pq"
             disabled={assistido.isPending || abrir.isPending || conferindo}
-            onClick={() => assistido.mutate()}
+            onClick={() => assistido.mutate(false)}
             title={envio.publicarSozinho ? 'Sobe, escreve a legenda, põe a capa e APERTA Publicar (só se a capa entrou).' : 'Sobe o vídeo, escreve a legenda e põe a capa no navegador do robô, e para antes de publicar.'}
           >
             {assistido.isPending ? <Icon name="loader-2" className="animate-spin" /> : <Icon name={envio.publicarSozinho ? ICONE_DO_CONCEITO.publicar : 'bot'} />}
@@ -390,7 +391,7 @@ function LinhaDoCorte({
             variant="secundario"
             size="pq"
             disabled={abrir.isPending || assistido.isPending}
-            onClick={() => abrir.mutate()}
+            onClick={() => abrir.mutate(false)}
             title="Só monta o pacote, abre a pasta, copia a legenda e abre a aba. Você sobe à mão."
           >
             {abrir.isPending ? <Icon name="loader-2" className="animate-spin" /> : <Icon name="package" />}
@@ -442,9 +443,9 @@ function LinhaDoCorte({
         </span>
       )}
       {assistido.isError && (
-        <span className="w-full text-micro leading-relaxed text-aviso">
-          {mensagemDoEnvio(assistido.error)}
-        </span>
+        <RecusaDoEnvio className="w-full text-micro leading-relaxed text-aviso" erro={assistido.error}
+          mensagem={mensagemDoEnvio(assistido.error)} onPublicarSemCapa={() => assistido.mutate(true)}
+        />
       )}
       {abrir.isSuccess && abrir.data?.erro_ao_abrir && (
         <span className="w-full text-micro text-aviso">
@@ -452,9 +453,9 @@ function LinhaDoCorte({
         </span>
       )}
       {abrir.isError && (
-        <span className="w-full text-micro text-aviso">
-          {mensagemErro(abrir.error, 'não consegui montar o pacote')}
-        </span>
+        <RecusaDoEnvio className="w-full text-micro text-aviso" erro={abrir.error}
+          mensagem={mensagemErro(abrir.error, 'não consegui montar o pacote')} onPublicarSemCapa={() => abrir.mutate(true)}
+        />
       )}
       {abrir.isSuccess && !publicado && (
         <span className="inline-flex w-full items-center gap-1 text-micro text-fg-2">

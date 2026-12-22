@@ -21,6 +21,7 @@ import { comSegundos } from './capaDoShort';
 import { useConfirmarPublicacao, usePublicacoesDoCorte, usePublicarEAtualizar } from './useLotePublicacao';
 import { plataformasJaPublicadas } from './selecaoDoLote';
 import type { ShortSugerido } from './shortsApi';
+import { RecusaDoEnvio } from './RecusaDoEnvio';
 import { Icon, ICONE_DO_CONCEITO } from '@/upgrade/Icon';
 import { mensagemErro } from '@/lib/mensagemErro';
 
@@ -100,7 +101,7 @@ export function PainelPublicacao({ short, corteId, onEscreverPost, onEscolherCap
           <span className="block truncate text-micro text-fg-2">
             {capa.data?.tem_capa
               ? `o quadro de ${comSegundos(capa.data.instante_seg)}`
-              : 'sem capa — a plataforma escolhe um quadro sozinha'}
+              : 'sem capa — não vai ao YouTube nem ao TikTok sem você confirmar'}
           </span>
         </span>
       </button>
@@ -139,9 +140,9 @@ export function PainelPublicacao({ short, corteId, onEscreverPost, onEscolherCap
           </p>
         ))}
       {publicar.isError && (
-        <p className="text-pequeno text-fg-3">
-          {mensagemErro(publicar.error, 'falhou')}
-        </p>
+        <RecusaDoEnvio className="text-pequeno text-fg-3" erro={publicar.error} mensagem={mensagemErro(publicar.error, 'falhou')}
+          onPublicarSemCapa={() => publicar.variables && publicar.mutate({ ...publicar.variables, semCapa: true })}
+        />
       )}
     </div>
   );

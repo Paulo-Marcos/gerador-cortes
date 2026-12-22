@@ -16,6 +16,7 @@ import { ICONE_DO_CONCEITO } from '@/upgrade/Icon';
 import { estadoDaLinha } from './acoesDaLinha';
 import { CorteLinhaAp } from './CorteLinhaAp';
 import { colunasDaLinha, titulosDasColunas } from './colunasDaLista';
+import { faltaSoACapa } from './envioSemCapa';
 import { EnviarAoYoutubeDialog, InformarLinkDialog, LiberarPublicacaoDialog } from './DialogosDaLinha';
 import { FalhaDosCortes, ListaVazia } from './FalhaDosCortes';
 import { listaVaziaDoWorkspace, podeReordenar } from './cortesDoWorkspace';
@@ -230,7 +231,7 @@ export default function WorkspaceProjetoPage() {
         setAgendarEm={setAgendarEm}
         aoFechar={() => setPublicarDe(null)}
         aoEnviar={(corte, quando) => {
-          enviarYoutube(corte.corte_id, quando ? new Date(quando).toISOString() : null);
+          enviarYoutube(corte.corte_id, quando ? new Date(quando).toISOString() : null, faltaSoACapa(corte));
           setPublicarDe(null);
         }}
       />

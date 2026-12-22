@@ -392,8 +392,8 @@ export function usePreviaPublicacao(shortId: string | null) {
 // API ou pasta pronta e o destino, no backend — a tela nao precisa saber.
 export function usePublicarShort() {
   return useMutation({
-    mutationFn: ({ shortId, plataforma }: { shortId: string; plataforma: string }) =>
-      shortsApi.publicar(shortId, plataforma),
+    mutationFn: ({ shortId, plataforma, semCapa }: { shortId: string; plataforma: string; semCapa?: boolean }) =>
+      shortsApi.publicar(shortId, plataforma, semCapa),
   });
 }
 

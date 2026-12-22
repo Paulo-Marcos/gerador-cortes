@@ -125,6 +125,8 @@ export function maisDaLinha(p: {
   metadados: () => void;
   abrirPasta: () => void;
   informarUrl: () => void;
+  /** RN-51: vem quando só a capa separa o corte do YouTube; abre a conferência. */
+  enviarSemCapa?: () => void;
   liberarPublicacao: () => void;
 }): OverflowMenuItem[] {
   const itens: OverflowMenuItem[] = [
@@ -142,6 +144,14 @@ export function maisDaLinha(p: {
       onClick: p.abrirPasta,
     },
   ];
+  if (p.enviarSemCapa) {
+    itens.push({
+      icon: ICONE_DO_CONCEITO.publicar,
+      label: 'Enviar ao YouTube sem capa',
+      title: 'Só falta a capa; abre a conferência antes de enviar',
+      onClick: p.enviarSemCapa,
+    });
+  }
   // D-906: as duas ações respondem perguntas diferentes, e por isso não se
   // excluem. Informar a URL depende só do YOUTUBE: o upload pode dar erro com
   // o vídeo no ar, e um TikTok já confirmado escondia a opção — o vídeo nunca

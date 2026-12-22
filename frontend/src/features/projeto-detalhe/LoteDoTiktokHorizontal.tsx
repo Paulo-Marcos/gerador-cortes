@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { useAlteracaoPendente } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -9,10 +9,12 @@ import { paraEnvio } from '@/features/shorts/agendaDoLote';
 import { notasDeAgendamento } from '@/features/shorts/agendamentoDoLote';
 import { QuandoDoLote } from '@/features/shorts/QuandoDoLote';
 import { useQuandoDoLote } from '@/features/shorts/useQuandoDoLote';
-import { motivoDoErro, shortsApi, type EnvioAssistido } from '@/features/shorts/shortsApi';
+import { motivoDoErro, type EnvioAssistido } from '@/features/shorts/shortsApi';
+import { SemCapaNoLote } from '@/features/shorts/RecusaDoEnvio';
 import { useCancelarLote, useCriarLote, useLoteAtual } from '@/features/shorts/useLotePublicacao';
 import type { StatusExportCorte } from '@/types/models';
 import { alvosDoLoteNoTiktok } from './listasDePublicacao';
+import { recadoDosPulados, usePreparoDosPacotes } from './usePreparoDosPacotes';
 import { Icon } from '@/upgrade/Icon';
 
 // D-799: o "subir todos" dos cortes no TikTok.
@@ -55,6 +57,7 @@ interface Props {
 
 export function LoteDoTiktokHorizontal({ projetoId, pendentes, envio, onPreparado, onDisparado }: Props) {
   const [quantidade, setQuantidade] = useState(0);
+  const [semCapa, setSemCapa] = useState(false);
   const alvos = alvosDoLoteNoTiktok(pendentes, quantidade);
 
   const subir = useCriarLote();
@@ -68,22 +71,13 @@ export function LoteDoTiktokHorizontal({ projetoId, pendentes, envio, onPreparad
     notas: NOTAS,
     modoInicial: 'distribuir',
   });
-  useAlteracaoPendente(quantidade !== 0 || quando.mudou);
+  useAlteracaoPendente(quantidade !== 0 || semCapa || quando.mudou);
   const rotuloDoAlvo = (alvoId: string) => {
     const corte = pendentes.find((c) => c.corte_id === alvoId);
     return corte ? `#${corte.numero} ${corte.titulo}` : alvoId;
   };
 
-  const preparar = useMutation({
-    mutationFn: async () => {
-      // Em série: numa rajada, a chamada que falha não diz qual corte ficou
-      // sem pasta. `abrir_pasta: false` — no lote ninguém quer dez exploradores.
-      for (const corte of pendentes.slice(0, alvos.length)) {
-        await shortsApi.stagingTiktokHorizontal(corte.corte_id, { abrirPasta: false });
-        onPreparado(corte.corte_id);
-      }
-    },
-  });
+  const preparar = usePreparoDosPacotes(onPreparado);
 
   function subirTodos() {
     subir.mutate({
@@ -96,6 +90,7 @@ export function LoteDoTiktokHorizontal({ projetoId, pendentes, envio, onPreparad
         agendarPara: quando.agendarPara,
         agenda: quando.modo === 'distribuir' ? paraEnvio(quando.linhas) : undefined,
         republicar: false,
+        semCapa,
       },
     }, { onSuccess: onDisparado });
   }
@@ -103,6 +98,7 @@ export function LoteDoTiktokHorizontal({ projetoId, pendentes, envio, onPreparad
   return (
     <div className="space-y-2 rounded-ladrilho border border-fio-2 bg-painel-solido px-2.5 py-2">
       <QuandoDoLote {...quando.secao} rotuloDoAlvo={rotuloDoAlvo} />
+      <SemCapaNoLote ligado={semCapa} onChange={setSemCapa} />
       <div className="flex flex-wrap items-center gap-2">
         <CampoQuantos total={pendentes.length} valor={quantidade} onChange={setQuantidade} />
         <Button variant="secundario"
@@ -118,7 +114,7 @@ export function LoteDoTiktokHorizontal({ projetoId, pendentes, envio, onPreparad
           variant="secundario"
           size="pq"
           disabled={preparar.isPending || alvos.length === 0}
-          onClick={() => preparar.mutate()}
+          onClick={() => preparar.mutate({ cortes: pendentes.slice(0, alvos.length), semCapa })}
           title="Só monta as pastas, sem abrir nada. Caminho de reserva se o robô quebrar."
         >
           {preparar.isPending ? <Icon name="loader-2" className="animate-spin" /> : <Icon name="package" />}
@@ -141,6 +137,10 @@ export function LoteDoTiktokHorizontal({ projetoId, pendentes, envio, onPreparad
         <p className="text-micro text-aviso">
           {motivoDoErro(subir.error ?? preparar.error, 'não consegui começar o lote')}
         </p>
+      )}
+
+      {Boolean(preparar.data?.length) && (
+        <p className="text-micro text-aviso">{recadoDosPulados(preparar.data ?? [])}</p>
       )}
 
       {raia && <PainelDoLote raias={[raia]} />}

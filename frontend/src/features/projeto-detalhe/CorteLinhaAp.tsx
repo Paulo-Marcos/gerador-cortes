@@ -25,6 +25,7 @@ import { SeloDaOrigem } from './SeloDaOrigem';
 import { PorQueDoCorteModal } from '@/features/porque-do-corte/PorQueDoCorteModal';
 import { SugestoesNaLinha } from '@/features/porque-do-corte/SugestoesDasIas';
 import { mensagemErro } from '@/lib/mensagemErro';
+import { faltaSoACapa } from './envioSemCapa';
 
 // ─────────────────────────────────────────────────────────────────
 // D-599 · A linha do corte no Workspace.
@@ -210,7 +211,7 @@ export function CorteLinhaAp({
       window.open(status.youtube_url_publicado ?? '', '_blank', 'noopener,noreferrer'),
   });
   const mais = maisDaLinha({
-    ...ondeJaSubiu(status),
+    ...ondeJaSubiu(status), enviarSemCapa: faltaSoACapa(status) ? pelaLinha(onEnviarYoutube) : undefined,
     abrindoPasta: abrirPasta.isPending,
     posProducao: () =>
       navigate(`/projetos/${projetoId}/post-production?corte=${status.corte_id}`),

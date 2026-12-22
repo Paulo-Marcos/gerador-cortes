@@ -8,6 +8,7 @@ import { Miniatura } from '@/components/ui/miniatura';
 import { GrupoDeRadio, Radio } from '@/components/ui/radio';
 import type { DestinoPublicacao, StatusExportCorte } from '@/types/models';
 import { ICONE_DO_CONCEITO } from '@/upgrade/Icon';
+import { faltaSoACapa } from './envioSemCapa';
 import { destinosPublicados } from './listasDePublicacao';
 import { useCapaQueCarrega } from './PartesDaLinha';
 
@@ -55,6 +56,7 @@ export function EnviarAoYoutubeDialog({
   aoEnviar: (corte: StatusExportCorte, agendarEm: string) => void;
 }) {
   const capaVisivel = useCapaQueCarrega(capa);
+  const semCapa = corte !== null && faltaSoACapa(corte);
   return (
     <Dialog
       open={corte !== null}
@@ -67,6 +69,7 @@ export function EnviarAoYoutubeDialog({
           <Button variant="primario" onClick={() => corte && aoEnviar(corte, agendarEm)}>
             <Icon name={agendarEm ? 'clock' : ICONE_DO_CONCEITO.publicar} />
             {agendarEm ? 'Agendar no YouTube' : 'Enviar ao YouTube agora'}
+            {semCapa ? ', sem capa' : ''}
           </Button>
         </Rodape>
       }
@@ -79,6 +82,12 @@ export function EnviarAoYoutubeDialog({
             <CampoDeAgendamento valor={agendarEm} onMudar={setAgendarEm} />
           </div>
         </div>
+      ) : null}
+      {semCapa ? (
+        <p className="mt-3 flex items-start gap-1.5 text-pequeno text-aviso">
+          <Icon name="triangle-alert" className="mt-0.5 shrink-0" />
+          Este corte está sem capa: o YouTube vai mostrar um quadro qualquer do vídeo.
+        </p>
       ) : null}
       {/* A nota mora no corpo: no rodapé, ao lado dos dois botões, ela os empurrava para baixo. */}
       <p className="mt-3 text-pequeno text-fg-3">Público e sem desfazer pelo app.</p>

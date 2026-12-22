@@ -4,6 +4,7 @@
 // e a aparência do preset de gancho. A conversão das duas mora aqui, num lugar
 // só, em `paraOShortDaTela` e no `ganchoPadrao`.
 
+import { comEscolhaDeCapa } from './semCapa';
 import type { GanchoShortPreset } from '@/types/presets';
 import type { Segmento } from './segmentosDoShort';
 import type { ProviderIA } from '@/lib/providerIa';
@@ -135,6 +136,8 @@ export type LotePublicacao = Schema<'LoteDePublicacao'>;
 export interface EnvioAssistido {
   agendarPara: string;
   publicarSozinho: boolean;
+  /** RN-51: publica mesmo sem capa, por escolha do operador. */
+  semCapa?: boolean;
 }
 const SEM_ESCOLHA: EnvioAssistido = { agendarPara: '', publicarSozinho: false };
 
@@ -375,7 +378,10 @@ export const shortsApi = {
     dados(
       api.POST('/api/shorts/corte/{corte_id}/publicar/tiktok-horizontal/assistido', {
         ...doCorte(corteId),
-        body: { agendar_para: envio.agendarPara, publicar_sozinho: envio.publicarSozinho },
+        body: comEscolhaDeCapa(
+          { agendar_para: envio.agendarPara, publicar_sozinho: envio.publicarSozinho },
+          envio.semCapa,
+        ),
       }),
     ),
 
@@ -384,11 +390,11 @@ export const shortsApi = {
    * legenda e URL de upload. D-517: `abrirPasta` existe para o LOTE — montar dez
    * pacotes abrindo dez exploradores seria pior que fazer à mão.
    */
-  stagingTiktokHorizontal: (corteId: string, opcoes: { abrirPasta?: boolean } = {}) =>
+  stagingTiktokHorizontal: (corteId: string, opcoes: { abrirPasta?: boolean; semCapa?: boolean } = {}) =>
     dados(
       api.POST('/api/shorts/corte/{corte_id}/publicar/tiktok-horizontal/staging', {
         ...doCorte(corteId),
-        body: { abrir_pasta: opcoes.abrirPasta ?? true },
+        body: comEscolhaDeCapa({ abrir_pasta: opcoes.abrirPasta ?? true }, opcoes.semCapa),
       }),
     ),
 
@@ -419,10 +425,13 @@ export const shortsApi = {
       api.POST('/api/shorts/corte/{corte_id}/capa-tiktok/upload', { ...doCorte(corteId), ...comoArquivo(arquivo) }),
     ),
 
-  publicar: (shortId: string, plataforma: string) =>
+  publicar: (shortId: string, plataforma: string, semCapa = false) =>
     dados(
       api.POST('/api/shorts/{short_id}/publicar/{plataforma}', {
-        params: { path: { short_id: shortId, plataforma } },
+        params: {
+          path: { short_id: shortId, plataforma },
+          ...(semCapa ? { query: { sem_capa: true } } : {}),
+        },
       }),
     ),
 

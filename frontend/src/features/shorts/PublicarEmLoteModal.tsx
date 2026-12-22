@@ -31,6 +31,8 @@ import { seguraPublicacaoDoInstagram } from './padroesDoLote';
 import { useEscolhasDoLote } from './useEscolhasDoLote';
 import { QuandoDoLote } from './QuandoDoLote';
 import { RoboDoLote } from './RoboDoLote';
+import { SemCapaNoLote } from './RecusaDoEnvio';
+import { travaSemCapa } from './semCapa';
 import { useAgendaDoLote } from './useAgendaDoLote';
 import {
   alternar,
@@ -76,7 +78,7 @@ export function PublicarEmLoteModal({
 }: Props) {
   const escolhas = useEscolhasDoLote(selecaoInicial, plataformasIniciais);
   const { selecionados, plataformas, tiktokAssistido, instagramAssistido, publicarSozinho } = escolhas;
-  const { modo, agendarPara, republicar, mudar } = escolhas;
+  const { modo, agendarPara, republicar, semCapa, mudar } = escolhas;
 
   const publicacoes = usePublicacoesDoCorte(corteId ?? '', open && !publicacoesConhecidas);
   const loteAtual = useLoteAtual();
@@ -95,6 +97,7 @@ export function PublicarEmLoteModal({
 
   const lote = loteAtual.data?.lote ?? null;
   const rodando = Boolean(lote && !lote.terminou);
+  const podeIrSemCapa = selecionados.length > 0 && travaSemCapa(plataformas);
   // Os interruptores só aparecem quando há TikTok no lote: oferecer opção de
   // uma plataforma que não foi escolhida é ruído com cara de decisão.
   const temTiktok = plataformas.includes('tiktok');
@@ -153,11 +156,8 @@ export function PublicarEmLoteModal({
           <RodapeDoLoteEmCurso cancelado={Boolean(lote?.cancelado)} />
         ) : (
           <div className="flex items-center gap-2">
-            <Button variant="fantasma" size="pq" onClick={onClose}>
-              Fechar
-            </Button>
-            <Button variant="secundario"
-              size="pq"
+            <Button variant="fantasma" size="pq" onClick={onClose}>Fechar</Button>
+            <Button variant="secundario" size="pq"
               disabled={
                 envios === 0 || criar.isPending || Boolean(problemaDoAgendamento) || !agendaPronta
               }
@@ -174,6 +174,7 @@ export function PublicarEmLoteModal({
                     publicarSozinho: temRobo && publicarSozinho && !seguraInstagram,
                     agendarPara: modo === 'uma_data' ? agendarPara : '',
                     republicar: vaiRepublicar,
+                    semCapa: podeIrSemCapa && semCapa,
                     agenda: modo === 'distribuir' ? paraEnvio(agenda.linhas) : undefined,
                   },
                 }, { onSuccess: acompanharNaFila })
@@ -295,6 +296,7 @@ export function PublicarEmLoteModal({
                   />
                 </div>
               )}
+              {podeIrSemCapa && <SemCapaNoLote ligado={semCapa} onChange={(ligado) => mudar('semCapa', ligado)} />}
             </Secao>
           </>
         )}

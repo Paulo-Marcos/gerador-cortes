@@ -20,6 +20,8 @@ function escolhasAoAbrir(selecaoInicial: string[] | undefined, plataformasInicia
     // D-590: nasce desligado pelo mesmo motivo do "publicar sozinho" — subir de
     // novo o que já está no ar cria um segundo vídeo, e isso tem de ser pedido.
     republicar: false,
+    // RN-51: desligado, o vídeo sem capa é pulado; publicar assim tem de ser pedido.
+    semCapa: false,
   };
 }
 

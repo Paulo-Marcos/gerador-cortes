@@ -1,6 +1,7 @@
 // D-564/D-908: o cliente HTTP do lote de publicação e da agenda que o distribui.
 // Saiu de `shortsApi` quando ele chegou ao teto de tamanho (D-771).
 import { api, dados, type Schema } from '@/shared/api';
+import { comEscolhaDeCapa } from './semCapa';
 import type { EnvioAssistido } from './shortsApi';
 
 /** Um item do lote e a data que a janela do canal propôs para ele. */
@@ -24,7 +25,7 @@ export const loteApi = {
   criar: (alvos: string[], plataformas: string[], opcoes: OpcoesDoLote) =>
     dados(
       api.POST('/api/shorts/lote', {
-        body: {
+        body: comEscolhaDeCapa({
           alvos,
           plataformas,
           tiktok_assistido: opcoes.tiktokAssistido,
@@ -33,7 +34,7 @@ export const loteApi = {
           agendar_para: opcoes.agendarPara,
           republicar: opcoes.republicar,
           agenda: opcoes.agenda ?? [],
-        },
+        }, opcoes.semCapa),
       }),
     ),
 
