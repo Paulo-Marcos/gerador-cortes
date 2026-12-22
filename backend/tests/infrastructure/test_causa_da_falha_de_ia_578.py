@@ -247,6 +247,10 @@ _SEGREDO = "Xk29fjQ0aLmPz81TtRw"
         f"key ghp_{_SEGREDO}",
         f"key eyJhbGciOiJI.{_SEGREDO}.{_SEGREDO}",
         f"-----BEGIN PRIVATE KEY-----\n{_SEGREDO}\n-----END PRIVATE KEY-----",
+        f'{{"corpo": "{{\\"access_token\\": \\"{_SEGREDO}\\"}}"}}',
+        f"agy --token {_SEGREDO} --model x",
+        f"x-api-key {_SEGREDO}",
+        f"sessionKey={_SEGREDO}",
     ],
 )
 def test_segredo_no_stderr_nao_chega_ao_banco(monkeypatch, linha, telemetria):
@@ -284,9 +288,15 @@ def test_segredo_partido_pelo_corte_nao_sobra(monkeypatch):
     assert _SEGREDO[-8:] not in gravado
 
 
-def test_texto_comum_passa_inteiro():
-    texto = "API Error: 529 Overloaded. max_tokens=32000, código 1 em C:\\DEV\\x.py:10"
-
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "API Error: 529 Overloaded. max_tokens=32000, código 1 em C:\\DEV\\x.py:10",
+        "OAuth token expired: rode `claude` e entre de novo",
+        "invalid API key provided; the password authentication-flow failed 401",
+    ],
+)
+def test_texto_comum_passa_inteiro(texto):
     assert causa_da_falha.sem_segredos(texto) == texto
 
 

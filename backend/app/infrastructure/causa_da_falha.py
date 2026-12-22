@@ -36,9 +36,7 @@ OCULTO = "[oculto]"
 
 # Começa na palavra, sem prefixo livre: `[\w-]*` antes dela varreria o texto em tempo
 # quadrático, e o stderr não tem tamanho máximo.
-_NOME_DE_SEGREDO = (
-    r"(?:token|secret|segredo|senha|password|passwd|api[_-]?key|credential)[\w-]{0,40}"
-)
+_NOME_DE_SEGREDO = r"(?:token|secret|segredo|senha|password|passwd|api[_-]?key|session[_-]?key|credential)[\w-]{0,40}"
 _PADROES_DE_SEGREDO: tuple[tuple[re.Pattern[str], str], ...] = (
     # A query de uma URL de login leva código e estado do OAuth; o endereço basta.
     (re.compile(r"(https?://[^\s?\"']+)\?[^\s\"']+"), rf"\1?{OCULTO}"),
@@ -49,6 +47,17 @@ _PADROES_DE_SEGREDO: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
     (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END|\Z)", re.DOTALL), OCULTO),
     (re.compile(r"\b(bearer|basic)\s+[\w.~+/=-]{8,}", re.IGNORECASE), rf"\1 {OCULTO}"),
+    # O JSON escapado dentro de outro JSON: `\\"nome\\": \\"valor\\"`.
+    (
+        re.compile(rf"({_NOME_DE_SEGREDO}\\+[\"']\s*:\s*\\+[\"'])[^\\\"'\r\n]+", re.IGNORECASE),
+        rf"\1{OCULTO}",
+    ),
+    # Separado só por espaço (`--token valor`, `x-api-key valor`): exige valor comprido e
+    # com número, para não apagar a frase que explica o erro ("token expired").
+    (
+        re.compile(rf"({_NOME_DE_SEGREDO}\s+[\"']?)(?=[^\s\"']*\d)[^\s\"']{{12,}}", re.IGNORECASE),
+        rf"\1{OCULTO}",
+    ),
     # `nome: valor`, `NOME=valor` e `"nome": "valor"`; número solto é contagem de tokens.
     (
         re.compile(
