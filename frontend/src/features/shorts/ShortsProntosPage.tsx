@@ -374,7 +374,7 @@ function CartaoDaCentral({
         <BotaoDoFecho
           icone={<Icon name="image" />}
           titulo={pronto.capa.tem_capa ? 'Capa escolhida' : 'Escolher a capa'}
-          nota={pronto.capa.tem_capa ? 'trocar a capa' : 'sem capa — a rede escolhe um quadro'}
+          nota={pronto.capa.tem_capa ? 'trocar a capa' : 'sem capa: pede confirmação'}
           falta={!pronto.capa.tem_capa}
           onClick={fecho.abrirCapa}
         />

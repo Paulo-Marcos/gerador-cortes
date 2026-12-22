@@ -3,6 +3,9 @@
 // recusa e manda a escolha.
 import { ErroDaApi } from '@/shared/api';
 
+/** O custo de ficar sem capa, dito igual nas telas do short (em Prontos, na forma curta que cabe no cartão). */
+export const CUSTO_DE_FICAR_SEM_CAPA = 'não vai ao YouTube nem ao TikTok sem você confirmar';
+
 /** Os destinos que a trava cobre num lote. O Instagram fica fora. */
 const TRAVADOS = ['youtube_shorts', 'tiktok', 'tiktok_horizontal'];
 

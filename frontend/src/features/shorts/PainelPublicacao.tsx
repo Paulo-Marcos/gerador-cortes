@@ -22,6 +22,7 @@ import { useConfirmarPublicacao, usePublicacoesDoCorte, usePublicarEAtualizar } 
 import { plataformasJaPublicadas } from './selecaoDoLote';
 import type { ShortSugerido } from './shortsApi';
 import { RecusaDoEnvio } from './RecusaDoEnvio';
+import { CUSTO_DE_FICAR_SEM_CAPA } from './semCapa';
 import { Icon, ICONE_DO_CONCEITO } from '@/upgrade/Icon';
 import { mensagemErro } from '@/lib/mensagemErro';
 
@@ -101,7 +102,7 @@ export function PainelPublicacao({ short, corteId, onEscreverPost, onEscolherCap
           <span className="block truncate text-micro text-fg-2">
             {capa.data?.tem_capa
               ? `o quadro de ${comSegundos(capa.data.instante_seg)}`
-              : 'sem capa — não vai ao YouTube nem ao TikTok sem você confirmar'}
+              : `sem capa — ${CUSTO_DE_FICAR_SEM_CAPA}`}
           </span>
         </span>
       </button>
