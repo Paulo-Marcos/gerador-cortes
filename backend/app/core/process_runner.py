@@ -16,6 +16,9 @@ from __future__ import annotations
 
 import asyncio
 import subprocess
+import threading
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -90,6 +93,44 @@ def encerrar_arvore(pid: int) -> None:
     precisa do mesmo encerramento que este runner faz ao estourar o prazo.
     """
     _matar_arvore(pid)
+
+
+class VigiaDeSilencio:
+    """Chama `ao_estourar` uma vez se ninguém der sinal em `inatividade_s` (D-1333).
+
+    Uma thread só do começo ao fim: `anotar_sinal` só anota a hora, e o vigia,
+    ao acordar no prazo, confere se chegou sinal e volta a dormir pelo resto.
+    Era um `threading.Timer` novo por linha do yt-dlp — milhares de threads num
+    download, e sob carga um `start()` ficava esperando a thread nova para sempre.
+    """
+
+    def __init__(self, inatividade_s: float, ao_estourar: Callable[[], None]) -> None:
+        self._inatividade_s = inatividade_s
+        self._ao_estourar = ao_estourar
+        self._ultimo_sinal = time.monotonic()
+        self._parado = threading.Event()
+        self._estourou = threading.Event()
+        threading.Thread(target=self._vigiar, name="vigia-de-silencio", daemon=True).start()
+
+    @property
+    def estourou(self) -> bool:
+        return self._estourou.is_set()
+
+    def anotar_sinal(self) -> None:
+        self._ultimo_sinal = time.monotonic()
+
+    def parar(self) -> None:
+        self._parado.set()
+
+    def _silencio_restante(self) -> float:
+        return self._inatividade_s - (time.monotonic() - self._ultimo_sinal)
+
+    def _vigiar(self) -> None:
+        while not self._parado.wait(max(0.0, self._silencio_restante())):
+            if self._silencio_restante() <= 0:
+                self._estourou.set()
+                self._ao_estourar()
+                return
 
 
 def _matar_arvore(pid: int) -> None:

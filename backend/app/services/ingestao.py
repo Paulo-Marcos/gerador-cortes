@@ -15,7 +15,7 @@ from pathlib import Path
 from app.config import settings
 from app.core.channel_paths import para_relativo_ao_projeto, projetos_dir
 from app.core.logging import operational_debug, operational_error, operational_info
-from app.core.process_runner import ProcessoEstourouOTempo, encerrar_arvore
+from app.core.process_runner import ProcessoEstourouOTempo, VigiaDeSilencio, encerrar_arvore
 from app.database import AsyncSessionLocal
 from app.domain.compartilhado.url_do_youtube import url_canonica_do_video
 from app.domain.projeto.idioma_da_legenda import ordenar_por_idioma
@@ -133,10 +133,10 @@ def _rodar_ytdlp_lendo_saida(
 
     Ler é obrigatório em dois sentidos: dá progresso para a tela e esvazia o
     cano — sem isso o processo trava quando o buffer enche. Um vigia encerra a
-    árvore se nenhuma linha chegar em `inatividade_s` (D-753).
+    árvore se nenhuma linha chegar em `inatividade_s` (D-753); é um vigia só do
+    começo ao fim, e a linha só anota o sinal (D-1333).
     """
     import subprocess
-    import threading
 
     processo = subprocess.Popen(  # noqa: S603 — comando montado por nós
         cmd,
@@ -146,29 +146,20 @@ def _rodar_ytdlp_lendo_saida(
         errors="replace",
         bufsize=1,
     )
-    estourou = threading.Event()
-
-    def encerrar_por_silencio() -> None:
-        estourou.set()
-        encerrar_arvore(processo.pid)
-
-    vigia = threading.Timer(inatividade_s, encerrar_por_silencio)
-    vigia.start()
+    vigia = VigiaDeSilencio(inatividade_s, lambda: encerrar_arvore(processo.pid))
     try:
         with processo.stdout:
             for linha in processo.stdout:
-                vigia.cancel()
-                vigia = threading.Timer(inatividade_s, encerrar_por_silencio)
-                vigia.start()
+                vigia.anotar_sinal()
                 texto = linha.strip()
                 operational_debug("yt-dlp", texto)
                 progresso = _progresso_da_linha(texto)
                 if progresso is not None:
                     ao_progresso(progresso)
     finally:
-        vigia.cancel()
+        vigia.parar()
     codigo = processo.wait()
-    if estourou.is_set():
+    if vigia.estourou:
         raise DownloadSemSinal(_mensagem_sem_sinal())
     return codigo
 
