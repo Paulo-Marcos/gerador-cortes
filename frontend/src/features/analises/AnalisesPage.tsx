@@ -8,6 +8,7 @@ import { mensagemErro } from '@/lib/mensagemErro';
 import { umDe, useParametrosDaUrl } from '@/shared/url/useParametrosDaUrl';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { analisesApi } from './api';
+import { ErrosDoRoboNaPublicacao } from './ErrosDoRoboNaPublicacao';
 import { calcularKpis } from './kpisDasAnalises';
 import { PropostaFinalTab } from './PropostaFinalTab';
 import { YoutubeDesempenhoTab } from './YoutubeDesempenhoTab';
@@ -81,6 +82,7 @@ export function AnalisesPage() {
   return (
     <div className="flex h-full min-h-0 flex-col gap-6 overflow-auto px-7 py-6 text-fg">
       <FaixaDeKpis />
+      <ErrosDoRoboNaPublicacao />
 
       <Tabs value={aba} onValueChange={trocarAba} className="flex flex-col gap-5">
         <TabsList aria-label="Abas de análise">
