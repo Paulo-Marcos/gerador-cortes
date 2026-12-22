@@ -4735,6 +4735,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shorts/lote/pendencias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ver Pendencias
+         * @description Os envios que pararam antes de "publicado": os vivos e os que saíram da fila (RN-54).
+         */
+        get: operations["ver_pendencias_api_shorts_lote_pendencias_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shorts/lote/pendencias/{pendencia_id}/dispensar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dispensar Pendencia
+         * @description Tira da fila sem apagar nem cancelar nada, e devolve a lista já mudada.
+         */
+        post: operations["dispensar_pendencia_api_shorts_lote_pendencias__pendencia_id__dispensar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shorts/lote/pendencias/{pendencia_id}/retomar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retomar Pendencia
+         * @description Devolve à fila a pendência vencida ou dispensada, com o prazo recomeçado.
+         */
+        post: operations["retomar_pendencia_api_shorts_lote_pendencias__pendencia_id__retomar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shorts/palco/arranjos": {
         parameters: {
             query?: never;
@@ -8953,6 +9013,45 @@ export interface components {
             /** Prompt */
             prompt: string;
         };
+        /**
+         * PendenciaDePublicacao
+         * @description Um envio que parou antes de "publicado", com a idade dele (RN-54).
+         */
+        PendenciaDePublicacao: {
+            /** Agendado Para */
+            agendado_para: string;
+            /** Alvo Id */
+            alvo_id: string;
+            /** Alvo Tipo */
+            alvo_tipo: string;
+            /** Detalhe */
+            detalhe: string;
+            estado: components["schemas"]["EstadoItem"];
+            /** Id */
+            id: string;
+            /** Idade Dias */
+            idade_dias: number;
+            /** Lote Id */
+            lote_id: string;
+            /** Plataforma */
+            plataforma: string;
+            /** Plataforma Rotulo */
+            plataforma_rotulo: string;
+            /** Retomada */
+            retomada: boolean;
+            /** Rotulo */
+            rotulo: string;
+            situacao: components["schemas"]["SituacaoDaPendencia"];
+        };
+        /** PendenciasResponse */
+        PendenciasResponse: {
+            /** Fora */
+            fora: components["schemas"]["PendenciaDePublicacao"][];
+            /** Prazo Dias */
+            prazo_dias: number;
+            /** Vivas */
+            vivas: components["schemas"]["PendenciaDePublicacao"][];
+        };
         /** PessoaDaCapa */
         PessoaDaCapa: {
             /** Nome */
@@ -10114,6 +10213,11 @@ export interface components {
              */
             status: "ok" | "nada_a_fazer";
         };
+        /**
+         * SituacaoDaPendencia
+         * @enum {string}
+         */
+        SituacaoDaPendencia: "viva" | "vencida" | "dispensada";
         /** SituacaoDoPipelineResponse */
         SituacaoDoPipelineResponse: {
             /** Elapsed Seconds */
@@ -19162,6 +19266,88 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoteConfirmadoResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ver_pendencias_api_shorts_lote_pendencias_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendenciasResponse"];
+                };
+            };
+        };
+    };
+    dispensar_pendencia_api_shorts_lote_pendencias__pendencia_id__dispensar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pendencia_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendenciasResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retomar_pendencia_api_shorts_lote_pendencias__pendencia_id__retomar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pendencia_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendenciasResponse"];
                 };
             };
             /** @description Validation Error */

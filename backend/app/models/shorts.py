@@ -339,6 +339,11 @@ class PublicacaoShort(Base):
     publicado_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     # D-908: a data marcada para este item (UTC), ou nulo quando subiu "agora".
     agendado_para: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # RN-54: o operador tirou esta pendência da fila, ou a trouxe de volta (e o prazo
+    # recomeça daí). Datas à parte, e não um `estado`: a vigília do robô regrava o
+    # estado quando termina, e desfaria a escolha dele. Vencer não grava nada.
+    dispensada_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    retomada_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 class PublicacaoSemCapa(Base):

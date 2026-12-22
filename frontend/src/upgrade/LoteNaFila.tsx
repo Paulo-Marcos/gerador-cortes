@@ -2,8 +2,10 @@ import { useSyncExternalStore } from 'react';
 import { IconButton } from '@/components/ui/icon-button';
 import { Selo, type TomDoSelo } from '@/components/ui/selo';
 import { PainelDoLote } from '@/features/shorts/PainelDoLote';
+import { diasDesde, loteSaiuDaFila, textoDaIdade } from '@/features/shorts/pendencias';
 import type { LotePublicacao } from '@/features/shorts/shortsApi';
 import { useCancelarLote, useLoteAtual } from '@/features/shorts/useLotePublicacao';
+import { usePendencias } from '@/features/shorts/usePendencias';
 import { resumoDoLote, textoDoLote, type ResumoDoLote } from './cartaoDaFila';
 import { Icon, ICONE_DO_CONCEITO } from './Icon';
 
@@ -42,11 +44,16 @@ function assinar(avisar: () => void): () => void {
   return () => ouvintes.delete(avisar);
 }
 
-/** O lote que a fila mostra: o atual, a menos que o operador o tenha tirado da lista. */
+/**
+ * O lote que a fila mostra: o atual, a menos que o operador o tenha tirado da lista, ou que
+ * ele tenha envelhecido até vencer (RN-54) com o backend no ar. Aí a lista de pendências o mostra.
+ */
 export function useLoteDaFila(): LotePublicacao | null {
   const lote = useLoteAtual().data?.lote ?? null;
   const dispensado = useSyncExternalStore(assinar, lerDispensado, lerDispensado);
-  return lote && lote.lote_id !== dispensado ? lote : null;
+  const pendencias = usePendencias().data;
+  if (!lote || lote.lote_id === dispensado || loteSaiuDaFila(lote, pendencias)) return null;
+  return lote;
 }
 
 function seloDoLote(resumo: ResumoDoLote): [TomDoSelo, string] {
@@ -68,7 +75,7 @@ export function LoteNaFila({ lote }: { lote: LotePublicacao | null }) {
         <Icon name={ICONE_DO_CONCEITO.publicar} className="flex-none text-fg-3" />
         <span className="flex min-w-0 flex-1 flex-col">
           <strong className="text-corpo">Publicação em lote</strong>
-          <span className="font-mono text-micro text-fg-3">{textoDoLote(resumo)}</span>
+          <span className="font-mono text-micro text-fg-3">{`${textoDoLote(resumo)} · ${textoDaIdade(diasDesde(lote.criado_em))}`}</span>
         </span>
         <Selo tom={tom}>{estado}</Selo>
         {resumo.emCurso ? (
