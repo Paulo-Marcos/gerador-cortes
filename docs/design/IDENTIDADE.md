@@ -82,7 +82,7 @@ nos três daltonismos comuns. Mesmo assim, a cor nunca é a única pista: a fita
 vem escrito. Quem mede é o `vozesDistintas.test.ts`, com o piso de cada tema.
 
 **A onda** ([ADR-0021](../adr/0021-onda-por-estado.md)). O véu e o tom da categoria ficam atrás dela, e cada estado
-tem 3:1 ou mais sobre todo fundo em que aparece. O pedaço já tocado é a mesma cor a 60%, e só ele fica abaixo
+tem 3:1 ou mais sobre todo fundo em que aparece. O que fica nunca tem menos contraste que o que sai. O pedaço já tocado é a mesma cor a 60%, e só ele fica abaixo
 disso. Quem mede é o `ondaPorEstado.test.ts`.
 
 ## 7. Os nomes antigos

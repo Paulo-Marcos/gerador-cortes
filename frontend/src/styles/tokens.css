@@ -57,8 +57,8 @@
   --cc-violeta-suave: color-mix(in srgb, var(--cc-violeta) 13%, transparent);
   --cc-fire: #fcbd71;
   --cc-onda: #a99be0;
-  --cc-onda-sai: #bec1c4;
-  --cc-onda-voce: #edd963;
+  --cc-onda-sai: #bfbfbf;
+  --cc-onda-voce: #e4b750;
   --cc-onda-fora: #7c8186;
   --cc-canal-a: #b9f24a;
   --cc-canal-b: #ffe45c;
@@ -116,8 +116,8 @@
   --cc-violeta-suave: color-mix(in srgb, var(--cc-violeta) 13%, transparent);
   --cc-fire: #7d3800;
   --cc-onda: #4b3f9c;
-  --cc-onda-sai: #2e3440;
-  --cc-onda-voce: #614100;
+  --cc-onda-sai: #3a3a49;
+  --cc-onda-voce: #65420e;
   --cc-onda-fora: #777a82;
   --cc-canal-a: #6fae00;
   --cc-canal-b: #d9a400;

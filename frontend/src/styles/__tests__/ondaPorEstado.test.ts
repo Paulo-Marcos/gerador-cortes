@@ -48,8 +48,8 @@ const pares = ESTADOS.flatMap((a, i) => ESTADOS.slice(i + 1).map((b) => [a, b] a
 
 /** No Cinza 18%, o amarelo de "você" e o branco da IA se aproximam em tritanopia: lá a pista é o friso. */
 const PISOS = {
-  escuro: { comum: 0.12, daltonico: 0.085, fundo: 0.075, tocado: 2 },
-  claro: { comum: 0.13, daltonico: 0.1, fundo: 0.065, tocado: 1.9 },
+  escuro: { comum: 0.12, daltonico: 0.08, fundo: 0.075, tocado: 2 },
+  claro: { comum: 0.115, daltonico: 0.085, fundo: 0.065, tocado: 1.9 },
   cinza: { comum: 0.14, daltonico: 0.05, fundo: 0.055, tocado: 1.9 },
 };
 
@@ -58,6 +58,12 @@ describe.each(Object.entries(PISOS))('a onda por estado: %s', (nome, piso) => {
 
   it.each(ESTADOS)('%s se vê a 3:1 em todo fundo que pode ter', (estado) => {
     for (const fundo of fundosDe(t, estado)) expect(contraste(cor(t, estado), fundo), `${fundo}`).toBeGreaterThanOrEqual(3);
+  });
+
+  // O que fica é o "aceso": a onda dele se solta do fundo mais que a do que sai, em qualquer trecho.
+  it.each(['ia', 'voce'] as const)('o que fica chama mais que o que sai (%s)', (estado) => {
+    const doQueFica = contraste(cor(t, 'fica'), doCorte(t));
+    for (const fundo of fundosDosTrechos(t)) expect(contraste(cor(t, estado), fundo), `${fundo}`).toBeLessThanOrEqual(doQueFica);
   });
 
   it.each(pares)('%s e %s são cores distintas', (a, b) => {

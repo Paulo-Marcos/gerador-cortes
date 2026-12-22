@@ -19,7 +19,9 @@ nem branco passavam de 2,9:1.
    você (`onda-voce`) e fora do corte (`onda-fora`). O já tocado é a mesma cor a 60%.
 3. **São tokens próprios, só da onda.** As vozes (`aviso`, `info`, `ok`, `erro`, `fire`) não mudam de valor.
 4. **O trecho dentro de outro** não tem cor própria, porque conta uma vez só: leva um contorno na frente da onda.
-5. **A legenda pinta com os mesmos tokens** e passa a nomear o "fora do corte".
+5. **O que fica é o que chama mais:** o contraste da onda que fica com o fundo dela é maior ou igual ao da que sai,
+   em qualquer trecho, e o que sai fica no tom mais discreto que ainda se lê a 3:1.
+6. **A legenda pinta com os mesmos tokens** e passa a nomear o "fora do corte".
 
 ## Consequências
 
@@ -27,6 +29,9 @@ nem branco passavam de 2,9:1.
 - A cor não é a única pista: o véu, a borda e o friso do trecho continuam dizendo o estado.
 - No Cinza 18%, "pela IA" (branco) e "por você" (amarelo) ficam próximos em tritanopia: ali quem separa os dois é
   o contorno e o friso.
+- No Cinza 18% a ordem do item 5 vale na medida, mas não no olho: branco e amarelo sobre meio-tom saltam mais que o
+  grafite. A alternativa é a onda toda escura (fica quase preto, sai grafite, por você marrom), que respeita a
+  ordem e aproxima "pela IA" de "por você". A escolha é do dono.
 - O já tocado fica abaixo de 3:1, de propósito: ele recua para a agulha e o que falta ouvir aparecerem.
 
 ## Alternativas consideradas
