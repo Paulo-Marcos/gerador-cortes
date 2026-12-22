@@ -57,10 +57,12 @@ function montar(dados: ErrosDoRobo | undefined, no = <ErrosDoRoboNaPublicacao />
     </MemoryRouter>,
   );
 }
+/** Só o que está entre as tags: colher o texto, e não apagar a tag, nunca deixa sobrar um `<`. */
+const textoDe = (html: string) => [...`>${html}`.matchAll(/>([^<>]+)/g)].map(([, texto]) => texto).join('');
 /** O texto de cada linha da tabela, célula a célula. */
 const linhas = (html: string) =>
   [...html.matchAll(/<tr[^>]*>(.*?)<\/tr>/g)].map(([, tr]) =>
-    [...tr.matchAll(/<t[hd][^>]*>(.*?)<\/t[hd]>/g)].map(([, celula]) => celula.replace(/<[^>]+>/g, '')),
+    [...tr.matchAll(/<t[hd][^>]*>(.*?)<\/t[hd]>/g)].map(([, celula]) => textoDe(celula)),
   );
 
 afterEach(() => {
@@ -98,8 +100,8 @@ describe('os erros do robô em Análises', () => {
 
   it('o resumo da semana se lê sem abrir o quadro', () => {
     const html = montar(COM_ERRO);
-    const resumo = html.match(/<summary[^>]*>(.*?)<\/summary>/)?.[1].replace(/<[^>]+>/g, '');
-    expect(resumo).toBe('Erros do robô de publicação · Nesta semana: 4 erros · página mudou 3 · API 1');
+    const resumo = html.match(/<summary[^>]*>(.*?)<\/summary>/)?.[1] ?? '';
+    expect(textoDe(resumo)).toBe('Erros do robô de publicação · Nesta semana: 4 erros · página mudou 3 · API 1');
     expect(html).not.toMatch(/<details[^>]* open/);
   });
 
