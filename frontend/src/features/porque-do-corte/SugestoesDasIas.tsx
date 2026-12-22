@@ -21,7 +21,7 @@ export function SugestoesNaLinha({ sugestoes }: { sugestoes: Corte['sugestoes_ia
     <span className="flex min-w-0 flex-wrap gap-x-3 text-micro" title="O que cada IA sugeriu para este corte">
       {sugestoes.map((s) => (
         <span key={s.modelo} className="whitespace-nowrap">
-          {NOME[s.modelo]} <span className="num">{intervalo(s)}</span>
+          {NOME[s.modelo]} <span className="num text-micro">{intervalo(s)}</span>
         </span>
       ))}
     </span>
