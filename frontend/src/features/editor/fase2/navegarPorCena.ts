@@ -28,12 +28,15 @@ export function tempoDaCenaVizinha(
   direcao: Direcao,
 ): number | null {
   const inicios = cenas.map((c) => c.inicio).filter((i) => i < duracaoSeg).sort((a, b) => a - b);
-  const atras = inicios.filter((i) => i < agoraSeg);
-  const alvo =
-    direcao === 'proxima'
-      ? inicios.find((i) => i > agoraSeg + MEIO_QUADRO_SEG)
-      : (atras.filter((i) => i < agoraSeg - FOLGA_DO_ANTERIOR_SEG).at(-1) ?? atras[0]);
-  return alvo === undefined ? null : primeiroQuadroDe(alvo);
+  if (direcao === 'proxima') {
+    const daFrente = inicios.find((i) => i > agoraSeg + MEIO_QUADRO_SEG);
+    return daFrente === undefined ? null : primeiroQuadroDe(daFrente);
+  }
+  // Por quadro, e sem repetir: duas cenas que começam no mesmo quadro são uma parada só.
+  const paradas = [...new Set(inicios.map(primeiroQuadroDe))].filter((q) => q <= agoraSeg + MEIO_QUADRO_SEG);
+  const daAtual = paradas.at(-1);
+  if (daAtual === undefined) return null;
+  return agoraSeg - daAtual > FOLGA_DO_ANTERIOR_SEG ? daAtual : (paradas.at(-2) ?? daAtual);
 }
 
 export interface NavegacaoPorCena {
