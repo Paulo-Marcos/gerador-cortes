@@ -6,6 +6,9 @@ Endpoints (montados sob `/api/shorts`, pelo router dos shorts):
   GET  /lote          — o lote em andamento, raia por raia
   POST /lote/cancelar — interrompe o lote
   POST /lote/confirmar — o "publiquei" do destino manual
+  GET  /lote/pendencias — os envios que pararam no meio, com a idade (RN-54)
+  POST /lote/pendencias/{id}/dispensar — tira a pendência da fila
+  POST /lote/pendencias/{id}/retomar   — traz de volta a vencida ou a dispensada
 
 Saiu de `routers/shorts.py` quando ele chegou ao teto de tamanho (D-771), no
 mesmo arranjo de `fabrica_de_shorts`: um sub-router incluído pelo principal,
@@ -17,7 +20,7 @@ from __future__ import annotations
 from app.domain.publicacao.agendamento import Agendamento, AgendamentoInvalido, validar
 from app.domain.publicacao.publicacao import Plataforma
 from app.routers import shorts_lote_schemas as esquemas
-from app.services import escalonamento_do_lote, publicacao_lote
+from app.services import escalonamento_do_lote, pendencias_de_publicacao, publicacao_lote
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
@@ -230,3 +233,25 @@ async def confirmar_publicacao(body: ConfirmarPublicacaoRequest):
         body.alvo_id, plataforma, alvo_tipo=body.alvo_tipo, url=body.url
     )
     return {"confirmado": True}
+
+
+@router.get("/lote/pendencias", response_model=esquemas.PendenciasResponse)
+async def ver_pendencias():
+    """Os envios que pararam antes de "publicado": os vivos e os que saíram da fila (RN-54)."""
+    return await pendencias_de_publicacao.listar()
+
+
+@router.post(
+    "/lote/pendencias/{pendencia_id}/dispensar", response_model=esquemas.PendenciasResponse
+)
+async def dispensar_pendencia(pendencia_id: str):
+    """Tira da fila sem apagar nem cancelar nada, e devolve a lista já mudada."""
+    await pendencias_de_publicacao.dispensar(pendencia_id)
+    return await pendencias_de_publicacao.listar()
+
+
+@router.post("/lote/pendencias/{pendencia_id}/retomar", response_model=esquemas.PendenciasResponse)
+async def retomar_pendencia(pendencia_id: str):
+    """Devolve à fila a pendência vencida ou dispensada, com o prazo recomeçado."""
+    await pendencias_de_publicacao.retomar(pendencia_id)
+    return await pendencias_de_publicacao.listar()

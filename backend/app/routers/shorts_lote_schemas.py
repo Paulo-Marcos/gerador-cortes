@@ -4,6 +4,7 @@ Saíram de `shorts_schemas` quando ele chegou ao teto de tamanho (D-771). O
 `response_model` FILTRA: campo omitido aqui seria cortado da resposta.
 """
 
+from app.domain.publicacao.pendencia import SituacaoDaPendencia
 from app.domain.publicacao.ritmo_publicacao import EstadoItem
 from app.routers.resposta_api import RespostaApi
 
@@ -71,3 +72,30 @@ class LinhaDaAgenda(RespostaApi):
 
 class AgendaPrevistaResponse(RespostaApi):
     itens: list[LinhaDaAgenda]
+
+
+class PendenciaDePublicacao(RespostaApi):
+    """Um envio que parou antes de "publicado", com a idade dele (RN-54)."""
+
+    id: str
+    lote_id: str
+    alvo_tipo: str
+    alvo_id: str
+    plataforma: str
+    plataforma_rotulo: str
+    rotulo: str
+    estado: EstadoItem
+    detalhe: str
+    agendado_para: str
+    # Dias completos desde que entrou no lote; a retomada não a zera.
+    idade_dias: int
+    retomada: bool
+    situacao: SituacaoDaPendencia
+
+
+class PendenciasResponse(RespostaApi):
+    prazo_dias: int
+    # O que a fila mostra, da mais antiga para a mais nova.
+    vivas: list[PendenciaDePublicacao]
+    # Vencidas e dispensadas, da mais nova para a mais antiga: saem da vista, e voltam.
+    fora: list[PendenciaDePublicacao]

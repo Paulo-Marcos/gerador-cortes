@@ -117,18 +117,19 @@ export function dividirNosTresGrupos(grupos: GrupoFila[]): GruposDaGaveta {
  * "1 renderizando · 2 esperando · 1 pronto": a linha sob o título da gaveta (§7.11). Só nomeia o que existe.
  * D-1145: pausada, a pausa vem na frente, porque explica por que "esperando" não anda.
  */
-export function resumoDaFila(grupos: GrupoFila[], comLote: boolean, pausada = false): string {
-  const resumo = resumoSemPausa(grupos, comLote);
+export function resumoDaFila(grupos: GrupoFila[], comLote: boolean, pausada = false, pendentes = 0): string {
+  const resumo = resumoSemPausa(grupos, comLote, pendentes);
   return pausada ? `fila pausada · ${resumo}` : resumo;
 }
 
-function resumoSemPausa(grupos: GrupoFila[], comLote: boolean): string {
+function resumoSemPausa(grupos: GrupoFila[], comLote: boolean, pendentes: number): string {
   const { agora, esperando, prontos } = dividirNosTresGrupos(grupos);
   const partes = [
     agora.length > 0 && `${agora.length} em curso`,
     esperando.length > 0 && `${esperando.length} esperando`,
     prontos.length > 0 && `${prontos.length} ${prontos.length === 1 ? 'pronto' : 'prontos'}`,
     comLote && 'lote de publicação',
+    pendentes > 0 && `${pendentes} para publicar`,
   ].filter(Boolean);
   return partes.length > 0 ? partes.join(' · ') : 'nada na fila';
 }

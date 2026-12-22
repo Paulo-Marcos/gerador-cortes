@@ -19,6 +19,7 @@ import { usePausaDaFila } from '@/shared/filaGlobal/usePausaDaFila';
 import { dividirNosTresGrupos, posicaoNaFila, resumoDaFila } from './cartaoDaFila';
 import { Icon } from './Icon';
 import { LoteNaFila, useLoteDaFila } from './LoteNaFila';
+import { PendenciasNaFila, usePendenciasDaFila } from './PendenciasNaFila';
 
 // ─────────────────────────────────────────────────────────────────
 // D-746 · a fila é uma CONSULTA, não um destino: gaveta sobre a tela atual.
@@ -284,14 +285,16 @@ function ConteudoDaFila({
   // Lido aqui, e não recebido da gaveta: este conteúdo monta a cada abertura,
   // e é essa montagem que pergunta de novo ao backend (lote disparado em outra aba).
   const lote = useLoteDaFila();
+  const pendencias = usePendenciasDaFila(lote);
   const { agora, esperando, prontos } = dividirNosTresGrupos(grupos);
   return (
     <div className="flex flex-col gap-4 pb-2">
       <LoteNaFila lote={lote} />
+      <PendenciasNaFila {...pendencias} falhou={pendencias.falhou && !falha} />
       {falha ? (
         <EstadoDeErro className="p-5" titulo="Não consegui consultar a fila" motivo={falha} aoTentar={aoTentar} />
       ) : null}
-      {grupos.length === 0 && !lote && !falha ? (
+      {grupos.length === 0 && !lote && !falha && pendencias.vazia ? (
         <p className="m-0 px-3 py-7 text-center text-corpo text-fg-3">Nada rodando agora.</p>
       ) : null}
       <GrupoDaGaveta titulo="Agora" quantos={agora.length}>
@@ -373,6 +376,7 @@ export function GavetaDaFila({
 }) {
   const { grupos, falha, tentarDeNovo } = useWorkbenchQueue();
   const lote = useLoteDaFila();
+  const pendentes = usePendenciasDaFila(lote).vivas.length;
   const pausa = usePausaDaFila(aberta);
   useFecharComCtrlJ(aberta, aoFechar);
 
@@ -384,7 +388,7 @@ export function GavetaDaFila({
       onClose={aoFechar}
       tamanho="lateral"
       title="Fila de processamento"
-      description={falha ? 'sem resposta do backend' : resumoDaFila(grupos, Boolean(lote), pausa.pausada)}
+      description={falha ? 'sem resposta do backend' : resumoDaFila(grupos, Boolean(lote), pausa.pausada, pendentes)}
       footer={<PeDaGaveta pausa={pausa} aoAbrirTelaCheia={aoAbrirTelaCheia} />}
     >
       {children ?? <ConteudoDaFila grupos={grupos} falha={falha} aoTentar={tentarDeNovo} />}

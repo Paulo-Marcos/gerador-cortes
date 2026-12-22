@@ -6,6 +6,9 @@ import type { EnvioAssistido } from './shortsApi';
 
 /** Um item do lote e a data que a janela do canal propôs para ele. */
 export type LinhaDaAgenda = Schema<'LinhaDaAgenda'>;
+/** RN-54: um envio que parou antes de "publicado", com a idade dele. */
+export type PendenciaDePublicacao = Schema<'PendenciaDePublicacao'>;
+export type PendenciasDaFila = Schema<'PendenciasResponse'>;
 export type AgendaParaEnvio = Schema<'ItemDaAgendaRequest'>[];
 
 /** O que a tela escolhe antes de disparar o lote. */
@@ -41,4 +44,22 @@ export const loteApi = {
   /** D-908: a data de cada item ANTES do clique, pela janela do canal. */
   preverAgenda: (alvos: string[], plataformas: string[]) =>
     dados(api.POST('/api/shorts/lote/agenda', { body: { alvos, plataformas } })),
+
+  // ─── RN-54: as pendências; os dois gestos devolvem a lista já mudada ─────
+
+  verPendencias: () => dados(api.GET('/api/shorts/lote/pendencias')),
+
+  dispensarPendencia: (id: string) =>
+    dados(
+      api.POST('/api/shorts/lote/pendencias/{pendencia_id}/dispensar', {
+        params: { path: { pendencia_id: id } },
+      }),
+    ),
+
+  retomarPendencia: (id: string) =>
+    dados(
+      api.POST('/api/shorts/lote/pendencias/{pendencia_id}/retomar', {
+        params: { path: { pendencia_id: id } },
+      }),
+    ),
 };

@@ -9027,6 +9027,107 @@
         "title": "PedirCapaChatgptRequest",
         "type": "object"
       },
+      "PendenciaDePublicacao": {
+        "description": "Um envio que parou antes de \"publicado\", com a idade dele (RN-54).",
+        "properties": {
+          "agendado_para": {
+            "title": "Agendado Para",
+            "type": "string"
+          },
+          "alvo_id": {
+            "title": "Alvo Id",
+            "type": "string"
+          },
+          "alvo_tipo": {
+            "title": "Alvo Tipo",
+            "type": "string"
+          },
+          "detalhe": {
+            "title": "Detalhe",
+            "type": "string"
+          },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoItem"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "idade_dias": {
+            "title": "Idade Dias",
+            "type": "integer"
+          },
+          "lote_id": {
+            "title": "Lote Id",
+            "type": "string"
+          },
+          "plataforma": {
+            "title": "Plataforma",
+            "type": "string"
+          },
+          "plataforma_rotulo": {
+            "title": "Plataforma Rotulo",
+            "type": "string"
+          },
+          "retomada": {
+            "title": "Retomada",
+            "type": "boolean"
+          },
+          "rotulo": {
+            "title": "Rotulo",
+            "type": "string"
+          },
+          "situacao": {
+            "$ref": "#/components/schemas/SituacaoDaPendencia"
+          }
+        },
+        "required": [
+          "id",
+          "lote_id",
+          "alvo_tipo",
+          "alvo_id",
+          "plataforma",
+          "plataforma_rotulo",
+          "rotulo",
+          "estado",
+          "detalhe",
+          "agendado_para",
+          "idade_dias",
+          "retomada",
+          "situacao"
+        ],
+        "title": "PendenciaDePublicacao",
+        "type": "object"
+      },
+      "PendenciasResponse": {
+        "properties": {
+          "fora": {
+            "items": {
+              "$ref": "#/components/schemas/PendenciaDePublicacao"
+            },
+            "title": "Fora",
+            "type": "array"
+          },
+          "prazo_dias": {
+            "title": "Prazo Dias",
+            "type": "integer"
+          },
+          "vivas": {
+            "items": {
+              "$ref": "#/components/schemas/PendenciaDePublicacao"
+            },
+            "title": "Vivas",
+            "type": "array"
+          }
+        },
+        "required": [
+          "prazo_dias",
+          "vivas",
+          "fora"
+        ],
+        "title": "PendenciasResponse",
+        "type": "object"
+      },
       "PessoaDaCapa": {
         "properties": {
           "nome": {
@@ -11838,6 +11939,15 @@
         ],
         "title": "SincroniaPosProducaoResponse",
         "type": "object"
+      },
+      "SituacaoDaPendencia": {
+        "enum": [
+          "viva",
+          "vencida",
+          "dispensada"
+        ],
+        "title": "SituacaoDaPendencia",
+        "type": "string"
       },
       "SituacaoDoPipelineResponse": {
         "properties": {
@@ -25932,6 +26042,114 @@
           }
         },
         "summary": "Confirmar Publicacao",
+        "tags": [
+          "Shorts"
+        ]
+      }
+    },
+    "/api/shorts/lote/pendencias": {
+      "get": {
+        "description": "Os envios que pararam antes de \"publicado\": os vivos e os que saíram da fila (RN-54).",
+        "operationId": "ver_pendencias_api_shorts_lote_pendencias_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendenciasResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ver Pendencias",
+        "tags": [
+          "Shorts"
+        ]
+      }
+    },
+    "/api/shorts/lote/pendencias/{pendencia_id}/dispensar": {
+      "post": {
+        "description": "Tira da fila sem apagar nem cancelar nada, e devolve a lista já mudada.",
+        "operationId": "dispensar_pendencia_api_shorts_lote_pendencias__pendencia_id__dispensar_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pendencia_id",
+            "required": true,
+            "schema": {
+              "title": "Pendencia Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendenciasResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dispensar Pendencia",
+        "tags": [
+          "Shorts"
+        ]
+      }
+    },
+    "/api/shorts/lote/pendencias/{pendencia_id}/retomar": {
+      "post": {
+        "description": "Devolve à fila a pendência vencida ou dispensada, com o prazo recomeçado.",
+        "operationId": "retomar_pendencia_api_shorts_lote_pendencias__pendencia_id__retomar_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pendencia_id",
+            "required": true,
+            "schema": {
+              "title": "Pendencia Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendenciasResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retomar Pendencia",
         "tags": [
           "Shorts"
         ]
