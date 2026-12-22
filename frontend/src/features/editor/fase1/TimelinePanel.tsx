@@ -524,14 +524,15 @@ function Waveform({
   const arrasto = useArrastoDaOnda(wsRef, containerRef);
 
   return (
-    <div ref={wrapperRef} className="relative flex h-full flex-col overflow-hidden rounded-campo border border-fio bg-poco">
+    <div ref={wrapperRef} className="relative flex h-full min-h-min flex-col overflow-hidden rounded-campo border border-fio bg-poco">
       {isLoading && (
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-campo bg-poco font-mono text-micro text-fg-3">
           carregando áudio…
         </div>
       )}
 
-      <div className="relative min-h-0 flex-1">
+      {/* A altura mínima daqui é a que o piso do painel garante (pisoDaLinhaDoTempo). */}
+      <div data-area-da-onda="" className="relative min-h-12 flex-1">
         <div
           ref={containerRef}
           className={cn('onda-com-foco absolute inset-0', pointer ? 'cursor-crosshair' : arrasto.arrastando ? 'cursor-grabbing' : 'cursor-grab')}
@@ -1197,7 +1198,7 @@ export function TimelinePanel({
 
       {corteId && <AlertasConferir corteId={corteId} alertas={alertas} onSeek={handleSeek} />}
 
-      <div className="flex min-h-0 flex-1 flex-col px-3 pb-3">
+      <div className="flex flex-1 flex-col px-3 pb-3">
         <Waveform
           audioSrc={audioSrc}
           waveformPeaksSrc={_waveformPeaksSrc}
