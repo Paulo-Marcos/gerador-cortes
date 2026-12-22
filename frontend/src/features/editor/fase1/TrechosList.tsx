@@ -8,6 +8,7 @@ import type { Desvio, TranscricaoLinha } from '@/types/models';
 import { Icon } from '@/upgrade/Icon';
 import { hmsParaSeg } from '../timeUtils';
 import { CabecalhoDoTrecho, FalaQueSai, LinhaDoTrecho, TempoDoTrecho } from './LinhaDoTrecho';
+import { AvisoDaRodadaVazia } from './AvisoDaRodadaVazia';
 import { naoESilencioDoApp } from './silencioDoCorte';
 import { provedorDaUltimaRodada } from './perguntaDosDesvios';
 
@@ -148,6 +149,16 @@ function cabecalhoDaRodada({ desvios, trechos, pendente, onDesfazer }: Cabecalho
   );
 }
 
+function SemTrechos() {
+  return (
+    <div className="flex flex-col items-center gap-1 py-6 text-center text-pequeno text-fg-3">
+      <Icon name="sparkles" size={20} className="opacity-60" />
+      Nenhum trecho marcado.
+      <span className="text-micro">Use IA / Manual / Silencios para gerar.</span>
+    </div>
+  );
+}
+
 export interface TrechosListProps {
   desvios: Desvio[];
   selectedDesvioIdx: number | null;
@@ -167,6 +178,8 @@ export interface TrechosListProps {
   linhas?: TranscricaoLinha[];
   riscados?: Desvio[];
   trechosDaUltimaRodada?: number;
+  /** RN-50: quem fez as rodadas vazias seguidas; vazio = nada a avisar. */
+  provedoresSemTrechos?: ProviderIA[];
   onRestaurarDesvio?: (indice: number) => void;
   onDesfazerRodada?: () => void;
   /** D-1089 (P10): o trecho ajustado à mão volta à borda da IA, pelo índice gravado. */
@@ -176,6 +189,7 @@ export interface TrechosListProps {
 }
 
 const SEM_LINHAS: TranscricaoLinha[] = [];
+const NENHUM_PROVEDOR: ProviderIA[] = [];
 
 /**
  * D-740: o objeto de pendências nasce a cada render do pai; reconstruído a partir dos
@@ -214,6 +228,7 @@ export const TrechosList = memo(function TrechosList({
   linhas = SEM_LINHAS,
   riscados = [],
   trechosDaUltimaRodada = 0,
+  provedoresSemTrechos = NENHUM_PROVEDOR,
   onRestaurarDesvio,
   onDesfazerRodada,
   onVoltarABordaDaIa,
@@ -253,14 +268,14 @@ export const TrechosList = memo(function TrechosList({
         pendente: pending.restaurando,
         onDesfazer: onDesfazerRodada,
       })}
+      <AvisoDaRodadaVazia
+        semTrechos={provedoresSemTrechos}
+        gerando={Boolean(pending.claude?.isPending)}
+        onGerar={onGerarTrechosIA}
+      />
       <div className="flex flex-col gap-1.5 px-2.5 py-1.5">
-        {sortedWithOriginalIdx.length === 0 && (
-          <div className="flex flex-col items-center gap-1 py-6 text-center text-pequeno text-fg-3">
-            <Icon name="sparkles" size={20} className="opacity-60" />
-            Nenhum trecho marcado.
-            <span className="text-micro">Use IA / Manual / Silencios para gerar.</span>
-          </div>
-        )}
+        {/* Com o aviso, "use IA para gerar" contradiria a rodada que acabou de voltar vazia. */}
+        {sortedWithOriginalIdx.length === 0 && provedoresSemTrechos.length === 0 && <SemTrechos />}
         {sortedWithOriginalIdx.map(({ d, i }, sortPos) => (
           <div
             key={`${d.inicio_hms}-${i}`}

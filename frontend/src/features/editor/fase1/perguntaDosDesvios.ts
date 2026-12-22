@@ -49,7 +49,7 @@ export function rotuloDoTempo(seg: number): string {
   return `${Math.floor(inteiro / 60)}:${String(inteiro % 60).padStart(2, '0')}`;
 }
 
-const NOME_DO_PROVEDOR: Record<string, string> = { claude: 'Claude', gemini: 'Gemini' };
+export const NOME_DO_PROVEDOR: Record<string, string> = { claude: 'Claude', gemini: 'Gemini' };
 
 /** Quem fez a última rodada que ainda dá para desfazer; `null` se não for Claude nem Gemini. */
 export function provedorDaUltimaRodada(desvios: Desvio[]): string | null {

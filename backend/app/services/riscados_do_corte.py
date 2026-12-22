@@ -7,8 +7,10 @@ operador usam `CorteService`: juntos, os dois módulos fechariam um ciclo de imp
 from __future__ import annotations
 
 import json
+import logging
 from datetime import datetime
 
+from app.domain.compartilhado.provider_ia import ProviderIA
 from app.domain.corte import riscados as dominio
 from app.domain.corte.segment_calculator import (
     dividir_desvios_no_ponto,
@@ -19,16 +21,22 @@ from app.domain.corte.segment_calculator import (
 from app.domain.corte.snap_desvios import palavras_do_corte
 from app.models import Corte
 
+logger = logging.getLogger(__name__)
+
 
 def registrar_rodada(
-    corte: Corte, aceitas: list[dict], recusadas: list[dict]
+    corte: Corte, aceitas: list[dict], recusadas: list[dict], provedor: ProviderIA
 ) -> tuple[int, int, int]:
     """Grava uma rodada da `trechos-expert` no corte: (total no corte, novos, recusados).
 
     Soma ao que está gravado AGORA (D-976), sem tocar no que o operador marcou
     (D-332), e deixa de fora o que ele já riscou. D-334: conta a invocação, tanto
     do botão por corte quanto do lote.
+
+    RN-50: `vazia` é a IA não ter proposto nada. Não se deduz de `adicionados`: zero ali
+    também é a IA repetir o que já estava marcado ou riscado.
     """
+    vazia = not aceitas and not recusadas
     riscados = dominio.riscados_gravados(corte.desvios_riscados)
     gravados = json.loads(corte.desvios or "[]")
     rodada = dominio.proxima_rodada(corte.trechos_geracoes, [*gravados, *riscados])
@@ -54,9 +62,13 @@ def registrar_rodada(
             "adicionados": adicionados,
             "recusados": recusados,
             "total_apos": len(mesclados),
+            "provedor": provedor,
+            "vazia": vazia,
         }
     )
     corte.trechos_geracoes_log = json.dumps(log, ensure_ascii=False)
+    if vazia:
+        logger.info("[Trechos] rodada vazia: corte %s, provedor %s", corte.id, provedor)
     return len(mesclados), adicionados, recusados
 
 

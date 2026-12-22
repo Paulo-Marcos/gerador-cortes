@@ -758,7 +758,7 @@ class CorteService:
             [classificar_desvio(normalizar_desvio({**d, "origem": provider})) for d in desvios_ia],
             palavras_para_conferir(transcricao_raw_projeto),
         )
-        normalizados_novos = [
+        novos = [
             snap_desvio_a_palavras(ancorar_desvio(d, palavras_corte), palavras_corte)
             for d in aceitas
         ]
@@ -767,7 +767,7 @@ class CorteService:
             corte = await db.get(Corte, corte_id)
             if not corte:
                 raise ValueError("Corte não encontrado")
-            total, adicionados, recusados = registrar_rodada(corte, normalizados_novos, recusadas)
+            total, adicionados, recusados = registrar_rodada(corte, novos, recusadas, provider)
             if alertas_novos:
                 gravados = alerta_conferir.alertas_gravados(corte.alertas_conferir)
                 alertas, _ = alerta_conferir.somar_alertas(gravados, alertas_novos)

@@ -6704,6 +6704,11 @@ export interface components {
             posicao_fixada?: number | null;
             /** Projeto Id */
             projeto_id: string;
+            /**
+             * Provedores Sem Trechos
+             * @default []
+             */
+            provedores_sem_trechos: ("claude" | "gemini")[];
             /** Resumo */
             resumo: string;
             /**

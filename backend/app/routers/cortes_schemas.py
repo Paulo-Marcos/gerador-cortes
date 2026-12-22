@@ -8,6 +8,7 @@ o router focado nos handlers; todos os nomes seguem re-exportados pela fachada
 from datetime import datetime
 from typing import Any, Literal
 
+from app.domain.compartilhado.provider_ia import ProviderIA
 from app.models import StatusCorte
 from app.routers.resposta_api import PromptEmPartesResponse, RespostaApi
 from app.services.render.render_progress import RenderState
@@ -189,6 +190,8 @@ class CorteResponse(BaseModel):
     desvios: list[DesvioDoCorte]
     desvios_riscados: list[DesvioDoCorte] = []
     trechos_da_ultima_rodada: int = 0
+    # RN-50: quem fez as rodadas vazias seguidas; [] = nada a avisar.
+    provedores_sem_trechos: list[ProviderIA] = []
     alertas_conferir: list[AlertaConferirDoCorte] = []
     # O vocabulário do ciclo do corte (RN-04): a coluna é texto, mas só a tabela
     # de transições do domínio grava nela.
