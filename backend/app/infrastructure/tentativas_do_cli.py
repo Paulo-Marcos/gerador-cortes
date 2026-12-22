@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import TypeVar
@@ -38,19 +39,28 @@ async def tentar_ate_conseguir(
     vaga: Vaga,
     chamada: Chamada,
     tentativas: int,
+    prazo: float,
     espera: Callable[[int], float],
 ) -> T:
-    """Roda `executar` na vez da chamada, repetindo só o erro transitório."""
+    """Roda `executar` na vez da chamada, repetindo só o erro transitório.
+
+    `prazo` é o de uma tentativa. Gasto ele em execução (a fila não conta), não sai outra:
+    cinco falhas lentas em sequência somavam cinco prazos. A tentativa em curso nunca é
+    encurtada, então a chamada roda por no máximo dois prazos.
+    """
     tentativas = max(1, tentativas)
     ultimo: ErroDoCli | None = None
+    gasto = 0.0
     for tentativa in range(tentativas):
         try:
             async with _na_vez(vaga, chamada):
+                inicio = time.monotonic()
                 try:
                     return await executar()
                 except Exception as exc:
                     # Ainda com a vaga: contada depois, a próxima da fila já teria saído.
                     chamada.falhou(exc)
+                    gasto += time.monotonic() - inicio
                     raise
         except IaSuspensa:
             # Suspensa entre duas tentativas: a falha desta chamada é a que ela teve.
@@ -58,7 +68,7 @@ async def tentar_ate_conseguir(
                 raise ultimo from None
             raise
         except ErroDoCli as exc:
-            if not exc.transient or tentativa == tentativas - 1:
+            if not exc.transient or tentativa == tentativas - 1 or gasto >= prazo:
                 raise
             ultimo = exc
             pausa = espera(tentativa)

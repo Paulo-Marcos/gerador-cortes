@@ -37,6 +37,7 @@ from app.config import settings
 from app.domain.compartilhado.erros import ConfiguracaoAusente, ServicoExternoFalhou
 from app.infrastructure import claude_cli_client
 from app.infrastructure.chamada_de_ia import Conferencia, LlmCallContext, Resposta, conduzir
+from app.infrastructure.prazos_da_ia import prazo_da_chamada
 
 if TYPE_CHECKING:
     import anthropic
@@ -178,8 +179,11 @@ async def generate_text(
         prompt, model=model, expertise=expertise, thinking_tokens=thinking_tokens
     )
     entrada = f"{expertise}\n\n{prompt}" if expertise else prompt
-    limite = claude_cli_client._timeout_para_prompt(
-        entrada, timeout if timeout is not None else settings.claude_cli_timeout
+    limite = prazo_da_chamada(
+        entrada,
+        etapa=contexto.etapa if contexto else None,
+        pedido=timeout,
+        padrao=settings.claude_cli_timeout,
     )
 
     async def _executar() -> Resposta:

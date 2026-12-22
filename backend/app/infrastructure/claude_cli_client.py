@@ -35,6 +35,9 @@ from app.infrastructure.claude_cli_erros import ClaudeCliError, ClaudeSuspenso, 
 from app.infrastructure.claude_cli_erros import LimiteDoClaude as LimiteDoClaude
 from app.infrastructure.json_da_ia import RespostaSemJson
 from app.infrastructure.json_da_ia import extract_json as _extract_json
+from app.infrastructure.prazos_da_ia import _TETO_TIMEOUT_SEG as _TETO_TIMEOUT_SEG
+from app.infrastructure.prazos_da_ia import _timeout_para_prompt as _timeout_para_prompt
+from app.infrastructure.prazos_da_ia import prazo_da_chamada
 from app.infrastructure.tentativas_do_cli import tentar_ate_conseguir
 
 # Depois de matar a árvore, quanto esperar o pipe do processo morto fechar.
@@ -113,29 +116,6 @@ def _resolver_binario() -> str:
             causa=causa_da_falha.CONFIGURACAO,
         )
     return encontrado
-
-
-# Folga de timeout por tamanho de prompt.
-#
-# O timeout era FIXO para prompts que vão de 3k (sentimento) a 389k chars
-# (cortador). Medição de 29/08 no prompt real de `trechos-expert` (19.870
-# chars): 137,8s de relógio com a máquina ociosa — 105,1s de API e 32,7s de
-# overhead do CLI. O teto era 300s, ou seja, 2,2x o tempo ocioso. Como render
-# concorrente e acúmulo térmico já custam +50% ou mais (E-023), a margem sumia
-# e a chamada morria por timeout mesmo sendo saudável: no histórico o p90 de
-# `trechos-expert` (605s) esta ACIMA do teto de 300s.
-#
-# `_SEG_POR_MIL_CHARS` sai dessa medição com folga de ~3x: 20k chars pedem
-# ~450s. O teto evita que um prompt gigante deixe uma trava real pendurada
-# por tempo indefinido.
-_SEG_POR_MIL_CHARS = 7.5
-_TETO_TIMEOUT_SEG = 1800.0
-
-
-def _timeout_para_prompt(prompt: str, base: float) -> float:
-    """Timeout proporcional ao tamanho do prompt, nunca abaixo do configurado."""
-    proporcional = base + (len(prompt) / 1000.0) * _SEG_POR_MIL_CHARS
-    return min(max(base, proporcional), _TETO_TIMEOUT_SEG)
 
 
 def _montar_argv(model: str, max_turns: int) -> list[str]:
@@ -389,6 +369,7 @@ async def _run(
         vaga=lambda: _get_gate().adquirir(background=background),
         chamada=chamada or _nova_chamada(None),
         tentativas=settings.claude_cli_retries + 1,
+        prazo=timeout,
         espera=_backoff,
     )
 
@@ -462,11 +443,12 @@ async def generate_text(
     else:
         entrada = f"/{skill}\n\n{prompt}" if skill else prompt
         skill_mode = skill is not None
-    limite = _timeout_para_prompt(
-        entrada, timeout if timeout is not None else settings.claude_cli_timeout
+    etapa = (contexto.etapa if contexto else None) or skill
+    limite = prazo_da_chamada(
+        entrada, etapa=etapa, pedido=timeout, padrao=settings.claude_cli_timeout
     )
 
-    chamada = _nova_chamada(contexto.etapa if contexto and contexto.etapa else skill)
+    chamada = _nova_chamada(etapa)
 
     async def _executar() -> Resposta:
         envelope = await _run(

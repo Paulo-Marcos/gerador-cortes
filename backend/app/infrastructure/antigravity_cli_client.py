@@ -38,6 +38,7 @@ from app.config import settings
 from app.core.por_loop import PorLoop
 from app.infrastructure import causa_da_falha, claude_cli_client, disjuntor_ia
 from app.infrastructure.chamada_de_ia import Conferencia, LlmCallContext, Resposta, conduzir
+from app.infrastructure.prazos_da_ia import prazo_da_chamada
 from app.infrastructure.tentativas_do_cli import tentar_ate_conseguir
 
 # Depois de matar a árvore, quanto esperar o pipe do processo morto fechar.
@@ -297,6 +298,7 @@ async def _run(
         vaga=_semaforo,
         chamada=chamada or _nova_chamada(None),
         tentativas=settings.agy_cli_retries + 1,
+        prazo=timeout,
         espera=claude_cli_client._backoff,
     )
 
@@ -327,11 +329,10 @@ async def generate_text(
 ) -> str:
     """Gera texto livre. `expertise` (corpo da skill) vai à frente do prompt."""
     entrada = f"{expertise}\n\n{prompt}" if expertise else prompt
-    limite = claude_cli_client._timeout_para_prompt(
-        entrada, timeout if timeout is not None else settings.agy_cli_timeout
-    )
+    etapa = contexto.etapa if contexto else None
+    limite = prazo_da_chamada(entrada, etapa=etapa, pedido=timeout, padrao=settings.agy_cli_timeout)
 
-    chamada = _nova_chamada(contexto.etapa if contexto else None)
+    chamada = _nova_chamada(etapa)
 
     async def _executar() -> Resposta:
         resultado = await _run(entrada, model=model, timeout=limite, chamada=chamada)

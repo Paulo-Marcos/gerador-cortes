@@ -17,7 +17,7 @@ from app.core import channel_paths
 from app.domain.compartilhado.erros import ConfiguracaoAusente, ServicoExternoFalhou
 from app.infrastructure import anthropic_api_client as api
 from app.infrastructure import antigravity_cli_client as agy
-from app.infrastructure import causa_da_falha, llm_calls_store
+from app.infrastructure import causa_da_falha, llm_calls_store, prazos_da_ia
 from app.infrastructure import claude_cli_client as cli
 from app.routers import claude_ia as rota
 
@@ -59,7 +59,7 @@ def test_timeout_grava_a_causa_e_o_que_o_cli_disse_antes(monkeypatch, modulo):
         modulo,
         "print('conectando ao servidor', file=sys.stderr, flush=True)\ntime.sleep(30)\n",
     )
-    monkeypatch.setattr(modulo.claude_cli_client if modulo is agy else cli, "_SEG_POR_MIL_CHARS", 0)
+    monkeypatch.setattr(prazos_da_ia, "_SEG_POR_MIL_CHARS", 0)
 
     with pytest.raises(causa_da_falha.ErroDoCli):
         asyncio.run(modulo.generate_text("p\n", model="m", timeout=_TIMEOUT_CURTO_S))
