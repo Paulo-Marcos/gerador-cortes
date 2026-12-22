@@ -524,7 +524,7 @@ function Waveform({
   const arrasto = useArrastoDaOnda(wsRef, containerRef);
 
   return (
-    <div ref={wrapperRef} className="relative flex h-full min-h-min flex-col overflow-hidden rounded-campo border border-fio bg-poco">
+    <div ref={wrapperRef} className="relative flex h-full flex-col overflow-hidden rounded-campo border border-fio bg-poco">
       {isLoading && (
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-campo bg-poco font-mono text-micro text-fg-3">
           carregando áudio…

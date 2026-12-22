@@ -20,7 +20,7 @@ import { useModoFocoAtivo } from '@/upgrade/useModoFoco';
 //
 // Esquerda (62% default):
 //   - Player (65% default, min 30%)
-//   - Timeline (35% default, min 15%)
+//   - Timeline (35% default, min 15% ou o que ela mostra: pisoDaLinhaDoTempo)
 // Direita (38%): RightTabsPanel span vertical inteiro.
 //
 // Container do Player CRESCE para ocupar espaco quando a Timeline e
@@ -180,9 +180,9 @@ export function EditorFase1({
         <Panel id="bancada-centro" defaultSize={68} minSize={40} order={1}>
           <PanelGroup
             direction="vertical"
-            autoSaveId={`${PANEL_PERSIST_AP}-left-v`}
+            /* Sem autoSaveId: quem guarda o arrasto é a linha do tempo (tamanhoDaLinhaDoTempo). */
           >
-            <Panel defaultSize={65} minSize={30} order={1}>
+            <Panel minSize={30} order={1}>
               <PlayerPanel
                 ref={playerRef}
                 selo={seloDoPlayer(brutoPronto, brutoStatus?.status)}

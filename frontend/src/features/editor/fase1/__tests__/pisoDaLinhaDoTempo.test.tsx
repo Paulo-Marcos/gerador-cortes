@@ -10,11 +10,11 @@ import { montarComFoco } from '../../__tests__/domComFoco';
 // para cima da faixa "O bruto vai ter"; por isso o painel inteiro ganha um piso, medido
 // pelo que ele mostra, e quem cede é o player.
 
-const h = vi.hoisted(() => ({ paineis: [] as { id?: string; minSize?: number }[], medir: [] as (() => void)[] }));
+const h = vi.hoisted(() => ({ paineis: [] as { minSize?: number }[], medir: [] as (() => void)[] }));
 
 vi.mock('react-resizable-panels', () => ({
-  Panel: (p: { id?: string; minSize?: number; children: ReactNode }) => {
-    h.paineis.push({ id: p.id, minSize: p.minSize });
+  Panel: (p: { minSize?: number; children: ReactNode }) => {
+    h.paineis.push({ minSize: p.minSize });
     return <div data-panel="">{p.children}</div>;
   },
 }));
@@ -105,6 +105,7 @@ describe('o piso da linha do tempo, na tela', () => {
         querySelector: (seletor: string) => (seletor === SELETOR_DA_ONDA ? caixa(() => alturas.onda) : null),
       });
     await assentar();
+    return { documento };
   }
 
   it('o painel recebe como mínimo o piso medido, sem contar a alça entre os painéis', async () => {
@@ -123,12 +124,12 @@ describe('o piso da linha do tempo, na tela', () => {
     expect(h.paineis.at(-1)!.minSize).toBe(15);
   });
 
-  it('o painel tem id: o tamanho que o operador arrastou não se perde a cada piso novo', async () => {
-    // Sem id, a biblioteca monta a chave do tamanho salvo com o minSize (D-1077).
-    await abrir();
+  it('em janela apertada, o conteúdo guarda a altura dele em vez de se espremer', async () => {
+    // Sem isto a legenda e a faixa saem do painel e a conta do piso deixa de valer.
+    const { documento } = await abrir();
+    const conteudo = documento.body.achar((no) => no.getAttribute('data-panel') !== null)!.childNodes[0];
 
-    expect(new Set(h.paineis.map((p) => p.id)).size).toBe(1);
-    expect(h.paineis[0].id).toBeTruthy();
+    expect(conteudo.getAttribute('class')!.split(' ')).toEqual(expect.arrayContaining(['h-full', 'min-h-min']));
   });
 
   it('a área da onda é a que o piso mede, com a mesma altura mínima no estilo', () => {
