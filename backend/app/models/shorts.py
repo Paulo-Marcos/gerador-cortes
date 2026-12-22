@@ -325,6 +325,9 @@ class PublicacaoShort(Base):
     alvo_id: Mapped[str] = mapped_column(String(36), index=True)
     plataforma: Mapped[str] = mapped_column(String(30))
     estado: Mapped[str] = mapped_column(String(20), default="aguardando")
+    # RN-55: como foi enviado (`ModoPublicacao`): a pasta do modo manual que falha não é
+    # erro do robô. Vazio no que não chegou a ser enviado e nos de antes desta coluna.
+    modo: Mapped[str] = mapped_column(String(20), default="")
     lote_id: Mapped[str] = mapped_column(String(36), default="", index=True)
     url: Mapped[str] = mapped_column(String(500), default="")
     # O que a tela mostra quando algo saiu do trilho (roteiro do TikTok, erro da

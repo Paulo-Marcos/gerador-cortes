@@ -21,11 +21,12 @@ from app.domain.publicacao.erro_do_robo import (
     contar_por_semana,
     primeira_semana_na_tela,
 )
-from app.domain.publicacao.publicacao import LIMITES, Plataforma
+from app.domain.publicacao.publicacao import LIMITES, ModoPublicacao, Plataforma
 from app.domain.publicacao.ritmo_publicacao import EstadoItem
 from app.models import ErroDoRobo, PublicacaoShort
 from app.services import registro_do_lote
 from app.services.causa_do_erro_do_robo import classificar, limpar_mensagem, mensagem_do_erro
+from app.services.itens_do_lote import ItemDoLote
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -42,7 +43,12 @@ class Envio:
     alvo_tipo: str
     alvo_id: str
     plataforma: str
+    modo: str
     registro_id: str = ""
+
+
+def envio_do_item(item: ItemDoLote) -> Envio:
+    return Envio(item.alvo_tipo, item.alvo_id, item.plataforma.value, item.modo, item.registro_id)
 
 
 def _agora() -> datetime:
@@ -56,8 +62,12 @@ def _no_fuso_local(utc_sem_fuso: datetime) -> datetime:
 
 
 def anotar(db: AsyncSession, envio: Envio, erro: Exception, *, resolvido: bool = False) -> None:
-    """Põe o erro na sessão de quem chama. O YouTube, sem robô, não entra na conta."""
-    if envio.plataforma not in REDES_DO_ROBO:
+    """Põe o erro na sessão de quem chama.
+
+    Fica fora da conta o que não é do robô: o YouTube, e o modo manual, em que o app só
+    monta a pasta do pacote e quem sobe é o operador.
+    """
+    if envio.plataforma not in REDES_DO_ROBO or envio.modo == ModoPublicacao.MANUAL:
         return
     db.add(
         ErroDoRobo(
@@ -148,15 +158,15 @@ async def _sem_categoria(db: AsyncSession, desde: datetime) -> list[_Linha]:
     """Os envios que falharam antes de a categoria existir.
 
     Ficam como "sem categoria", e não reclassificados pelo texto: a exceção que dizia a
-    causa se perdeu, e adivinhar misturaria palpite com medida.
+    causa se perdeu, e adivinhar misturaria palpite com medida. O modo vazio é o que os
+    reconhece: todo envio de agora guarda o seu.
     """
-    com_categoria = select(ErroDoRobo.publicacao_id).where(ErroDoRobo.publicacao_id != "")
     antigos = await db.scalars(
         select(PublicacaoShort).where(
             PublicacaoShort.estado == EstadoItem.ERRO.value,
             PublicacaoShort.plataforma.in_([rede.value for rede in REDES_DO_ROBO]),
             PublicacaoShort.atualizado_em >= desde,
-            PublicacaoShort.id.not_in(com_categoria),
+            PublicacaoShort.modo == "",
         )
     )
     return [

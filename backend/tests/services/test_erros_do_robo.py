@@ -6,6 +6,7 @@ ligação entre dois deles derruba um caso daqui.
 
 from __future__ import annotations
 
+import sqlite3
 from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
@@ -23,6 +24,7 @@ from sqlalchemy import select
 
 from tests.services import robo_de_teste
 from tests.services.test_trava_de_capa_nos_caminhos import ambiente, cliente  # noqa: F401
+from tests.test_schema_no_boot_d701 import _banco_antigo, _boot
 
 # Terça, 22/12/2026, meio-dia em UTC; o operador está em Brasília.
 AGORA = datetime(2026, 12, 22, 12, 0)
@@ -426,6 +428,29 @@ async def test_montar_a_pasta_do_pacote_nao_e_envio(app, monkeypatch):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("alvo", "rede"),
+    [
+        (("short", "s1"), Plataforma.TIKTOK),
+        (("corte", "c1"), Plataforma.TIKTOK_HORIZONTAL),
+        (("short", "s1"), Plataforma.INSTAGRAM_REELS),
+    ],
+)
+async def test_no_lote_manual_a_pasta_que_falha_nao_e_erro_do_robo(app, monkeypatch, alvo, rede):
+    """Nenhum robô rodou: nem conta na hora, nem volta depois como erro antigo."""
+    _recusar(monkeypatch, rede, OSError("disco cheio"))
+    destinos._REGISTRO[rede].modo = ModoPublicacao.MANUAL
+    monkeypatch.setattr(erros_do_robo, "_agora", datetime.utcnow)
+    await app.dar_capa()
+
+    lote = await app.rodar_lote([alvo], [rede])
+
+    assert lote.itens[0].estado is EstadoItem.ERRO
+    assert await gravados(app) == []
+    assert ler(app)["recentes"] == []
+
+
+@pytest.mark.asyncio
 async def test_nao_conseguir_gravar_o_erro_nao_derruba_o_envio(com_pacote, monkeypatch):
     app = com_pacote
     await app.dar_capa()
@@ -558,7 +583,12 @@ async def test_o_erro_novo_nao_conta_de_novo_como_antigo(app):
     await semear(
         app,
         PublicacaoShort(
-            id="r1", alvo_id="s1", plataforma="tiktok", estado="erro", atualizado_em=quando
+            id="r1",
+            alvo_id="s1",
+            plataforma="tiktok",
+            estado="erro",
+            modo="assistido",
+            atualizado_em=quando,
         ),
         erro_em(quando, publicacao_id="r1"),
     )
@@ -607,3 +637,21 @@ async def test_video_apagado_do_app_ainda_conta_sem_nome(app):
     await semear(app, erro_em(datetime(2026, 12, 21, 12, 0), alvo_id="sumiu"))
 
     assert [e["rotulo"] for e in ler(app)["recentes"]] == [""]
+
+
+def test_o_envio_de_antes_da_coluna_do_modo_continua_erro_antigo(tmp_path, monkeypatch):
+    """O boot cria a coluna vazia, e é o vazio que a leitura toma por "de antes"."""
+    db = tmp_path / "antigo.db"
+    _banco_antigo(db)
+    with sqlite3.connect(db) as c:
+        c.execute("ALTER TABLE publicacoes_shorts DROP COLUMN modo")
+        c.execute(
+            "INSERT INTO publicacoes_shorts (id, alvo_tipo, alvo_id, plataforma, estado, lote_id,"
+            " url, detalhe, criado_em, atualizado_em) VALUES ('velho', 'short', 's1', 'tiktok',"
+            " 'erro', '', '', '', '2026-12-01', '2026-12-01')"
+        )
+
+    _boot(db, monkeypatch)
+
+    with sqlite3.connect(db) as c:
+        assert c.execute("SELECT id, modo FROM publicacoes_shorts").fetchall() == [("velho", "")]

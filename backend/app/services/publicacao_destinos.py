@@ -191,10 +191,11 @@ async def publicar_avulso(
     try:
         return await destino.publicar(pacote)
     except Exception as exc:
-        if destino.modo is ModoPublicacao.API:  # RN-55: a pasta do pacote não é envio
-            alvo_tipo = "short" if contexto.vertical else "corte"
-            envio = erros_do_robo.Envio(alvo_tipo, contexto.short_id, plataforma.value)
-            await erros_do_robo.registrar(envio, exc)
+        alvo_tipo = "short" if contexto.vertical else "corte"
+        envio = erros_do_robo.Envio(
+            alvo_tipo, contexto.short_id, plataforma.value, destino.modo.value
+        )
+        await erros_do_robo.registrar(envio, exc)
         raise
 
 

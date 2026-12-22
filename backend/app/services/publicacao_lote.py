@@ -273,7 +273,7 @@ def _destino_do_item(item: ItemDoLote, lote: Lote) -> Destino:
         await _mudar(item, EstadoItem.SUA_VEZ, detalhe=com_avisos(recado, avisos))
 
     async def ao_abrir_na_segunda(primeira: Exception) -> None:
-        await erros_do_robo.registrar(_envio_do_item(item), primeira, resolvido=True)
+        await erros_do_robo.registrar(erros_do_robo.envio_do_item(item), primeira, resolvido=True)
 
     return robo(
         item.plataforma,
@@ -323,6 +323,7 @@ async def _publicar_item(
     Chamar os três de "concluído" seria dizer que o Reels está no ar quando ele
     está numa pasta esperando o celular.
     """
+    item.modo = destino.modo.value
     await _mudar(item, EstadoItem.PREPARANDO)
     try:
         contexto = await publicacao_destinos.montar_contexto_do_alvo(item.alvo_tipo, item.alvo_id)
@@ -417,7 +418,7 @@ async def _mudar(
 
     Os dois juntos de propósito: um estado em memória que o banco não conhece
     some no primeiro restart, e um lote de TikTok dura horas. O erro do robô vai na
-    mesma transação: um envio em ERRO tem sempre a sua categoria (RN-55).
+    mesma transação: um envio em ERRO do robô tem sempre a sua categoria (RN-55).
     """
     item.estado = estado
     if detalhe:
@@ -432,22 +433,17 @@ async def _mudar(
         if registro is None:
             return
         registro.estado = estado.value
+        registro.modo = item.modo
         registro.detalhe = item.detalhe
         registro.agendado_para = item.agendado_para_utc()
         registro.url = item.url
         if publicado:
             registro.publicado_em = datetime.utcnow()
         if falha is not None and estado is EstadoItem.ERRO:
-            erros_do_robo.anotar(db, _envio_do_item(item), falha)
+            erros_do_robo.anotar(db, erros_do_robo.envio_do_item(item), falha)
         await db.commit()
     if publicado:
         await _marcar_corte_no_tiktok(item.alvo_tipo, item.alvo_id, item.plataforma)
-
-
-def _envio_do_item(item: ItemDoLote) -> erros_do_robo.Envio:
-    return erros_do_robo.Envio(
-        item.alvo_tipo, item.alvo_id, item.plataforma.value, item.registro_id
-    )
 
 
 async def _marcar_corte_no_tiktok(alvo_tipo: str, alvo_id: str, plataforma: Plataforma) -> None:

@@ -17,7 +17,11 @@ from uuid import uuid4
 
 from app.database import AsyncSessionLocal
 from app.domain.compartilhado.erros import NaoEncontrado, PedidoInvalido
-from app.domain.publicacao.publicacao import legenda_unica, segurar_sem_capa_vertical
+from app.domain.publicacao.publicacao import (
+    ModoPublicacao,
+    legenda_unica,
+    segurar_sem_capa_vertical,
+)
 from app.domain.publicacao.tiktok_studio import Passo, RoteiroInterrompido, marca_da_aba
 from app.models import Corte
 from app.services import erros_do_robo, janela_do_robo, tiktok_studio
@@ -103,7 +107,10 @@ async def _subir_e_entregar(
         )
 
     envio = erros_do_robo.Envio(
-        "corte" if corte_id else "short", corte_id or short_id, pacote.get("plataforma", "")
+        "corte" if corte_id else "short",
+        corte_id or short_id,
+        pacote.get("plataforma", ""),
+        ModoPublicacao.ASSISTIDO.value,
     )
     try:
         relatorio = await _subir_contando_os_erros(envio, subir)
