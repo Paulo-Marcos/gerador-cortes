@@ -5,7 +5,7 @@ import { Icon } from '@/upgrade/Icon';
 
 // D-1274: a barra de cima da prévia leva o que antes ficava embaixo do vídeo — o
 // seletor "Com cenas · Só o vídeo" e o "Abrir no Remotion Studio" —, ao lado do
-// tempo e da cena atual. Embaixo do vídeo não sobra barra: a altura vai para o quadro.
+// tempo e da cena atual. Embaixo do vídeo fica só o transporte (`TransporteDaPrevia`).
 
 interface Props {
   cenasOcultas: boolean;

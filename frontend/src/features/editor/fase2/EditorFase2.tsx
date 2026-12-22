@@ -1,4 +1,4 @@
-import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
+import { Panel, PanelGroup } from 'react-resizable-panels';
 import { useState } from 'react';
 import type { RefObject } from 'react';
 import type { CenaRemotion, Corte, FontePreset } from '@/types/models';
@@ -15,6 +15,7 @@ import { YoutubeLayoutPanel } from './YoutubeLayoutPanel';
 import { SegmentoDetectadoPopover } from './SegmentoDetectadoPopover';
 import { PanelShell } from '@/components/workbench/PanelShell';
 import { useEditorFase2 } from './useEditorFase2';
+import { useNavegarPorCena } from './navegarPorCena';
 import { PainelLateralComPiso } from './PainelLateralComPiso';
 import { Icon } from '@/upgrade/Icon';
 import { FOCO } from '../salaDoEditor';
@@ -48,16 +49,18 @@ export interface Props {
   onCenasChange: (cenas: CenaRemotion[]) => void;
   onAbrirStudio: () => void;
   abrindoStudio: boolean;
-  playbackRate?: number;
+  velocidade?: { taxa: number; alternar: () => void };
   /** Shell Workbench (AUDITORIA §2b): painéis CENAS/LAYOUT retráteis. */
   workbench?: boolean;
 }
 
 const PANEL_PERSIST = 'editor-fase2-panels-v1';
 const GRUPO_DOS_PAINEIS = 'editor-fase2-paineis';
-// D-1274: a prévia não encolhe para caber: tem a altura do quadro e a linha do tempo vem
-// abaixo; com a janela baixa, é a coluna (com `overflow-y-auto`) que rola.
-const PREVIA_NA_ALTURA_DELA = 'flex-none';
+// Issue 563: a linha do tempo nunca sai da vista. A prévia fica com a altura que SOBRA dela (o
+// quadro encolhe em 16:9 dentro disso) até o piso de 15rem; numa janela mais baixa que a
+// soma, a coluna rola e a linha do tempo gruda no pé.
+const PREVIA_NO_QUE_SOBRA = 'min-h-60 flex-1';
+const LINHA_SEMPRE_A_VISTA = 'sticky bottom-0 z-20 flex-none';
 
 export function EditorFase2(props: Props) {
   const {
@@ -73,12 +76,11 @@ export function EditorFase2(props: Props) {
   onCenasChange,
   onAbrirStudio,
   abrindoStudio,
-  playbackRate,
+  velocidade,
   workbench = false,
 } = props;
   const { abaDireita, cenaAtivaIdx, cenasFora, cenasPanelRef, decidindoSegmento, decidirSegmento, detectandoSegmentos, duracaoDoCorte, fontePresetMutation, fontePresetSelecionado, handleAddRegion, handleAjustarRegiaoSelecionada, handleResizeRegion, handleSelecionarCena, handleSelecionarRegiao, handleToggleRemotion, layoutPanelRef, layoutYoutube, offsetSeg, popoverSegmento, projeto, remotionEnabled, reprocessarSegmentos, segmentosDetectados, selectedCenaIdx, selectedRegionIdx, setAbaDireita, setPopoverSegmento, timelineDuration, timelineWrapperRef } = useEditorFase2(props);
-
-
+  const navegacao = useNavegarPorCena(cenas, relogio, duracaoDoCorte, onSeek);
   // ── Shell Workbench (AUDITORIA §2b): CENAS à esquerda, preview+timeline
   // no centro, LAYOUT YOUTUBE à direita — mesmos componentes e estado do
   // modo legado, só o container muda (painéis retráteis do design).
@@ -116,7 +118,7 @@ export function EditorFase2(props: Props) {
 
         <div className="flex min-w-0 flex-1 flex-col gap-2.5 overflow-y-auto p-2.5">
           <AlertaCenasForaDoCorte fora={cenasFora} duracaoCorte={duracaoDoCorte} />
-          <div className={PREVIA_NA_ALTURA_DELA}>
+          <div className={PREVIA_NO_QUE_SOBRA}>
             <CenaPlayerPanel
               ref={playerRef}
               src={videoSrc}
@@ -131,12 +133,13 @@ export function EditorFase2(props: Props) {
               layoutCardPadrao={projeto?.layout_card_padrao ?? 'vertical'}
               fontPreset={fontePresetSelecionado}
               layoutYoutube={layoutYoutube}
-              playbackRate={playbackRate}
+              velocidade={velocidade}
+              navegacao={navegacao}
               remotionEnabled={remotionEnabled}
               onToggleRemotion={handleToggleRemotion}
             />
           </div>
-          <div ref={timelineWrapperRef} className="relative flex-none">
+          <div ref={timelineWrapperRef} className={LINHA_SEMPRE_A_VISTA}>
             <ComTempoDoPlayer relogio={relogio}>
               {(t) => (
                 <SceneTimeline
@@ -230,7 +233,7 @@ export function EditorFase2(props: Props) {
       <Panel id="editor-fase2-principal" defaultSize={70} minSize={40} order={1}>
         <div data-testid="coluna-da-previa" className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto">
           <AlertaCenasForaDoCorte fora={cenasFora} duracaoCorte={duracaoDoCorte} />
-          <div className={PREVIA_NA_ALTURA_DELA}>
+          <div className={PREVIA_NO_QUE_SOBRA}>
             <CenaPlayerPanel
               ref={playerRef}
               src={videoSrc}
@@ -245,12 +248,13 @@ export function EditorFase2(props: Props) {
               layoutCardPadrao={projeto?.layout_card_padrao ?? 'vertical'}
               fontPreset={fontePresetSelecionado}
               layoutYoutube={layoutYoutube}
-              playbackRate={playbackRate}
+              velocidade={velocidade}
+              navegacao={navegacao}
               remotionEnabled={remotionEnabled}
               onToggleRemotion={handleToggleRemotion}
             />
           </div>
-          <div ref={timelineWrapperRef} className="relative">
+          <div ref={timelineWrapperRef} className={LINHA_SEMPRE_A_VISTA}>
             <ComTempoDoPlayer relogio={relogio}>
               {(t) => (
                 <SceneTimeline
@@ -308,7 +312,6 @@ export function EditorFase2(props: Props) {
           </div>
         </div>
       </Panel>
-      <PanelResizeHandle className="w-1 bg-fio transition-colors duration-150 hover:bg-iris-fio motion-reduce:transition-none" />
       <PainelLateralComPiso grupoId={GRUPO_DOS_PAINEIS}>
         <div className="flex h-full min-h-0 flex-col">
           {/* Tabs header — replica v3_pos.jsx:385-432. D-1072: Cenas e Layout. D-1086: o filtro do canal (RN-25)
