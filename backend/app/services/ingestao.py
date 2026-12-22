@@ -33,6 +33,7 @@ from app.services.legenda_do_youtube import baixar_legenda, esperar_o_yt_dlp
 # O canal mora em `progresso_do_projeto` (D-1286). O nome antigo tipa o
 # `_baixar_video` e segue importável daqui, como o teste da D-656 o lê.
 from app.services.progresso_do_projeto import CanalDeProgresso as _CanalDeProgresso
+from app.services.sincronia_da_live import agendar_medicao_da_sincronia
 from app.services.tasks import fire_and_forget
 from app.services.transcricao_interrompida import encerrando_se_cancelada
 from app.services.transcricao_local import transcrever_no_lugar_da_legenda
@@ -252,6 +253,7 @@ class IngestaoService:
                 "INGESTAO", f"Status BAIXANDO salvo. Iniciando download de: {youtube_url}"
             )
             video_path = await IngestaoService._baixar_video(projeto_id, youtube_url, queue)
+            agendar_medicao_da_sincronia(projeto_id, video_path)  # D-1323, em segundo plano
 
             await IngestaoService._atualizar_status(projeto_id, StatusProjeto.TRANSCREVENDO)
             async with encerrando_se_cancelada(projeto_id, queue):
@@ -263,15 +265,12 @@ class IngestaoService:
                     await IngestaoService._salvar_transcricao(projeto_id, [], video_path)
                     transcricao = await transcrever_no_lugar_da_legenda(video_path, motivo, queue)
 
-                # Ainda dentro: cancelar nestas gravações também tira a live de `transcrevendo`.
                 # D-1295: ainda dentro do bloco, porque cancelar nestas gravações também
                 # deixaria a live em `transcrevendo`.
                 await IngestaoService._salvar_transcricao(projeto_id, transcricao, video_path)
                 await IngestaoService._atualizar_status(projeto_id, StatusProjeto.PRONTO)
+            # Pipeline para aqui: análise, desvios e brutos são disparados pela UI.
             await queue.put({"status": "pronto", "progresso": 100})
-
-            # Pipeline para aqui: análise/desvios/brutos são disparados manualmente
-            # pelo usuário via UI. Nada roda automaticamente após o download.
 
         except Exception as e:  # noqa: BLE001 — tarefa de fundo: a falha vai para o status do projeto
             operational_error(
@@ -310,6 +309,7 @@ class IngestaoService:
 
             operational_info("INGESTAO", f"Rebaixando video da live {projeto_id[:8]}")
             video_path = await IngestaoService._baixar_video(projeto_id, url, queue)
+            agendar_medicao_da_sincronia(projeto_id, video_path)  # D-1323, em segundo plano
 
             async with AsyncSessionLocal() as db:
                 projeto = await db.get(Projeto, projeto_id)

@@ -139,6 +139,15 @@ def _carregar_cascata():
     Ler o XML a cada chamada custaria mais que a detecção em si — e ele nunca
     muda: vem embutido no pacote do cv2.
     """
+    return nova_cascata_de_rosto()
+
+
+def nova_cascata_de_rosto():
+    """Um classificador novo, para quem detecta em várias threads (D-1323).
+
+    O `CascadeClassifier` do OpenCV não promete ser seguro entre threads: cada
+    thread carrega o seu.
+    """
     cv2 = _importar_cv2()
     caminho = Path(cv2.data.haarcascades) / _CASCADE
     cascata = cv2.CascadeClassifier(str(caminho))
