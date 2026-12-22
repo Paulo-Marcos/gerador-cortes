@@ -5,21 +5,23 @@ import { mensagemErro } from '@/lib/mensagemErro';
 //
 // A análise é aditiva (D-298): os cortes do Gemini somam aos do Claude, e um
 // corte que começa quase no mesmo ponto de um já criado é pulado. O operador
-// fica com o melhor de cada uma e remove na avaliação o que não servir.
+// fica com o melhor de cada uma e remove na avaliação o que não servir. O corte
+// do Gemini que se sobrepõe a um do Claude entra nele, com as duas sugestões (RN-53).
 // Em fila, não em paralelo: as duas gravam no mesmo projeto, e a segunda
-// precisa ver os cortes da primeira para pular as quase-duplicatas.
+// precisa ver os cortes da primeira para juntar os que se sobrepõem.
 
 export const ORDEM_DAS_DUAS: ProviderIA[] = ['claude', 'gemini'];
 
 const NOME: Record<ProviderIA, string> = { claude: 'Claude', gemini: 'Gemini' };
 
 export type DesfechoDaAnalise =
-  | { provider: ProviderIA; ok: true; totalCortes: number; aviso?: string }
+  | { provider: ProviderIA; ok: true; totalCortes: number; juntados?: number; aviso?: string }
   | { provider: ProviderIA; ok: false; erro: string };
 
 /** O que a rota da análise devolve e o aviso do fim lê. */
 export interface RespostaDaAnalise {
   total_cortes?: number | null;
+  juntados?: number;
   aviso_transcricao?: string | null;
 }
 
@@ -33,12 +35,18 @@ export function comAvisoDaTranscricao(texto: string, aviso?: string | null): str
   return aviso ? `${texto} A transcrição dos cortes não foi refeita. ${aviso}` : texto;
 }
 
+/** RN-53: sem isto, a IA que só confirmou os cortes da outra "trouxe 0". */
+function comJuntados(texto: string, juntados = 0): string {
+  return juntados > 0 ? `${texto} e juntou ${juntados} aos da outra IA` : texto;
+}
+
 /** O aviso da análise com uma IA só. */
 export function avisoDaAnalise(
   via: string,
   resposta: RespostaDaAnalise,
 ): { texto: string; tom: TomDoAviso } {
-  const texto = `Análise via ${via} concluída: ${resposta.total_cortes ?? 0} corte(s).`;
+  const cortes = comJuntados(`${resposta.total_cortes ?? 0} corte(s)`, resposta.juntados);
+  const texto = `Análise via ${via} concluída: ${cortes}.`;
   return {
     texto: comAvisoDaTranscricao(texto, resposta.aviso_transcricao),
     tom: resposta.aviso_transcricao ? 'warning' : 'success',
@@ -63,6 +71,7 @@ export async function analisarComAsDuas(
         provider,
         ok: true,
         totalCortes: resposta.total_cortes ?? 0,
+        ...(resposta.juntados ? { juntados: resposta.juntados } : {}),
         ...(aviso ? { aviso } : {}),
       });
     } catch (erro) {
@@ -80,7 +89,7 @@ export function avisoDasDuas(desfechos: DesfechoDaAnalise[]): {
 } {
   const partes = desfechos.map((d) =>
     d.ok
-      ? `${NOME[d.provider]} trouxe ${d.totalCortes} corte(s)`
+      ? comJuntados(`${NOME[d.provider]} trouxe ${d.totalCortes} corte(s)`, d.juntados)
       : `${NOME[d.provider]} falhou (${d.erro})`,
   );
   // As duas baixam a mesma legenda: o mesmo motivo aparece uma vez só.

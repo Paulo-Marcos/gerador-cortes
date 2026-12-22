@@ -129,6 +129,9 @@ class Corte(Base):
     frase_gancho_texto: Mapped[str] = mapped_column(Text, default="")
     contextualizacao: Mapped[str] = mapped_column(Text, default="")
     score_json: Mapped[str] = mapped_column(Text, default="{}")
+    # RN-53: no corte em que as duas IAs se sobrepuseram, o que cada uma sugeriu:
+    # lista de {modelo, inicio_seg, fim_seg, titulo}. Só para a tela mostrar.
+    sugestoes_ia: Mapped[str] = mapped_column(Text, default="[]")
     status: Mapped[str] = mapped_column(String(50), default=StatusCorte.PROPOSTO)
     # D-1088: a etapa de onde o corte foi riscado ("" = nunca riscado, ou riscado
     # antes da D-1088) e se riscar soltou um bruto que existia. É o que o "Trazer

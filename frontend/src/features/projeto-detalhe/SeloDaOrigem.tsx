@@ -9,7 +9,8 @@ import type { ReactNode } from 'react';
 // e os do Gemini lado a lado, e os que vieram de um JSON colado à mão.
 //
 // Sem origem (corte criado na mão, ou anterior à telemetria D-303) o selo some
-// em vez de chutar — mesma regra do SeloDeProvider.
+// em vez de chutar — mesma regra do SeloDeProvider. O corte juntado das duas IAs
+// chega como "claude+gemini" (RN-53) e leva os dois ícones.
 
 const ORIGENS: Record<string, { dica: string; cor: string; icone: ReactNode }> = {
   claude: { dica: 'Proposto pelo Claude', cor: CLAUDE_BRAND, icone: <ClaudeIcon size={14} /> },
@@ -22,7 +23,11 @@ const ORIGENS: Record<string, { dica: string; cor: string; icone: ReactNode }> =
 };
 
 export function SeloDaOrigem({ origem }: { origem: string | null | undefined }) {
-  const visual = origem ? ORIGENS[origem] : undefined;
+  return origem?.split('+').map((ia) => <IconeDaOrigem key={ia} origem={ia} />) ?? null;
+}
+
+function IconeDaOrigem({ origem }: { origem: string }) {
+  const visual = ORIGENS[origem];
   if (!visual) return null;
   return (
     <span

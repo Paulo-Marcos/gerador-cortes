@@ -71,7 +71,7 @@ def proxima_rodada(geracoes: int | None, marcas: list[dict]) -> int:
     return max([geracoes or 0, *(m.get("rodada") or 0 for m in marcas)]) + 1
 
 
-def _intacta(desvio: dict) -> bool:
+def intacta(desvio: dict) -> bool:
     """A marca segue com as bordas que a rodada deu? Ajustada à mão, deixa de ser da IA."""
     borda = desvio.get("borda_da_rodada")
     if desvio.get("rodada") is None or not borda:
@@ -106,13 +106,13 @@ def voltar_a_borda_da_ia(desvios: list[dict], indice: int) -> list[dict]:
 
 
 def _ultima_rodada(desvios: list[dict]) -> int | None:
-    return max((d["rodada"] for d in desvios if _intacta(d)), default=None)
+    return max((d["rodada"] for d in desvios if intacta(d)), default=None)
 
 
 def trechos_da_ultima_rodada(desvios: list[dict]) -> int:
     """Quantos trechos saem ao desfazer agora. Zero: a tela nem oferece a ação."""
     rodada = _ultima_rodada(desvios)
-    return sum(1 for d in desvios if _intacta(d) and d["rodada"] == rodada) if rodada else 0
+    return sum(1 for d in desvios if intacta(d) and d["rodada"] == rodada) if rodada else 0
 
 
 def desfazer_rodada(
@@ -125,8 +125,8 @@ def desfazer_rodada(
     rodada = _ultima_rodada(desvios)
     if rodada is None:
         raise PedidoInvalido("Não há rodada da IA para desfazer neste corte.")
-    sai = [d for d in desvios if _intacta(d) and d["rodada"] == rodada]
-    fica = [d for d in desvios if not (_intacta(d) and d["rodada"] == rodada)]
+    sai = [d for d in desvios if intacta(d) and d["rodada"] == rodada]
+    fica = [d for d in desvios if not (intacta(d) and d["rodada"] == rodada)]
     return fica, _por_tempo([*riscados, *sai]), rodada
 
 

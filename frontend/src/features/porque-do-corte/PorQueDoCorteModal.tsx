@@ -5,6 +5,7 @@ import { COR_DO_SELO } from '@/upgrade/SeloDeEstado';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { MudancasDoCorte, useDiffDoCorte } from './MudancasDoCorte';
+import { SugestoesDasIas } from './SugestoesDasIas';
 import { NOTA_MAXIMA, lerNotaDoCorte, type NotaDoCorte } from './notaDoCorte';
 
 // ─────────────────────────────────────────────────────────────────
@@ -42,6 +43,7 @@ export function PorQueDoCorteModal({ corte, aoFechar }: { corte: Corte; aoFechar
     >
       <div className="flex flex-col gap-4 pb-2">
         <ConteudoDoPorQue corte={corte} nota={nota} />
+        <SugestoesDasIas sugestoes={corte.sugestoes_ia} />
         <MudancasDoCorte diff={diff} />
       </div>
     </Dialog>,

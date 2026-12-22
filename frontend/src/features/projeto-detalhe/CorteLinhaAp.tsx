@@ -23,6 +23,7 @@ import { esperaVoce, idDaLinha, SELO_DO_CORTE } from './leituraDoMapa';
 import { acentoDaLinha, CapaDaLinha, classeDaAcao, miudoDaLinha, NotaDaLinha, OrdemDaLinha, SeloDaLinha, tintaDoTitulo } from './PartesDaLinha';
 import { SeloDaOrigem } from './SeloDaOrigem';
 import { PorQueDoCorteModal } from '@/features/porque-do-corte/PorQueDoCorteModal';
+import { SugestoesNaLinha } from '@/features/porque-do-corte/SugestoesDasIas';
 import { mensagemErro } from '@/lib/mensagemErro';
 
 // ─────────────────────────────────────────────────────────────────
@@ -292,12 +293,12 @@ export function CorteLinhaAp({
         {/* O fire e os shorts dele vão na linha do intervalo: ao lado do título, roubavam o espaço dele. */}
         <span className="flex min-w-0 items-center gap-3">
           {corte ? (
-            <span className="num text-micro">
-              {corte.inicio_hms} → {corte.fim_hms}
-            </span>
+            <span className="num text-micro">{corte.inicio_hms} → {corte.fim_hms}</span>
           ) : null}
           {corte?.is_fire ? <ShortsDesteCorte corteId={status.corte_id} className={acentoDaLinha(realcada)} /> : null}
         </span>
+        {/* RN-53: embaixo do intervalo do corte, o de cada IA, só para comparar. */}
+        <SugestoesNaLinha sugestoes={corte?.sugestoes_ia} />
         {barraEmColuna ? null : <span className="mt-1 block max-w-[300px]">{medidor}</span>}
       </span>
 

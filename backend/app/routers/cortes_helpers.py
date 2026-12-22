@@ -153,6 +153,7 @@ def _corte_to_dict(corte: Corte) -> dict:
     # D-713: o Fire é coluna do corte agora; a API sempre o entregou booleano.
     d["is_fire"] = bool(getattr(corte, "is_fire", False))
     d["origem_analise"] = _origem_da_analise(corte)
+    d["sugestoes_ia"] = _lista_json(corte, "sugestoes_ia")
     d["motivo_riscado"] = _ler_motivo_do_riscado(corte)
     d["transcricao_corte"] = _decodificar_linhas(corte, "transcricao_corte")
     d["transcricao_final"] = _decodificar_linhas(corte, "transcricao_final")
