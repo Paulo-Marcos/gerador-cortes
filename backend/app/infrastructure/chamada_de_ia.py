@@ -13,6 +13,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 from app.infrastructure import causa_da_falha, fila_ia
+from app.infrastructure.disjuntor_ia import Chamada, IaSuspensa
 
 logger = logging.getLogger(__name__)
 
@@ -58,13 +59,19 @@ async def conduzir(
     contexto: LlmCallContext | None,
     registrar: Callable[..., None],
     conferir: Conferencia | None = None,
+    chamada: Chamada | None = None,
 ) -> str:
     """Roda a chamada e devolve o texto, com a fila e a telemetria em dia.
 
     A resposta que não passa no `conferir` é falha da chamada, e não um sucesso com
     problema depois: assim ela entra no `llm_calls` com a causa. O cancelamento só
     encerra o anúncio, porque quem parou foi o operador.
+
+    `chamada` é a identidade no disjuntor (RN-52); sem ela, ninguém conta as falhas. A
+    chamada recusada por ele não vira registro: o CLI não foi chamado.
     """
+    if chamada is not None:
+        await chamada.passar()
     contexto = contexto or LlmCallContext()
     # Latência de parede: execução, novas tentativas e espera na fila (o que o operador
     # de fato esperou), complementando o `duration_ms` do envelope.
@@ -88,10 +95,9 @@ async def conduzir(
 
     try:
         resposta = await executar()
-        if conferir is not None:
-            conferir(resposta.texto)
+        _conferir(resposta.texto, conferir, chamada)
     except BaseException as exc:
-        if isinstance(exc, Exception):
+        if isinstance(exc, Exception) and not isinstance(exc, IaSuspensa):
             _gravar(exc)
         # Sem isto o job ficaria "rodando" na fila para sempre.
         fila_ia.anunciar_fim(chave, sucesso=False, erro=fila_ia.mensagem_de(exc))
@@ -99,6 +105,19 @@ async def conduzir(
     _gravar(None)
     fila_ia.anunciar_fim(chave, sucesso=True)
     return resposta.texto
+
+
+def _conferir(texto: str, conferir: Conferencia | None, chamada: Chamada | None) -> None:
+    """Confere a resposta e conta o desfecho: responder errado também é falhar."""
+    try:
+        if conferir is not None:
+            conferir(texto)
+    except Exception as exc:
+        if chamada is not None:
+            chamada.falhou(exc)
+        raise
+    if chamada is not None:
+        chamada.acertou()
 
 
 def _tokens_do_envelope(envelope: dict) -> tuple[int | None, int | None]:

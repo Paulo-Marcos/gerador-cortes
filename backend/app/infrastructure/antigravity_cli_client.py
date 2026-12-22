@@ -36,8 +36,9 @@ from pathlib import Path
 
 from app.config import settings
 from app.core.por_loop import PorLoop
-from app.infrastructure import causa_da_falha, claude_cli_client
+from app.infrastructure import causa_da_falha, claude_cli_client, disjuntor_ia
 from app.infrastructure.chamada_de_ia import Conferencia, LlmCallContext, Resposta, conduzir
+from app.infrastructure.tentativas_do_cli import tentar_ate_conseguir
 
 # Depois de matar a árvore, quanto esperar o pipe do processo morto fechar.
 _ESPERA_PARA_DRENAR_S = 15
@@ -51,6 +52,10 @@ logger = logging.getLogger(__name__)
 
 class AntigravityCliError(causa_da_falha.ErroDoCli):
     """Falha ao invocar o `agy`. `transient=True` marca falhas que valem retry."""
+
+
+class AntigravitySuspenso(disjuntor_ia.IaSuspensa, AntigravityCliError):
+    """O disjuntor do Gemini está aberto (RN-52)."""
 
 
 # Variáveis que desviariam o `agy` da assinatura para a API paga do Gemini. É a
@@ -284,25 +289,20 @@ def _semaforo() -> asyncio.Semaphore:
     return _semaforos.obter()
 
 
-async def _run(prompt: str, *, model: str, timeout: float) -> dict:
-    tentativas = max(1, settings.agy_cli_retries + 1)
-    for tentativa in range(tentativas):
-        try:
-            async with _semaforo():
-                return await asyncio.to_thread(_run_sync, prompt, model=model, timeout=timeout)
-        except AntigravityCliError as exc:
-            if not exc.transient or tentativa == tentativas - 1:
-                raise
-            espera = claude_cli_client._backoff(tentativa)
-            logger.warning(
-                "[AgyCLI] erro transitório (tentativa %d/%d): %s — retry em %.0fs",
-                tentativa + 1,
-                tentativas,
-                exc,
-                espera,
-            )
-            await asyncio.sleep(espera)
-    raise AssertionError("inalcançável: o loop sempre retorna ou levanta")  # pragma: no cover
+async def _run(
+    prompt: str, *, model: str, timeout: float, chamada: disjuntor_ia.Chamada | None = None
+) -> dict:
+    return await tentar_ate_conseguir(
+        lambda: asyncio.to_thread(_run_sync, prompt, model=model, timeout=timeout),
+        vaga=_semaforo,
+        chamada=chamada or _nova_chamada(None),
+        tentativas=settings.agy_cli_retries + 1,
+        espera=claude_cli_client._backoff,
+    )
+
+
+def _nova_chamada(etapa: str | None) -> disjuntor_ia.Chamada:
+    return disjuntor_ia.nova_chamada("gemini", etapa=etapa, recusa=AntigravitySuspenso)
 
 
 def _envelope_telemetria(resultado: dict) -> dict:
@@ -331,8 +331,10 @@ async def generate_text(
         entrada, timeout if timeout is not None else settings.agy_cli_timeout
     )
 
+    chamada = _nova_chamada(contexto.etapa if contexto else None)
+
     async def _executar() -> Resposta:
-        resultado = await _run(entrada, model=model, timeout=limite)
+        resultado = await _run(entrada, model=model, timeout=limite, chamada=chamada)
         texto = str(resultado.get("response") or "").strip()
         return Resposta(texto, _envelope_telemetria(resultado))
 
@@ -344,6 +346,7 @@ async def generate_text(
         contexto=contexto,
         registrar=claude_cli_client._registrar_telemetria,
         conferir=conferir,
+        chamada=chamada,
     )
 
 

@@ -109,6 +109,10 @@ class Settings(BaseSettings):
     ia_claude_transporte: Literal["assinatura", "api"] = "assinatura"
     ia_anthropic_api_key: str = ""
     ia_anthropic_base_url: str = "https://api.anthropic.com"
+    # #578 (RN-52): quantas chamadas seguidas com falha suspendem o provider até o
+    # "Retomar". Escolha, não medida: 1 pararia no primeiro tropeço, e acima de 3 o
+    # lote gastaria mais uma espera inteira para confirmar o que já se sabe.
+    ia_falhas_seguidas_para_suspender: int = 3
     # --- Antigravity CLI (`agy -p`): o provider "Gemini" pela assinatura Google ---
     # Mesmo papel do `claude -p`: login da conta, sem API key. Ver
     # `infrastructure/antigravity_cli_client.py` para o protocolo medido.

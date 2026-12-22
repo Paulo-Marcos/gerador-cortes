@@ -27,14 +27,15 @@ from contextlib import asynccontextmanager
 
 from app.config import settings
 from app.core.por_loop import PorLoop
-from app.infrastructure import causa_da_falha, processos_em_voo
+from app.infrastructure import causa_da_falha, disjuntor_ia, processos_em_voo
 from app.infrastructure.chamada_de_ia import Conferencia, Resposta, conduzir
 from app.infrastructure.chamada_de_ia import LlmCallContext as LlmCallContext
 from app.infrastructure.chamada_de_ia import registrar_telemetria as _registrar_telemetria
-from app.infrastructure.claude_cli_erros import ClaudeCliError, erro_do_envelope
+from app.infrastructure.claude_cli_erros import ClaudeCliError, ClaudeSuspenso, erro_do_envelope
 from app.infrastructure.claude_cli_erros import LimiteDoClaude as LimiteDoClaude
 from app.infrastructure.json_da_ia import RespostaSemJson
 from app.infrastructure.json_da_ia import extract_json as _extract_json
+from app.infrastructure.tentativas_do_cli import tentar_ate_conseguir
 
 # Depois de matar a árvore, quanto esperar o pipe do processo morto fechar.
 _ESPERA_PARA_DRENAR_S = 15
@@ -363,6 +364,7 @@ async def _run(
     skill_mode: bool = False,
     thinking_tokens: int | None = None,
     background: bool = False,
+    chamada: disjuntor_ia.Chamada | None = None,
 ) -> dict:
     """Roda o subprocess numa thread (o SelectorEventLoop do uvicorn no Windows não o
     suporta), com o gate dando precedência ao interativo, retry com backoff exponencial em
@@ -374,34 +376,25 @@ async def _run(
             causa=causa_da_falha.CONFIGURACAO,
         )
 
-    tentativas = max(1, settings.claude_cli_retries + 1)
-    ultimo_erro: ClaudeCliError | None = None
-    for tentativa in range(tentativas):
-        try:
-            async with _get_gate().adquirir(background=background):
-                return await processos_em_voo.em_thread_cancelavel(
-                    _run_sync,
-                    prompt,
-                    model=model,
-                    max_turns=max_turns,
-                    timeout=timeout,
-                    skill_mode=skill_mode,
-                    thinking_tokens=thinking_tokens,
-                )
-        except ClaudeCliError as exc:
-            ultimo_erro = exc
-            if not exc.transient or tentativa == tentativas - 1:
-                raise
-            espera = _backoff(tentativa)
-            logger.warning(
-                "[ClaudeCLI] erro transitório (tentativa %d/%d): %s — retry em %.0fs",
-                tentativa + 1,
-                tentativas,
-                exc,
-                espera,
-            )
-            await asyncio.sleep(espera)
-    raise ultimo_erro  # pragma: no cover — loop sempre retorna ou levanta antes
+    return await tentar_ate_conseguir(
+        lambda: processos_em_voo.em_thread_cancelavel(
+            _run_sync,
+            prompt,
+            model=model,
+            max_turns=max_turns,
+            timeout=timeout,
+            skill_mode=skill_mode,
+            thinking_tokens=thinking_tokens,
+        ),
+        vaga=lambda: _get_gate().adquirir(background=background),
+        chamada=chamada or _nova_chamada(None),
+        tentativas=settings.claude_cli_retries + 1,
+        espera=_backoff,
+    )
+
+
+def _nova_chamada(etapa: str | None) -> disjuntor_ia.Chamada:
+    return disjuntor_ia.nova_chamada("claude", etapa=etapa, recusa=ClaudeSuspenso)
 
 
 def _try_parse_envelope(stdout: str) -> dict | None:
@@ -473,6 +466,8 @@ async def generate_text(
         entrada, timeout if timeout is not None else settings.claude_cli_timeout
     )
 
+    chamada = _nova_chamada(contexto.etapa if contexto and contexto.etapa else skill)
+
     async def _executar() -> Resposta:
         envelope = await _run(
             entrada,
@@ -482,6 +477,7 @@ async def generate_text(
             skill_mode=skill_mode,
             thinking_tokens=thinking_tokens,
             background=bool(contexto and contexto.background),
+            chamada=chamada,
         )
         return Resposta(str(envelope.get("result", "")).strip(), envelope)
 
@@ -493,6 +489,7 @@ async def generate_text(
         contexto=contexto,
         registrar=_registrar_telemetria,
         conferir=conferir,
+        chamada=chamada,
     )
 
 

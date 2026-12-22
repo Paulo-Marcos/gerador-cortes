@@ -1,4 +1,5 @@
 import { AppShell } from '@/components/layout/AppShell';
+import { AvisoIaSuspensa } from '@/features/filaDeIa/AvisoIaSuspensa';
 import { AvisoSincronizacao } from '@/features/sincronizacao/AvisoSincronizacao';
 
 // D-879: uma coluna da altura da janela. O aviso, quando aparece, pega a altura
@@ -16,6 +17,7 @@ export default function App() {
           aviso e exatamente onde a divergencia passa despercebida.
           `AppShell` esta travado; `App` nao, e daqui os dois sao cobertos. */}
       <AvisoSincronizacao />
+      <AvisoIaSuspensa />
       <div style={RESTO_DA_COLUNA}>
         <AppShell />
       </div>

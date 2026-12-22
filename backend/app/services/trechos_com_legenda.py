@@ -20,6 +20,7 @@ import logging
 from app.domain.compartilhado.erros import NaoEncontrado, PedidoInvalido
 from app.domain.projeto.legenda_com_fala import tem_fala
 from app.domain.projeto.transcricao_utils import TranscricaoIndisponivelError
+from app.infrastructure.disjuntor_ia import como_lote
 from app.models import Projeto
 from app.services import transcricao_em_segundo_plano
 from app.services.claude_ia import ProviderIA
@@ -88,7 +89,7 @@ async def iniciar_trechos_de_todos(
     """Confere a legenda antes de responder; o lote segue em segundo plano."""
     await garantir_legenda_com_fala(db, projeto_id)
     fire_and_forget(
-        CorteService.analisar_desvios_todos_impl(projeto_id, provider),
+        como_lote(CorteService.analisar_desvios_todos_impl(projeto_id, provider)),
         name=f"desvios-todos-{projeto_id[:8]}",
     )
 

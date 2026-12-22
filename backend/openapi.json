@@ -12338,6 +12338,70 @@
         "title": "SugestoesDeShortsResponse",
         "type": "object"
       },
+      "SuspensaoResponse": {
+        "properties": {
+          "causa": {
+            "title": "Causa",
+            "type": "string"
+          },
+          "desde": {
+            "format": "date-time",
+            "title": "Desde",
+            "type": "string"
+          },
+          "etapa": {
+            "title": "Etapa",
+            "type": "string"
+          },
+          "falhas": {
+            "title": "Falhas",
+            "type": "integer"
+          },
+          "mensagem": {
+            "title": "Mensagem",
+            "type": "string"
+          },
+          "nome": {
+            "title": "Nome",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "claude",
+              "gemini"
+            ],
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "nome",
+          "falhas",
+          "causa",
+          "mensagem",
+          "etapa",
+          "desde"
+        ],
+        "title": "SuspensaoResponse",
+        "type": "object"
+      },
+      "SuspensoesResponse": {
+        "properties": {
+          "suspensoes": {
+            "items": {
+              "$ref": "#/components/schemas/SuspensaoResponse"
+            },
+            "title": "Suspensoes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "suspensoes"
+        ],
+        "title": "SuspensoesResponse",
+        "type": "object"
+      },
       "TelaDoShort": {
         "properties": {
           "altura": {
@@ -21281,6 +21345,74 @@
         "summary": "Status Export",
         "tags": [
           "Export"
+        ]
+      }
+    },
+    "/api/fila-de-ia/suspensoes": {
+      "get": {
+        "operationId": "listar_suspensoes_api_fila_de_ia_suspensoes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuspensoesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Listar Suspensoes",
+        "tags": [
+          "Fila de IA"
+        ]
+      }
+    },
+    "/api/fila-de-ia/{provider}/retomar": {
+      "post": {
+        "description": "Os lotes parados continuam; se a próxima chamada falhar, suspende de novo.",
+        "operationId": "retomar_api_fila_de_ia__provider__retomar_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "enum": [
+                "claude",
+                "gemini"
+              ],
+              "title": "Provider",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuspensoesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retomar",
+        "tags": [
+          "Fila de IA"
         ]
       }
     },

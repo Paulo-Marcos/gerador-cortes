@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from app.infrastructure import causa_da_falha
+from app.infrastructure import causa_da_falha, disjuntor_ia
 
 # O CLI devolve o limite como um envelope de erro comum (`subtype=success`), então
 # só o texto o distingue. Medido em 02/12/2026: "You've hit your 5-hour limit ·
@@ -31,6 +31,14 @@ class LimiteDoClaude(ClaudeCliError):
     """O limite de uso da assinatura acabou: repetir agora não adianta.
 
     Quem roda em lote para aqui; as próximas chamadas falhariam do mesmo jeito.
+    """
+
+
+class ClaudeSuspenso(disjuntor_ia.IaSuspensa, LimiteDoClaude):
+    """O disjuntor do Claude está aberto (RN-52).
+
+    É também um `LimiteDoClaude` porque pede o mesmo de quem roda em lote: parar e
+    deixar o resto pendente, em vez de tomar a recusa por item sem resposta.
     """
 
 
