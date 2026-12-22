@@ -50,7 +50,6 @@ EXCECOES = {
     "app/domain/short/palco_short.py::reportCallIssue": 1,
     "app/domain/short/palco_short.py::reportOptionalMemberAccess": 2,
     "app/domain/short/palco_short.py::reportOptionalSubscript": 1,
-    "app/infrastructure/claude_cli_client.py::reportGeneralTypeIssues": 1,
     "app/infrastructure/detector_rosto.py::reportAttributeAccessIssue": 1,
     "app/infrastructure/gemini_client.py::reportArgumentType": 1,
     "app/infrastructure/gemini_client.py::reportOptionalIterable": 1,

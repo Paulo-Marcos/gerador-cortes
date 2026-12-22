@@ -242,14 +242,19 @@ def _run_sync(
         thinking,
     )
 
-    proc = cancelavel.abrir(
-        argv,
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        cwd=_cwd(skill_mode),
-        env=_subprocess_env(thinking),
-    )
+    try:
+        proc = cancelavel.abrir(
+            argv,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            cwd=_cwd(skill_mode),
+            env=_subprocess_env(thinking),
+        )
+    except OSError as exc:
+        raise ClaudeCliError(
+            causa_da_falha.nao_abriu(argv[0], exc), causa=causa_da_falha.CONFIGURACAO
+        ) from exc
     try:
         stdout_b, stderr_b = proc.communicate(input=prompt.encode("utf-8"), timeout=timeout)
     except subprocess.TimeoutExpired as exc:

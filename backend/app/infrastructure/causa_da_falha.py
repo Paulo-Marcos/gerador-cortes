@@ -124,6 +124,11 @@ class ErroDoCli(RuntimeError):
         self.stderr = fim_do_stderr(stderr)
 
 
+def nao_abriu(programa: str, erro: OSError) -> str:
+    """A mensagem do CLI que não abriu: o Windows não diz qual arquivo faltou."""
+    return f"Não consegui abrir o CLI de IA ({programa}): {erro}"
+
+
 @dataclass(frozen=True)
 class Falha:
     """A falha como o `llm_calls` a guarda."""

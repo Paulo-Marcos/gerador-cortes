@@ -249,14 +249,20 @@ def _run_sync(prompt: str, *, model: str, timeout: float) -> dict:
     logger.info(
         "[AgyCLI] iniciando modelo=%s prompt=%d chars timeout=%ss", model, len(prompt), timeout
     )
-    proc = subprocess.Popen(
-        _montar_argv(model, timeout),
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        cwd=_cwd(),
-        env=_subprocess_env(),
-    )
+    argv = _montar_argv(model, timeout)
+    try:
+        proc = subprocess.Popen(
+            argv,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            cwd=_cwd(),
+            env=_subprocess_env(),
+        )
+    except OSError as exc:
+        raise AntigravityCliError(
+            causa_da_falha.nao_abriu(argv[0], exc), causa=causa_da_falha.CONFIGURACAO
+        ) from exc
     try:
         stdout, stderr = _conversar(proc, prompt, timeout + _FOLGA_PROCESSO_SEG)
     except subprocess.TimeoutExpired as exc:

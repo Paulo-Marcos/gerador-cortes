@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import json
 import sqlite3
+import subprocess
 import sys
 
 import pytest
@@ -153,16 +154,37 @@ def test_resposta_que_nao_e_json_do_gemini_tambem_e_falha(monkeypatch):
     assert _a_falha_gravada()["erro_causa"] == "resposta_invalida"
 
 
-def test_cli_que_nao_abre_tambem_deixa_a_causa(monkeypatch):
-    """Antes só o `ClaudeCliError` era gravado: a exceção inesperada sumia."""
-    monkeypatch.setattr(cli, "_montar_argv", lambda *_a: ["/nao/existe/claude"])
+@pytest.mark.parametrize("modulo", [cli, agy])
+def test_cli_que_nao_abre_diz_qual_programa_faltou(monkeypatch, modulo):
+    """O erro do Windows não traz o caminho: "The system cannot find the file specified"."""
 
-    with pytest.raises(OSError):
+    def sem_o_arquivo(*_a, **_k):
+        raise FileNotFoundError(2, "The system cannot find the file specified")
+
+    monkeypatch.setattr(modulo, "_montar_argv", lambda *_a: ["/nao/existe/cli"])
+    monkeypatch.setattr(subprocess, "Popen", sem_o_arquivo)
+
+    with pytest.raises(causa_da_falha.ErroDoCli):
+        asyncio.run(modulo.generate_text("p", model="m"))
+
+    falha = _a_falha_gravada()
+    assert falha["erro_causa"] == "configuracao"
+    assert "/nao/existe/cli" in falha["erro_mensagem"]
+
+
+def test_excecao_inesperada_tambem_deixa_a_causa(monkeypatch):
+    """Antes só o `ClaudeCliError` era gravado: a exceção inesperada sumia."""
+
+    def quebra(*_a, **_k):
+        raise RuntimeError("quebrou por dentro")
+
+    monkeypatch.setattr(cli, "_run_sync", quebra)
+
+    with pytest.raises(RuntimeError):
         asyncio.run(cli.generate_text("p", model="m"))
 
     falha = _a_falha_gravada()
-    assert falha["erro_causa"] == "inesperada"
-    assert "/nao/existe/claude" in falha["erro_mensagem"]
+    assert (falha["erro_causa"], falha["erro_mensagem"]) == ("inesperada", "quebrou por dentro")
 
 
 def test_cancelar_nao_e_falha(monkeypatch):
