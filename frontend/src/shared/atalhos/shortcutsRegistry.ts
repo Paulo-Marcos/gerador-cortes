@@ -18,6 +18,7 @@
  */
 
 import type { ShortcutBinding } from './shortcuts';
+import { ATALHOS_DA_POS } from './atalhosDaPos';
 import { ATALHOS_DAS_MARCAS_DO_CORTE } from './atalhosDasMarcasDoCorte';
 import { ATALHOS_DOS_SHORTS } from './atalhosDosShorts';
 
@@ -60,6 +61,11 @@ export type ShortcutId =
   | 'pos.undoTimeline'
   // Preview Remotion
   | 'pos.toggleRemotion'
+  // Player, cena a cena e modo foco na Pós (issue 563)
+  | 'pos.alternarVelocidade'
+  | 'pos.cenaAnterior'
+  | 'pos.proximaCena'
+  | 'pos.modoFoco'
   // ── Shell Workbench (Etapa 7 / ATALHOS-E-CONFIGURACOES §2) ──────────
   // Desvios do hand-off por conflito/limite do runtime: Ctrl+B é o smart
   // play do Bruto → rail em Ctrl+Alt+B; Ctrl+Tab é do browser → abas em
@@ -177,14 +183,8 @@ export const SHORTCUTS_REGISTRY: readonly ShortcutSpec[] = [
     description: 'Salvar aba ativa (Cenas ou Layout)',
     group: 'global',
   },
-  {
-    id: 'pos.toggleRemotion',
-    screen: 'pos',
-    key: 'r',
-    mod: 'ctrl+alt',
-    description: 'Alternar preview Remotion (cenas) e video bruto',
-    group: 'player',
-  },
+  // Prévia Remotion, velocidade, cena a cena e modo foco (issue 563).
+  ...ATALHOS_DA_POS,
   // ── Timeline da Pos (seleção/pin/ajuste) ─────────────────────────────
   {
     id: 'pos.toggleSelectionLock',

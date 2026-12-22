@@ -6,6 +6,9 @@ import { useRenderFinal, useStudioUrl } from '@/features/editor/useRender';
 import { avisoDoFimDoRender } from './renderEtapas';
 import { useAtualizarCorte, useCorte, useCortesProjeto, useToggleFire } from '@/features/editor/useCortes';
 import { useValidarPlanoDaPos } from './useValidarPlanoDaPos';
+import { useVelocidadeDaPos } from './useVelocidadeDaPos';
+import { alternarModoFoco } from '@/upgrade/modoFoco';
+import { useModoFocoAtivo } from '@/upgrade/useModoFoco';
 import { useGerarBruto, useStatusBruto } from '@/features/editor/useBruto';
 import { mensagemDaFalhaDoBruto } from '@/features/editor/editorEditState';
 import { finalVideoUrl, gradedVideoUrl, rawVideoBustedUrl } from '@/lib/api';
@@ -32,10 +35,6 @@ import { CarregandoCenas, FalhaDaPos } from './esperaDaPos';
 // D-599: com a casca nova quem desenha a lista de cortes, a trilha e a barra
 // de decisao e a CASCA — a tela apenas a alimenta (BancadaChrome).
 
-// Atalhos Ctrl+J/K (F-041): mesmos limites usados na tela Bruta.
-const SPEED_MIN = 0.25;
-const SPEED_MAX = 4;
-const SPEED_STEP = 0.25;
 // I-029 v2: setas movem 3s; mesmo step usado na tela Bruta para a UX nao mudar.
 const SEEK_STEP_SEG = 3;
 import {
@@ -69,9 +68,15 @@ export function ScenesPostProductionPage() {
   // D-657: o tempo do player mora num relógio, não no estado da página. Aqui
   // ele só era repassado — e cada um dos 30 frames/s re-renderizava a tela toda.
   const [relogio] = useState(() => criarRelogioDoPlayer());
-  // D-450: velocidade padrao vinda de Ajustes (app_settings).
-  const velocidadePadrao = useVelocidadePlayerPadrao();
-  const [playbackRate, setPlaybackRate] = useState(velocidadePadrao);
+  // D-450: velocidade padrao vinda de Ajustes (app_settings), reaplicada quando
+  // a preferencia chega da API ou muda la. As acoes sao estaveis (dispatch), entao
+  // os atalhos abaixo nao se religam a cada troca de velocidade.
+  const velocidade = useVelocidadeDaPos(useVelocidadePlayerPadrao());
+  const { diminuir, aumentar, alternar } = velocidade;
+  // Issue 563: o modo foco e da casca (D-1085); aqui a tela so deixa de desenhar
+  // o que nao e player nem linha do tempo. O painel lateral se esconde sozinho
+  // (`PainelLateralComPiso`).
+  const foco = useModoFocoAtivo();
   // Cache-buster do <video>: bumpado automaticamente quando a geração do
   // bruto termina (status -> 'pronto') para o Remotion Player remontar com a
   // URL nova (via `key={src}` no Player) e re-fetchar o arquivo do disco.
@@ -88,12 +93,6 @@ export function ScenesPostProductionPage() {
 
   const brutoEmGeracao =
     statusBruto.data?.status === 'cortando' || statusBruto.data?.status === 'processando';
-
-  // D-450: o Player abre na velocidade configurada em Ajustes — reaplica
-  // quando a preferencia chega da API ou muda no painel.
-  useEffect(() => {
-    setPlaybackRate(velocidadePadrao);
-  }, [velocidadePadrao]);
 
   useEffect(() => {
     const anterior = ultimoStatusBrutoRef.current;
@@ -241,16 +240,16 @@ export function ScenesPostProductionPage() {
   const shortcutBindings = useMemo<ShortcutBinding[]>(
     () => [
       shortcutFromRegistry('player.togglePlay', () => playerRef.current?.togglePlay()),
-      shortcutFromRegistry('player.speedDown', () =>
-        setPlaybackRate((r) => Math.max(SPEED_MIN, r - SPEED_STEP)),
-      ),
-      shortcutFromRegistry('player.speedUp', () =>
-        setPlaybackRate((r) => Math.min(SPEED_MAX, r + SPEED_STEP)),
-      ),
+      shortcutFromRegistry('player.speedDown', diminuir),
+      shortcutFromRegistry('player.speedUp', aumentar),
+      shortcutFromRegistry('pos.alternarVelocidade', alternar),
+      shortcutFromRegistry('pos.modoFoco', alternarModoFoco),
+      // As setas andam 3 s; com Shift andam uma cena, e quem trata e o EditorFase2,
+      // que conhece as cenas e a duracao do corte (`useNavegarPorCena`).
       shortcutFromRegistry('player.seekBackward3s', () => seekRelativo(-SEEK_STEP_SEG)),
       shortcutFromRegistry('player.seekForward3s', () => seekRelativo(SEEK_STEP_SEG)),
     ],
-    [],
+    [diminuir, aumentar, alternar],
   );
   useShortcuts(shortcutBindings, Boolean(corteId));
 
@@ -443,7 +442,7 @@ export function ScenesPostProductionPage() {
 
       <div className="flex h-full min-h-0 flex-col overflow-hidden">
 
-        {exportEntry ? (
+        {exportEntry && !foco ? (
           // D-746: a mesma tira da lista de Cortes — o operador não precisa
           // voltar à lista para saber se o corte tem capa e metadados. O
           // painel de fases do render continua: ele diz o que ESTA execução
@@ -478,7 +477,7 @@ export function ScenesPostProductionPage() {
             onCenasChange={setCenas}
             onAbrirStudio={abrirStudio}
             abrindoStudio={studioUrl.isPending}
-            playbackRate={playbackRate}
+            velocidade={velocidade}
           />
         </div>
       </div>

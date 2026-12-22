@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
 import { Player, type PlayerRef } from '@remotion/player';
 import type { CenaRemotion, FontePreset } from '@/types/models';
 import type { PlayerHandle } from '@/hooks/useVideoPlayer';
@@ -9,6 +9,8 @@ import { buildCenaVisualRevision, type LayoutCardPadrao } from './cardPreviewCon
 import { resolveYoutubeModeAt, type YoutubeLayout } from '@/shared/palco/youtubeLayout';
 import { useTempoDoPlayer, type RelogioDoPlayer } from './relogioDoPlayer';
 import { BarraDaPrevia } from './BarraDaPrevia';
+import { TransporteDaPrevia } from './TransporteDaPrevia';
+import type { NavegacaoPorCena } from './navegarPorCena';
 import { usePalcoDoCanalAtivoResolvido } from '@/features/channels/useChannels';
 
 const FPS = 30;
@@ -20,6 +22,8 @@ const FPS = 30;
 // desenha em escala 1 e a caixa corta tudo menos o canto de cima. Não é
 // estilo: é a API de tamanho.
 const PLAYER_OCUPA_A_CAIXA = { width: '100%', height: '100%' } as const;
+
+const VELOCIDADE_NORMAL = { taxa: 1, alternar: () => undefined };
 
 const clampFrame = (frame: number, durationInFrames: number) =>
   Math.max(0, Math.min(Math.round(frame), Math.max(0, durationInFrames - 1)));
@@ -38,7 +42,9 @@ interface Props {
   layoutCardPadrao?: LayoutCardPadrao;
   fontPreset?: FontePreset;
   layoutYoutube?: YoutubeLayout;
-  playbackRate?: number;
+  /** Taxa do player e o alternar 1x/trabalho; sem ela, toca em 1x. */
+  velocidade?: { taxa: number; alternar: () => void };
+  navegacao?: NavegacaoPorCena;
   /** Toggle (I-029): false esconde cenas + layout YT no Remotion Player,
    * mostrando o video bruto cru. Atalho Ctrl+Alt+R no EditorFase2. */
   remotionEnabled?: boolean;
@@ -59,7 +65,8 @@ export const CenaPlayerPanel = forwardRef<PlayerHandle, Props>(function CenaPlay
     layoutCardPadrao,
     fontPreset,
     layoutYoutube,
-    playbackRate,
+    velocidade = VELOCIDADE_NORMAL,
+    navegacao,
     remotionEnabled = true,
     onToggleRemotion,
   },
@@ -166,14 +173,12 @@ export const CenaPlayerPanel = forwardRef<PlayerHandle, Props>(function CenaPlay
     };
   }, [durationInFrames, relogio, playerKey]);
 
-  const handleAbrirStudio = useCallback(() => onAbrirStudio(), [onAbrirStudio]);
-
   return (
-    <section className="flex flex-col overflow-hidden rounded-cartao border border-fio bg-painel-solido">
+    <section className="flex h-full min-h-0 flex-col overflow-hidden rounded-cartao border border-fio bg-painel-solido">
       <BarraDaPrevia
         cenasOcultas={cenasOcultas}
         onToggleRemotion={onToggleRemotion}
-        onAbrirStudio={handleAbrirStudio}
+        onAbrirStudio={onAbrirStudio}
         abrindoStudio={abrindoStudio}
       >
         <CabecalhoDoTempo
@@ -184,43 +189,58 @@ export const CenaPlayerPanel = forwardRef<PlayerHandle, Props>(function CenaPlay
         />
       </BarraDaPrevia>
 
-      {/* D-1274: a caixa tem a altura do quadro (16:9 na largura da coluna); é a coluna que rola. */}
-      <div data-testid="caixa-da-previa" className="relative aspect-video w-full flex-none overflow-hidden bg-app">
-        <Player
-          // Remount visual atualiza preview; initialFrame preserva tempo atual.
-          key={playerKey}
-          ref={playerRef}
-          component={CenasRemotionPreview}
-          inputProps={inputProps}
-          durationInFrames={durationInFrames}
-          initialFrame={initialFrame}
-          fps={FPS}
-          compositionWidth={1920}
-          compositionHeight={1080}
-          playbackRate={playbackRate ?? 1}
-          // D-1273 (P1): sem a barra nativa sobre o quadro (§7.4); toca no Espaço e no clique.
-          clickToPlay
-          doubleClickToFullscreen
-          acknowledgeRemotionLicense
-          style={PLAYER_OCUPA_A_CAIXA}
-        />
-
-        {/* A legenda sobre o vídeo é sólida: a Pós toca vídeo e não tem blur (DIRECAO §3.6). */}
-        <div className="pointer-events-none absolute left-3 top-3 flex items-center gap-2">
-          <span className="rounded-pilula bg-painel-solido px-2.5 py-1 text-pequeno font-semibold text-fg">
-            {modoLabel}
-          </span>
-          {cenasOcultas && (
-            <span className="rounded-pilula bg-painel-solido px-2.5 py-1 text-pequeno font-semibold text-aviso">
-              Bruto · sem cenas
-            </span>
-          )}
+      {/* Issue 563: a caixa é o maior 16:9 que cabe no que sobra da coluna: `100cqh` é a altura do palco em volta. */}
+      <div className="grid min-h-0 flex-1 place-items-center overflow-hidden bg-app [container-type:size]">
+        <div
+          data-testid="caixa-da-previa"
+          className="relative aspect-video w-full max-w-[calc(100cqh*16/9)] flex-none overflow-hidden"
+        >
+          <Player
+            // Remount visual atualiza preview; initialFrame preserva tempo atual.
+            key={playerKey}
+            ref={playerRef}
+            component={CenasRemotionPreview}
+            inputProps={inputProps}
+            durationInFrames={durationInFrames}
+            initialFrame={initialFrame}
+            fps={FPS}
+            compositionWidth={1920}
+            compositionHeight={1080}
+            playbackRate={velocidade.taxa}
+            // D-1273 (P1): sem a barra nativa sobre o quadro (§7.4); toca no Espaço e no clique.
+            clickToPlay
+            doubleClickToFullscreen
+            acknowledgeRemotionLicense
+            style={PLAYER_OCUPA_A_CAIXA}
+          />
+          <LegendaDoQuadro modoLabel={modoLabel} cenasOcultas={cenasOcultas} />
         </div>
       </div>
-
+      <TransporteDaPrevia
+        playerRef={playerRef}
+        playerKey={playerKey}
+        relogio={relogio}
+        duracaoSeg={durationSeg}
+        velocidade={velocidade}
+        navegacao={navegacao}
+      />
     </section>
   );
 });
+
+/** A legenda sobre o vídeo é sólida: a Pós toca vídeo e não tem blur (DIRECAO §3.6). */
+function LegendaDoQuadro({ modoLabel, cenasOcultas }: { modoLabel: string; cenasOcultas: boolean }) {
+  return (
+    <div className="pointer-events-none absolute left-3 top-3 flex items-center gap-2">
+      <span className="rounded-pilula bg-painel-solido px-2.5 py-1 text-pequeno font-semibold text-fg">{modoLabel}</span>
+      {cenasOcultas && (
+        <span className="rounded-pilula bg-painel-solido px-2.5 py-1 text-pequeno font-semibold text-aviso">
+          Bruto · sem cenas
+        </span>
+      )}
+    </div>
+  );
+}
 
 /**
  * D-657: o cabeçalho do preview é o único trecho deste painel que muda a cada

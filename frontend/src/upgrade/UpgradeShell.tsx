@@ -190,7 +190,7 @@ function Casca({ children, fila }: CascaProps) {
   const projetoId = projetoDaRota(pathname);
   const { expandido, alternar } = useTrilho(dentroDeUmaLive(tela) ? projetoId : null);
   // D-1085: no foco a casca some, sem tocar nas escolhas de coluna, e a luz apaga.
-  const foco = useModoFocoDaCasca(tela === 'cortes');
+  const foco = useModoFocoDaCasca(tela === 'cortes' || tela === 'pos');
   const parte = partesDaCasca(foco);
   const luz = useLuzDaSala(tela, projetoId, foco);
   const chrome = useChrome();
