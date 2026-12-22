@@ -172,10 +172,10 @@
   --cc-violeta: #013066;
   --cc-violeta-suave: color-mix(in srgb, var(--cc-violeta) 13%, transparent);
   --cc-fire: #4f1c01;
-  --cc-onda: #24282e;
-  --cc-onda-sai: #ffffff;
-  --cc-onda-voce: #fffa7f;
-  --cc-onda-fora: #595b5e;
+  --cc-onda: #050608;
+  --cc-onda-sai: #26282b;
+  --cc-onda-voce: #412805;
+  --cc-onda-fora: #5e6163;
   --cc-canal-a: #4c7a00;
   --cc-canal-b: #8a6400;
   --cc-halo-iris: rgba(0, 0, 0, 0);

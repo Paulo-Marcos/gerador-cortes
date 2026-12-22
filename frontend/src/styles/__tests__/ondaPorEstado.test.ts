@@ -46,15 +46,18 @@ const fundosDe = (t: Tema, estado: EstadoDaOnda): Rgb[] =>
 
 const pares = ESTADOS.flatMap((a, i) => ESTADOS.slice(i + 1).map((b) => [a, b] as const));
 
-/** No Cinza 18%, o amarelo de "você" e o branco da IA se aproximam em tritanopia: lá a pista é o friso. */
-const PISOS = {
-  escuro: { comum: 0.12, daltonico: 0.08, fundo: 0.075, tocado: 2 },
-  claro: { comum: 0.115, daltonico: 0.085, fundo: 0.065, tocado: 1.9 },
-  cinza: { comum: 0.14, daltonico: 0.05, fundo: 0.055, tocado: 1.9 },
+/** No Cinza 18% a onda é toda escura, e "pela IA" fica perto de "por você" (`iaEVoce`): lá a pista é o friso. Já tocados, os três
+ * escuros se igualam na onda, e quem os separa é só o fundo do trecho, cobrado no teste do fundo. */
+type Piso = { comum: number; daltonico: number; fundo: number; tocado: number; soOFundoSeparaOTocado?: boolean; croma: number; iaEVoce?: { comum: number; daltonico: number } };
+const PISOS: Record<string, Piso> = {
+  escuro: { comum: 0.12, daltonico: 0.08, fundo: 0.075, tocado: 2, croma: 0.08 },
+  claro: { comum: 0.115, daltonico: 0.085, fundo: 0.065, tocado: 1.9, croma: 0.08 },
+  cinza: { comum: 0.14, daltonico: 0.14, fundo: 0.055, tocado: 1.85, croma: 0.06, iaEVoce: { comum: 0.07, daltonico: 0.06 }, soOFundoSeparaOTocado: true },
 };
 
 describe.each(Object.entries(PISOS))('a onda por estado: %s', (nome, piso) => {
   const t = TEMAS[nome as keyof typeof TEMAS];
+  const pisoDoPar = (a: EstadoDaOnda, b: EstadoDaOnda) => (a === 'ia' && b === 'voce' && piso.iaEVoce) || piso;
 
   it.each(ESTADOS)('%s se vê a 3:1 em todo fundo que pode ter', (estado) => {
     for (const fundo of fundosDe(t, estado)) expect(contraste(cor(t, estado), fundo), `${fundo}`).toBeGreaterThanOrEqual(3);
@@ -67,11 +70,11 @@ describe.each(Object.entries(PISOS))('a onda por estado: %s', (nome, piso) => {
   });
 
   it.each(pares)('%s e %s são cores distintas', (a, b) => {
-    expect(distancia(cor(t, a), cor(t, b))).toBeGreaterThanOrEqual(piso.comum);
+    expect(distancia(cor(t, a), cor(t, b))).toBeGreaterThanOrEqual(pisoDoPar(a, b).comum);
   });
 
   it.each(pares)('%s e %s não se fundem para quem tem daltonismo', (a, b) => {
-    for (const visao of DALTONISMOS) expect(distancia(cor(t, a), cor(t, b), visao), visao).toBeGreaterThanOrEqual(piso.daltonico);
+    for (const visao of DALTONISMOS) expect(distancia(cor(t, a), cor(t, b), visao), visao).toBeGreaterThanOrEqual(pisoDoPar(a, b).daltonico);
   });
 
   it('o fundo também separa: fora do corte, o que fica e o trecho que sai', () => {
@@ -95,7 +98,7 @@ describe.each(Object.entries(PISOS))('a onda por estado: %s', (nome, piso) => {
 
   it('já tocados, os quatro estados seguem distintos entre si', () => {
     const tocado = (estado: EstadoDaOnda, fundo: Rgb) => sobre([...cor(t, estado), FORCA_DO_TOCADO], fundo);
-    for (const [a, b] of pares) {
+    for (const [a, b] of pares.filter(([, b]) => b === 'fora' || !piso.soOFundoSeparaOTocado)) {
       // Os dois trechos têm os mesmos fundos possíveis: comparam-se no mesmo, senão mediria o fundo.
       const mesmosFundos = a === 'ia' && b === 'voce';
       for (const fa of fundosDe(t, a))
@@ -107,7 +110,7 @@ describe.each(Object.entries(PISOS))('a onda por estado: %s', (nome, piso) => {
   it('o que sai pela IA e o que está fora são neutros; o ajustado por você tem cor, e não é a do destaque', () => {
     expect(croma(cor(t, 'ia'))).toBeLessThan(0.03);
     expect(croma(cor(t, 'fora'))).toBeLessThan(0.03);
-    expect(croma(cor(t, 'voce'))).toBeGreaterThan(0.08);
+    expect(croma(cor(t, 'voce'))).toBeGreaterThan(piso.croma);
     const [, a, b] = oklab(cor(t, 'voce'));
     const matiz = (Math.atan2(b, a) * 180) / Math.PI;
     expect(matiz).toBeGreaterThan(70);

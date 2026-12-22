@@ -39,4 +39,4 @@ para daqui em diante (status `Aceito`), e dizem o que ainda falta fazer para cum
 | [0018](0018-sistema-de-design-sala-escura.md) | Sistema de design "Sala escura" | Substituído em parte pelo [0019](0019-identidade-em-tres-temas.md) |
 | [0019](0019-identidade-em-tres-temas.md) | Identidade em três temas: Ardósia, Névoa e Cinza 18% | Aceito |
 | [0020](0020-vozes-distintas.md) | As vozes da identidade se distinguem entre si | Aceito |
-| [0021](0021-onda-por-estado.md) | A onda do Bruto tem uma cor por estado | Proposto |
+| [0021](0021-onda-por-estado.md) | A onda do Bruto tem uma cor por estado | Aceito |
