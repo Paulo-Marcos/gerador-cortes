@@ -30,7 +30,6 @@ from app.routers import (
     diarizacao,
     editorial_skills,
     export,
-    faixa_de_quadros,
     fila_de_ia,
     fila_de_render,
     mascot,
@@ -172,7 +171,6 @@ app.include_router(projetos.router, prefix="/api/projetos", tags=["Projetos"])
 app.include_router(reinicio_da_live.router, prefix="/api/projetos", tags=["Projetos"])
 app.include_router(cortes.router, prefix="/api/cortes", tags=["Cortes"])
 app.include_router(origem_das_cenas.router, prefix="/api/cortes", tags=["Cortes"])
-app.include_router(faixa_de_quadros.router, prefix="/api/cortes", tags=["Cortes"])
 app.include_router(riscados.router, prefix="/api/cortes", tags=["Cortes"])
 app.include_router(corte_riscado.router, prefix="/api/cortes", tags=["Cortes"])
 app.include_router(
