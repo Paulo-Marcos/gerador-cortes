@@ -13,6 +13,7 @@ from app.core.channel_paths import (
 from app.core.logging import operational_debug, operational_error, operational_info
 from app.database import AsyncSessionLocal
 from app.domain.publicacao.youtube_urls import extract_youtube_video_id
+from app.infrastructure import youtube_api
 from app.infrastructure.imagem.thumbnail_encode import preparar_para_youtube
 from app.models import Corte, MetadadoCorte, Projeto
 from app.services import conta_do_destino, studio_youtube
@@ -111,13 +112,6 @@ def _publication_payload_from_youtube_item(video_id: str, item: dict) -> dict:
     }
 
 
-# Escopo expandido para gerenciar playlists además do upload
-SCOPES = [
-    "https://www.googleapis.com/auth/youtube",
-    "https://www.googleapis.com/auth/youtube.upload",
-]
-
-
 class YouTubeService:
     @staticmethod
     def _get_credentials() -> tuple[Credentials | None, str | None]:
@@ -142,7 +136,8 @@ class YouTubeService:
 
         if token_path.exists():
             try:
-                creds = Credentials.from_authorized_user_file(str(token_path), SCOPES)
+                # Os escopos vêm do arquivo: a renovação regrava o que leu (D-1324).
+                creds = youtube_api.credenciais_do_arquivo(token_path)
             except Exception as e:  # noqa: BLE001 — token ilegível vira nova autorização
                 operational_error("YouTube", f"Erro ao ler token.json: {e}")
 

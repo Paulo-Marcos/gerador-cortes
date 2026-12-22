@@ -14,6 +14,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
+from app.infrastructure.youtube_analytics import ANALYTICS_SCOPE
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
@@ -24,9 +25,23 @@ Credenciais = Credentials
 
 _PARTE_DO_UPLOAD = 8 * 1024 * 1024
 
+# O que todo login do YouTube pede (D-1324): upload, playlists e estatísticas.
+# Uma lista só, para o login do app e o script de terminal não divergirem.
+ESCOPOS_DO_YOUTUBE = [
+    "https://www.googleapis.com/auth/youtube",
+    "https://www.googleapis.com/auth/youtube.upload",
+    ANALYTICS_SCOPE,
+]
 
-def credenciais_do_arquivo(caminho: Path, scopes: list[str]) -> Credentials:
-    return Credentials.from_authorized_user_file(str(caminho), scopes)
+
+def credenciais_do_arquivo(caminho: Path) -> Credentials:
+    """O token como foi concedido: os escopos vêm do próprio arquivo (D-1324).
+
+    Passar uma lista aqui faz a renovação pedir essa lista e regravá-la no
+    arquivo: a menor apagava o escopo de estatísticas, e a maior daria
+    `invalid_scope` num token que não o tem.
+    """
+    return Credentials.from_authorized_user_file(str(caminho), None)
 
 
 def renovar(creds: Credentials) -> None:

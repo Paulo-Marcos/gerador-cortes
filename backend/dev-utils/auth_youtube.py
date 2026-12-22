@@ -15,17 +15,14 @@ if str(_BACKEND_ROOT) not in sys.path:
 
 from app.config import settings  # noqa: E402
 from app.core.channel_paths import youtube_client_secrets_path, youtube_token_path  # noqa: E402
+from app.infrastructure.youtube_api import ESCOPOS_DO_YOUTUBE  # noqa: E402
 
 # Escopos: upload + gerenciamento de playlists + leitura de estatísticas.
 # O escopo de analytics (D-305) permite ao backend ler views/retenção lifetime
 # dos vídeos do canal. Reautorizar por aqui (rodar este script de novo) reemite
 # um token.json já com TODOS estes escopos — o backend detecta a falta do de
 # analytics e instrui a rodar este utilitário.
-SCOPES = [
-    "https://www.googleapis.com/auth/youtube",
-    "https://www.googleapis.com/auth/youtube.upload",
-    "https://www.googleapis.com/auth/yt-analytics.readonly",
-]
+SCOPES = ESCOPOS_DO_YOUTUBE  # a mesma lista do login pelo app (D-1324)
 
 
 def main():
