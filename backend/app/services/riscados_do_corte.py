@@ -25,7 +25,11 @@ logger = logging.getLogger(__name__)
 
 
 def registrar_rodada(
-    corte: Corte, aceitas: list[dict], recusadas: list[dict], provedor: ProviderIA
+    corte: Corte,
+    aceitas: list[dict],
+    recusadas: list[dict],
+    provedor: ProviderIA,
+    resposta: dict,
 ) -> tuple[int, int, int]:
     """Grava uma rodada da `trechos-expert` no corte: (total no corte, novos, recusados).
 
@@ -33,10 +37,11 @@ def registrar_rodada(
     (D-332), e deixa de fora o que ele já riscou. D-334: conta a invocação, tanto
     do botão por corte quanto do lote.
 
-    RN-50: `vazia` é a IA não ter proposto nada. Não se deduz de `adicionados`: zero ali
-    também é a IA repetir o que já estava marcado ou riscado.
+    RN-50: `vazia` se decide pela `resposta` bruta da IA, e não pelo que sobrou dela: a
+    imprecisão vira alerta, o item sem bordas cai, a citação que não confere é recusada e a
+    repetição não soma. Em todos esses a IA propôs algo.
     """
-    vazia = not aceitas and not recusadas
+    vazia = not resposta.get("desvios") and not resposta.get("conferir")
     riscados = dominio.riscados_gravados(corte.desvios_riscados)
     gravados = json.loads(corte.desvios or "[]")
     rodada = dominio.proxima_rodada(corte.trechos_geracoes, [*gravados, *riscados])

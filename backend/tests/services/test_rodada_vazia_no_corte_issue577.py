@@ -65,9 +65,9 @@ async def fabrica(monkeypatch):
 def rodar(fabrica, monkeypatch):
     """Roda uma geração em que a IA devolve `desvios`; responde o corte como a API o dá."""
 
-    async def _rodar(provedor: str, desvios: list[dict], corte_id: str = "longo"):
+    async def _rodar(provedor, desvios: list[dict], corte_id="longo", conferir=()):
         async def gerar(*_a, **_k):
-            return {"desvios": desvios, "conferir": []}
+            return {"desvios": desvios, "conferir": list(conferir)}
 
         monkeypatch.setattr(ClaudeIaService, "gerar_desvios", staticmethod(gerar))
         resultado = await CorteService.gerar_trechos_via_claude(corte_id, provedor)
@@ -117,6 +117,44 @@ async def test_a_ia_que_so_repetiu_trecho_marcado_nao_fez_rodada_vazia(rodar):
     resultado, log, resposta = await rodar("claude", [TRECHO])
 
     assert resultado["novos"] == 0
+    assert log[-1]["vazia"] is False
+    assert resposta.provedores_sem_trechos == []
+
+
+IMPRECISAO = {**TRECHO, "tipo": "IMPRECISAO", "motivo": "Possível imprecisão: a data"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("desvios", "conferir"),
+    [
+        ([IMPRECISAO], []),
+        ([], [IMPRECISAO]),
+        ([{"motivo": "trecho que veio sem as bordas"}], []),
+    ],
+    ids=["imprecisao-nos-desvios", "chave-conferir", "sem-bordas"],
+)
+async def test_a_ia_que_propos_algo_nao_fez_rodada_vazia(rodar, desvios, conferir):
+    """Nada disso vira trecho no corte, mas a IA respondeu: dizer "voltou vazia" seria falso."""
+    resultado, log, resposta = await rodar("gemini", desvios, conferir=conferir)
+
+    assert resultado["novos"] == 0
+    assert log[-1]["vazia"] is False
+    assert resposta.provedores_sem_trechos == []
+
+
+@pytest.mark.asyncio
+async def test_rodada_com_todas_as_citacoes_recusadas_nao_e_vazia(rodar, fabrica):
+    palavras = [{"inicio_seg": 60.0 + i, "texto": p} for i, p in enumerate("a fala real".split())]
+    fala = [{"start": 60, "end": 64, "texto": "a fala real", "palavras": palavras}]
+    async with fabrica() as db:
+        (await db.get(Projeto, "p1")).transcricao_raw = json.dumps(fala)
+        await db.commit()
+    inventada = {**TRECHO, "inicio_texto": "frase inventada", "fim_texto": "que ninguém disse"}
+
+    resultado, log, resposta = await rodar("gemini", [inventada])
+
+    assert resultado == {"total_desvios": 0, "novos": 0, "recusados": 1}
     assert log[-1]["vazia"] is False
     assert resposta.provedores_sem_trechos == []
 
