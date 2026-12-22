@@ -878,8 +878,8 @@ async def previa_publicacao(short_id: str):
     response_model=esquemas.ResultadoDaPublicacao,
     response_model_exclude_unset=True,
 )
-async def publicar(short_id: str, plataforma: str):
-    """Publica pela API ou monta o pacote manual, conforme o destino."""
+async def publicar(short_id: str, plataforma: str, sem_capa: bool = False):
+    """Publica pela API ou monta o pacote manual, conforme o destino (RN-51: `sem_capa` força)."""
     from app.domain.publicacao.publicacao import Plataforma
     from app.services import (
         destinos_shorts,  # noqa: F401 — registra os destinos
@@ -894,9 +894,8 @@ async def publicar(short_id: str, plataforma: str):
         ) from exc
 
     try:
-        destino = publicacao_destinos.obter_destino(alvo)
         contexto = await publicacao_destinos.montar_contexto(short_id)
-        return await destino.publicar(await destino.preparar(contexto))
+        return await publicacao_destinos.publicar_avulso(alvo, contexto, sem_capa=sem_capa)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
@@ -905,7 +904,7 @@ async def publicar(short_id: str, plataforma: str):
         raise HTTPException(status_code=501, detail=str(exc)) from exc
 
 
-class StagingRequest(BaseModel):
+class StagingRequest(esquemas.PedidoDePublicacao):
     """Se a macro deve abrir a pasta do pacote no explorador."""
 
     abrir_pasta: bool = True
@@ -1073,7 +1072,7 @@ async def staging_tiktok_horizontal(corte_id: str, body: StagingRequest):
     """
     from app.services import abrir_no_sistema
 
-    resultado = await publicar_corte_no_tiktok(corte_id)
+    resultado = await publicar_corte_no_tiktok(corte_id, **body.forcar())
 
     pasta = resultado.get("pasta")
     aberta, erro_ao_abrir = False, None
@@ -1095,7 +1094,7 @@ async def staging_tiktok_horizontal(corte_id: str, body: StagingRequest):
     }
 
 
-class AssistidoRequest(BaseModel):
+class AssistidoRequest(esquemas.PedidoDePublicacao):
     """D-580: `AAAA-MM-DDTHH:MM` ou vazio; D-834: o robô aperta Publicar (RN-26)."""
 
     agendar_para: str = ""
@@ -1117,10 +1116,10 @@ async def assistido_tiktok_horizontal(corte_id: str, body: AssistidoRequest | No
 
     Para com o *Publicar* aceso (reversível com um F5), salvo `publicar_sozinho` (D-834).
     """
-    pedido = (body or AssistidoRequest()).para_o_robo("tiktok_horizontal")
-    return await _assistir_no_tiktok(
-        await publicar_corte_no_tiktok(corte_id), corte_id=corte_id, **pedido
-    )
+    body = body or AssistidoRequest()
+    pedido = body.para_o_robo("tiktok_horizontal")
+    pacote = await publicar_corte_no_tiktok(corte_id, **body.forcar())
+    return await _assistir_no_tiktok(pacote, corte_id=corte_id, **pedido)
 
 
 @router.post(
@@ -1130,10 +1129,10 @@ async def assistido_tiktok_horizontal(corte_id: str, body: AssistidoRequest | No
 )
 async def assistido_tiktok_do_short(short_id: str, body: AssistidoRequest | None = None):
     """O mesmo robô, para o short vertical."""
-    # Sem `corte_id`: a marca de publicado e do CORTE horizontal, e um short
-    # vertical publicado nao diz nada sobre o MP4 do corte.
-    pedido = (body or AssistidoRequest()).para_o_robo("tiktok")
-    return await _assistir_no_tiktok(await publicar(short_id, "tiktok"), **pedido)
+    # Sem `corte_id`: a marca de publicado e do CORTE horizontal, nao do short.
+    body = body or AssistidoRequest()
+    pedido = body.para_o_robo("tiktok")
+    return await _assistir_no_tiktok(await publicar(short_id, "tiktok", **body.forcar()), **pedido)
 
 
 async def _assistir_no_tiktok(pacote: dict, *, corte_id: str = "", **pedido) -> dict:
@@ -1157,7 +1156,7 @@ async def _assistir_no_tiktok(pacote: dict, *, corte_id: str = "", **pedido) -> 
     response_model=esquemas.ResultadoDaPublicacao,
     response_model_exclude_unset=True,
 )
-async def publicar_corte_no_tiktok(corte_id: str):
+async def publicar_corte_no_tiktok(corte_id: str, sem_capa: bool = False):
     """Monta o pacote do MP4 HORIZONTAL do corte para o TikTok (D-470).
 
     Mora neste router porque reusa toda a camada de destinos que a fabrica de
@@ -1171,9 +1170,10 @@ async def publicar_corte_no_tiktok(corte_id: str):
     )
 
     try:
-        destino = publicacao_destinos.obter_destino(Plataforma.TIKTOK_HORIZONTAL)
         contexto = await publicacao_destinos.montar_contexto_do_corte(corte_id)
-        return await destino.publicar(await destino.preparar(contexto))
+        return await publicacao_destinos.publicar_avulso(
+            Plataforma.TIKTOK_HORIZONTAL, contexto, sem_capa=sem_capa
+        )
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:

@@ -7,7 +7,7 @@ import { api, dados, type Schema } from '@/shared/api';
 // cliente gerado.
 
 export type ExportStatusResponse = Schema<'StatusExportResponse'>;
-export type YouTubeUploadRequest = Schema<'YouTubeUploadRequest'>;
+export type YouTubeUploadRequest = Partial<Schema<'YouTubeUploadRequest'>>;
 export type YouTubeUploadResponse = Schema<'YouTubeUploadResponse'>;
 export type YouTubeManualPublishRequest = Schema<'MarcarPublicadoRequest'>;
 export type MarcarPublicadoResponse = Schema<'MarcarPublicadoResponse'>;
@@ -27,7 +27,13 @@ export const publicacaoApi = {
     ),
 
   uploadYouTube: (corteId: string, body: YouTubeUploadRequest) =>
-    dados(api.POST('/api/export/corte/{corte_id}/youtube', { ...doCorte(corteId), body })),
+    dados(
+      api.POST('/api/export/corte/{corte_id}/youtube', {
+        ...doCorte(corteId),
+        // O campo que falta vale o padrão do backend (RN-51: sem forçar a capa).
+        body: body as Schema<'YouTubeUploadRequest'>,
+      }),
+    ),
 
   marcarPublicadoYouTube: (corteId: string, body: YouTubeManualPublishRequest) =>
     dados(

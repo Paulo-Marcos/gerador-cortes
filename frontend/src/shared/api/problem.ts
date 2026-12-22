@@ -16,6 +16,16 @@ export class ErroDaApi extends Error {
     this.name = 'ErroDaApi';
   }
 
+  /** O `codigo` que o backend põe na recusa que a tela trata à parte (RN-51), ou vazio. */
+  get codigo(): string {
+    try {
+      const { codigo } = JSON.parse(this.corpo) as { codigo?: unknown };
+      return typeof codigo === 'string' ? codigo : '';
+    } catch {
+      return ''; // corpo que não é JSON não tem código
+    }
+  }
+
   /** O `detail` do corpo `{"detail": ...}` do backend, quando houver. */
   get detalhe(): string {
     try {

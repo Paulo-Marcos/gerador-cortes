@@ -20,6 +20,7 @@ import {
 } from './capaDoShort';
 import { alvoEditavel, imagemDoColar } from './imagemDaAreaDeTransferencia';
 import { PassoDesenharCapa } from './PassoDesenharCapa';
+import { CUSTO_DE_FICAR_SEM_CAPA } from './semCapa';
 import {
   useCapaDoShort,
   useGerarCapa,
@@ -302,12 +303,12 @@ export function CapaModal({ open, onClose, short }: Props) {
                 {mensagemErro(gerar.error, 'não consegui tirar o quadro')}
               </span>
             )}
-            {/* Sem capa escolhida a publicação NÃO quebra: a plataforma congela
-                um quadro qualquer — normalmente um meio-piscar. Dizer isso aqui
-                evita a leitura de que a etapa virou obrigatória. */}
+            {/* RN-51: sem capa, o YouTube e o TikTok param e pedem confirmação. O
+                Instagram segue publicando com um quadro qualquer, e por isso a
+                etapa continua opcional. */}
             {!capa.data?.tem_capa && !gerar.isPending && (
               <span className="text-micro leading-relaxed text-fg-2">
-                Sem isto, a plataforma escolhe um quadro sozinha.
+                Sem capa, {CUSTO_DE_FICAR_SEM_CAPA}.
               </span>
             )}
           </div>

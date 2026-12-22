@@ -62,7 +62,10 @@ def _status_de(erro: ErroDeDominio) -> int:
 
 
 async def responder_erro_de_dominio(_request: Request, erro: ErroDeDominio) -> JSONResponse:
-    return JSONResponse(status_code=_status_de(erro), content={"detail": str(erro)})
+    corpo = {"detail": str(erro)}
+    if erro.codigo:
+        corpo["codigo"] = erro.codigo
+    return JSONResponse(status_code=_status_de(erro), content=corpo)
 
 
 def registrar_tratadores(app: FastAPI) -> None:

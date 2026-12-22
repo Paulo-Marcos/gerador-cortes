@@ -339,3 +339,20 @@ class PublicacaoShort(Base):
     publicado_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     # D-908: a data marcada para este item (UTC), ou nulo quando subiu "agora".
     agendado_para: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class PublicacaoSemCapa(Base):
+    """Cada vez que o operador forçou a publicação de um vídeo sem capa (RN-51).
+
+    Uma linha por envio forçado, e não uma marca no vídeo: o mesmo corte pode ir
+    sem capa ao YouTube e com capa ao TikTok. `destino` é a plataforma, ou
+    "youtube" no vídeo longo, que não passa por `PublicacaoShort`.
+    """
+
+    __tablename__ = "publicacoes_sem_capa"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    alvo_tipo: Mapped[str] = mapped_column(String(10))
+    alvo_id: Mapped[str] = mapped_column(String(36), index=True)
+    destino: Mapped[str] = mapped_column(String(30))
+    forcado_em: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)

@@ -63,6 +63,7 @@ from app.services.itens_do_lote import (  # noqa: F401
     agendamento_do_item,
     com_avisos,
     escolher_recado_da_aba,
+    estado_da_falha,
     recado_do_pacote,
 )
 from app.services.publicacao_destinos import Destino
@@ -223,7 +224,7 @@ async def _rodar_raia(lote: Lote, plataforma: Plataforma) -> None:
             break
 
         destino = _destino_do_item(item, lote)
-        final = await _publicar_item(item, destino, ritmo)
+        final = await _publicar_item(item, destino, ritmo, lote.opcoes.sem_capa)
 
         if final is EstadoItem.PUBLICADO:
             saldo += 1
@@ -301,7 +302,9 @@ def _robo_do_lote(plataforma: Plataforma, opcoes: OpcoesDoLote):
     return classe if ligado else None
 
 
-async def _publicar_item(item: ItemDoLote, destino: Destino, ritmo: Cadencia) -> EstadoItem:
+async def _publicar_item(
+    item: ItemDoLote, destino: Destino, ritmo: Cadencia, sem_capa: bool = False
+) -> EstadoItem:
     """Prepara e entrega UM item, e devolve onde ele parou.
 
     Os três modos terminam em lugares diferentes, e a diferença é o ponto:
@@ -316,8 +319,8 @@ async def _publicar_item(item: ItemDoLote, destino: Destino, ritmo: Cadencia) ->
     """
     await _mudar(item, EstadoItem.PREPARANDO)
     try:
-        contexto = await _montar_contexto(item)
-        pacote = await destino.preparar(contexto)
+        contexto = await publicacao_destinos.montar_contexto_do_alvo(item.alvo_tipo, item.alvo_id)
+        pacote = await publicacao_destinos.preparar_envio(destino, contexto, sem_capa=sem_capa)
         item.publicar_na_hora(destino.na_hora_porque)  # D-1281: largou a data (RN-46)
         resultado = await destino.publicar(pacote)
     except destinos_assistidos.ConferirNaAba as exc:
@@ -328,8 +331,9 @@ async def _publicar_item(item: ItemDoLote, destino: Destino, ritmo: Cadencia) ->
         return EstadoItem.CONFERIR
     except Exception as exc:  # noqa: BLE001 — a raia reporta e decide se segue
         logger.warning("[Lote] %s em %s falhou: %s", item.alvo_id[:8], item.plataforma.value, exc)
-        await _mudar(item, EstadoItem.ERRO, detalhe=str(exc))
-        return EstadoItem.ERRO
+        estado = estado_da_falha(exc)
+        await _mudar(item, estado, detalhe=str(exc))
+        return estado
 
     avisos = resultado.get("avisos") or []
 
@@ -389,12 +393,6 @@ async def _vigiar(
             await _mudar(item, espera, detalhe=recado)
     finally:
         _conferindo.discard((item.alvo_id, item.plataforma))
-
-
-async def _montar_contexto(item: ItemDoLote):
-    if item.alvo_tipo == ALVO_CORTE:
-        return await publicacao_destinos.montar_contexto_do_corte(item.alvo_id)
-    return await publicacao_destinos.montar_contexto(item.alvo_id)
 
 
 async def _mudar(

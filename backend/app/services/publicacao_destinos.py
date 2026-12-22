@@ -34,6 +34,7 @@ from app.domain.publicacao.publicacao import (
 )
 from app.domain.short import segmentos_short
 from app.models import Corte, MetadadoCorte, MetadadoShort, Short
+from app.services import trava_de_capa
 
 logger = logging.getLogger(__name__)
 
@@ -162,6 +163,38 @@ def obter_destino(plataforma: Plataforma) -> Destino:
     if destino is None:
         raise LookupError(f"Plataforma {plataforma!r} nao tem destino registrado.")
     return destino
+
+
+async def preparar_envio(
+    destino: Destino, contexto: ContextoPublicacao, *, sem_capa: bool = False
+) -> PacotePublicacao:
+    """O pacote que VAI SER publicado: passa pela trava de capa (RN-51) e se prepara.
+
+    Quem publica chama esta, e não `destino.preparar`, que a prévia usa sem travar.
+    """
+    await trava_de_capa.conferir(
+        destino.plataforma.value,
+        "short" if contexto.vertical else "corte",
+        contexto.short_id,
+        tem_capa=contexto.capa is not None,
+        sem_capa=sem_capa,
+    )
+    return await destino.preparar(contexto)
+
+
+async def publicar_avulso(
+    plataforma: Plataforma, contexto: ContextoPublicacao, *, sem_capa: bool = False
+) -> dict:
+    """Um vídeo, um destino, fora do lote: o botão da tela."""
+    destino = obter_destino(plataforma)
+    return await destino.publicar(await preparar_envio(destino, contexto, sem_capa=sem_capa))
+
+
+async def montar_contexto_do_alvo(alvo_tipo: str, alvo_id: str) -> ContextoPublicacao:
+    """O contexto de um item do lote, que mistura shorts e cortes."""
+    if alvo_tipo == "corte":
+        return await montar_contexto_do_corte(alvo_id)
+    return await montar_contexto(alvo_id)
 
 
 async def montar_contexto(short_id: str) -> ContextoPublicacao:

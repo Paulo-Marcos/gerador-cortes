@@ -9,6 +9,7 @@ import {
 } from '@/features/capa-chatgpt/useCapaNoChatGPT';
 import { Icon, ICONE_DO_CONCEITO } from '@/upgrade/Icon';
 import { mensagemErro } from '@/lib/mensagemErro';
+import { CUSTO_DE_FICAR_SEM_CAPA } from './semCapa';
 import { shortsApi, type ShortSugerido } from './shortsApi';
 import {
   capaDoShortKey,
@@ -56,7 +57,7 @@ export function AcoesRapidasDoShort({ short, corteId, faltaCapa, onAbrirCapa }: 
           className="flex items-center gap-1.5 text-left text-micro text-aviso hover:underline"
         >
           <Icon name="image" className="flex-none" />
-          Falta escolher a capa — sem ela a plataforma pega um quadro qualquer.
+          Falta escolher a capa — sem ela, {CUSTO_DE_FICAR_SEM_CAPA}.
         </button>
       )}
     </div>
