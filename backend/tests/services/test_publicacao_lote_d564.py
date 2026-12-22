@@ -20,7 +20,7 @@ import pytest_asyncio
 from app.domain.publicacao.publicacao import ModoPublicacao, Plataforma
 from app.domain.publicacao.ritmo_publicacao import EstadoItem
 from app.domain.publicacao.tiktok_studio import Passo, RoteiroInterrompido
-from app.models import Base, Corte, MetadadoCorte, Projeto, PublicacaoShort, Short
+from app.models import Base, Corte, MetadadoCorte, MetadadoShort, Projeto, PublicacaoShort, Short
 from app.services import janela_do_robo, publicacao_no_tiktok, registro_do_lote
 from app.services import publicacao_destinos as destinos
 from app.services import publicacao_lote as lote_svc
@@ -83,6 +83,9 @@ async def ambiente(monkeypatch, tmp_path):
         pasta = tmp_path / "p1" / "cortes" / "c1" / "shorts" / short_id
         pasta.mkdir(parents=True)
         (pasta / "short.mp4").write_bytes(b"video")
+        (pasta / "capa.jpg").write_bytes(b"capa")
+
+    (tmp_path / "p1" / "cortes" / "c1" / "capa_tiktok.png").write_bytes(b"capa")
 
     engine = create_async_engine(
         "sqlite+aiosqlite:///:memory:",
@@ -117,7 +120,14 @@ async def ambiente(monkeypatch, tmp_path):
                 youtube_url_publicado="https://youtu.be/longo",
             )
         )
-        db.add(MetadadoCorte(id="m1", corte_id="c1", tags_youtube=json.dumps(["pix"])))
+        db.add(
+            MetadadoCorte(
+                id="m1",
+                corte_id="c1",
+                tags_youtube=json.dumps(["pix"]),
+                thumbnail_tiktok_path="cortes/c1/capa_tiktok.png",
+            )
+        )
         for numero, short_id in enumerate(("s1", "s2"), start=1):
             db.add(
                 Short(
@@ -128,6 +138,13 @@ async def ambiente(monkeypatch, tmp_path):
                     inicio_seg=10.0,
                     fim_seg=50.0,
                     arquivo_short_path=f"cortes/c1/shorts/{short_id}/short.mp4",
+                )
+            )
+            db.add(
+                MetadadoShort(
+                    id=f"m-{short_id}",
+                    short_id=short_id,
+                    capa_path=f"cortes/c1/shorts/{short_id}/capa.jpg",
                 )
             )
         await db.commit()
