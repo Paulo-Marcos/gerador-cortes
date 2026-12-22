@@ -38,3 +38,4 @@ para daqui em diante (status `Aceito`), e dizem o que ainda falta fazer para cum
 | [0017](0017-casca-unica.md) | Casca única de interface | Aceito |
 | [0018](0018-sistema-de-design-sala-escura.md) | Sistema de design "Sala escura" | Substituído em parte pelo [0019](0019-identidade-em-tres-temas.md) |
 | [0019](0019-identidade-em-tres-temas.md) | Identidade em três temas: Ardósia, Névoa e Cinza 18% | Aceito |
+| [0020](0020-vozes-distintas.md) | As vozes da identidade se distinguem entre si | Proposto |

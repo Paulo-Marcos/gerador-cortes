@@ -10,6 +10,9 @@
    Os nomes (`iris`, `feixe`, `aurora`, `halo`) vêm da Sala escura e foram mantidos: são o contrato das
    telas e dos testes. A luz dela (aurora, halos, brilho) está apagada aqui, com alfa zero.
 
+   As vozes se distinguem por matiz, luz e croma, não só pelo contraste com o fundo. Clarear ou
+   acinzentar uma delas reprova o `vozesDistintas.test.ts` (IDENTIDADE §6, ADR-0020).
+
    Os três temas declaram o MESMO conjunto de nomes; `tokens.test.ts` e `identidade.d1289.test.ts` conferem. */
 
 :root,
@@ -37,22 +40,22 @@
   --cc-iris-suave: rgba(200, 207, 214, 0.13);
   --cc-iris-fio: rgba(200, 207, 214, 0.6);
   --cc-sobre-iris: #2d343b;
-  --cc-feixe-a: #46495b;
-  --cc-feixe-b: #46495b;
-  --cc-feixe-c: #46495b;
+  --cc-feixe-a: #483c79;
+  --cc-feixe-b: #483c79;
+  --cc-feixe-c: #483c79;
   --cc-feixe-brilho: rgba(0, 0, 0, 0);
-  --cc-feixe-fio: #79739c;
-  --cc-sobre-feixe: #c5b6eb;
-  --cc-ok: #b2d3c4;
-  --cc-aviso: #c5b6eb;
-  --cc-erro: #eeaaa2;
-  --cc-erro-cheio: #eeaaa2;
+  --cc-feixe-fio: #957ed6;
+  --cc-sobre-feixe: #cca9ff;
+  --cc-ok: #50d1ac;
+  --cc-aviso: #cca9ff;
+  --cc-erro: #ff9e93;
+  --cc-erro-cheio: #ff9e93;
   --cc-sobre-erro: #3a1512;
-  --cc-info: #b6cbe2;
-  --cc-info-suave: #334456;
-  --cc-violeta: #b6cbe2;
+  --cc-info: #9ad2ff;
+  --cc-info-suave: #264560;
+  --cc-violeta: #9ad2ff;
   --cc-violeta-suave: color-mix(in srgb, var(--cc-violeta) 13%, transparent);
-  --cc-fire: #ecbb93;
+  --cc-fire: #fcbd71;
   --cc-onda: #a99be0;
   --cc-canal-a: #b9f24a;
   --cc-canal-b: #ffe45c;
@@ -93,22 +96,22 @@
   --cc-iris-suave: rgba(55, 60, 79, 0.13);
   --cc-iris-fio: rgba(55, 60, 79, 0.6);
   --cc-sobre-iris: #eceef2;
-  --cc-feixe-a: #bdb7e3;
-  --cc-feixe-b: #bdb7e3;
-  --cc-feixe-c: #bdb7e3;
+  --cc-feixe-a: #b7acf3;
+  --cc-feixe-b: #b7acf3;
+  --cc-feixe-c: #b7acf3;
   --cc-feixe-brilho: rgba(0, 0, 0, 0);
-  --cc-feixe-fio: #9184d5;
-  --cc-sobre-feixe: #4a3a8c;
-  --cc-ok: #1e4c36;
-  --cc-aviso: #4a3a8c;
-  --cc-erro: #7a2526;
-  --cc-erro-cheio: #7a2526;
+  --cc-feixe-fio: #7461c6;
+  --cc-sobre-feixe: #37068d;
+  --cc-ok: #00583a;
+  --cc-aviso: #37068d;
+  --cc-erro: #770016;
+  --cc-erro-cheio: #770016;
   --cc-sobre-erro: #ffffff;
-  --cc-info: #213e5c;
-  --cc-info-suave: #c7d5ea;
-  --cc-violeta: #213e5c;
+  --cc-info: #0a589d;
+  --cc-info-suave: #b6d8ff;
+  --cc-violeta: #0a589d;
   --cc-violeta-suave: color-mix(in srgb, var(--cc-violeta) 13%, transparent);
-  --cc-fire: #703912;
+  --cc-fire: #7d3800;
   --cc-onda: #4b3f9c;
   --cc-canal-a: #6fae00;
   --cc-canal-b: #d9a400;
@@ -147,22 +150,22 @@
   --cc-iris-suave: rgba(34, 38, 44, 0.13);
   --cc-iris-fio: rgba(34, 38, 44, 0.6);
   --cc-sobre-iris: #bfc2c6;
-  --cc-feixe-a: #d0b27a;
-  --cc-feixe-b: #d0b27a;
-  --cc-feixe-c: #d0b27a;
+  --cc-feixe-a: #dcab53;
+  --cc-feixe-b: #dcab53;
+  --cc-feixe-c: #dcab53;
   --cc-feixe-brilho: rgba(0, 0, 0, 0);
-  --cc-feixe-fio: #8e651b;
-  --cc-sobre-feixe: #422c07;
-  --cc-ok: #0f3320;
-  --cc-aviso: #422c07;
-  --cc-erro: #5c110d;
-  --cc-erro-cheio: #5c110d;
+  --cc-feixe-fio: #714e09;
+  --cc-sobre-feixe: #472c00;
+  --cc-ok: #003925;
+  --cc-aviso: #472c00;
+  --cc-erro: #480005;
+  --cc-erro-cheio: #480005;
   --cc-sobre-erro: #ffffff;
-  --cc-info: #0f2940;
-  --cc-info-suave: #9fb9d3;
-  --cc-violeta: #0f2940;
+  --cc-info: #013066;
+  --cc-info-suave: #90b8e3;
+  --cc-violeta: #013066;
   --cc-violeta-suave: color-mix(in srgb, var(--cc-violeta) 13%, transparent);
-  --cc-fire: #482000;
+  --cc-fire: #4f1c01;
   --cc-onda: #24282e;
   --cc-canal-a: #4c7a00;
   --cc-canal-b: #8a6400;

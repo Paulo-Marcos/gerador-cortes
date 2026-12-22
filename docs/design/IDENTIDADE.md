@@ -1,7 +1,8 @@
 # A identidade do CutCut
 
 A bancada de quem corta: papel e ferramenta, não vidro e luz. O fundo é quieto, o instrumento é preciso, e
-a cor só aparece quando alguma coisa espera por você. Decisão: [ADR-0019](../adr/0019-identidade-em-tres-temas.md).
+a cor só aparece quando alguma coisa espera por você. Decisão: [ADR-0019](../adr/0019-identidade-em-tres-temas.md); a força das cores,
+[ADR-0020](../adr/0020-vozes-distintas.md).
 
 ## 1. Três temas
 
@@ -73,6 +74,12 @@ no fundo, no painel, no poço e no que flutua. Sobre o fundo de escolhido (`iris
 de `fg-3` para `fg-2`; o `index.css` faz a troca sozinho. Borda de campo e onda em 3:1 ou mais. Quem mede são o
 `identidade.d1289.test.ts`, o `identidadePintada.d1289.test.ts` e o `textoLegivelNoEscolhido.d1294.test.tsx`,
 lendo o `tokens.css` e o `index.css`: cor nova que não passe reprova.
+
+**Distância entre as vozes** ([ADR-0020](../adr/0020-vozes-distintas.md)). Contraste com o fundo não basta: dois
+pastéis de mesma luz se leem bem e se confundem entre si. A distância em OKLab entre dois estados (`aviso`,
+`info`, `ok`, `erro`) é de pelo menos 0,11 na Ardósia, 0,15 na Névoa e 0,09 no Cinza 18%, e nenhum par se funde
+nos três daltonismos comuns. Mesmo assim, a cor nunca é a única pista: a fita leva uma forma por tom, e o estado
+vem escrito. Quem mede é o `vozesDistintas.test.ts`, com o piso de cada tema.
 
 ## 7. Os nomes antigos
 
