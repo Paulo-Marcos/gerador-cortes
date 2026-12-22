@@ -198,6 +198,62 @@ async def test_envio_em_lote_ao_youtube_marca_inicio_e_desfecho(
 
 
 @pytest.mark.asyncio
+async def test_encerrar_no_ultimo_marco_de_um_envio_nao_sobe_o_proximo(monkeypatch):
+    """Com o backend fechando, um envio novo poderia subir sem o id ser gravado."""
+    gravando_fim, soltar, subiram, gravados = asyncio.Event(), asyncio.Event(), [], []
+
+    async def upload_falso(corte_id, **_kwargs):
+        subiram.append(corte_id)
+        return {"status": "ok"}
+
+    async def registrar_lento(_entidade, corte_id, marco):
+        if marco == "envio_youtube_concluido":
+            gravando_fim.set()
+            await soltar.wait()
+        gravados.append((corte_id, marco))
+
+    monkeypatch.setattr(youtube.YouTubeService, "upload_video", upload_falso)
+    monkeypatch.setattr(linha_do_tempo, "registrar_marco", registrar_lento)
+    monkeypatch.setattr(ExportService, "_bulk_upload_sem", asyncio.Semaphore(1))
+    monkeypatch.setattr(ExportService, "_fila_youtube", {})
+
+    async def lote():
+        for corte_id in ("c1", "c2"):
+            await ExportService._upload_youtube_item("p1", corte_id, None)
+
+    tarefa = asyncio.create_task(lote())
+    await gravando_fim.wait()
+    tarefa.cancel()
+    soltar.set()
+    with pytest.raises(asyncio.CancelledError):
+        await tarefa
+
+    assert subiram == ["c1"]
+    assert gravados == [("c1", "envio_youtube_iniciado"), ("c1", "envio_youtube_concluido")]
+
+
+@pytest.mark.asyncio
+async def test_envio_interrompido_nao_conta_como_falha(monkeypatch):
+    enviando, gravados = asyncio.Event(), []
+
+    async def registrar(_entidade, _id, marco):
+        gravados.append(marco)
+
+    async def envio():
+        enviando.set()
+        await asyncio.sleep(60)
+
+    monkeypatch.setattr(linha_do_tempo, "registrar_marco", registrar)
+    tarefa = asyncio.create_task(linha_do_tempo.cronometrar_envio_ao_youtube("c1", envio()))
+    await enviando.wait()
+    tarefa.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await tarefa
+
+    assert gravados == ["envio_youtube_iniciado", "envio_youtube_cancelado"]
+
+
+@pytest.mark.asyncio
 async def test_envio_de_um_corte_pela_tela_marca_inicio_e_desfecho(fabrica, monkeypatch):
     await _corte_processado(fabrica)
 
@@ -293,6 +349,8 @@ async def test_parar_depois_do_fim_nao_troca_o_desfecho(monkeypatch):
     async def render():
         async with linha_do_tempo.cronometrando("corte", "c1", "render"):
             pass
+        # O pedido foi atendido e esquecido: nada adiante pode se achar cancelado.
+        assert asyncio.current_task().cancelling() == 0
         return "pronto"
 
     tarefa = asyncio.create_task(render())
