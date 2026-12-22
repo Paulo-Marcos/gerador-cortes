@@ -7,8 +7,9 @@ estação por log. Aqui cada mudança de status gravada vira um marco com hora.
 O registro mora na sessão, e não em cada serviço: as mudanças vêm de dezenas de
 lugares (ingestão, análise, aprovação, render, lote de publicação), e um ouvinte
 do flush pega todas, inclusive as que vierem depois, sem ninguém lembrar de
-chamá-lo. O render não muda status ao começar; ele grava os próprios marcos
-(`services/linha_do_tempo.py`).
+chamá-lo. O corte publicado também não muda de status: o ouvinte vigia os campos
+que dizem que ele subiu. O render e o envio ao YouTube não mudam nada ao começar;
+eles gravam os próprios marcos (`services/linha_do_tempo.py`).
 """
 
 from __future__ import annotations
@@ -37,7 +38,8 @@ class MarcoDaEsteira(Base):
     entidade: Mapped[str] = mapped_column(String(20))
     # Sem FK: o marco sobrevive à peça apagada, como o snapshot (D-993).
     entidade_id: Mapped[str] = mapped_column(String(36), index=True)
-    # O status novo (`baixando`, `aprovado`...) ou um marco do render.
+    # O status novo (`baixando`, `aprovado`...), `publicado_<rede>` ou um marco
+    # de `services/linha_do_tempo.py`.
     marco: Mapped[str] = mapped_column(String(40))
     anterior: Mapped[str] = mapped_column(String(40), default="")
     em: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, index=True)
@@ -49,6 +51,12 @@ _VIGIADOS: dict[type, tuple[str, str]] = {
     Corte: ("corte", "status"),
     Short: ("short", "status"),
     PublicacaoShort: ("publicacao", "estado"),
+}
+
+# O corte continua `processado` depois de publicado; estes campos é que contam.
+_PUBLICACAO_DO_CORTE = {
+    "youtube_video_id": "publicado_youtube",
+    "tiktok_publicado_em": "publicado_tiktok",
 }
 
 
@@ -70,6 +78,18 @@ def _mudanca_de_status(obj, campo: str, nova: bool) -> tuple[str, str] | None:
     return (novo, anterior) if novo != anterior else None
 
 
+def _publicacoes(obj) -> list[tuple[str, str]]:
+    """Os marcos de um corte que acaba de ganhar a prova de que subiu."""
+    if not isinstance(obj, Corte):
+        return []
+    atributos = inspect(obj).attrs
+    return [
+        (marco, "")
+        for campo, marco in _PUBLICACAO_DO_CORTE.items()
+        if any(atributos[campo].history.added or ())
+    ]
+
+
 @event.listens_for(Session, "after_flush")
 def _anotar_marcos(session: Session, _contexto) -> None:
     """Grava, na mesma transação, um marco por mudança de status do flush.
@@ -87,24 +107,26 @@ def _anotar_marcos(session: Session, _contexto) -> None:
                 continue
             entidade, campo = vigiado
             mudanca = _mudanca_de_status(obj, campo, nova)
-            if mudanca is None or not mudanca[0]:
-                continue
-            linhas.append(
+            marcos = [mudanca] if mudanca is not None and mudanca[0] else []
+            linhas.extend(
                 {
                     "id": str(uuid.uuid4()),
                     "entidade": entidade,
                     "entidade_id": obj.id,
-                    "marco": mudanca[0],
-                    "anterior": mudanca[1],
+                    "marco": marco,
+                    "anterior": anterior,
                     "em": agora,
                 }
+                for marco, anterior in marcos + _publicacoes(obj)
             )
     if not linhas:
         return
     try:
         session.connection().execute(insert(MarcoDaEsteira), linhas)
-    except OperationalError:
-        # Banco sem a tabela (um canal que ainda não subiu depois da release):
-        # medir nunca derruba a mudança medida. No SQLite o comando que falha
-        # não desfaz a transação.
-        logger.warning("[linha do tempo] %d marco(s) não gravado(s)", len(linhas))
+    except OperationalError as exc:
+        # Só o banco sem a tabela (um canal que ainda não subiu depois da release)
+        # se tolera. Disco cheio e erro de leitura podem fazer o SQLite desfazer a
+        # transação inteira: engolidos, a mudança de status se perderia calada.
+        if "no such table" not in str(exc):
+            raise
+        logger.warning("[linha do tempo] %d marco(s) não gravado(s): %s", len(linhas), exc)

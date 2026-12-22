@@ -3,16 +3,20 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime
 
 import pytest
 import pytest_asyncio
-from app.models import Base, Corte, MarcoDaEsteira, Projeto, PublicacaoShort
+from app.models import Base, Corte, MarcoDaEsteira, Projeto, PublicacaoShort, Short
+from app.routers import export as export_router
 from app.services import corte as corte_module
-from app.services import linha_do_tempo
+from app.services import linha_do_tempo, youtube
 from app.services.corte import CorteService
+from app.services.export import ExportService
 from app.services.render import remotion_render
 from app.services.render.render_progress import RenderProgressStore
-from sqlalchemy import select
+from sqlalchemy import event, select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
@@ -27,7 +31,7 @@ async def fabrica(monkeypatch):
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     f = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
-    for modulo in (linha_do_tempo, corte_module):
+    for modulo in (linha_do_tempo, corte_module, youtube):
         monkeypatch.setattr(modulo, "AsyncSessionLocal", f)
     yield f
     await engine.dispose()
@@ -106,6 +110,110 @@ async def test_publicacao_marca_cada_estado(fabrica):
 
 
 @pytest.mark.asyncio
+async def test_short_marca_cada_status(fabrica):
+    async with fabrica() as db, db.begin():
+        db.add(Short(id="s1", corte_id="c1", numero=1, inicio_seg=0.0, fim_seg=30.0))
+
+    await _mudar(fabrica, Short, "s1", status="aprovado")
+
+    assert await _marcos(fabrica, "s1") == [
+        ("short", "", "sugerido"),
+        ("short", "sugerido", "aprovado"),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_mudanca_desfeita_leva_o_marco_junto(fabrica):
+    async with fabrica() as db, db.begin():
+        db.add(Projeto(id="p1", youtube_url="u"))
+
+    async with fabrica() as db:
+        (await db.get(Projeto, "p1")).status = "baixando"
+        await db.flush()
+        await db.rollback()
+
+    assert await _marcos(fabrica, "p1") == [("projeto", "", "pendente")]
+
+
+async def _corte_processado(fabrica) -> None:
+    async with fabrica() as db, db.begin():
+        db.add(Projeto(id="p1", youtube_url="u"))
+        db.add(
+            Corte(
+                id="c1", projeto_id="p1", numero=1, inicio_seg=0.0, fim_seg=9.0, status="processado"
+            )
+        )
+
+
+@pytest.mark.asyncio
+async def test_ja_publiquei_no_youtube_fica_na_linha_do_tempo(fabrica, monkeypatch):
+    await _corte_processado(fabrica)
+    monkeypatch.setattr(
+        youtube.YouTubeService,
+        "_verificar_video_do_canal",
+        staticmethod(lambda _id: {"status": "ok", "video_id": "abcdefghijk", "url": "u"}),
+    )
+
+    await youtube.YouTubeService.marcar_corte_publicado("c1", "https://youtu.be/abcdefghijk")
+
+    assert ("corte", "", "publicado_youtube") in await _marcos(fabrica, "c1")
+
+
+@pytest.mark.asyncio
+async def test_marcar_no_tiktok_fica_na_linha_do_tempo_uma_vez(fabrica):
+    await _corte_processado(fabrica)
+
+    await _mudar(fabrica, Corte, "c1", tiktok_publicado_em=datetime(2026, 12, 22, 10))
+    await _mudar(fabrica, Corte, "c1", titulo_proposto="outro")
+
+    marcos = [m for _, _, m in await _marcos(fabrica, "c1")]
+    assert marcos.count("publicado_tiktok") == 1
+
+
+@pytest.mark.parametrize(
+    ("resposta", "fim"),
+    [
+        ({"status": "ok"}, "envio_youtube_concluido"),
+        ({"status": "erro", "mensagem": "cota"}, "envio_youtube_falhou"),
+        (RuntimeError("sem rede"), "envio_youtube_falhou"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_envio_em_lote_ao_youtube_marca_inicio_e_desfecho(
+    fabrica, monkeypatch, resposta, fim
+):
+    async def upload_falso(_corte_id, **_kwargs):
+        if isinstance(resposta, Exception):
+            raise resposta
+        return resposta
+
+    monkeypatch.setattr(youtube.YouTubeService, "upload_video", upload_falso)
+
+    monkeypatch.setattr(ExportService, "_bulk_upload_sem", asyncio.Semaphore(1))
+    monkeypatch.setattr(ExportService, "_fila_youtube", {})
+
+    await ExportService._upload_youtube_item("p1", "c1", None)
+
+    assert {m for _, _, m in await _marcos(fabrica, "c1")} == {"envio_youtube_iniciado", fim}
+
+
+@pytest.mark.asyncio
+async def test_envio_de_um_corte_pela_tela_marca_inicio_e_desfecho(fabrica, monkeypatch):
+    await _corte_processado(fabrica)
+
+    async def upload_falso(_corte_id, **_kwargs):
+        return {"status": "ok"}
+
+    monkeypatch.setattr(youtube.YouTubeService, "upload_video", upload_falso)
+
+    async with fabrica() as db:
+        await export_router.upload_to_youtube("c1", None, db)
+
+    marcos = {m for _, _, m in await _marcos(fabrica, "c1")}
+    assert {"envio_youtube_iniciado", "envio_youtube_concluido"} <= marcos
+
+
+@pytest.mark.asyncio
 async def test_cronometro_marca_inicio_e_conclusao(fabrica):
     async with linha_do_tempo.cronometrando("corte", "c1", "render"):
         pass
@@ -167,6 +275,35 @@ async def test_parar_no_meio_da_gravacao_do_marco_ainda_para(monkeypatch):
 
     with pytest.raises(asyncio.CancelledError):
         await tarefa
+
+
+@pytest.mark.asyncio
+async def test_parar_depois_do_fim_nao_troca_o_desfecho(monkeypatch):
+    """O vídeo já está pronto: um "Parar" tardio não pode virar "render cancelado"."""
+    gravando_fim, soltar, gravados = asyncio.Event(), asyncio.Event(), []
+
+    async def registrar_lento(_entidade, _id, marco):
+        if marco == "render_concluido":
+            gravando_fim.set()
+            await soltar.wait()
+        gravados.append(marco)
+
+    monkeypatch.setattr(linha_do_tempo, "registrar_marco", registrar_lento)
+
+    async def render():
+        async with linha_do_tempo.cronometrando("corte", "c1", "render"):
+            pass
+        return "pronto"
+
+    tarefa = asyncio.create_task(render())
+    await gravando_fim.wait()
+    tarefa.cancel()
+
+    assert await tarefa == "pronto"
+    soltar.set()
+    for _ in range(5):
+        await asyncio.sleep(0)
+    assert gravados == ["render_iniciado", "render_concluido"]
 
 
 @pytest.mark.asyncio
@@ -245,3 +382,25 @@ async def test_banco_sem_a_tabela_ainda_grava_a_mudanca_de_status():
             assert (await db.get(Projeto, "p1")).status == "baixando"
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_disco_cheio_ao_anotar_nao_passa_calado(fabrica):
+    """Só a tabela ausente se tolera: engolir o resto perderia a mudança sem aviso."""
+    async with fabrica() as db, db.begin():
+        db.add(Projeto(id="p1", youtube_url="u"))
+
+    def disco_cheio(_conn, _cursor, comando, *_resto):
+        if "linha_do_tempo" in comando:
+            raise OperationalError(comando, {}, Exception("database or disk is full"))
+
+    motor = fabrica.kw["bind"].sync_engine
+    event.listen(motor, "before_cursor_execute", disco_cheio)
+    try:
+        with pytest.raises(OperationalError):
+            await _mudar(fabrica, Projeto, "p1", status="baixando")
+    finally:
+        event.remove(motor, "before_cursor_execute", disco_cheio)
+
+    async with fabrica() as db:
+        assert (await db.get(Projeto, "p1")).status == "pendente"

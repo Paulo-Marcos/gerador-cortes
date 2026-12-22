@@ -1,7 +1,7 @@
 """Marcos da esteira que não são mudança de status (D-1329).
 
-O render não muda o status do corte ao começar, e um render que falha ou é
-cancelado não muda nada: sem estes marcos não se sabe quanto ele durou. As
+O render e o envio ao YouTube não mudam o corte ao começar, e o que falha ou é
+cancelado não muda nada: sem estes marcos não se sabe quanto duraram. As
 mudanças de status se anotam sozinhas (`models/linha_do_tempo.py`).
 """
 
@@ -10,11 +10,12 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable
 from contextlib import asynccontextmanager
 
 from app.database import AsyncSessionLocal
 from app.models.linha_do_tempo import MarcoDaEsteira
+from app.services.tasks import fire_and_forget
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +38,21 @@ async def registrar_marco(entidade: str, entidade_id: str, marco: str) -> None:
         logger.warning("[linha do tempo] marco %s de %s não gravado", marco, entidade_id)
 
 
+async def _registrar_fim(entidade: str, entidade_id: str, marco: str) -> None:
+    """Grava o desfecho sem deixar um "Parar" tardio trocá-lo.
+
+    O trabalho já acabou quando este marco é gravado: se o cancelamento chegasse a
+    quem espera, um vídeo pronto apareceria como "Render final cancelado".
+    """
+    gravacao = fire_and_forget(registrar_marco(entidade, entidade_id, marco))
+    try:
+        await asyncio.shield(gravacao)
+    except asyncio.CancelledError:
+        tarefa = asyncio.current_task()
+        if tarefa is not None:
+            tarefa.uncancel()
+
+
 @asynccontextmanager
 async def cronometrando(entidade: str, entidade_id: str, etapa: str) -> AsyncIterator[None]:
     """`<etapa>_iniciado` ao entrar; `_concluido`, `_falhou` ou `_cancelado` ao sair."""
@@ -44,9 +60,22 @@ async def cronometrando(entidade: str, entidade_id: str, etapa: str) -> AsyncIte
     try:
         yield
     except asyncio.CancelledError:
-        await registrar_marco(entidade, entidade_id, f"{etapa}_cancelado")
+        await _registrar_fim(entidade, entidade_id, f"{etapa}_cancelado")
         raise
     except Exception:
-        await registrar_marco(entidade, entidade_id, f"{etapa}_falhou")
+        await _registrar_fim(entidade, entidade_id, f"{etapa}_falhou")
         raise
-    await registrar_marco(entidade, entidade_id, f"{etapa}_concluido")
+    await _registrar_fim(entidade, entidade_id, f"{etapa}_concluido")
+
+
+async def cronometrar_envio_ao_youtube(corte_id: str, envio: Awaitable[dict]) -> dict:
+    """Marca início e desfecho do envio, que devolve o erro em vez de levantá-lo."""
+    await registrar_marco("corte", corte_id, "envio_youtube_iniciado")
+    desfecho = "falhou"
+    try:
+        resultado = await envio
+        if resultado.get("status") == "ok":
+            desfecho = "concluido"
+        return resultado
+    finally:
+        await _registrar_fim("corte", corte_id, f"envio_youtube_{desfecho}")
