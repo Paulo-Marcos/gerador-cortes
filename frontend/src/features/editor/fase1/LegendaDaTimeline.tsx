@@ -69,7 +69,11 @@ export function LegendaDaTimeline({ corDoCorte }: Props) {
           {' · fora do corte'}
         </span>
       </li>
-      <li className="flex items-center gap-1.5">o tom por baixo do véu é a cor da categoria</li>
+      {/* Em janela baixa a legenda fica em duas linhas: a terceira tirava da tela a faixa
+          "O bruto vai ter", porque o painel já está no teto (pisoDaLinhaDoTempo). */}
+      <li className="flex items-center gap-1.5 [@media(max-height:850px)]:sr-only">
+        o tom por baixo do véu é a cor da categoria
+      </li>
     </ul>
   );
 }
