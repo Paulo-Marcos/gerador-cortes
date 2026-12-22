@@ -240,8 +240,8 @@ class TestReferenciaDoPublico:
 
 
 class TestDestinoDaPlataforma:
-    def test_o_tiktok_horizontal_segue_os_parametros_do_tiktok(self):
-        assert destino_de("tiktok_horizontal") == "tiktok"
+    def test_o_tiktok_horizontal_tem_os_proprios_parametros(self):
+        assert destino_de("tiktok_horizontal") == "tiktok_horizontal"
         assert destino_de("tiktok") == "tiktok"
 
     def test_o_instagram_escalona(self):

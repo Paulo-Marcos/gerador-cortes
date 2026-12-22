@@ -88,6 +88,10 @@ export function EscalonamentoSection() {
 
           <div className="grid gap-3">
             <h3 className="text-corpo font-bold text-fg">Blocos por rede</h3>
+            <p className="text-xs text-fg-2">
+              O TikTok tem duas filas na mesma conta, a dos shorts e a dos horizontais, cada uma com
+              o seu ritmo. Horas iguais nas duas fazem dois posts saírem juntos.
+            </p>
             {dados.destinos.map((destino) => (
               <BlocosDoDestinoForm
                 key={destino.destino}

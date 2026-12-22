@@ -11,7 +11,7 @@ três ingredientes que ele não tem como buscar: a configuração do canal, o
 
 Vale também para os horizontais (D-934): o lote do YouTube longo pede a agenda
 dos cortes no destino `youtube` (`prever_youtube`), e o TikTok horizontal entra
-pelo `prever`, na mesma fila dos shorts do TikTok.
+pelo `prever`, com o ritmo e a fila dele, separados dos shorts (RN-29).
 """
 
 from __future__ import annotations
@@ -63,32 +63,27 @@ class LinhaDaAgenda:
         }
 
 
-def _mesma_conta(plataforma: Plataforma) -> list[str]:
-    """As plataformas que dividem a mesma fila de agendamento.
-
-    O TikTok vertical e o horizontal vão para a MESMA conta, e um lote de um
-    precisa partir do último do outro; cada uma das demais é a própria fila.
-    """
-    if plataforma in (Plataforma.TIKTOK, Plataforma.TIKTOK_HORIZONTAL):
-        return [Plataforma.TIKTOK.value, Plataforma.TIKTOK_HORIZONTAL.value]
-    return [plataforma.value]
-
-
 async def prever(
     alvos: list[tuple[str, str]],
     plataformas: list[Plataforma],
     *,
     agora: datetime | None = None,
 ) -> list[LinhaDaAgenda]:
-    """A data de cada (alvo, plataforma), na ordem da seleção, rede a rede."""
+    """A data de cada (alvo, plataforma), na ordem da seleção, rede a rede.
+
+    Cada plataforma é uma fila: parte só do último item dela (RN-29).
+    """
     agora = agora or datetime.now().astimezone()
     faixas = escalonamento_settings.resolver_referencia()
     linhas: list[LinhaDaAgenda] = []
 
     for plataforma in plataformas:
-        destino = destino_de(plataforma.value)
-        ultimo = await registro_do_lote.ultimo_agendado(_mesma_conta(plataforma))
-        linhas.extend(_distribuir(alvos, plataforma.value, destino, ultimo, agora, faixas))
+        ultimo = await registro_do_lote.ultimo_agendado([plataforma.value])
+        linhas.extend(
+            _distribuir(
+                alvos, plataforma.value, destino_de(plataforma.value), ultimo, agora, faixas
+            )
+        )
     return linhas
 
 

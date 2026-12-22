@@ -37,9 +37,9 @@ import { Icon } from '@/upgrade/Icon';
 //
 // ## Quando (D-934)
 //
-// O lote distribui pela janela do canal, no destino `tiktok`: a mesma fila e o
-// mesmo teto dos shorts do TikTok, porque é a mesma conta — o horizontal parte
-// do último short já marcado, e vice-versa. "Uma data" e "agora" seguem ao lado.
+// O lote distribui pela janela do canal, no destino `tiktok_horizontal`: a conta
+// é a dos shorts, mas a fila e o ritmo são outros (RN-29) — o horizontal parte
+// do último horizontal já marcado. "Uma data" e "agora" seguem ao lado.
 
 const PLATAFORMA = 'tiktok_horizontal';
 const PLATAFORMAS = [PLATAFORMA];

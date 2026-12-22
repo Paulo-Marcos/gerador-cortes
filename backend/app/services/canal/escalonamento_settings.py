@@ -37,7 +37,8 @@ CHAVE_PUBLICO = "publico"
 ROTULO_DO_DESTINO = {
     "youtube": "YouTube (vídeos)",
     "youtube_shorts": "YouTube Shorts",
-    "tiktok": "TikTok",
+    "tiktok": "TikTok (shorts)",
+    "tiktok_horizontal": "TikTok (horizontal)",
     "instagram_reels": "Instagram Reels",
 }
 

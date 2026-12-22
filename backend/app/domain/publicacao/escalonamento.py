@@ -50,7 +50,13 @@ HORAS_DO_DIA = 24
 
 # Os destinos que o escalonamento conhece, na ordem da tela. O Instagram entrou
 # na D-1010: quem agenda é o criador de Reels do Meta Business Suite.
-DESTINOS_ESCALONADOS = ("youtube", "youtube_shorts", "tiktok", "instagram_reels")
+DESTINOS_ESCALONADOS = (
+    "youtube",
+    "youtube_shorts",
+    "tiktok",
+    "tiktok_horizontal",
+    "instagram_reels",
+)
 
 # Sem referência nenhuma, a janela "tarde/noite" da pesquisa (D-903).
 JANELA_SEM_REFERENCIA = (16, 24)
@@ -136,20 +142,26 @@ PADRAO_POR_DESTINO: dict[str, ParametrosDoDestino] = {
     "youtube_shorts": ParametrosDoDestino(("16:00", "19:00", "22:00"), 1, 3, 180),
     # Mesmo desenho; constância é o que o TikTok premia.
     "tiktok": ParametrosDoDestino(("16:00", "19:00", "22:00"), 1, 3, 180),
+    # A mesma conta do vertical, em outra fila (RN-29): as horas ficam no meio do
+    # caminho entre as dele, para dois posts não disputarem o mesmo minuto.
+    "tiktok_horizontal": ParametrosDoDestino(("14:30", "17:30", "20:30"), 1, 3, 180),
     # Mesmo desenho: o objetivo é não soltar cinco Reels de uma vez (D-1010).
     "instagram_reels": ParametrosDoDestino(("16:00", "19:00", "22:00"), 1, 3, 180),
 }
 
 
 def destino_de(plataforma: str) -> str:
-    """Os parâmetros que esta plataforma segue: o TikTok horizontal usa os do vertical.
+    """Os parâmetros que esta plataforma segue: cada uma tem os seus (RN-29).
+
+    O TikTok horizontal já usou os do vertical, na mesma fila: ela ficava
+    comprida e o conteúdo chegava velho. Mesma conta, duas filas.
 
     >>> destino_de("tiktok_horizontal")
-    'tiktok'
+    'tiktok_horizontal'
     >>> destino_de("instagram_reels")
     'instagram_reels'
     """
-    return "tiktok" if plataforma.startswith("tiktok") else plataforma
+    return plataforma
 
 
 # --------------------------------------------------------------------------- #
@@ -260,7 +272,7 @@ def validar_parametros(parametros: ParametrosDoDestino, destino: str) -> None:
         raise EscalonamentoInvalido(f"destino desconhecido para escalonar: {destino!r}")
     horas = _validar_blocos(parametros.blocos)
     _validar_quantidades(parametros)
-    if destino == "tiktok":
+    if destino.startswith("tiktok"):
         _validar_grade_do_tiktok(parametros, horas)
 
 
