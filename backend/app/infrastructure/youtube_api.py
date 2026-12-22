@@ -22,11 +22,26 @@ from googleapiclient import http as google_http
 
 Credenciais = Credentials
 
+ANALYTICS_SCOPE = "https://www.googleapis.com/auth/yt-analytics.readonly"
+
+# O que o login pede: envio, playlists e leitura das estatísticas (D-305). É a
+# lista única; quem lê ou renova o token herda os escopos gravados nele.
+ESCOPOS = [
+    "https://www.googleapis.com/auth/youtube",
+    "https://www.googleapis.com/auth/youtube.upload",
+    ANALYTICS_SCOPE,
+]
+
 _PARTE_DO_UPLOAD = 8 * 1024 * 1024
 
 
-def credenciais_do_arquivo(caminho: Path, scopes: list[str]) -> Credentials:
-    return Credentials.from_authorized_user_file(str(caminho), scopes)
+def credenciais_do_arquivo(caminho: Path) -> Credentials:
+    """Lê o token com os escopos gravados nele, os que o operador concedeu.
+
+    Impor uma lista aqui estraga a renovação: com escopo a menos, o arquivo é
+    regravado sem ele; com escopo a mais, o Google recusa (`invalid_scope`).
+    """
+    return Credentials.from_authorized_user_file(str(caminho), None)
 
 
 def renovar(creds: Credentials) -> None:
