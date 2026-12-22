@@ -29,6 +29,7 @@ from app.services.cenas_em_geracao import esta_gerando
 from app.services.export import ExportService
 from app.services.jobs_globais import JobsGlobais
 from app.services.liberacao_publicacao import liberar_publicacao
+from app.services.linha_do_tempo import cronometrar_envio_ao_youtube
 from app.services.tasks import fire_and_forget
 from app.services.youtube import YouTubeService
 from fastapi import APIRouter, Depends, HTTPException
@@ -290,9 +291,10 @@ async def upload_to_youtube(
     try:
         # D-934: enquanto sobe, o horário segura a vaga da agenda do próximo envio.
         async with agenda_youtube_em_voo.reservado(corte_id, scheduled_at):
-            resultado = await YouTubeService.upload_video(
+            envio = YouTubeService.upload_video(
                 corte_id, scheduled_at=scheduled_at, **(body.forcar() if body else {})
             )
+            resultado = await cronometrar_envio_ao_youtube(corte_id, envio)
         if resultado.get("status") == "erro":
             raise HTTPException(status_code=500, detail=resultado.get("mensagem"))
         return resultado

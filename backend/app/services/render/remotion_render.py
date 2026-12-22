@@ -16,6 +16,7 @@ from app.domain.compartilhado.erros import NaoEncontrado
 from app.domain.corte.render_etapas import eh_render_parcial, exigir_plano_validado
 from app.models import Corte
 from app.services.cancelamento_jobs import TrabalhoEmVoo
+from app.services.linha_do_tempo import cronometrando
 from app.services.render.finalizacao_do_corte import finalizar_corte_com_sucesso
 from app.services.render.pausa_da_fila import aguardar_fila_retomada
 from app.services.render.pipeline_render import renderizar_pipeline_otimizado
@@ -148,7 +149,10 @@ class RemotionRenderService:
             # D-1262: a espera no portão é estado próprio; pegar a vaga é começar.
             async with vaga_de_render(lambda motivo: RenderProgressStore.esperar(corte_id, motivo)):
                 RenderProgressStore.update(corte_id, 1, ETAPA_INICIAL)
-                return await _rodar_pipeline()
+                # D-1329: a duração do render, e não a da espera pela vaga.
+                etapa = "render_parcial" if eh_render_parcial(parar_em) else "render"
+                async with cronometrando("corte", corte_id, etapa):
+                    return await _rodar_pipeline()
 
         async def _rodar_pipeline():
             return await renderizar_pipeline_otimizado(

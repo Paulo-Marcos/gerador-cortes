@@ -18,6 +18,7 @@ from app.models.canal import (
     YoutubeVideoStat,
 )
 from app.models.capas import UltimoPedidoDeCapa
+from app.models.linha_do_tempo import MarcoDaEsteira
 from app.models.projeto import Corte, MetadadoCorte, Projeto
 from app.models.shorts import (
     ErroDoRobo,
@@ -37,6 +38,7 @@ __all__ = [
     "ErroDoRobo",
     "LayoutPreset",
     "LiveCandidata",
+    "MarcoDaEsteira",
     "MetadadoCorte",
     "MetadadoShort",
     "Projeto",
