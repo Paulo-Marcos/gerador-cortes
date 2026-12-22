@@ -208,6 +208,66 @@
         "title": "AnalisarIntervaloRequest",
         "type": "object"
       },
+      "AnaliseDaLiveResponse": {
+        "properties": {
+          "aviso_transcricao": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aviso Transcricao"
+          },
+          "juntados": {
+            "default": 0,
+            "title": "Juntados",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "projeto_id": {
+            "title": "Projeto Id",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "claude",
+              "gemini"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "pulados_existentes": {
+            "title": "Pulados Existentes",
+            "type": "integer"
+          },
+          "total_cortes": {
+            "title": "Total Cortes",
+            "type": "integer"
+          },
+          "total_descartados": {
+            "title": "Total Descartados",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "message",
+          "projeto_id",
+          "provider",
+          "total_cortes",
+          "pulados_existentes",
+          "total_descartados",
+          "aviso_transcricao",
+          "juntados"
+        ],
+        "title": "AnaliseDaLiveResponse",
+        "type": "object"
+      },
       "AnaliseDoIntervaloResponse": {
         "properties": {
           "message": {
@@ -274,60 +334,6 @@
           "proposta_ajuste_skill"
         ],
         "title": "AnalisePadroesAgente",
-        "type": "object"
-      },
-      "AnaliseViaIaResponse": {
-        "properties": {
-          "aviso_transcricao": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Aviso Transcricao"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          },
-          "projeto_id": {
-            "title": "Projeto Id",
-            "type": "string"
-          },
-          "provider": {
-            "enum": [
-              "claude",
-              "gemini"
-            ],
-            "title": "Provider",
-            "type": "string"
-          },
-          "pulados_existentes": {
-            "title": "Pulados Existentes",
-            "type": "integer"
-          },
-          "total_cortes": {
-            "title": "Total Cortes",
-            "type": "integer"
-          },
-          "total_descartados": {
-            "title": "Total Descartados",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "message",
-          "projeto_id",
-          "provider",
-          "total_cortes",
-          "pulados_existentes",
-          "total_descartados",
-          "aviso_transcricao"
-        ],
-        "title": "AnaliseViaIaResponse",
         "type": "object"
       },
       "AndamentoDaLive": {
@@ -3447,6 +3453,14 @@
           },
           "status": {
             "$ref": "#/components/schemas/StatusCorte"
+          },
+          "sugestoes_ia": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SugestaoDaIa"
+            },
+            "title": "Sugestoes Ia",
+            "type": "array"
           },
           "tema_central": {
             "title": "Tema Central",
@@ -12297,6 +12311,39 @@
         "title": "StatusShort",
         "type": "string"
       },
+      "SugestaoDaIa": {
+        "description": "RN-53: o intervalo que um dos modelos propôs para o corte juntado.",
+        "properties": {
+          "fim_seg": {
+            "title": "Fim Seg",
+            "type": "number"
+          },
+          "inicio_seg": {
+            "title": "Inicio Seg",
+            "type": "number"
+          },
+          "modelo": {
+            "enum": [
+              "claude",
+              "gemini"
+            ],
+            "title": "Modelo",
+            "type": "string"
+          },
+          "titulo": {
+            "default": "",
+            "title": "Titulo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "modelo",
+          "inicio_seg",
+          "fim_seg"
+        ],
+        "title": "SugestaoDaIa",
+        "type": "object"
+      },
       "SugestaoDeBlocosResponse": {
         "properties": {
           "blocos": {
@@ -17023,7 +17070,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AnaliseViaIaResponse"
+                  "$ref": "#/components/schemas/AnaliseDaLiveResponse"
                 }
               }
             },

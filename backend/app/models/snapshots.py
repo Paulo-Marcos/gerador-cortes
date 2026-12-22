@@ -10,8 +10,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 class CorteSnapshot(Base):
     """D-303: snapshot imutável da proposta da IA no momento da importação.
 
-    Congela a proposta ANTES da edição humana e nunca muda: é a régua proposta×
-    final da telemetria. Corte sem snapshot foi criado na mão ou é anterior a ela.
+    Congela a proposta ANTES da edição humana: é a régua proposta×final da telemetria.
+    Só muda se a outra IA entrar no corte antes de o operador mexer nele (RN-53): a
+    proposta passa a ser a dos dois modelos juntos, e a edição se mede contra ela. Corte sem snapshot foi criado na mão ou é anterior a ela.
     D-993: sobrevive ao corte. Riscar o corte grava `apagado_em` e o motivo
     (`domain/corte/motivo_apagado.py`; D-1088); `corte_id` não é FK (migration
     009), porque a linha guarda o id de um corte que pode não existir mais.
@@ -41,7 +42,8 @@ class CorteSnapshot(Base):
     frase_gancho_texto: Mapped[str] = mapped_column(Text, default="")
     contextualizacao: Mapped[str] = mapped_column(Text, default="")
     score_json: Mapped[str] = mapped_column(Text, default="{}")
-    # Quem propôs o corte: o provider da análise ("claude", "gemini") ou "manual".
+    # Quem propôs o corte: o provider da análise ("claude", "gemini"), "manual"
+    # ou, no corte juntado (RN-53), os dois: "claude+gemini".
     origem_analise: Mapped[str] = mapped_column(String(30), default="claude")
     criado_em: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 

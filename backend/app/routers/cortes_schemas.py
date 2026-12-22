@@ -171,6 +171,15 @@ class LayoutDoCorte(ItemDoCorte):
     regioes: list[dict[str, Any]] | Ausente = None
 
 
+class SugestaoDaIa(BaseModel):
+    """RN-53: o intervalo que um dos modelos propôs para o corte juntado."""
+
+    modelo: ProviderIA
+    inicio_seg: float
+    fim_seg: float
+    titulo: str = ""
+
+
 class CorteResponse(BaseModel):
     # D-1040: só `adicionar-desvio` liga: o trecho gravou, a transcrição ficou para trás.
     sincronia_falhou: bool = False
@@ -227,9 +236,11 @@ class CorteResponse(BaseModel):
     frase_gancho_texto: str = ""
     contextualizacao: str = ""
     score: dict[str, int | float] = {}
-    # D-988: a IA que propôs o corte ("claude", "gemini" ou "manual"); None no
-    # corte criado na mão, que não tem proposta congelada (D-303).
+    # D-988: a IA que propôs o corte ("claude", "gemini", "manual" ou, no juntado,
+    # "claude+gemini"); None no corte criado na mão, sem proposta congelada (D-303).
     origem_analise: str | None = None
+    # RN-53: o que cada modelo sugeriu; [] no corte que veio de um só.
+    sugestoes_ia: list[SugestaoDaIa] = []
     # D-1092: os slugs do motivo de um corte riscado ([] sem motivo ou não riscado).
     motivo_riscado: list[str] = []
     # A publicação no YouTube, gravada no corte.

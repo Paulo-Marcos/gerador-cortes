@@ -5611,6 +5611,31 @@ export interface components {
             /** Inicio Hms */
             inicio_hms: string;
         };
+        /** AnaliseDaLiveResponse */
+        AnaliseDaLiveResponse: {
+            /** Aviso Transcricao */
+            aviso_transcricao: string | null;
+            /**
+             * Juntados
+             * @default 0
+             */
+            juntados: number;
+            /** Message */
+            message: string;
+            /** Projeto Id */
+            projeto_id: string;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "claude" | "gemini";
+            /** Pulados Existentes */
+            pulados_existentes: number;
+            /** Total Cortes */
+            total_cortes: number;
+            /** Total Descartados */
+            total_descartados: number;
+        };
         /** AnaliseDoIntervaloResponse */
         AnaliseDoIntervaloResponse: {
             /** Message */
@@ -5638,26 +5663,6 @@ export interface components {
             proposta_ajuste_skill: string;
             /** Resumo */
             resumo: string;
-        };
-        /** AnaliseViaIaResponse */
-        AnaliseViaIaResponse: {
-            /** Aviso Transcricao */
-            aviso_transcricao: string | null;
-            /** Message */
-            message: string;
-            /** Projeto Id */
-            projeto_id: string;
-            /**
-             * Provider
-             * @enum {string}
-             */
-            provider: "claude" | "gemini";
-            /** Pulados Existentes */
-            pulados_existentes: number;
-            /** Total Cortes */
-            total_cortes: number;
-            /** Total Descartados */
-            total_descartados: number;
         };
         /** AndamentoDaLive */
         AndamentoDaLive: {
@@ -6766,6 +6771,11 @@ export interface components {
              */
             sincronia_falhou: boolean;
             status: components["schemas"]["StatusCorte"];
+            /**
+             * Sugestoes Ia
+             * @default []
+             */
+            sugestoes_ia: components["schemas"]["SugestaoDaIa"][];
             /** Tema Central */
             tema_central: string;
             /** Titulo Proposto */
@@ -10332,6 +10342,26 @@ export interface components {
          * @enum {string}
          */
         StatusShort: "sugerido" | "aprovado" | "rejeitado" | "renderizado";
+        /**
+         * SugestaoDaIa
+         * @description RN-53: o intervalo que um dos modelos propôs para o corte juntado.
+         */
+        SugestaoDaIa: {
+            /** Fim Seg */
+            fim_seg: number;
+            /** Inicio Seg */
+            inicio_seg: number;
+            /**
+             * Modelo
+             * @enum {string}
+             */
+            modelo: "claude" | "gemini";
+            /**
+             * Titulo
+             * @default
+             */
+            titulo: string;
+        };
         /** SugestaoDeBlocosResponse */
         SugestaoDeBlocosResponse: {
             /** Blocos */
@@ -12961,7 +12991,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AnaliseViaIaResponse"];
+                    "application/json": components["schemas"]["AnaliseDaLiveResponse"];
                 };
             };
             /** @description Validation Error */

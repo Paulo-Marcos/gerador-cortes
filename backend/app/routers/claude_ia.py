@@ -59,6 +59,11 @@ class AnaliseViaIaResponse(RespostaApi):
     aviso_transcricao: str | None = None
 
 
+class AnaliseDaLiveResponse(AnaliseViaIaResponse):
+    # RN-53: as propostas que entraram num corte da outra IA, em vez de criar outro.
+    juntados: int = 0
+
+
 class GeracaoDoCorteResponse(RespostaApi):
     message: str
     corte_id: str
@@ -99,7 +104,7 @@ class PropostaDeAjusteResponse(RespostaApi):
     depois: dict[str, Any]
 
 
-@router.post("/projeto/{projeto_id}/analisar", response_model=AnaliseViaIaResponse)
+@router.post("/projeto/{projeto_id}/analisar", response_model=AnaliseDaLiveResponse)
 async def analisar_via_claude(
     projeto_id: str,
     usar_diarizacao: bool = True,

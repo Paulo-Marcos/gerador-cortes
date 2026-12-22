@@ -13,14 +13,15 @@ from app.domain.canal.variacao_prompt import bloco_variacao_de
 from app.domain.compartilhado.erros import NaoEncontrado, PedidoInvalido
 from app.domain.compartilhado.manual_prompt import pedir_resposta_json_em_bloco_codigo
 from app.domain.compartilhado.provider_ia import ProviderIA
-from app.domain.compartilhado.time_convert import hms_to_seg, seg_to_hms, to_seg_estrito
+from app.domain.compartilhado.time_convert import hms_to_seg, seg_to_hms, to_seg, to_seg_estrito
 from app.domain.corte.ancora_match import achatar_palavras, ancorar_intervalo
+from app.domain.corte.juncao_das_analises import Proposta
 from app.domain.corte.segment_calculator import normalizar_desvio as _normalizar_desvio
 from app.domain.projeto.analise_aditiva import bucket_de_30s, mesclar_descartados
 from app.domain.projeto.diarizacao_align import mapa_falantes_para_meta
 from app.domain.projeto.transcricao_utils import motivo_transcricao_inutilizavel
 from app.models import Corte, CorteSnapshot, Projeto, StatusProjeto
-from app.services import depois_da_analise
+from app.services import depois_da_analise, juncao_das_analises
 from app.services.canal import editorial_skills
 from app.services.ciclo_de_vida import mudar_projeto
 from app.services.claude_ia import (
@@ -129,6 +130,24 @@ def _com_origem_de_analise(desvio: dict, origem: str) -> dict:
     if desvio.get("origem") or origem == "manual":
         return desvio
     return {**desvio, "origem": origem}
+
+
+def _ler_proposta(corte_data: dict, palavras: list[dict], origem: str) -> tuple[Proposta, str, str]:
+    """A proposta da IA com as bordas ancoradas (D-355), e o HMS de cada borda."""
+    bordas = [  # sem os segundos (ou com zero), vale o HMS
+        to_seg(corte_data.get(f"{b}_seg")) or hms_to_seg(corte_data.get(f"{b}_hms", "00:00:00"))
+        for b in ("inicio", "fim")
+    ]
+    inicio, fim = _bordas_ancoradas_do_corte(corte_data, bordas[0], bordas[1], palavras)
+    ancorado = [inicio, fim] != bordas
+    desvios = [
+        _normalizar_desvio(_com_origem_de_analise(d, origem)) for d in corte_data.get("desvios", [])
+    ]
+    return (
+        Proposta(origem, inicio, fim, corte_data.get("titulo_proposto") or "", desvios),
+        seg_to_hms(inicio) if ancorado else corte_data.get("inicio_hms", "00:00:00"),
+        seg_to_hms(fim) if ancorado else corte_data.get("fim_hms", "00:00:00"),
+    )
 
 
 class AnaliseService:
@@ -467,42 +486,13 @@ class AnaliseService:
             result = await db.execute(stmt)
             ultimo_numero = result.scalar() or 0
 
-            from app.domain.compartilhado.time_convert import to_seg
-
             # D-355: palavras word-level do projeto (fonte da âncora verbatim).
             # Carregadas UMA vez; vazias em projeto sem timing (VTT) → âncora no-op.
             palavras_flat = await AnaliseService._palavras_word_level(db, projeto_id)
 
             criados: list[str] = []
             for i, corte_data in enumerate(cortes_data):
-                desvios_normalizados = [
-                    _normalizar_desvio(_com_origem_de_analise(d, origem))
-                    for d in corte_data.get("desvios", [])
-                ]
-
-                # Computa inicio_seg/fim_seg a partir de HMS se não fornecidos
-                inicio_seg = corte_data.get("inicio_seg")
-                if inicio_seg is None or to_seg(inicio_seg or 0.0) == 0.0:
-                    inicio_seg = hms_to_seg(corte_data.get("inicio_hms", "00:00:00"))
-                else:
-                    inicio_seg = to_seg(inicio_seg)
-
-                fim_seg = corte_data.get("fim_seg")
-                if fim_seg is None or to_seg(fim_seg or 0.0) == 0.0:
-                    fim_seg = hms_to_seg(corte_data.get("fim_hms", "00:00:00"))
-                else:
-                    fim_seg = to_seg(fim_seg)
-
-                # D-355: ancora as bordas na palavra citada, se houver citação.
-                inicio_ancorado, fim_ancorado = _bordas_ancoradas_do_corte(
-                    corte_data, inicio_seg, fim_seg, palavras_flat
-                )
-                ancorado = inicio_ancorado != inicio_seg or fim_ancorado != fim_seg
-                inicio_seg, fim_seg = inicio_ancorado, fim_ancorado
-                inicio_hms = (
-                    seg_to_hms(inicio_seg) if ancorado else corte_data.get("inicio_hms", "00:00:00")
-                )
-                fim_hms = seg_to_hms(fim_seg) if ancorado else corte_data.get("fim_hms", "00:00:00")
+                proposta, inicio_hms, fim_hms = _ler_proposta(corte_data, palavras_flat, origem)
 
                 corte = Corte(
                     id=str(uuid.uuid4()),
@@ -514,9 +504,9 @@ class AnaliseService:
                     justificativa=(corte_data.get("justificativa") or "").strip(),
                     inicio_hms=inicio_hms,
                     fim_hms=fim_hms,
-                    inicio_seg=inicio_seg,
-                    fim_seg=fim_seg,
-                    desvios=json.dumps(desvios_normalizados, ensure_ascii=False),
+                    inicio_seg=proposta.inicio_seg,
+                    fim_seg=proposta.fim_seg,
+                    desvios=json.dumps(proposta.desvios, ensure_ascii=False),
                     **_campos_v2_da_proposta(corte_data),
                 )
                 db.add(corte)
@@ -709,7 +699,8 @@ class AnaliseService:
         riscar, gesto do editor (D-1088). Os cortes novos seguem a numeração a partir do maior
         número já usado, e um corte novo cujo início cai no mesmo bucket de 30s
         de um corte JÁ EXISTENTE é pulado — evita inundar a live com
-        quase-duplicatas quando o projeto é reanalisado. Os `descartados` são
+        quase-duplicatas quando o projeto é reanalisado. RN-53: o que se sobrepõe a um
+        corte da OUTRA IA entra nele, em vez de criar outro. Os `descartados` são
         MESCLADOS com a auditoria anterior (dedup por `tema`), não sobrescritos.
         A skill `cortador-expert` carrega toda a expertise editorial.
 
@@ -774,8 +765,14 @@ class AnaliseService:
                     json.loads(projeto.descartados_analise or "[]") if projeto else []
                 )
 
+                palavras = achatar_palavras(transcricao if isinstance(transcricao, list) else [])
+                propostas = [_ler_proposta(c, palavras, provider)[0] for c in cortes_data]
+                juncao = await juncao_das_analises.juntar(db, projeto_id, propostas, provider)
+                await db.commit()
+            await juncao_das_analises.sincronizar_os_juntados(juncao)
+
             cortes_novos, pulados = AnaliseService._filtrar_cortes_em_buckets(
-                cortes_data, buckets_existentes
+                juncao.restantes(cortes_data), buckets_existentes
             )
             descartados_mesclados = mesclar_descartados(descartados_anteriores, descartados)
 
@@ -789,7 +786,9 @@ class AnaliseService:
             )
 
             refazer = AnaliseService._refazer_transcricao if encadear_transcricao else None
-            aviso = await depois_da_analise.encadear_trechos(projeto_id, criados, provider, refazer)
+            aviso = await depois_da_analise.encadear_trechos(
+                projeto_id, [*(criados or []), *juncao.alargados], provider, refazer
+            )
 
             logger.info(
                 "[ClaudeIA] Projeto %s analisado via Claude (aditivo): +%d cortes, "
@@ -803,6 +802,7 @@ class AnaliseService:
                 "total_cortes": len(cortes_novos),
                 "pulados_existentes": pulados,
                 "total_descartados": len(descartados_mesclados),
+                **({"juntados": len(juncao.absorvidas)} if juncao.absorvidas else {}),
                 **({"aviso_transcricao": aviso} if aviso else {}),  # RN-47 (D-1284)
             }
 
