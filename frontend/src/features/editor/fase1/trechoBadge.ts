@@ -108,12 +108,17 @@ const BADGE_POR_ORIGEM: Record<DesvioOrigem, BadgeTrecho> = {
  * (escrever o alfa dentro da cor) exigiria conhecer o formato do token, e ele muda com a
  * paleta que o operador escolher no seletor de tema.
  *
- * O alpha é alto o bastante para a cor ler sobre a forma de onda e baixo o
- * bastante para a onda continuar visível por baixo — o segmento marca uma
- * região, não a esconde.
+ * O tom é o FUNDO do trecho: a onda passa na frente dele, na cor do estado
+ * (`ondaPorEstado.ts`). O alpha é alto o bastante para ligar a barra ao badge e
+ * baixo o bastante para a onda manter 3:1 sobre ele.
  */
 export function corDoSegmento(desvio: Desvio): string {
-  return `color-mix(in oklab, ${resolverBadgeTrecho(desvio).token} 42%, transparent)`;
+  return tomDoTrecho(resolverBadgeTrecho(desvio).token);
+}
+
+/** O tom de uma categoria no fundo do trecho. A legenda usa o mesmo, com uma cor neutra. */
+export function tomDoTrecho(token: string): string {
+  return `color-mix(in oklab, ${token} 42%, transparent)`;
 }
 
 export function resolverBadgeTrecho(desvio: Desvio): BadgeTrecho {

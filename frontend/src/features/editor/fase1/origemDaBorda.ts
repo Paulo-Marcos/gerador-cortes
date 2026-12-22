@@ -24,8 +24,9 @@ export const ROTULO_DO_TRECHO: Record<ClasseDoTrecho, string> = {
 /**
  * D-1150 (E-069 H-17, DIRECAO §3.3): o que sai leva um VÉU por cima; o que fica fica
  * aceso, sem véu. D-1272: o véu é LISO, o `--cc-veu` pela metade numa camada só. A
- * hachura diagonal riscava a onda a cada 7 px e o olho lia as listras no lugar dos picos;
- * liso, ele escurece a onda por igual nos dois temas e a forma dela continua inteira.
+ * hachura diagonal riscava a onda a cada 7 px e o olho lia as listras no lugar dos picos.
+ * O véu fica atrás da onda: quem diz que o pedaço sai é ele, a borda e a cor da onda
+ * (`ondaPorEstado.ts`), e a forma dela continua inteira.
  */
 export const VEU_DO_TRECHO =
   'linear-gradient(color-mix(in oklab, var(--cc-veu) 50%, transparent), color-mix(in oklab, var(--cc-veu) 50%, transparent))';

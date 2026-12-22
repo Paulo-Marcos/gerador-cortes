@@ -26,6 +26,7 @@ import {
 import { AlertasConferir } from './AlertasConferir';
 import { LegendaDaTimeline } from './LegendaDaTimeline';
 import { queryShadow, useArrastoDaOnda } from './arrastoDaOnda';
+import { FORCA_DO_TOCADO, ligarCoresDaOnda, useOndaNoTema } from './ondaPorEstado';
 import type { PlayerHandle } from '@/hooks/useVideoPlayer';
 import { Tooltip } from '@/components/ui/tooltip';
 import { fetchWaveformPeaks } from '@/lib/api';
@@ -92,7 +93,6 @@ interface Props {
   proximoInicioSeg?: number;
   proximoNumero?: number;
 }
-
 
 // Estável: um `[]` novo a cada render redesenharia as regiões a cada tique.
 const SEM_ALERTAS: AlertaConferir[] = [];
@@ -220,6 +220,7 @@ function Waveform({
   const sobAgulhaRef = useRef(-1);
   const wsRef = useRef<WaveSurfer | null>(null);
   const regionsRef = useRef<RegionsInstance | null>(null);
+  const repintarRef = useRef<(() => void) | null>(null);
   const wsReadyRef = useRef(false);
   const lastVideoTimeRef = useRef<{ onda: WaveSurfer; tempo: number } | null>(null);
   const ctrlClickRef = useRef(false);
@@ -319,21 +320,18 @@ function Waveform({
     let cancelled = false;
 
     const root = getComputedStyle(document.documentElement);
-    // D-1150: a agulha é traço claro (`--cc-foco`) e a onda tem cor própria (D-1289,
-    // `--cc-onda`), lidos ao vivo: valem nos três temas.
-    const corDaAgulha = root.getPropertyValue(TOKEN_DA_AGULHA).trim() || '#ffffff';
-    const corDaOnda = root.getPropertyValue('--cc-onda').trim();
-    const waveColor = withAlpha(corDaOnda || 'gray', 0.85);
-    const progressColor = withAlpha(corDaOnda || 'gray', 0.42);
+    // D-1289: a onda nasce na cor do que fica (`--cc-onda`); `ligarCoresDaOnda` põe a de cada
+    // estado por cima. A agulha (D-1150) é CSS: o `var()` dela acompanha a troca de tema.
+    const corDaOnda = root.getPropertyValue('--cc-onda').trim() || 'gray';
 
     const regions = RegionsPlugin.create();
     regionsRef.current = regions;
 
     const ws = WaveSurfer.create({
       container: containerRef.current,
-      waveColor,
-      progressColor,
-      cursorColor: corDaAgulha,
+      waveColor: corDaOnda,
+      progressColor: withAlpha(corDaOnda, FORCA_DO_TOCADO),
+      cursorColor: `var(${TOKEN_DA_AGULHA})`,
       cursorWidth: 2,
       barWidth: 1.5,
       barGap: 0.6,
@@ -344,6 +342,7 @@ function Waveform({
     });
 
     ws.registerPlugin(regions);
+    repintarRef.current = ligarCoresDaOnda(ws, regions, containerRef.current);
     ws.setVolume(0);
     wsRef.current = ws;
 
@@ -522,6 +521,7 @@ function Waveform({
   const timecodes = useMemo(() => buildTimecodes(inicioSeg, fimSeg), [inicioSeg, fimSeg]);
 
   const arrasto = useArrastoDaOnda(wsRef, containerRef);
+  useOndaNoTema(repintarRef);
 
   return (
     <div ref={wrapperRef} className="relative flex h-full flex-col overflow-hidden rounded-campo border border-fio bg-poco">

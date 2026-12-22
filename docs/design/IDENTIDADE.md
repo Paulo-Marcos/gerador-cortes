@@ -2,7 +2,7 @@
 
 A bancada de quem corta: papel e ferramenta, não vidro e luz. O fundo é quieto, o instrumento é preciso, e
 a cor só aparece quando alguma coisa espera por você. Decisão: [ADR-0019](../adr/0019-identidade-em-tres-temas.md); a força das cores,
-[ADR-0020](../adr/0020-vozes-distintas.md).
+[ADR-0020](../adr/0020-vozes-distintas.md); as cores da onda, [ADR-0021](../adr/0021-onda-por-estado.md).
 
 ## 1. Três temas
 
@@ -25,7 +25,7 @@ declaram o mesmo conjunto de tokens, em `frontend/src/styles/tokens.css`.
 | **Pronto** | `ok` | no ar, aprovado, salvo |
 | **Falha** | `erro` | erro e a ação de riscar ou excluir |
 | **Fire** | `fire` | só o ícone do Fire |
-| **Onda** | `onda` | só a forma de onda |
+| **Onda** | `onda` (fica), `onda-sai` (sai, pela IA), `onda-voce` (sai, ajustado por você), `onda-fora` (fora do corte) | só a forma de onda e a legenda dela |
 
 O destaque é roxo na Ardósia e na Névoa, e dourado no Cinza 18%, onde o roxo some no meio-tom.
 
@@ -80,6 +80,10 @@ pastéis de mesma luz se leem bem e se confundem entre si. A distância em OKLab
 `info`, `ok`, `erro`) é de pelo menos 0,11 na Ardósia, 0,15 na Névoa e 0,09 no Cinza 18%, e nenhum par se funde
 nos três daltonismos comuns. Mesmo assim, a cor nunca é a única pista: a fita leva uma forma por tom, e o estado
 vem escrito. Quem mede é o `vozesDistintas.test.ts`, com o piso de cada tema.
+
+**A onda** ([ADR-0021](../adr/0021-onda-por-estado.md)). O véu e o tom da categoria ficam atrás dela, e cada estado
+tem 3:1 ou mais sobre todo fundo em que aparece. O pedaço já tocado é a mesma cor a 60%, e só ele fica abaixo
+disso. Quem mede é o `ondaPorEstado.test.ts`.
 
 ## 7. Os nomes antigos
 
