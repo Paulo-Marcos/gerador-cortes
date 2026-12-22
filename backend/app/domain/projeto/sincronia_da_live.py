@@ -16,7 +16,9 @@ quadros (o método da D-602). Uma janela sozinha é ruído; o empilhamento de
 
 1. empilha blocos deslizantes de janelas e acha o pico de cada um;
 2. guarda só os blocos com pico forte (pico/ruído >= o mínimo);
-3. toma como **linha de base** o nível mais comum entre eles. O método tem um
+3. toma como **linha de base** o nível mais comum entre os que cabem no viés do
+   método (até 200 ms). Sem esse limite, uma câmera atrasada na maior parte da
+   live viraria a base, e o trecho bom é que seria "corrigido". O método tem um
    viés constante (a D-602 mediu ~-133 ms) que muda de rosto para rosto, e não
    há régua absoluta. Por isso o que se corrige é o **desvio** em relação ao
    estado normal da própria camada, não o número cru;
@@ -50,6 +52,9 @@ _JANELAS_POR_BLOCO = 12
 _PASSO_DO_BLOCO = 4
 _SALTO_MINIMO_MS = 100  # 3 quadros: abaixo disso não se percebe nem se distingue do viés
 _BLOCOS_MINIMOS = 2
+# O viés do método ficou entre -133 e +133 ms nos rostos medidos (D-602 e D-1309).
+# Um nível além disto é atraso de verdade, por mais que dure.
+_VIES_MAXIMO_MS = 200
 # O ruído da curva se mede longe do pico: fora de ±5 quadros (o pico tem ~3 de largura).
 _VIZINHANCA_DO_PICO = 5
 # Dois blocos estão no mesmo nível se diferem em até um quadro (-800 e -833 ms).
@@ -103,7 +108,12 @@ def achar_degraus(janelas: list[JanelaMedida]) -> list[Degrau]:
     return degraus
 
 
-def instantes_das_janelas(duracao_seg: float, espaco_seg: float = 60.0) -> list[float]:
+def deu_para_medir(janelas: list[JanelaMedida]) -> bool:
+    """Se a camada teve sinal: sem ele, "nenhum degrau" não quer dizer sincronizada."""
+    return bool(_blocos_fortes(sorted(janelas, key=lambda j: j.inicio_seg)))
+
+
+def listar_instantes_das_janelas(duracao_seg: float, espaco_seg: float = 60.0) -> list[float]:
     """Onde começam as janelas de 20 s: uma por minuto, sem passar do fim."""
     ultimo = duracao_seg - DURACAO_DA_JANELA_SEG
     instantes = []
@@ -114,7 +124,7 @@ def instantes_das_janelas(duracao_seg: float, espaco_seg: float = 60.0) -> list[
     return instantes
 
 
-def caixa_em_pixels(
+def converter_caixa_em_pixels(
     crop: dict[str, Any], largura: int, altura: int, canvas: tuple[int, int] = (1920, 1080)
 ) -> tuple[int, int, int, int]:
     """O retângulo do layout (medido no canvas 1920x1080) no quadro do vídeo.
@@ -129,7 +139,7 @@ def caixa_em_pixels(
     return x // 2 * 2, y // 2 * 2, w // 2 * 2, h // 2 * 2
 
 
-def atraso_no_instante(degraus: list[Degrau], instante_seg: float) -> int:
+def obter_atraso_no_instante(degraus: list[Degrau], instante_seg: float) -> int:
     """O atraso a corrigir no instante da live (0 fora de qualquer degrau)."""
     for degrau in degraus:
         if degrau.inicio_seg <= instante_seg < degrau.fim_seg:
@@ -137,12 +147,12 @@ def atraso_no_instante(degraus: list[Degrau], instante_seg: float) -> int:
     return 0
 
 
-def degraus_para_json(degraus: list[Degrau]) -> list[dict[str, Any]]:
+def converter_degraus_em_json(degraus: list[Degrau]) -> list[dict[str, Any]]:
     return [asdict(d) for d in degraus]
 
 
 def ler_degraus(dados: Any) -> list[Degrau]:
-    """Lê o que `degraus_para_json` gravou. Ilegível é ausência de degraus."""
+    """Lê o que `converter_degraus_em_json` gravou. Ilegível é ausência de degraus."""
     if isinstance(dados, str):
         try:
             dados = json.loads(dados) if dados.strip() else []
@@ -186,18 +196,24 @@ def _pico(curva: list[float]) -> tuple[float, float]:
 
 
 def _linha_de_base(blocos: list[_Bloco]) -> float:
-    """O nível mais comum; no empate, o que aparece primeiro na live."""
-    contagem = Counter(_nivel_arredondado(b.lag_ms) for b in blocos)
-    maior = max(contagem.values())
-    for bloco in blocos:
-        if contagem[_nivel_arredondado(bloco.lag_ms)] == maior:
-            nivel = _nivel_arredondado(bloco.lag_ms)
-            return median(
-                b.lag_ms
-                for b in blocos
-                if abs(_nivel_arredondado(b.lag_ms) - nivel) < _TOLERANCIA_DE_NIVEL_MS
-            )
-    return blocos[0].lag_ms  # pragma: no cover — o laço sempre acha o nível do máximo
+    """O nível mais comum dentro do viés do método; no empate, o que aparece primeiro.
+
+    Sem um nível que se sustente dentro do viés, vale o mais comum de todos: uma
+    live atrasada do começo ao fim não tem trecho bom com que se comparar.
+    """
+    niveis = Counter(_nivel_arredondado(b.lag_ms) for b in blocos)
+    plausiveis = {
+        nivel: n
+        for nivel, n in niveis.items()
+        if abs(nivel) <= _VIES_MAXIMO_MS and n >= _BLOCOS_MINIMOS
+    }
+    candidatos = plausiveis or niveis
+    base = max(candidatos, key=candidatos.__getitem__)
+    return median(
+        b.lag_ms
+        for b in blocos
+        if abs(_nivel_arredondado(b.lag_ms) - base) < _TOLERANCIA_DE_NIVEL_MS
+    )
 
 
 def _nivel_arredondado(lag_ms: float) -> float:

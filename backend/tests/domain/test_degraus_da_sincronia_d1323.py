@@ -12,11 +12,12 @@ from app.domain.projeto.sincronia_da_live import (
     Degrau,
     JanelaMedida,
     achar_degraus,
-    atraso_no_instante,
-    caixa_em_pixels,
-    degraus_para_json,
-    instantes_das_janelas,
+    converter_caixa_em_pixels,
+    converter_degraus_em_json,
+    deu_para_medir,
     ler_degraus,
+    listar_instantes_das_janelas,
+    obter_atraso_no_instante,
 )
 
 ESPACO = 60.0  # uma janela por minuto, como a medição da live do Haddad
@@ -89,15 +90,15 @@ def test_degrau_com_imagem_adiantada_tem_atraso_negativo():
 
 def test_atraso_no_instante_le_o_degrau_e_zero_fora_dele():
     degraus = [Degrau(100.0, 200.0, 733)]
-    assert atraso_no_instante(degraus, 50.0) == 0
-    assert atraso_no_instante(degraus, 100.0) == 733
-    assert atraso_no_instante(degraus, 199.9) == 733
-    assert atraso_no_instante(degraus, 200.0) == 0
+    assert obter_atraso_no_instante(degraus, 50.0) == 0
+    assert obter_atraso_no_instante(degraus, 100.0) == 733
+    assert obter_atraso_no_instante(degraus, 199.9) == 733
+    assert obter_atraso_no_instante(degraus, 200.0) == 0
 
 
 def test_degraus_vao_e_voltam_do_json():
     degraus = [Degrau(5525.0, 8080.0, 733), Degrau(8080.0, 9500.0, 133)]
-    assert ler_degraus(degraus_para_json(degraus)) == degraus
+    assert ler_degraus(converter_degraus_em_json(degraus)) == degraus
 
 
 def test_json_ilegivel_e_ausencia_de_degraus():
@@ -107,18 +108,37 @@ def test_json_ilegivel_e_ausencia_de_degraus():
 
 
 def test_uma_janela_por_minuto_sem_passar_do_fim():
-    assert instantes_das_janelas(200.0) == [60.0, 120.0, 180.0]
-    assert instantes_das_janelas(199.0) == [60.0, 120.0]
-    assert instantes_das_janelas(50.0) == []
+    assert listar_instantes_das_janelas(200.0) == [60.0, 120.0, 180.0]
+    assert listar_instantes_das_janelas(199.0) == [60.0, 120.0]
+    assert listar_instantes_das_janelas(50.0) == []
 
 
 def test_webcam_do_layout_vira_pixels_do_video_720p():
     # crop_facecam do padrão global da PROD, medido no canvas 1920x1080
     crop = {"x": 21, "y": 280, "w": 639, "h": 442}
-    assert caixa_em_pixels(crop, 1280, 720) == (14, 186, 426, 294)
+    assert converter_caixa_em_pixels(crop, 1280, 720) == (14, 186, 426, 294)
 
 
 def test_caixa_que_sai_do_quadro_e_aparada():
     crop = {"x": 1800, "y": 1000, "w": 400, "h": 400}
-    x, y, w, h = caixa_em_pixels(crop, 1280, 720)
+    x, y, w, h = converter_caixa_em_pixels(crop, 1280, 720)
     assert x + w <= 1280 and y + h <= 720 and w >= 2 and h >= 2
+
+
+def test_camera_atrasada_na_maior_parte_da_live_nao_vira_o_normal():
+    # "Começa boa e termina ruim": o trecho bom é o menor, e é ele o normal.
+    degraus = achar_degraus(_janelas([-3] * 50 + [-25] * 100))
+    assert len(degraus) == 1
+    assert abs(degraus[0].atraso_ms - 733) <= 34
+    assert abs(degraus[0].inicio_seg - 50 * ESPACO) <= 6 * ESPACO
+
+
+def test_live_atrasada_do_comeco_ao_fim_nao_tem_com_que_comparar():
+    assert achar_degraus(_janelas([-25] * 150)) == []
+
+
+def test_sem_janelas_ou_com_live_curta_nao_ha_degrau_nem_medida():
+    for janelas in ([], _janelas([-3] * 11), _janelas([None] * 60)):
+        assert achar_degraus(janelas) == []
+        assert not deu_para_medir(janelas)
+    assert deu_para_medir(_janelas([-3] * 60))

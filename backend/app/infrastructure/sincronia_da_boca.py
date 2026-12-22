@@ -23,7 +23,7 @@ from pathlib import Path
 
 import numpy as np
 from app.domain.projeto.sincronia_da_live import DURACAO_DA_JANELA_SEG, FPS, LAG_MAX_QUADROS
-from app.infrastructure.detector_rosto import nova_cascata_de_rosto
+from app.infrastructure.detector_rosto import criar_cascata_de_rosto
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +42,7 @@ _por_thread = threading.local()
 def _cascata():
     """Um classificador por thread: a medição roda janelas em paralelo."""
     if not hasattr(_por_thread, "cascata"):
-        _por_thread.cascata = nova_cascata_de_rosto()
+        _por_thread.cascata = criar_cascata_de_rosto()
     return _por_thread.cascata
 
 
@@ -63,10 +63,10 @@ def medir_janela(
         logger.warning("sincronia: janela %.0fs ilegível (%s)", inicio_seg, exc)
         return None
     movimento = np.abs(np.diff(boca, axis=0)).mean(axis=(1, 2))
-    return curva_de_correlacao(movimento, np.abs(np.diff(voz))[: len(movimento)])
+    return calcular_curva_de_correlacao(movimento, np.abs(np.diff(voz))[: len(movimento)])
 
 
-def curva_de_correlacao(movimento: np.ndarray, voz: np.ndarray) -> tuple[float, ...]:
+def calcular_curva_de_correlacao(movimento: np.ndarray, voz: np.ndarray) -> tuple[float, ...]:
     """Correlação normalizada de `movimento[n]` com `voz[n + k]`, k de -45 a +45."""
     n = min(len(movimento), len(voz))
     mov, vz = _z(movimento[:n]), _z(voz[:n])
@@ -96,14 +96,14 @@ def _quadros_cinza(video: Path, inicio_seg: float, caixa_px) -> np.ndarray:
 def _recorte_da_boca(quadros: np.ndarray) -> np.ndarray | None:
     if len(quadros) < FPS:
         return None
-    cascata = _cascata()
-    achados = [
-        caixa
-        for i in np.linspace(0, len(quadros) - 1, _AMOSTRAS_DE_ROSTO, dtype=int)
-        for caixa in cascata.detectMultiScale(
+    achados = []
+    for i in np.linspace(0, len(quadros) - 1, _AMOSTRAS_DE_ROSTO, dtype=int):
+        rostos = _cascata().detectMultiScale(
             quadros[i], 1.1, 5, minSize=(_ROSTO_MINIMO_PX, _ROSTO_MINIMO_PX)
         )
-    ]
+        # Um rosto por quadro, o maior: com dois, a mediana cairia entre eles.
+        if len(rostos):
+            achados.append(max(rostos, key=lambda r: r[2] * r[3]))
     if len(achados) < _ROSTOS_MINIMOS:
         return None
     x, y, w, h = np.median(np.array(achados), axis=0).astype(int)

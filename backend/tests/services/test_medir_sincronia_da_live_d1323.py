@@ -116,3 +116,13 @@ async def test_sem_video_no_disco_nao_grava(monkeypatch, tmp_path):
     assert await servico.medir_sincronia_da_live("p1") is None
     assert live.projeto.sincronia_da_live is None
     assert live.pedidas == []
+
+
+@pytest.mark.asyncio
+async def test_live_sem_rosto_nao_se_diz_sincronizada(monkeypatch, tmp_path):
+    live = Live(monkeypatch, tmp_path)
+    monkeypatch.setattr(servico, "medir_janela", lambda *_a: None)
+    medida = await servico.medir_sincronia_da_live("p1")
+    assert live.projeto.sincronia_da_live
+    assert not medida["camadas"]["webcam"]["conclusiva"]
+    assert "sincronizada" not in servico._resumo(medida)

@@ -26,9 +26,10 @@ from app.domain.corte.youtube_layout import resolver_layout_em_cascata
 from app.domain.projeto.sincronia_da_live import (
     JanelaMedida,
     achar_degraus,
-    caixa_em_pixels,
-    degraus_para_json,
-    instantes_das_janelas,
+    converter_caixa_em_pixels,
+    converter_degraus_em_json,
+    deu_para_medir,
+    listar_instantes_das_janelas,
 )
 from app.infrastructure.ffmpeg_runner import probe_duracao, probe_resolucao
 from app.infrastructure.sincronia_da_boca import medir_janela
@@ -49,11 +50,18 @@ def agendar_medicao_da_sincronia(projeto_id: str, video_path: str | Path) -> Non
     e a transcrição começa junto. A live rebaixada que já foi medida não mede de novo."""
     if not Path(video_path).is_file():
         return
-    fire_and_forget(medir_sincronia_da_live(projeto_id), name=f"sincronia-{projeto_id[:8]}")
+    fire_and_forget(
+        medir_sincronia_da_live(projeto_id, Path(video_path)), name=f"sincronia-{projeto_id[:8]}"
+    )
 
 
-async def medir_sincronia_da_live(projeto_id: str, *, refazer: bool = False) -> dict | None:
+async def medir_sincronia_da_live(
+    projeto_id: str, video: Path | None = None, *, refazer: bool = False
+) -> dict | None:
     """Mede e grava a sincronia da live. Devolve o que gravou, ou `None` sem vídeo.
+
+    A ingestão passa o `video` que acabou de baixar, porque só grava o caminho dele
+    no projeto depois da legenda. Sem ele, vale o caminho gravado.
 
     Já medida e sem `refazer`: devolve a medida guardada, sem medir de novo.
     """
@@ -63,7 +71,7 @@ async def medir_sincronia_da_live(projeto_id: str, *, refazer: bool = False) -> 
             return None
         if projeto.sincronia_da_live and not refazer:
             return json.loads(projeto.sincronia_da_live)
-        video = _video_da_live(projeto)
+        video = video or _video_da_live(projeto)
         layout = resolver_layout_em_cascata(
             None,
             projeto.layout_youtube_padrao,
@@ -102,16 +110,17 @@ async def _medir(video: Path, layout: dict[str, Any]) -> dict | None:
     duracao = await probe_duracao(video)
     if not resolucao or not duracao:
         return None
-    instantes = instantes_das_janelas(duracao)
+    instantes = listar_instantes_das_janelas(duracao)
     camadas = {}
     for nome, chave in _CAMADAS.items():
-        caixa = caixa_em_pixels(layout["compartilhada"][chave], *resolucao)
+        caixa = converter_caixa_em_pixels(layout["compartilhada"][chave], *resolucao)
         janelas = await _medir_camada(video, instantes, caixa)
         camadas[nome] = {
             "caixa": list(caixa),
             "janelas_medidas": len(instantes),
             "janelas_com_rosto": len(janelas),
-            "degraus": degraus_para_json(achar_degraus(janelas)),
+            "conclusiva": deu_para_medir(janelas),
+            "degraus": converter_degraus_em_json(achar_degraus(janelas)),
         }
     return {"versao": VERSAO, "medida_em": datetime.now(UTC).isoformat(), "camadas": camadas}
 
@@ -136,8 +145,9 @@ def _resumo(medida: dict) -> str:
             f"{d['atraso_ms']:+d} ms de {d['inicio_seg']:.0f}s a {d['fim_seg']:.0f}s"
             for d in degraus
         )
+        sem_degrau = "sincronizada" if camada["conclusiva"] else "sem sinal para medir"
         partes.append(
             f"{nome} {camada['janelas_com_rosto']}/{camada['janelas_medidas']}: "
-            f"{texto or 'sincronizada'}"
+            f"{texto or sem_degrau}"
         )
     return "; ".join(partes)
