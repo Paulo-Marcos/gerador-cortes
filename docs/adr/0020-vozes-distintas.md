@@ -1,7 +1,7 @@
 # ADR-0020: As vozes da identidade se distinguem entre si
 
-- **Status:** Proposto (vira Aceito com o ok do dono no PR da issue 569)
-- **Data:** 2026-12-22
+- **Status:** Aceito
+- **Data:** 2026-12-22 (decisão do dono em 2026-12-22, vendo o antes e o depois nos três temas)
 - **Decisores:** Paulo Marcos
 - **Relacionado:** [ADR-0019](0019-identidade-em-tres-temas.md) (complementado, não substituído),
   [docs/design/IDENTIDADE.md](../design/IDENTIDADE.md) §6
