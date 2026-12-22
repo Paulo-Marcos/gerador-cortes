@@ -79,7 +79,10 @@ GitHub faz o papel do Guia:
    para o PR como veio, aprovado ou reprovado, e só o aprovado termina com o
    marcador `<!-- auditoria-aprovada sha=<head> -->`. Reprovou, a sessão corrige
    e chama a subagente de novo para o delta: o que mudou desde o head auditado
-   e o que essa mudança toca. Head novo sem mudança de conteúdo (rebase ou
+   e o que essa mudança toca. Da segunda rodada em diante, o pedido fixo
+   acrescenta *"A rodada anterior auditou o head `<sha-anterior>`, com o
+   relatório no PR: audite o delta"* (D-1315); sem esse SHA, a `pr-audit` não
+   sabe de onde partir e refaz a auditoria inteira. Head novo sem mudança de conteúdo (rebase ou
    branch atualizada com a `main`) também pede rodada, curta: a subagente
    confere o range-diff e reaprova. Os comentários da nuvem saem com a conta do
    dono, por isso o `auditoria.yml` os aceita. Isso afrouxa a D-838, que
