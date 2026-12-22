@@ -124,6 +124,12 @@ describe('metadados já carregados quando o player monta', () => {
     expect(midia.buscas).toEqual([INICIO]);
   });
 
+  it('só os metadados, sem quadro ainda (readyState 1): já vai ao início do corte', async () => {
+    midia.readyState = 1;
+    await abrir();
+    expect(midia.buscas).toEqual([INICIO]);
+  });
+
   it('o fundo do palco espera o quadro do corte, em vez de copiar o do segundo 0', async () => {
     await abrir();
     expect(quadrosCopiados).toEqual([]);
