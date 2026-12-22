@@ -34,7 +34,7 @@ from app.domain.short.fundo_short import FUNDO_PADRAO as FUNDO_DE_ULTIMO_RECURSO
 from app.domain.short.fundo_short import para_ffmpeg as fundo_ffmpeg
 from app.domain.short.moldura_short import Faixa
 from app.domain.short.palco_short import PlanoPalco, Recorte
-from app.infrastructure.render.cinema_filters import get_filtro_vf
+from app.infrastructure.render.cinema_filters import montar_grade_sem_letterbox
 from app.infrastructure.render.ffmpeg_overlay import _build_audio_args
 
 # ProRes 4444 é o único codec com alpha que o overlay do Remotion entrega de
@@ -116,7 +116,7 @@ def build_recorte_vertical_cmd(  # noqa: PLR0913 — construtor de comando FFmpe
         'crop=404:720:438:0,scale=1080:1920,setsar=1'
     """
     cadeia = [filtro_reenquadrar(origem, destino, foco_x)]
-    grade = get_filtro_vf(filtro) if filtro else None
+    grade = montar_grade_sem_letterbox(filtro) if filtro else None
     if grade:
         cadeia.append(grade)
 
@@ -220,7 +220,7 @@ def build_palco_vertical_cmd(  # noqa: PLR0913 — construtor de comando FFmpeg:
         partes.append(f"{acumulador}[r{indice}]overlay=x={x}:y={y}:format=auto{saida_overlay}")
         acumulador = saida_overlay
 
-    grade = get_filtro_vf(filtro) if filtro else None
+    grade = montar_grade_sem_letterbox(filtro) if filtro else None
     # A MOLDURA vai DEPOIS da grade, de proposito: ela e a cor do canal, e a
     # grade mexe em curva e saturacao. Gradada junto, a assinatura sairia num
     # verde diferente a cada filtro — e o operador nao teria como saber por que.

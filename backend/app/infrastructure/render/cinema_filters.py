@@ -33,6 +33,22 @@ def get_filtro_vf(filtro: str) -> str | None:
     return vf_data
 
 
+def montar_grade_sem_letterbox(filtro: str) -> str | None:
+    """A cor do filtro sem as barras pretas: a grade do short vertical (#564).
+
+    O letterbox e a assinatura do video longo, que e 16:9. No quadro 9:16 as
+    mesmas barras cobriam 8% do topo e do rodape, por cima do video e do eco.
+
+    Exemplo:
+        >>> "drawbox" in montar_grade_sem_letterbox("cinematic_iii_leve")
+        False
+        >>> montar_grade_sem_letterbox("nenhum") is None
+        True
+    """
+    etapas = FILTROS_CINEMA.get(filtro, {}).get("vf") or []
+    return ",".join(etapa for etapa in etapas if etapa not in LETTERBOX_235) or None
+
+
 # Componentes reutilizaveis dos presets — declarados uma vez para evitar
 # divergencia entre variantes (todas usam exatamente a mesma string ffmpeg).
 _CIII_CURVES = (
