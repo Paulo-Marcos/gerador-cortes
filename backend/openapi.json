@@ -596,6 +596,11 @@
             "default": false,
             "title": "Publicar Sozinho",
             "type": "boolean"
+          },
+          "sem_capa": {
+            "default": false,
+            "title": "Sem Capa",
+            "type": "boolean"
           }
         },
         "title": "AssistidoRequest",
@@ -7511,6 +7516,11 @@
             "title": "Republicar",
             "type": "boolean"
           },
+          "sem_capa": {
+            "default": false,
+            "title": "Sem Capa",
+            "type": "boolean"
+          },
           "tiktok_assistido": {
             "default": false,
             "title": "Tiktok Assistido",
@@ -12071,6 +12081,11 @@
             "default": true,
             "title": "Abrir Pasta",
             "type": "boolean"
+          },
+          "sem_capa": {
+            "default": false,
+            "title": "Sem Capa",
+            "type": "boolean"
           }
         },
         "title": "StagingRequest",
@@ -13982,6 +13997,11 @@
               }
             ],
             "title": "Scheduled At"
+          },
+          "sem_capa": {
+            "default": false,
+            "title": "Sem Capa",
+            "type": "boolean"
           }
         },
         "title": "YouTubeUploadRequest",
@@ -25432,6 +25452,16 @@
               "title": "Corte Id",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "sem_capa",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Sem Capa",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -27158,7 +27188,7 @@
     },
     "/api/shorts/{short_id}/publicar/{plataforma}": {
       "post": {
-        "description": "Publica pela API ou monta o pacote manual, conforme o destino.",
+        "description": "Publica pela API ou monta o pacote manual, conforme o destino (RN-51: `sem_capa` força).",
         "operationId": "publicar_api_shorts__short_id__publicar__plataforma__post",
         "parameters": [
           {
@@ -27177,6 +27207,16 @@
             "schema": {
               "title": "Plataforma",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sem_capa",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Sem Capa",
+              "type": "boolean"
             }
           }
         ],

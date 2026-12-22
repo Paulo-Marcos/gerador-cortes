@@ -32,9 +32,9 @@ from app.domain.publicacao.publicacao import (
     adaptar,
     validar,
 )
-from app.domain.publicacao.trava_de_capa import exigir_capa
 from app.domain.short import segmentos_short
 from app.models import Corte, MetadadoCorte, MetadadoShort, Short
+from app.services import trava_de_capa
 
 logger = logging.getLogger(__name__)
 
@@ -172,8 +172,29 @@ async def preparar_envio(
 
     Quem publica chama esta, e não `destino.preparar`, que a prévia usa sem travar.
     """
-    exigir_capa(destino.plataforma.value, tem_capa=contexto.capa is not None, forcado=sem_capa)
+    await trava_de_capa.conferir(
+        destino.plataforma.value,
+        "short" if contexto.vertical else "corte",
+        contexto.short_id,
+        tem_capa=contexto.capa is not None,
+        sem_capa=sem_capa,
+    )
     return await destino.preparar(contexto)
+
+
+async def publicar_avulso(
+    plataforma: Plataforma, contexto: ContextoPublicacao, *, sem_capa: bool = False
+) -> dict:
+    """Um vídeo, um destino, fora do lote: o botão da tela."""
+    destino = obter_destino(plataforma)
+    return await destino.publicar(await preparar_envio(destino, contexto, sem_capa=sem_capa))
+
+
+async def montar_contexto_do_alvo(alvo_tipo: str, alvo_id: str) -> ContextoPublicacao:
+    """O contexto de um item do lote, que mistura shorts e cortes."""
+    if alvo_tipo == "corte":
+        return await montar_contexto_do_corte(alvo_id)
+    return await montar_contexto(alvo_id)
 
 
 async def montar_contexto(short_id: str) -> ContextoPublicacao:

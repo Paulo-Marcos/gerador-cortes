@@ -7,7 +7,9 @@ escreveu à mão. O `response_model` FILTRA: campo omitido aqui seria cortado.
 from typing import Literal
 
 from app.routers.resposta_api import RespostaApi, RespostaComCamposOpcionais
+from app.routers.shorts_schemas import PedidoDePublicacao
 from app.services.jobs_globais import EstadoJob
+from pydantic import BaseModel
 from pydantic.json_schema import SkipJsonSchema
 
 
@@ -98,6 +100,14 @@ class StatusCorteBrutoResponse(RespostaApi):
 
 
 # ─── Publicação ──────────────────────────────────────────────────────────────
+
+
+class YouTubeUploadRequest(PedidoDePublicacao):
+    scheduled_at: str | None = None
+
+
+class MarcarPublicadoRequest(BaseModel):
+    youtube_url: str
 
 
 class RetencaoArquivos(RespostaApi):

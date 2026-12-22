@@ -19,7 +19,7 @@ from app.models.canal import (
 )
 from app.models.capas import UltimoPedidoDeCapa
 from app.models.projeto import Corte, MetadadoCorte, Projeto
-from app.models.shorts import MetadadoShort, PublicacaoShort, Short
+from app.models.shorts import MetadadoShort, PublicacaoSemCapa, PublicacaoShort, Short
 from app.models.snapshots import CorteSnapshot, ShortSnapshot
 
 __all__ = [
@@ -33,6 +33,7 @@ __all__ = [
     "MetadadoCorte",
     "MetadadoShort",
     "Projeto",
+    "PublicacaoSemCapa",
     "PublicacaoShort",
     "Short",
     "ShortSnapshot",

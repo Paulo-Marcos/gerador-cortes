@@ -13,8 +13,18 @@ from app.routers.cortes_schemas import PassoDoBruto
 # D-905: a porta da fábrica mora em `fabrica_schemas`; o router segue lendo daqui.
 from app.routers.fabrica_schemas import FiresResponse as FiresResponse
 from app.routers.resposta_api import RespostaApi, RespostaComCamposOpcionais
-from pydantic import ConfigDict
+from pydantic import BaseModel, ConfigDict
 from pydantic.json_schema import SkipJsonSchema
+
+
+class PedidoDePublicacao(BaseModel):
+    """O que todo envio avulso aceita: publicar sem capa, por escolha (RN-51)."""
+
+    sem_capa: bool = False
+
+    def forcar(self) -> dict[str, bool]:
+        """O argumento de quem publica, só quando o operador forçou."""
+        return {"sem_capa": True} if self.sem_capa else {}
 
 
 class SegmentoDoShort(RespostaApi):

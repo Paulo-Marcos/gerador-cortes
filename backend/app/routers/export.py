@@ -9,10 +9,12 @@ from app.core.channel_paths import (
 )
 from app.core.logging import operational_info
 from app.database import get_db
+from app.domain.compartilhado.erros import ErroDeDominio
 from app.domain.corte.ciclo_corte import CONTAM_NA_PUBLICACAO
 from app.models import Corte, MetadadoCorte, Projeto
 from app.routers import export_schemas
 from app.routers.errors import erro_interno
+from app.routers.export_schemas import MarcarPublicadoRequest, YouTubeUploadRequest
 
 # Via o service de configurações: o router não fala com a infraestrutura (D-696).
 from app.services import agenda_youtube_em_voo
@@ -269,10 +271,6 @@ async def processar_multiversion(
     }
 
 
-class YouTubeUploadRequest(BaseModel):
-    scheduled_at: str | None = None
-
-
 @router.post(
     "/corte/{corte_id}/youtube",
     response_model=export_schemas.YouTubeUploadResponse,
@@ -292,16 +290,16 @@ async def upload_to_youtube(
     try:
         # D-934: enquanto sobe, o horário segura a vaga da agenda do próximo envio.
         async with agenda_youtube_em_voo.reservado(corte_id, scheduled_at):
-            resultado = await YouTubeService.upload_video(corte_id, scheduled_at=scheduled_at)
+            resultado = await YouTubeService.upload_video(
+                corte_id, scheduled_at=scheduled_at, **(body.forcar() if body else {})
+            )
         if resultado.get("status") == "erro":
             raise HTTPException(status_code=500, detail=resultado.get("mensagem"))
         return resultado
+    except (ErroDeDominio, HTTPException):
+        raise
     except Exception as e:
         raise erro_interno(e) from e
-
-
-class MarcarPublicadoRequest(BaseModel):
-    youtube_url: str
 
 
 @router.post(

@@ -99,6 +99,8 @@ class LoteRequest(BaseModel):
     agendar_para: str = ""
     # D-590: sobe de novo o que ja foi publicado, em vez de pular.
     republicar: bool = False
+    # RN-51: leva também o vídeo sem capa, por escolha do operador.
+    sem_capa: bool = False
     # D-908: uma data por item, vinda da previsão (e dos ajustes do operador).
     # Quando vem, manda ela — e `agendar_para` é ignorado.
     agenda: list[ItemDaAgendaRequest] = []
@@ -158,6 +160,7 @@ async def criar_lote(body: LoteRequest):
                 publicar_sozinho=body.publicar_sozinho,
                 agendamento=agendamento,
                 republicar=body.republicar,
+                sem_capa=body.sem_capa,
             ),
             agenda=agenda,
         )

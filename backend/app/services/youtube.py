@@ -16,7 +16,7 @@ from app.domain.publicacao.youtube_urls import extract_youtube_video_id
 from app.infrastructure import youtube_api
 from app.infrastructure.imagem.thumbnail_encode import preparar_para_youtube
 from app.models import Corte, MetadadoCorte, Projeto
-from app.services import conta_do_destino, studio_youtube
+from app.services import conta_do_destino, studio_youtube, trava_de_capa
 from app.services.media_retention import MediaRetentionService
 from app.services.validacao_publicacao import ValidacaoPublicacaoService
 from google.auth.transport.requests import Request
@@ -311,9 +311,10 @@ class YouTubeService:
         return items[0].get("id")
 
     @staticmethod
-    async def upload_video(corte_id: str, scheduled_at: str | None = None) -> dict:
-        """
-        Lê os metadados do banco e o vídeo de upload_ready e envia pro YT.
+    async def upload_video(
+        corte_id: str, scheduled_at: str | None = None, sem_capa: bool = False
+    ) -> dict:
+        """Lê os metadados do banco e o vídeo de upload_ready e envia pro YT.
         - scheduled_at: string ISO8601 (ex: '2024-03-20T15:00:00Z') para publicação agendada.
           Se None, o vídeo sobe como 'unlisted' imediatamente.
         """
@@ -342,12 +343,11 @@ class YouTubeService:
             titulo_live = projeto.titulo_live or "Live"
             numero_corte = corte.numero
 
-        # D-363: valida o pacote ANTES de subir. Política: QUALQUER item faltando
-        # bloqueia (vídeo final, duração≈líquida/trechos aplicados, cenas, título,
-        # descrição, tags, thumbnail). Cobre upload individual e em massa — ambos
-        # passam por aqui. O corte já publicado retornou acima (idempotente), então
-        # a validação só roda para uploads novos.
-        validacao = await ValidacaoPublicacaoService.validar(corte_id)
+        # D-363: valida o pacote ANTES de subir, no upload individual e no em massa. Item
+        # essencial faltando bloqueia; a capa, só o operador dispensa (RN-51).
+        validacao = await trava_de_capa.conferir_no_youtube(
+            corte_id, await ValidacaoPublicacaoService.validar(corte_id), sem_capa=sem_capa
+        )
         if validacao.get("bloqueado"):
             pendencias = validacao.get("pendencias", [])
             operational_info(

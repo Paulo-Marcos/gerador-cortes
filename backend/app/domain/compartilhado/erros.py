@@ -12,7 +12,13 @@ existe; não se cria significado para o futuro.
 
 
 class ErroDeDominio(Exception):
-    """Base. A mensagem é para o operador e chega inteira à tela."""
+    """Base. A mensagem é para o operador e chega inteira à tela.
+
+    `codigo` é para a tela quando ela age sobre o erro, e não só o mostra; vai no
+    corpo da resposta ao lado do `detail`. Vazio: a mensagem basta.
+    """
+
+    codigo: str = ""
 
 
 class NaoEncontrado(ErroDeDominio):

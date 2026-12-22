@@ -20,6 +20,7 @@ from app.domain.publicacao.ritmo_publicacao import (
     EstadoItem,
     cadencia_de,
 )
+from app.domain.publicacao.trava_de_capa import SemCapa
 
 
 @dataclass(frozen=True)
@@ -51,6 +52,8 @@ class OpcoesDoLote:
     # quer dizer "subiu certo" — um short com a capa errada no ar precisa voltar
     # para a fila. Desligado por padrão: republicar em silêncio duplicaria vídeo.
     republicar: bool = False
+    # RN-51: leva também o vídeo sem capa. Desligado, ele é pulado com o motivo.
+    sem_capa: bool = False
 
 
 class LoteEmAndamento(RuntimeError):
@@ -198,6 +201,11 @@ def escolher_recado_da_aba(agendamento: Agendamento | None) -> str:
     É "Schedule" no Business Suite; nas outras redes o nome não foi medido.
     """
     return RECADO_DA_ABA_COM_DATA if agendamento else RECADO_DA_ABA
+
+
+def estado_da_falha(exc: Exception) -> EstadoItem:
+    """Sem capa (RN-51) o item é pulado; o resto é erro, e erro do robô para a raia."""
+    return EstadoItem.PULADO if isinstance(exc, SemCapa) else EstadoItem.ERRO
 
 
 def recado_do_pacote(resultado: dict, ritmo: Cadencia) -> str:
