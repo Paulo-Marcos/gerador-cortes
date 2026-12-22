@@ -2719,6 +2719,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fila-de-ia/suspensoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar Suspensoes */
+        get: operations["listar_suspensoes_api_fila_de_ia_suspensoes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fila-de-ia/{provider}/retomar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retomar
+         * @description Os lotes parados continuam; se a próxima chamada falhar, suspende de novo.
+         */
+        post: operations["retomar_api_fila_de_ia__provider__retomar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fila-de-render/pausa": {
         parameters: {
             query?: never;
@@ -8230,6 +8267,14 @@ export interface components {
             custo_usd: number | null;
             /** Duracao Ms Servidor */
             duracao_ms_servidor: number | null;
+            /** Erro Causa */
+            erro_causa: string | null;
+            /** Erro Codigo Saida */
+            erro_codigo_saida: number | null;
+            /** Erro Mensagem */
+            erro_mensagem: string | null;
+            /** Erro Stderr */
+            erro_stderr: string | null;
             /** Erro Tipo */
             erro_tipo: string | null;
             /** Etapa */
@@ -10301,6 +10346,34 @@ export interface components {
             descartes: string[];
             /** Shorts */
             shorts: components["schemas"]["ShortResponse"][];
+        };
+        /** SuspensaoResponse */
+        SuspensaoResponse: {
+            /** Causa */
+            causa: string;
+            /**
+             * Desde
+             * Format: date-time
+             */
+            desde: string;
+            /** Etapa */
+            etapa: string;
+            /** Falhas */
+            falhas: number;
+            /** Mensagem */
+            mensagem: string;
+            /** Nome */
+            nome: string;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "claude" | "gemini";
+        };
+        /** SuspensoesResponse */
+        SuspensoesResponse: {
+            /** Suspensoes */
+            suspensoes: components["schemas"]["SuspensaoResponse"][];
         };
         /** TelaDoShort */
         TelaDoShort: {
@@ -15815,6 +15888,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatusExportResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_suspensoes_api_fila_de_ia_suspensoes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuspensoesResponse"];
+                };
+            };
+        };
+    };
+    retomar_api_fila_de_ia__provider__retomar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "claude" | "gemini";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuspensoesResponse"];
                 };
             };
             /** @description Validation Error */

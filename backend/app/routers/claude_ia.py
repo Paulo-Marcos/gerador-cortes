@@ -325,6 +325,10 @@ class LlmCallResponse(RespostaApi):
     latencia_ms_wall: float | None = None
     sucesso: bool
     erro_tipo: str | None = None
+    erro_causa: str | None = None
+    erro_mensagem: str | None = None
+    erro_codigo_saida: int | None = None
+    erro_stderr: str | None = None
 
 
 class ListaLlmCallsResponse(RespostaApi):

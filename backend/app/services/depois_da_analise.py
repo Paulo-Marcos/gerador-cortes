@@ -18,6 +18,7 @@ from app.core.logging import operational_error
 from app.database import AsyncSessionLocal
 from app.domain.compartilhado.provider_ia import ProviderIA
 from app.domain.projeto.transcricao_utils import TranscricaoIndisponivelError
+from app.infrastructure.disjuntor_ia import como_lote
 from app.models import Corte, Projeto
 from app.services.corte import CorteService
 from app.services.ingestao import IngestaoService
@@ -129,7 +130,7 @@ def disparar_trechos_dos_cortes_novos(
     # duas tarefas disputariam o registro da fila global. O prefixo está em
     # `core/tarefas_ativas.py`, que mostra "Gerando trechos" na live.
     tarefa = fire_and_forget(
-        gerar_trechos_dos_cortes_novos(projeto_id),
+        como_lote(gerar_trechos_dos_cortes_novos(projeto_id)),
         name=f"trechos-da-analise-{projeto_id[:8]}",
     )
     # Cancelada antes de começar, a tarefa não passa pelo `finally` que esvazia a
