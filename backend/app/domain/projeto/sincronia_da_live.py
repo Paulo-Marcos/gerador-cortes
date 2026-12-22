@@ -1,0 +1,233 @@
+"""A deriva de sincronia de uma camada da live, em degraus (D-1323).
+
+Uma live de react tem duas camadas de vídeo sobre **um** áudio: a webcam de
+quem transmite e a tela que ele mostra. Quando o computador do streamer fica
+lento, uma camada pode passar a atrasar em relação à voz, e não a outra. A
+medida da live do Haddad (D-1309, adendo) mostrou o formato: a webcam fica
+sincronizada por 1h30, salta para ~0,7 s de atraso, e volta quase ao normal.
+São degraus, não uma reta.
+
+## De onde vem cada número
+
+Para cada janela de 20 s, a infraestrutura entrega a **curva** de correlação
+entre o movimento da boca e a variação da voz, em cada atraso de -45 a +45
+quadros (o método da D-602). Uma janela sozinha é ruído; o empilhamento de
+~12 janelas (12 min) separa o pico. Aqui:
+
+1. empilha blocos deslizantes de janelas e acha o pico de cada um;
+2. guarda só os blocos com pico forte (pico/ruído >= o mínimo);
+3. toma como **linha de base** o nível mais comum entre os que cabem no viés do
+   método (até 200 ms). Sem esse limite, uma câmera atrasada na maior parte da
+   live viraria a base, e o trecho bom é que seria "corrigido". O método tem um
+   viés constante (a D-602 mediu ~-133 ms) que muda de rosto para rosto, e não
+   há régua absoluta. Por isso o que se corrige é o **desvio** em relação ao
+   estado normal da própria camada, não o número cru;
+4. cada sequência de >= 2 blocos fortes noutro nível, com desvio >= 100 ms,
+   vira um degrau. A borda fica no meio do caminho entre o último bloco do
+   nível anterior e o primeiro do novo.
+
+## Convenção
+
+`Degrau.atraso_ms > 0`: a imagem da camada está **atrasada** em relação à voz
+(a voz chega antes da boca). Para corrigir, a camada deve mostrar no instante
+`t` o quadro de `t + atraso`.
+"""
+
+from __future__ import annotations
+
+import json
+from collections import Counter
+from dataclasses import asdict, dataclass
+from statistics import median, pstdev
+from typing import Any
+
+FPS = 30
+LAG_MAX_QUADROS = 45  # ±1,5 s: acima disso é o trilho da busca, não um pico
+DURACAO_DA_JANELA_SEG = 20.0
+
+# Medidos na live do Haddad: o degrau real aparece com 3,6 a 6,2x; o começo da
+# live, com pouca fala, deu 0,5 a 1,7x. 3,5 separa os dois.
+_CONFIANCA_MINIMA = 3.5
+_JANELAS_POR_BLOCO = 12
+_PASSO_DO_BLOCO = 4
+_SALTO_MINIMO_MS = 100  # 3 quadros: abaixo disso não se percebe nem se distingue do viés
+_BLOCOS_MINIMOS = 2
+# O viés do método ficou entre -133 e +133 ms nos rostos medidos (D-602 e D-1309).
+# Um nível além disto é atraso de verdade, por mais que dure.
+_VIES_MAXIMO_MS = 200
+# O ruído da curva se mede longe do pico: fora de ±5 quadros (o pico tem ~3 de largura).
+_VIZINHANCA_DO_PICO = 5
+# Dois blocos estão no mesmo nível se diferem em até um quadro (-800 e -833 ms).
+_TOLERANCIA_DE_NIVEL_MS = 1000 / FPS + 1
+
+
+@dataclass(frozen=True)
+class JanelaMedida:
+    """A curva de uma janela: correlação para cada atraso de -45 a +45 quadros."""
+
+    inicio_seg: float
+    curva: tuple[float, ...]
+
+
+@dataclass(frozen=True)
+class Degrau:
+    """Trecho da live em que a camada está fora do seu estado normal."""
+
+    inicio_seg: float
+    fim_seg: float
+    atraso_ms: int
+
+
+@dataclass(frozen=True)
+class _Bloco:
+    centro_seg: float
+    lag_ms: float
+
+
+def achar_degraus(janelas: list[JanelaMedida]) -> list[Degrau]:
+    """Os degraus de atraso de uma camada, em ordem. Vazio quando não há o que corrigir."""
+    ordenadas = sorted(janelas, key=lambda j: j.inicio_seg)
+    blocos = _blocos_fortes(ordenadas)
+    if not blocos:
+        return []
+    base = _linha_de_base(blocos)
+    fim_da_live = ordenadas[-1].inicio_seg + DURACAO_DA_JANELA_SEG
+    degraus = []
+    for ini, fim in _sequencias_no_mesmo_nivel(blocos):
+        nivel = median(b.lag_ms for b in blocos[ini:fim])
+        if fim - ini < _BLOCOS_MINIMOS or abs(nivel - base) < _SALTO_MINIMO_MS:
+            continue
+        inicio = 0.0 if ini == 0 else (blocos[ini - 1].centro_seg + blocos[ini].centro_seg) / 2
+        termino = (
+            fim_da_live
+            if fim == len(blocos)
+            else (blocos[fim - 1].centro_seg + blocos[fim].centro_seg) / 2
+        )
+        # lag negativo = voz antes da boca = imagem atrasada = atraso positivo
+        degraus.append(Degrau(round(inicio, 1), round(termino, 1), round(base - nivel)))
+    return degraus
+
+
+def deu_para_medir(janelas: list[JanelaMedida]) -> bool:
+    """Se a camada teve sinal: sem ele, "nenhum degrau" não quer dizer sincronizada."""
+    return bool(_blocos_fortes(sorted(janelas, key=lambda j: j.inicio_seg)))
+
+
+def listar_instantes_das_janelas(duracao_seg: float, espaco_seg: float = 60.0) -> list[float]:
+    """Onde começam as janelas de 20 s: uma por minuto, sem passar do fim."""
+    ultimo = duracao_seg - DURACAO_DA_JANELA_SEG
+    instantes = []
+    t = espaco_seg
+    while t <= ultimo:
+        instantes.append(t)
+        t += espaco_seg
+    return instantes
+
+
+def converter_caixa_em_pixels(
+    crop: dict[str, Any], largura: int, altura: int, canvas: tuple[int, int] = (1920, 1080)
+) -> tuple[int, int, int, int]:
+    """O retângulo do layout (medido no canvas 1920x1080) no quadro do vídeo.
+
+    Arredonda para pares (o ffmpeg recorta melhor assim) e não sai do quadro.
+    """
+    fx, fy = largura / canvas[0], altura / canvas[1]
+    x = max(0, min(largura - 2, round(crop["x"] * fx)))
+    y = max(0, min(altura - 2, round(crop["y"] * fy)))
+    w = max(2, min(largura - x, round(crop["w"] * fx)))
+    h = max(2, min(altura - y, round(crop["h"] * fy)))
+    return x // 2 * 2, y // 2 * 2, w // 2 * 2, h // 2 * 2
+
+
+def obter_atraso_no_instante(degraus: list[Degrau], instante_seg: float) -> int:
+    """O atraso a corrigir no instante da live (0 fora de qualquer degrau)."""
+    for degrau in degraus:
+        if degrau.inicio_seg <= instante_seg < degrau.fim_seg:
+            return degrau.atraso_ms
+    return 0
+
+
+def converter_degraus_em_json(degraus: list[Degrau]) -> list[dict[str, Any]]:
+    return [asdict(d) for d in degraus]
+
+
+def ler_degraus(dados: Any) -> list[Degrau]:
+    """Lê o que `converter_degraus_em_json` gravou. Ilegível é ausência de degraus."""
+    if isinstance(dados, str):
+        try:
+            dados = json.loads(dados) if dados.strip() else []
+        except ValueError:
+            return []
+    try:
+        return [
+            Degrau(float(d["inicio_seg"]), float(d["fim_seg"]), int(d["atraso_ms"]))
+            for d in dados or []
+        ]
+    except (KeyError, TypeError, ValueError):
+        return []
+
+
+def _blocos_fortes(janelas: list[JanelaMedida]) -> list[_Bloco]:
+    blocos = []
+    ultimo_inicio = len(janelas) - _JANELAS_POR_BLOCO
+    for i in range(0, max(ultimo_inicio, 0) + 1, _PASSO_DO_BLOCO):
+        grupo = janelas[i : i + _JANELAS_POR_BLOCO]
+        if len(grupo) < _JANELAS_POR_BLOCO:
+            break
+        lag_ms, forca = _pico(_empilhar([j.curva for j in grupo]))
+        if forca >= _CONFIANCA_MINIMA:
+            centro = (grupo[0].inicio_seg + grupo[-1].inicio_seg + DURACAO_DA_JANELA_SEG) / 2
+            blocos.append(_Bloco(centro, lag_ms))
+    return blocos
+
+
+def _empilhar(curvas: list[tuple[float, ...]]) -> list[float]:
+    n = len(curvas)
+    return [sum(valores) / n for valores in zip(*curvas, strict=True)]
+
+
+def _pico(curva: list[float]) -> tuple[float, float]:
+    """(atraso em ms, pico/ruído): o ruído é o desvio da curva longe do pico."""
+    i = max(range(len(curva)), key=curva.__getitem__)
+    fora = [v for k, v in enumerate(curva) if abs(k - i) > _VIZINHANCA_DO_PICO]
+    ruido = pstdev(fora) if len(fora) > 1 else 0.0
+    forca = curva[i] / ruido if ruido > 0 else 0.0
+    return (i - LAG_MAX_QUADROS) * 1000 / FPS, forca
+
+
+def _linha_de_base(blocos: list[_Bloco]) -> float:
+    """O nível mais comum dentro do viés do método; no empate, o que aparece primeiro.
+
+    Sem um nível que se sustente dentro do viés, vale o mais comum de todos: uma
+    live atrasada do começo ao fim não tem trecho bom com que se comparar.
+    """
+    niveis = Counter(_nivel_arredondado(b.lag_ms) for b in blocos)
+    plausiveis = {
+        nivel: n
+        for nivel, n in niveis.items()
+        if abs(nivel) <= _VIES_MAXIMO_MS and n >= _BLOCOS_MINIMOS
+    }
+    candidatos = plausiveis or niveis
+    base = max(candidatos, key=candidatos.__getitem__)
+    return median(
+        b.lag_ms
+        for b in blocos
+        if abs(_nivel_arredondado(b.lag_ms) - base) < _TOLERANCIA_DE_NIVEL_MS
+    )
+
+
+def _nivel_arredondado(lag_ms: float) -> float:
+    """Agrupa níveis vizinhos (-800 e -833) contando em passos de 2 quadros."""
+    passo = 2 * 1000 / FPS
+    return round(lag_ms / passo) * passo
+
+
+def _sequencias_no_mesmo_nivel(blocos: list[_Bloco]) -> list[tuple[int, int]]:
+    """Intervalos [ini, fim) de blocos consecutivos no mesmo nível."""
+    sequencias = []
+    ini = 0
+    for i in range(1, len(blocos) + 1):
+        if i == len(blocos) or abs(blocos[i].lag_ms - blocos[ini].lag_ms) > _TOLERANCIA_DE_NIVEL_MS:
+            sequencias.append((ini, i))
+            ini = i
+    return sequencias

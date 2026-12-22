@@ -1,0 +1,132 @@
+"""Boca x voz numa janela de 20 s de um retângulo do vídeo (D-1323).
+
+Infraestrutura de leitura: decodifica o trecho com o ffmpeg, acha o rosto com o
+Haar do `detector_rosto` e devolve a **curva** de correlação entre o movimento da
+boca e a variação da voz, para cada atraso de -45 a +45 quadros. Quem empilha e
+decide é o domínio (`domain/projeto/sincronia_da_live`).
+
+O método é o da D-602 (`docs/interno/lip-sync/`), com uma mudança medida na
+D-1309: o rosto é procurado **só dentro do retângulo da camada** (a webcam ou a
+tela do layout). Sem isso, numa live de react, o Haar mistura os dois rostos e
+nenhum dos dois aparece.
+
+Convenção da curva: o índice `k` vale o atraso `k - 45` quadros. Pico em atraso
+positivo = a voz vem DEPOIS da boca.
+"""
+
+from __future__ import annotations
+
+import logging
+import subprocess
+import threading
+from pathlib import Path
+
+import numpy as np
+from app.domain.projeto.sincronia_da_live import DURACAO_DA_JANELA_SEG, FPS, LAG_MAX_QUADROS
+from app.infrastructure.detector_rosto import criar_cascata_de_rosto
+
+logger = logging.getLogger(__name__)
+
+_TAXA_DA_VOZ = 16000
+_TIMEOUT_S = 180
+# Abaixo de 8 acertos em 20 quadros amostrados, o "rosto" é sorte do Haar.
+_ROSTOS_MINIMOS = 8
+_AMOSTRAS_DE_ROSTO = 20
+_ROSTO_MINIMO_PX = 40
+# A boca é o terço de baixo da caixa do rosto (de 60% a 100% da altura).
+_BOCA_DESDE = 0.60
+
+_por_thread = threading.local()
+
+
+def _cascata():
+    """Um classificador por thread: a medição roda janelas em paralelo."""
+    if not hasattr(_por_thread, "cascata"):
+        _por_thread.cascata = criar_cascata_de_rosto()
+    return _por_thread.cascata
+
+
+def medir_janela(
+    video: Path, inicio_seg: float, caixa_px: tuple[int, int, int, int]
+) -> tuple[float, ...] | None:
+    """A curva da janela, ou `None` quando não há rosto ou a decodificação falha.
+
+    `caixa_px` = (x, y, largura, altura) no quadro do vídeo, em pixels.
+    """
+    try:
+        quadros = _quadros_cinza(video, inicio_seg, caixa_px)
+        boca = _recorte_da_boca(quadros)
+        if boca is None:
+            return None
+        voz = _energia_da_voz(video, inicio_seg)
+    except (subprocess.SubprocessError, OSError, ValueError) as exc:
+        logger.warning("sincronia: janela %.0fs ilegível (%s)", inicio_seg, exc)
+        return None
+    movimento = np.abs(np.diff(boca, axis=0)).mean(axis=(1, 2))
+    return calcular_curva_de_correlacao(movimento, np.abs(np.diff(voz))[: len(movimento)])
+
+
+def calcular_curva_de_correlacao(movimento: np.ndarray, voz: np.ndarray) -> tuple[float, ...]:
+    """Correlação normalizada de `movimento[n]` com `voz[n + k]`, k de -45 a +45."""
+    n = min(len(movimento), len(voz))
+    mov, vz = _z(movimento[:n]), _z(voz[:n])
+    curva = []
+    for k in range(-LAG_MAX_QUADROS, LAG_MAX_QUADROS + 1):
+        a = vz[k:] if k >= 0 else vz[:k]
+        v = mov[: len(a)] if k >= 0 else mov[-len(a) :]
+        curva.append(float(np.dot(_z(v), _z(a)) / len(a)) if len(a) else 0.0)
+    return tuple(curva)
+
+
+def _z(v: np.ndarray) -> np.ndarray:
+    return (v - v.mean()) / (v.std() + 1e-9)
+
+
+def _quadros_cinza(video: Path, inicio_seg: float, caixa_px) -> np.ndarray:
+    x, y, w, h = caixa_px
+    # metade da resolução nativa: a boca ainda fica com ~100 px (a D-602 mostrou
+    # que a resolução não era o gargalo) e o Haar roda 4x mais rápido
+    lw, lh = max(2, w // 2 // 2 * 2), max(2, h // 2 // 2 * 2)
+    vf = f"fps={FPS},crop={w}:{h}:{x}:{y},scale={lw}:{lh},format=gray"
+    bruto = _ffmpeg(video, inicio_seg, ["-an", "-vf", vf, "-f", "rawvideo"])
+    n = len(bruto) // (lw * lh)
+    return np.frombuffer(bruto[: n * lw * lh], dtype=np.uint8).reshape(n, lh, lw)
+
+
+def _recorte_da_boca(quadros: np.ndarray) -> np.ndarray | None:
+    if len(quadros) < FPS:
+        return None
+    achados = []
+    for i in np.linspace(0, len(quadros) - 1, _AMOSTRAS_DE_ROSTO, dtype=int):
+        rostos = _cascata().detectMultiScale(
+            quadros[i], 1.1, 5, minSize=(_ROSTO_MINIMO_PX, _ROSTO_MINIMO_PX)
+        )
+        # Um rosto por quadro, o maior: com dois, a mediana cairia entre eles.
+        if len(rostos):
+            achados.append(max(rostos, key=lambda r: r[2] * r[3]))
+    if len(achados) < _ROSTOS_MINIMOS:
+        return None
+    x, y, w, h = np.median(np.array(achados), axis=0).astype(int)
+    return quadros[:, y + int(h * _BOCA_DESDE) : y + h, x : x + w].astype(np.float32)
+
+
+def _energia_da_voz(video: Path, inicio_seg: float) -> np.ndarray:
+    """RMS da banda de voz (300-3400 Hz) por quadro."""
+    bruto = _ffmpeg(
+        video,
+        inicio_seg,
+        ["-vn", "-af", "highpass=f=300,lowpass=f=3400", "-ac", "1", "-ar", str(_TAXA_DA_VOZ)]
+        + ["-f", "s16le"],
+    )
+    pcm = np.frombuffer(bruto, dtype=np.int16).astype(np.float32)
+    passo = _TAXA_DA_VOZ // FPS
+    n = len(pcm) // passo
+    if n == 0:
+        raise ValueError("trecho sem áudio")
+    return np.sqrt((pcm[: n * passo].reshape(n, passo) ** 2).mean(axis=1) + 1e-9)
+
+
+def _ffmpeg(video: Path, inicio_seg: float, saida: list[str]) -> bytes:
+    cmd = ["ffmpeg", "-v", "error", "-nostdin", "-ss", f"{inicio_seg:.3f}", "-i", str(video)]
+    cmd += ["-t", f"{DURACAO_DA_JANELA_SEG:.3f}", *saida, "-"]
+    return subprocess.run(cmd, capture_output=True, timeout=_TIMEOUT_S, check=True).stdout

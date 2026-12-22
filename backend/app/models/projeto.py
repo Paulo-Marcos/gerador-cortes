@@ -72,6 +72,10 @@ class Projeto(Base):
     # D-372: voto manual (1-5) da qualidade da live. Sem uso desde a D-999 (0 de
     # 202 lives votadas): a coluna fica pelo histórico, sem migration.
     voto_qualidade_live: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    # D-1323: a deriva de sincronia medida na live, por camada (webcam e tela):
+    # JSON com os degraus de `domain/projeto/sincronia_da_live`. Nulo = nunca medida
+    # (anulável para que a live gravada antes da coluna continue válida).
+    sincronia_da_live: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
     criado_em: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     atualizado_em: Mapped[datetime] = mapped_column(
         DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
