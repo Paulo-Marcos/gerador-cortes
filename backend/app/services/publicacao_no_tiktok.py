@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
@@ -19,8 +20,9 @@ from app.domain.compartilhado.erros import NaoEncontrado, PedidoInvalido
 from app.domain.publicacao.publicacao import legenda_unica, segurar_sem_capa_vertical
 from app.domain.publicacao.tiktok_studio import Passo, RoteiroInterrompido, marca_da_aba
 from app.models import Corte
-from app.services import janela_do_robo, tiktok_studio
+from app.services import erros_do_robo, janela_do_robo, tiktok_studio
 from app.services.navegador_assistido import sessao_no_chrome
+from app.services.nova_tentativa_do_robo import subir_com_nova_tentativa
 from app.services.tasks import fire_and_forget
 
 logger = logging.getLogger(__name__)
@@ -32,7 +34,12 @@ _VIGIADOS: set[str] = set()
 
 
 async def publicar_assistido(
-    pacote: dict, *, corte_id: str = "", agendamento=None, publicar_sozinho: bool = False
+    pacote: dict,
+    *,
+    corte_id: str = "",
+    short_id: str = "",
+    agendamento=None,
+    publicar_sozinho: bool = False,
 ) -> dict:
     """Monta a legenda do pacote e entrega o roteiro ao navegador.
 
@@ -43,6 +50,9 @@ async def publicar_assistido(
 
     D-834: `publicar_sozinho` é o interruptor do lote no botão de cada corte, e
     o robô segue a RN-26 — sem a capa confirmada, ele para e a aba fica vigiada.
+
+    `short_id` só diz de quem é o erro, se houver (RN-55): o short não tem a marca de
+    publicado que `corte_id` liga.
     """
     if corte_id in _VIGIADOS:
         raise PedidoInvalido(
@@ -57,7 +67,7 @@ async def publicar_assistido(
     entregue = False
     try:
         resultado, entregue = await _subir_e_entregar(
-            pacote, corte_id, agendamento, publicar_sozinho
+            pacote, corte_id, short_id, agendamento, publicar_sozinho
         )
     except RoteiroInterrompido as exc:
         entregue = exc.passo == Passo.PUBLICAR
@@ -69,7 +79,7 @@ async def publicar_assistido(
 
 
 async def _subir_e_entregar(
-    pacote: dict, corte_id: str, agendamento, publicar_sozinho: bool
+    pacote: dict, corte_id: str, short_id: str, agendamento, publicar_sozinho: bool
 ) -> tuple[dict, bool]:
     """O roteiro e a entrega da aba. Devolve o resultado e se a aba ficou vigiada."""
     legenda = legenda_unica(pacote.get("titulo", ""), pacote.get("descricao", ""))
@@ -82,8 +92,8 @@ async def _subir_e_entregar(
         pacote.get("plataforma", ""), capa, publicar_sozinho
     )
 
-    try:
-        relatorio = await tiktok_studio.subir_assistido(
+    async def subir() -> dict:
+        return await tiktok_studio.subir_assistido(
             video=Path(pacote["video"]),
             legenda=legenda,
             capa=Path(capa) if capa else None,
@@ -91,6 +101,12 @@ async def _subir_e_entregar(
             agendamento=agendamento,
             publicar_sozinho=sozinho,
         )
+
+    envio = erros_do_robo.Envio(
+        "corte" if corte_id else "short", corte_id or short_id, pacote.get("plataforma", "")
+    )
+    try:
+        relatorio = await _subir_contando_os_erros(envio, subir)
     except RoteiroInterrompido as exc:
         # D-893: parar no PUBLICAR é parar depois do clique — o post pode ter
         # saído. A orientação manda conferir na aba; ela precisa estar na tela
@@ -109,6 +125,23 @@ async def _subir_e_entregar(
 
     await _entregar_a_aba_ao_operador(corte_id, marca)
     return {**pacote, **relatorio, "legenda": legenda, "vigiando": bool(corte_id)}, True
+
+
+async def _subir_contando_os_erros(
+    envio: erros_do_robo.Envio, subir: Callable[[], Awaitable[dict]]
+) -> dict:
+    """O envio avulso não deixa registro: sem esta linha, o erro dele não contaria (RN-55)."""
+
+    async def ao_abrir_na_segunda(primeira: Exception) -> None:
+        await erros_do_robo.registrar(envio, primeira, resolvido=True)
+
+    try:
+        return await subir_com_nova_tentativa(subir, ao_abrir_na_segunda=ao_abrir_na_segunda)
+    except Exception as exc:
+        # Parar no Publicar não é erro: o post pode ter saído, e o operador confere.
+        if getattr(exc, "passo", None) != Passo.PUBLICAR:
+            await erros_do_robo.registrar(envio, exc)
+        raise
 
 
 async def _entregar_a_aba_ao_operador(corte_id: str, marca: str) -> None:

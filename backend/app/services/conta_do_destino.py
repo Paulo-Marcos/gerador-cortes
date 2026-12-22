@@ -139,11 +139,8 @@ _LEITORES = {"tiktok": conta_no_tiktok, "instagram_web": conta_no_instagram_web}
 
 
 def _conferir_no_navegador(destino: str, perfil: Path, url: str) -> None:
-    from app.services.navegador_assistido import (
-        NavegadorIndisponivel,
-        PlaywrightAusente,
-        sessao_no_chrome,
-    )
+    from app.services.falhas_do_navegador import FALHAS_AO_ABRIR, PlaywrightAusente
+    from app.services.navegador_assistido import sessao_no_chrome
     from app.services.navegador_do_robo import executavel_escolhido
 
     sessao = sessao_no_chrome(perfil, abrir_em=url, executavel=executavel_escolhido())
@@ -151,7 +148,7 @@ def _conferir_no_navegador(destino: str, perfil: Path, url: str) -> None:
         with sessao as (nav, _):
             contexto = nav.contexts[0] if nav.contexts else None
             logada = _LEITORES[destino](contexto) if contexto is not None else Conta("")
-    except (PlaywrightAusente, NavegadorIndisponivel) as exc:
+    except (PlaywrightAusente, *FALHAS_AO_ABRIR) as exc:
         # Sem navegador não há conta para conferir — nem envio: o robô pararia
         # logo em seguida. Dito aqui, com o motivo, em vez de seguir no escuro.
         raise ContaIlegivel(

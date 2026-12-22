@@ -1131,7 +1131,7 @@ async def assistido_tiktok_do_short(short_id: str, body: AssistidoRequest | None
     """O mesmo robô, para o short vertical."""
     # Sem `corte_id`: a marca de publicado e do CORTE horizontal, nao do short.
     body = body or AssistidoRequest()
-    pedido = body.para_o_robo("tiktok")
+    pedido = {**body.para_o_robo("tiktok"), "short_id": short_id}
     return await _assistir_no_tiktok(await publicar(short_id, "tiktok", **body.forcar()), **pedido)
 
 

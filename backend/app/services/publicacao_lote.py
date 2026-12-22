@@ -47,12 +47,14 @@ from app.services import (
     abas_do_robo,
     destinos_assistidos,
     destinos_shorts,  # noqa: F401 — registra os destinos
+    erros_do_robo,
     publicacao_destinos,
     publicacao_no_tiktok,
     registro_do_lote,
 )
 
 # D-908: o que o lote É mora em módulo próprio; quem importava daqui continua podendo.
+from app.services.causa_do_erro_do_robo import mensagem_do_erro
 from app.services.itens_do_lote import (  # noqa: F401
     SEM_DATA_NA_AGENDA,
     AgendaDoLote,
@@ -165,7 +167,7 @@ async def criar(
             )
             lote.itens.append(item)
 
-    await _gravar_registros(lote)
+    await registro_do_lote.gravar_itens(lote)
     _lote_atual = lote
 
     for plataforma in lote.plataformas:
@@ -270,10 +272,14 @@ def _destino_do_item(item: ItemDoLote, lote: Lote) -> Destino:
         recado = escolher_recado_da_aba(item.agendamento_efetivo(lote.opcoes.agendamento))  # D-1281
         await _mudar(item, EstadoItem.SUA_VEZ, detalhe=com_avisos(recado, avisos))
 
+    async def ao_abrir_na_segunda(primeira: Exception) -> None:
+        await erros_do_robo.registrar(_envio_do_item(item), primeira, resolvido=True)
+
     return robo(
         item.plataforma,
         publicar_sozinho=lote.opcoes.publicar_sozinho,
         ao_ficar_pronta=ao_ficar_pronta,
+        ao_abrir_na_segunda=ao_abrir_na_segunda,
         agendamento=agendamento,
         parar_espera=item.espera,
         # D-799: a raia não espera o operador publicar para subir o próximo.
@@ -330,9 +336,12 @@ async def _publicar_item(
         fire_and_forget(abas_do_robo.no_lote(exc.destino.fechar_abas, vigilia), name="conferir-aba")
         return EstadoItem.CONFERIR
     except Exception as exc:  # noqa: BLE001 — a raia reporta e decide se segue
-        logger.warning("[Lote] %s em %s falhou: %s", item.alvo_id[:8], item.plataforma.value, exc)
+        motivo = mensagem_do_erro(exc)
+        logger.warning(
+            "[Lote] %s em %s falhou: %s", item.alvo_id[:8], item.plataforma.value, motivo
+        )
         estado = estado_da_falha(exc)
-        await _mudar(item, estado, detalhe=str(exc))
+        await _mudar(item, estado, detalhe=motivo, falha=exc)
         return estado
 
     avisos = resultado.get("avisos") or []
@@ -402,11 +411,13 @@ async def _mudar(
     detalhe: str = "",
     url: str = "",
     publicado: bool = False,
+    falha: Exception | None = None,
 ) -> None:
     """Move o item e grava o mesmo movimento no banco, num gesto só.
 
     Os dois juntos de propósito: um estado em memória que o banco não conhece
-    some no primeiro restart, e um lote de TikTok dura horas.
+    some no primeiro restart, e um lote de TikTok dura horas. O erro do robô vai na
+    mesma transação: um envio em ERRO tem sempre a sua categoria (RN-55).
     """
     item.estado = estado
     if detalhe:
@@ -426,9 +437,17 @@ async def _mudar(
         registro.url = item.url
         if publicado:
             registro.publicado_em = datetime.utcnow()
+        if falha is not None and estado is EstadoItem.ERRO:
+            erros_do_robo.anotar(db, _envio_do_item(item), falha)
         await db.commit()
     if publicado:
         await _marcar_corte_no_tiktok(item.alvo_tipo, item.alvo_id, item.plataforma)
+
+
+def _envio_do_item(item: ItemDoLote) -> erros_do_robo.Envio:
+    return erros_do_robo.Envio(
+        item.alvo_tipo, item.alvo_id, item.plataforma.value, item.registro_id
+    )
 
 
 async def _marcar_corte_no_tiktok(alvo_tipo: str, alvo_id: str, plataforma: Plataforma) -> None:
@@ -439,24 +458,6 @@ async def _marcar_corte_no_tiktok(alvo_tipo: str, alvo_id: str, plataforma: Plat
     """
     if alvo_tipo == ALVO_CORTE and plataforma is Plataforma.TIKTOK_HORIZONTAL:
         await publicacao_no_tiktok.marcar_corte_publicado(alvo_id)
-
-
-async def _gravar_registros(lote: Lote) -> None:
-    async with AsyncSessionLocal() as db:
-        for item in lote.itens:
-            db.add(
-                PublicacaoShort(
-                    id=item.registro_id,
-                    alvo_tipo=item.alvo_tipo,
-                    alvo_id=item.alvo_id,
-                    plataforma=item.plataforma.value,
-                    estado=item.estado.value,
-                    lote_id=lote.id,
-                    detalhe=item.detalhe,
-                    agendado_para=item.agendado_para_utc(),
-                )
-            )
-        await db.commit()
 
 
 async def confirmar(

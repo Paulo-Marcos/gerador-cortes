@@ -2851,6 +2851,18 @@
         "title": "CardsResponse",
         "type": "object"
       },
+      "CategoriaDoErro": {
+        "enum": [
+          "pagina_mudou",
+          "navegador",
+          "login",
+          "api",
+          "outro",
+          "sem_categoria"
+        ],
+        "title": "CategoriaDoErro",
+        "type": "string"
+      },
       "CenaDoCorte": {
         "additionalProperties": true,
         "description": "Uma cena do roteiro visual. O `_corte_to_dict` garante os quatro tempos;\no resto varia por tipo de cena (até o `numero` vem int, float ou str).",
@@ -4474,6 +4486,72 @@
           "aviso"
         ],
         "title": "EnquadramentoResponse",
+        "type": "object"
+      },
+      "ErroDoRobo": {
+        "properties": {
+          "alvo_id": {
+            "title": "Alvo Id",
+            "type": "string"
+          },
+          "categoria": {
+            "$ref": "#/components/schemas/CategoriaDoErro"
+          },
+          "mensagem": {
+            "title": "Mensagem",
+            "type": "string"
+          },
+          "ocorrido_em": {
+            "title": "Ocorrido Em",
+            "type": "string"
+          },
+          "plataforma_rotulo": {
+            "title": "Plataforma Rotulo",
+            "type": "string"
+          },
+          "resolvido_sozinho": {
+            "title": "Resolvido Sozinho",
+            "type": "boolean"
+          },
+          "rotulo": {
+            "title": "Rotulo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ocorrido_em",
+          "alvo_id",
+          "plataforma_rotulo",
+          "rotulo",
+          "categoria",
+          "mensagem",
+          "resolvido_sozinho"
+        ],
+        "title": "ErroDoRobo",
+        "type": "object"
+      },
+      "ErrosDoRoboResponse": {
+        "properties": {
+          "recentes": {
+            "items": {
+              "$ref": "#/components/schemas/ErroDoRobo"
+            },
+            "title": "Recentes",
+            "type": "array"
+          },
+          "semanas": {
+            "items": {
+              "$ref": "#/components/schemas/SemanaDeErros"
+            },
+            "title": "Semanas",
+            "type": "array"
+          }
+        },
+        "required": [
+          "semanas",
+          "recentes"
+        ],
+        "title": "ErrosDoRoboResponse",
         "type": "object"
       },
       "EscalonamentoResponse": {
@@ -11466,6 +11544,46 @@
           "tema_id"
         ],
         "title": "SelecionarTemaRequest",
+        "type": "object"
+      },
+      "SemanaDeErros": {
+        "description": "Uma semana de erros do robô, de segunda a domingo (RN-55).",
+        "properties": {
+          "fim": {
+            "title": "Fim",
+            "type": "string"
+          },
+          "inicio": {
+            "title": "Inicio",
+            "type": "string"
+          },
+          "por_categoria": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/CategoriaDoErro"
+            },
+            "title": "Por Categoria",
+            "type": "object"
+          },
+          "resolvidos_sozinhos": {
+            "title": "Resolvidos Sozinhos",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "inicio",
+          "fim",
+          "por_categoria",
+          "total",
+          "resolvidos_sozinhos"
+        ],
+        "title": "SemanaDeErros",
         "type": "object"
       },
       "ShortEditadoResponse": {
@@ -26042,6 +26160,28 @@
           }
         },
         "summary": "Confirmar Publicacao",
+        "tags": [
+          "Shorts"
+        ]
+      }
+    },
+    "/api/shorts/lote/erros": {
+      "get": {
+        "description": "Quanto o robô errou por semana e por categoria, no TikTok e no Instagram (RN-55).",
+        "operationId": "ver_erros_do_robo_api_shorts_lote_erros_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrosDoRoboResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ver Erros Do Robo",
         "tags": [
           "Shorts"
         ]

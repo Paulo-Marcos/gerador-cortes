@@ -4735,6 +4735,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shorts/lote/erros": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ver Erros Do Robo
+         * @description Quanto o robô errou por semana e por categoria, no TikTok e no Instagram (RN-55).
+         */
+        get: operations["ver_erros_do_robo_api_shorts_lote_erros_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shorts/lote/pendencias": {
         parameters: {
             query?: never;
@@ -6498,6 +6518,11 @@ export interface components {
             zona_no_cheio?: components["schemas"]["CaixaDoCardModel"] | null;
         };
         /**
+         * CategoriaDoErro
+         * @enum {string}
+         */
+        CategoriaDoErro: "pagina_mudou" | "navegador" | "login" | "api" | "outro" | "sem_categoria";
+        /**
          * CenaDoCorte
          * @description Uma cena do roteiro visual. O `_corte_to_dict` garante os quatro tempos;
          *     o resto varia por tipo de cena (até o `numero` vem int, float ou str).
@@ -7208,6 +7233,29 @@ export interface components {
             /** Quadros Com Rosto */
             quadros_com_rosto: number;
             short: components["schemas"]["ShortResponse"];
+        };
+        /** ErroDoRobo */
+        ErroDoRobo: {
+            /** Alvo Id */
+            alvo_id: string;
+            categoria: components["schemas"]["CategoriaDoErro"];
+            /** Mensagem */
+            mensagem: string;
+            /** Ocorrido Em */
+            ocorrido_em: string;
+            /** Plataforma Rotulo */
+            plataforma_rotulo: string;
+            /** Resolvido Sozinho */
+            resolvido_sozinho: boolean;
+            /** Rotulo */
+            rotulo: string;
+        };
+        /** ErrosDoRoboResponse */
+        ErrosDoRoboResponse: {
+            /** Recentes */
+            recentes: components["schemas"]["ErroDoRobo"][];
+            /** Semanas */
+            semanas: components["schemas"]["SemanaDeErros"][];
         };
         /** EscalonamentoResponse */
         EscalonamentoResponse: {
@@ -10026,6 +10074,24 @@ export interface components {
         SelecionarTemaRequest: {
             /** Tema Id */
             tema_id: string;
+        };
+        /**
+         * SemanaDeErros
+         * @description Uma semana de erros do robô, de segunda a domingo (RN-55).
+         */
+        SemanaDeErros: {
+            /** Fim */
+            fim: string;
+            /** Inicio */
+            inicio: string;
+            /** Por Categoria */
+            por_categoria: {
+                [key: string]: number;
+            };
+            /** Resolvidos Sozinhos */
+            resolvidos_sozinhos: number;
+            /** Total */
+            total: number;
         };
         /** ShortEditadoResponse */
         ShortEditadoResponse: {
@@ -19275,6 +19341,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ver_erros_do_robo_api_shorts_lote_erros_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrosDoRoboResponse"];
                 };
             };
         };

@@ -45,34 +45,18 @@ from app.domain.publicacao.tiktok_studio import (
 )
 from app.infrastructure.executaveis_do_navegador import chrome_no_disco
 from app.services import janela_do_robo
+from app.services.falhas_do_navegador import (
+    ChromeNaoAbriu,
+    ConexaoRecusada,
+    NavegadorIndisponivel,
+    PlaywrightAusente,
+)
 
 # O Playwright conta em milissegundos; o urllib, em segundos.
 _ESPERA_PELO_CAMPO_MS = 5000
 _ESPERA_PELA_PORTA_CDP_S = 1.5
 
 logger = logging.getLogger(__name__)
-
-
-class NavegadorIndisponivel(RuntimeError):
-    """Nao deu para colocar um Chrome de depuracao no ar para este perfil.
-
-    Excecao PROPRIA, e nao a do roteiro do TikTok: esta camada nao sabe em que
-    passo de que plataforma ela foi chamada. Quem sabe e o roteiro, e e ele que
-    traduz isto para "falhou ao abrir" com a orientacao certa.
-    """
-
-
-class ChromeNaoAbriu(NavegadorIndisponivel):
-    """O Chrome do perfil nao abriu — o unico caso que o robo traduz para ABRIR.
-
-    Subclasse, e nao uma excecao nova, porque continua sendo "navegador
-    indisponivel". Existe para separar esta falha da porta ocupada, que o robo
-    nunca traduziu e continua subindo como veio (D-718).
-    """
-
-
-class PlaywrightAusente(RuntimeError):
-    """O Playwright nao esta instalado: dependencia opcional, so os robos param."""
 
 
 class Pagina(Protocol):
@@ -551,12 +535,16 @@ def sessao_no_chrome(
     if abrir_em is not None:
         try:
             abriu_agora = garantir_chrome(perfil, abrir_em, executavel=executavel)
-        except NavegadorIndisponivel as exc:
+        except (NavegadorIndisponivel, OSError) as exc:  # OSError: o executável não rodou
             raise ChromeNaoAbriu(str(exc)) from exc
 
     pw = sync_playwright().start()
     try:
-        navegador = pw.chromium.connect_over_cdp(f"http://127.0.0.1:{porta_do_chrome(perfil)}")
+        endereco = f"http://127.0.0.1:{porta_do_chrome(perfil)}"
+        try:
+            navegador = pw.chromium.connect_over_cdp(endereco)
+        except Exception as exc:  # noqa: BLE001 — o Playwright não separa os motivos
+            raise ConexaoRecusada(str(exc)) from exc
         with janela_do_robo.em_uso(perfil):
             yield navegador, abriu_agora
     finally:

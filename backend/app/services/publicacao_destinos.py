@@ -34,7 +34,7 @@ from app.domain.publicacao.publicacao import (
 )
 from app.domain.short import segmentos_short
 from app.models import Corte, MetadadoCorte, MetadadoShort, Short
-from app.services import trava_de_capa
+from app.services import erros_do_robo, trava_de_capa
 
 logger = logging.getLogger(__name__)
 
@@ -187,7 +187,15 @@ async def publicar_avulso(
 ) -> dict:
     """Um vídeo, um destino, fora do lote: o botão da tela."""
     destino = obter_destino(plataforma)
-    return await destino.publicar(await preparar_envio(destino, contexto, sem_capa=sem_capa))
+    pacote = await preparar_envio(destino, contexto, sem_capa=sem_capa)
+    try:
+        return await destino.publicar(pacote)
+    except Exception as exc:
+        if destino.modo is ModoPublicacao.API:  # RN-55: a pasta do pacote não é envio
+            alvo_tipo = "short" if contexto.vertical else "corte"
+            envio = erros_do_robo.Envio(alvo_tipo, contexto.short_id, plataforma.value)
+            await erros_do_robo.registrar(envio, exc)
+        raise
 
 
 async def montar_contexto_do_alvo(alvo_tipo: str, alvo_id: str) -> ContextoPublicacao:

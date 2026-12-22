@@ -63,6 +63,7 @@ from app.domain.publicacao.tiktok_studio import (
 from app.services import abas_do_robo, janela_do_robo
 from app.services.destinos_shorts import DestinoManual
 from app.services.navegador_assistido import PaginaDoPlaywright, sessao_no_chrome
+from app.services.nova_tentativa_do_robo import AoAbrirNaSegunda, subir_com_nova_tentativa
 from app.services.publicacao_destinos import ContextoPublicacao, PacotePublicacao
 
 # A faxina pergunta a cada aba do instagram.com se o compositor segue aberto;
@@ -95,6 +96,7 @@ class DestinoAssistido(DestinoManual):
         *,
         publicar_sozinho: bool = False,
         ao_ficar_pronta=None,
+        ao_abrir_na_segunda: AoAbrirNaSegunda | None = None,
         segundos_de_vigilia: float | None = None,
         agendamento: Agendamento | None = None,
         parar_espera: threading.Event | None = None,
@@ -109,6 +111,8 @@ class DestinoAssistido(DestinoManual):
         # Chamado quando a aba está pronta e a bola passa para o operador. É o
         # que faz a tela dizer "sua vez" DURANTE a espera.
         self.ao_ficar_pronta = ao_ficar_pronta
+        # RN-55: o navegador não abriu, e abriu na segunda tentativa. É para contar.
+        self.ao_abrir_na_segunda = ao_abrir_na_segunda
         self.segundos_de_vigilia = segundos_de_vigilia
         self.sem_esperar = sem_esperar
 
@@ -138,7 +142,11 @@ class DestinoAssistido(DestinoManual):
             pronto["plataforma"], pronto.get("capa", ""), self.publicar_sozinho
         )
         try:
-            relatorio = await self._subir(pronto, marca, sozinho)
+            relatorio = await subir_com_nova_tentativa(
+                lambda: self._subir(pronto, marca, sozinho),
+                ao_abrir_na_segunda=self.ao_abrir_na_segunda,
+                parar=self.parar_espera,
+            )
         except (RoteiroInterrompido, RoteiroDoBusinessSuite, RoteiroDoInstagram) as exc:
             if exc.passo == Passo.PUBLICAR:
                 raise ConferirNaAba(self, marca, str(exc)) from exc
