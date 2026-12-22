@@ -35,6 +35,7 @@ PASSO_DO_MINUTO_TIKTOK = 5
 # 11/09/2026 (e de novo em 22/10, D-983): dias fora da janela vem desabilitados.
 HORIZONTE_EM_DIAS = {
     "tiktok": 10,
+    "tiktok_horizontal": 10,
     "instagram_reels": 75,
     "youtube_shorts": 365,
     "youtube": 365,
