@@ -27,7 +27,7 @@ declaram o mesmo conjunto de tokens, em `frontend/src/styles/tokens.css`.
 | **Fire** | `fire` | só o ícone do Fire |
 | **Onda** | `onda` | só a forma de onda |
 
-O destaque é lavanda na Ardósia e na Névoa, e dourado no Cinza 18%, onde a lavanda some no meio-tom.
+O destaque é roxo na Ardósia e na Névoa, e dourado no Cinza 18%, onde o roxo some no meio-tom.
 
 **O teste de decisão:** falta uma decisão da pessoa, que ninguém toma por ela? É destaque. São três no caminho
 do corte: dar o ok, validar as cenas e publicar. O app está trabalhando? É azul. É andamento (gerar bruto,
