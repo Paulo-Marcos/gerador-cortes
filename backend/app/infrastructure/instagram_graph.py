@@ -39,6 +39,10 @@ class ErroDoInstagram(RuntimeError):
     """A Meta recusou; a mensagem é a dela, que costuma dizer o que fazer."""
 
 
+# A recusa da Meta e a rede que caiu no caminho: para quem conta, as duas são da API.
+FALHAS_DA_API = (ErroDoInstagram, httpx.HTTPError)
+
+
 @dataclass(frozen=True)
 class Container:
     id: str

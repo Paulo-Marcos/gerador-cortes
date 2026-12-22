@@ -73,6 +73,8 @@ class ItemDoLote:
     estado: EstadoItem = EstadoItem.AGUARDANDO
     detalhe: str = ""
     url: str = ""
+    modo: str = ""
+    """Como o destino o entrega (`ModoPublicacao`); vazio até a vez dele (RN-55)."""
     # D-591: o sinal que tira a raia da vigília do robô. Sem ele, "cancelar" e
     # "publiquei" mudavam o estado, mas a raia seguia presa esperando a aba — e
     # os itens seguintes ficavam parados por até meia hora.

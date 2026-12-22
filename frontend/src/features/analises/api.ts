@@ -15,6 +15,11 @@ export type LevantamentoDuracao = Schema<'LevantamentoDuracao'>;
 export type LevantamentoTitulo = Schema<'LevantamentoTitulo'>;
 /** `iniciado` = sync disparada; `erro` + `precisa_reautorizar` = falta escopo OAuth. */
 export type YoutubeStatsSyncResult = Schema<'YoutubeStatsSyncResponse'>;
+/** RN-55: os erros do robô de publicação, por semana e um a um. */
+export type ErrosDoRobo = Schema<'ErrosDoRoboResponse'>;
+export type SemanaDeErros = Schema<'SemanaDeErros'>;
+export type ErroDoRobo = Schema<'ErroDoRobo'>;
+export type CategoriaDoErro = Schema<'CategoriaDoErro'>;
 
 export const analisesApi = {
   obterTelemetriaCortes: (projetoId: string) =>
@@ -34,6 +39,8 @@ export const analisesApi = {
 
   levantamentoTituloDesempenho: () =>
     dados(api.GET('/api/projetos/youtube-stats/levantamento/titulo-desempenho')),
+
+  errosDoRobo: () => dados(api.GET('/api/shorts/lote/erros')),
 
   sincronizarYoutubeStats: () => dados(api.POST('/api/projetos/youtube-stats/sync')),
 };

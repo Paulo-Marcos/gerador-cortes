@@ -55,7 +55,7 @@ EXCECOES = {
     "backend/app/services/ingestao.py": 639,
     "backend/app/services/instagram_reels.py": 679,
     "backend/app/services/metadados.py": 783,
-    "backend/app/services/navegador_assistido.py": 598,
+    "backend/app/services/navegador_assistido.py": 586,
     "backend/app/services/palco_shorts.py": 839,
     "backend/app/services/ranking_lives.py": 509,
     "backend/app/services/render/pipeline_render.py": 1623,

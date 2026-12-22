@@ -7,6 +7,7 @@ Endpoints (montados sob `/api/shorts`, pelo router dos shorts):
   POST /lote/cancelar — interrompe o lote
   POST /lote/confirmar — o "publiquei" do destino manual
   GET  /lote/pendencias — os envios que pararam no meio, com a idade (RN-54)
+  GET  /lote/erros — os erros do robô por semana, e os recentes (RN-55)
   POST /lote/pendencias/{id}/dispensar — tira a pendência da fila
   POST /lote/pendencias/{id}/retomar   — traz de volta a vencida ou a dispensada
 
@@ -20,7 +21,12 @@ from __future__ import annotations
 from app.domain.publicacao.agendamento import Agendamento, AgendamentoInvalido, validar
 from app.domain.publicacao.publicacao import Plataforma
 from app.routers import shorts_lote_schemas as esquemas
-from app.services import escalonamento_do_lote, pendencias_de_publicacao, publicacao_lote
+from app.services import (
+    erros_do_robo,
+    escalonamento_do_lote,
+    pendencias_de_publicacao,
+    publicacao_lote,
+)
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
@@ -233,6 +239,12 @@ async def confirmar_publicacao(body: ConfirmarPublicacaoRequest):
         body.alvo_id, plataforma, alvo_tipo=body.alvo_tipo, url=body.url
     )
     return {"confirmado": True}
+
+
+@router.get("/lote/erros", response_model=esquemas.ErrosDoRoboResponse)
+async def ver_erros_do_robo():
+    """Quanto o robô errou por semana e por categoria, no TikTok e no Instagram (RN-55)."""
+    return await erros_do_robo.listar()
 
 
 @router.get("/lote/pendencias", response_model=esquemas.PendenciasResponse)

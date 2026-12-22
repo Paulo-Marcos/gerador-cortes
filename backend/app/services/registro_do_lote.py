@@ -17,11 +17,30 @@ from app.domain.publicacao.agendamento import instante_do_youtube
 from app.domain.publicacao.publicacao import Plataforma
 from app.domain.publicacao.ritmo_publicacao import EstadoItem, publicados_no_dia
 from app.models import Corte, PublicacaoShort, YoutubeVideoStat
+from app.services.itens_do_lote import Lote
 from sqlalchemy import select
 
 ALVO_SHORT = "short"
 ALVO_CORTE = "corte"
 CONFIRMADO_A_MAO = "voce marcou como publicado"
+
+
+async def gravar_itens(lote: Lote) -> None:
+    """A linha de cada item, no estado em que ele entrou no lote."""
+    async with AsyncSessionLocal() as db, db.begin():
+        db.add_all(
+            PublicacaoShort(
+                id=item.registro_id,
+                alvo_tipo=item.alvo_tipo,
+                alvo_id=item.alvo_id,
+                plataforma=item.plataforma.value,
+                estado=item.estado.value,
+                lote_id=lote.id,
+                detalhe=item.detalhe,
+                agendado_para=item.agendado_para_utc(),
+            )
+            for item in lote.itens
+        )
 
 
 async def ja_publicados(alvo_ids: list[str]) -> dict[str, set[str]]:

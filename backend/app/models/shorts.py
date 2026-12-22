@@ -3,7 +3,7 @@
 from datetime import datetime
 
 from app.models.base import Base, StatusShort
-from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 
@@ -325,6 +325,9 @@ class PublicacaoShort(Base):
     alvo_id: Mapped[str] = mapped_column(String(36), index=True)
     plataforma: Mapped[str] = mapped_column(String(30))
     estado: Mapped[str] = mapped_column(String(20), default="aguardando")
+    # RN-55: como foi enviado (`ModoPublicacao`): a pasta do modo manual que falha não é
+    # erro do robô. Vazio no que não chegou a ser enviado e nos de antes desta coluna.
+    modo: Mapped[str] = mapped_column(String(20), default="")
     lote_id: Mapped[str] = mapped_column(String(36), default="", index=True)
     url: Mapped[str] = mapped_column(String(500), default="")
     # O que a tela mostra quando algo saiu do trilho (roteiro do TikTok, erro da
@@ -361,3 +364,23 @@ class PublicacaoSemCapa(Base):
     alvo_id: Mapped[str] = mapped_column(String(36), index=True)
     destino: Mapped[str] = mapped_column(String(30))
     forcado_em: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class ErroDoRobo(Base):
+    """Cada vez que o robô de publicação parou, com a categoria do motivo (RN-55).
+
+    `publicacao_id` é o envio do lote, ou vazio no avulso, que não deixa registro.
+    `resolvido_sozinho`: o navegador não abriu, e abriu na segunda tentativa.
+    """
+
+    __tablename__ = "erros_do_robo"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    publicacao_id: Mapped[str] = mapped_column(String(36), default="", index=True)
+    alvo_tipo: Mapped[str] = mapped_column(String(10))
+    alvo_id: Mapped[str] = mapped_column(String(36))
+    plataforma: Mapped[str] = mapped_column(String(30))
+    categoria: Mapped[str] = mapped_column(String(20))
+    mensagem: Mapped[str] = mapped_column(Text, default="")
+    resolvido_sozinho: Mapped[bool] = mapped_column(Boolean, default=False)
+    ocorrido_em: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, index=True)

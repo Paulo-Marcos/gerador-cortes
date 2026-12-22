@@ -4,6 +4,7 @@ Saíram de `shorts_schemas` quando ele chegou ao teto de tamanho (D-771). O
 `response_model` FILTRA: campo omitido aqui seria cortado da resposta.
 """
 
+from app.domain.publicacao.erro_do_robo import CategoriaDoErro
 from app.domain.publicacao.pendencia import SituacaoDaPendencia
 from app.domain.publicacao.ritmo_publicacao import EstadoItem
 from app.routers.resposta_api import RespostaApi
@@ -99,3 +100,35 @@ class PendenciasResponse(RespostaApi):
     vivas: list[PendenciaDePublicacao]
     # Vencidas e dispensadas, da mais nova para a mais antiga: saem da vista, e voltam.
     fora: list[PendenciaDePublicacao]
+
+
+class SemanaDeErros(RespostaApi):
+    """Uma semana de erros do robô, de segunda a domingo (RN-55)."""
+
+    # `AAAA-MM-DD`, no fuso do operador.
+    inicio: str
+    fim: str
+    # Todas as categorias, com zero nas que não apareceram.
+    por_categoria: dict[CategoriaDoErro, int]
+    total: int
+    # O navegador não abriu e a segunda tentativa abriu: fora do total.
+    resolvidos_sozinhos: int
+
+
+class ErroDoRobo(RespostaApi):
+    # `AAAA-MM-DDTHH:MM`, no fuso do operador.
+    ocorrido_em: str
+    alvo_id: str
+    plataforma_rotulo: str
+    # Vazio quando o vídeo foi apagado do app.
+    rotulo: str
+    categoria: CategoriaDoErro
+    mensagem: str
+    resolvido_sozinho: bool
+
+
+class ErrosDoRoboResponse(RespostaApi):
+    # Da semana atual para trás.
+    semanas: list[SemanaDeErros]
+    # Do mais novo para o mais antigo.
+    recentes: list[ErroDoRobo]
