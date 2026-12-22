@@ -32,18 +32,17 @@ _SAFE_ZONE = 0.18
 
 # Altura de cada faixa, em fração da altura do quadro.
 #
-# 8% NÃO é gosto: é exatamente a tarja preta que o filtro de cinema já desenha
-# (`cinema_filters.com_letterbox`, `ih*0.08`). A moldura vai DEPOIS da grade, e
-# com 7% ela ficaria DENTRO da tarja preta, deixando uma nesga escura sobrando
-# entre o verde e a borda — descoberto porque um teste tropeçou no `drawbox` que
-# o próprio filtro já emitia.
+# 8% nasceu da tarja preta que o filtro de cinema desenhava no short
+# (`cinema_filters.com_letterbox`, `ih*0.08`): menor que ela, sobrava uma nesga
+# escura entre o verde e a borda. O short deixou de levar a tarja (#564), e a
+# medida ficou por ser a que o palco do canal já usa.
 #
 # Cabe folgado na safe zone (18%), então a moldura nunca chega ao conteúdo — nem
 # à legenda, que começa logo acima dos 18%.
 FRACAO_FAIXA = 0.08
 
-# A tarja que `cinema_filters` desenha. A moldura precisa COBRI-LA, senão o
-# preto do filtro aparece por baixo do verde do canal.
+# A tarja que `cinema_filters` desenha, hoje só no vídeo longo (#564). A moldura
+# segue do tamanho dela: se a tarja voltar ao short, não sobra preto na borda.
 FRACAO_LETTERBOX_DO_FILTRO = 0.08
 
 COR_PADRAO = "#6aaa84"
@@ -156,10 +155,10 @@ def cabe_na_safe_zone() -> bool:
 
 
 def cobre_o_letterbox_do_filtro() -> bool:
-    """A moldura tapa a tarja preta que o filtro de cinema desenha.
+    """A moldura é pelo menos do tamanho da tarja preta do filtro de cinema.
 
-    Sem isso sobra uma nesga preta entre o verde e a borda do quadro — visível,
-    feia, e sem nada no código apontando de onde veio.
+    O short não leva mais a tarja (#564). A guarda vale para o dia em que ela
+    voltasse: sobraria uma nesga preta entre o verde e a borda do quadro.
 
     Exemplo:
         >>> cobre_o_letterbox_do_filtro()
