@@ -150,7 +150,8 @@ class RemotionRenderService:
             async with vaga_de_render(lambda motivo: RenderProgressStore.esperar(corte_id, motivo)):
                 RenderProgressStore.update(corte_id, 1, ETAPA_INICIAL)
                 # D-1329: a duração do render, e não a da espera pela vaga.
-                async with cronometrando("corte", corte_id, "render"):
+                etapa = "render_parcial" if eh_render_parcial(parar_em) else "render"
+                async with cronometrando("corte", corte_id, etapa):
                     return await _rodar_pipeline()
 
         async def _rodar_pipeline():

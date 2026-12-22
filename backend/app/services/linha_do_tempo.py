@@ -1,9 +1,8 @@
 """Marcos da esteira que não são mudança de status (D-1329).
 
 O render não muda o status do corte ao começar, e um render que falha ou é
-cancelado não muda nada: sem estes marcos não se sabe quanto ele durou nem
-quanto esperou pela vaga. As mudanças de status se anotam sozinhas
-(`models/linha_do_tempo.py`).
+cancelado não muda nada: sem estes marcos não se sabe quanto ele durou. As
+mudanças de status se anotam sozinhas (`models/linha_do_tempo.py`).
 """
 
 from __future__ import annotations

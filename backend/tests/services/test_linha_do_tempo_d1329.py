@@ -202,6 +202,29 @@ async def test_render_final_grava_inicio_e_fim(fabrica, monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_render_parcial_nao_conta_como_render_final(fabrica, monkeypatch):
+    """Um render que para no meio a pedido baixaria a duração média do render inteiro."""
+
+    async def pipeline_falso(corte_id, **_kwargs):
+        return None
+
+    monkeypatch.setattr(remotion_render, "renderizar_pipeline_otimizado", pipeline_falso)
+    RenderProgressStore._progress.pop("c1", None)
+    try:
+        await remotion_render.RemotionRenderService.iniciar_render_background(
+            "c1", filtro="b", parar_em="overlays"
+        )
+    finally:
+        RenderProgressStore._progress.pop("c1", None)
+        remotion_render.TrabalhoEmVoo.limpar()
+
+    assert {m for _, _, m in await _marcos(fabrica, "c1")} == {
+        "render_parcial_iniciado",
+        "render_parcial_concluido",
+    }
+
+
+@pytest.mark.asyncio
 async def test_banco_sem_a_tabela_ainda_grava_a_mudanca_de_status():
     """Um canal que ainda não subiu depois da release não tem a tabela; o status vale igual."""
     engine = create_async_engine(
