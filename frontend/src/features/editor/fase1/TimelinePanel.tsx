@@ -221,7 +221,7 @@ function Waveform({
   const wsRef = useRef<WaveSurfer | null>(null);
   const regionsRef = useRef<RegionsInstance | null>(null);
   const wsReadyRef = useRef(false);
-  const lastVideoTimeRef = useRef<number | null>(null);
+  const lastVideoTimeRef = useRef<{ onda: WaveSurfer; tempo: number } | null>(null);
   const ctrlClickRef = useRef(false);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -447,9 +447,12 @@ function Waveform({
         marcarSobAgulha(regionsRef.current?.getRegions() ?? [], sob);
       }
 
+      // A primeira leitura de cada onda também conta como salto: se o vídeo chegou ao
+      // corte antes de ela ficar pronta (ou o áudio foi recarregado com ele parado),
+      // o salto já passou, e a onda ficaria no começo do áudio.
       const prev = lastVideoTimeRef.current;
-      lastVideoTimeRef.current = videoTime;
-      const jumped = prev !== null && Math.abs(videoTime - prev) > 0.75;
+      lastVideoTimeRef.current = { onda: ws, tempo: videoTime };
+      const jumped = prev?.onda !== ws || Math.abs(videoTime - prev.tempo) > 0.75;
       const playing = player?.isPlaying() ?? false;
       if (!jumped && !playing) return;
 
@@ -457,14 +460,10 @@ function Waveform({
       if (!scroller) return;
       const cursorPx = progress * scroller.scrollWidth;
 
-      if (jumped) {
-        scroller.scrollLeft = Math.max(0, cursorPx - scroller.clientWidth / 2);
-        return;
-      }
       const viewLeft = scroller.scrollLeft;
       const viewRight = viewLeft + scroller.clientWidth;
       const margin = 16;
-      if (cursorPx < viewLeft + margin || cursorPx > viewRight - margin) {
+      if (jumped || cursorPx < viewLeft + margin || cursorPx > viewRight - margin) {
         scroller.scrollLeft = Math.max(0, cursorPx - scroller.clientWidth / 2);
       }
     };
