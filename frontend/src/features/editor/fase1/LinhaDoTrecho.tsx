@@ -49,12 +49,15 @@ export function CabecalhoDoTrecho({ desvio }: { desvio: Desvio }) {
   const delta = Math.max(0, hmsParaSeg(desvio.fim_hms) - hmsParaSeg(desvio.inicio_hms));
   return (
     <div className="mb-1 flex items-center gap-1.5">
-      <span
-        className="inline-flex items-center rounded-etiqueta bg-[var(--fundo)] px-2 py-0.5 font-mono text-micro text-[color:var(--tinta)]"
-        style={{ '--fundo': badge.bg, '--tinta': badge.fg } as CSSProperties}
-        title={badge.titulo}
-      >
-        {badge.label}
+      {/* A base opaca: sobre o `vidro-3` do trecho ativo, o tingido de 13% deixava a voz abaixo de 4,5:1. */}
+      <span className="inline-flex rounded-etiqueta bg-painel-solido">
+        <span
+          className="inline-flex items-center rounded-etiqueta bg-[var(--fundo)] px-2 py-0.5 font-mono text-micro text-[color:var(--tinta)]"
+          style={{ '--fundo': badge.bg, '--tinta': badge.fg } as CSSProperties}
+          title={badge.titulo}
+        >
+          {badge.label}
+        </span>
       </span>
       {/* D-871: o tempo que sai é informação, não alarme — em cinza, como no
           canvas ("cor fica para estado"). */}

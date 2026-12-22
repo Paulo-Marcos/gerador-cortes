@@ -371,7 +371,7 @@ export function GanchoModal({
                         </span>
                         <span
                           className={cn(
-                            'flex-none font-code text-micro tabular-nums',
+                            'flex-none rounded-etiqueta bg-painel-solido px-1 font-code text-micro tabular-nums',
                             TONS[tomDela],
                           )}
                         >

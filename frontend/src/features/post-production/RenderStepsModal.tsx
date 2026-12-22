@@ -126,7 +126,7 @@ export function RenderStepsModal({ open, status, onClose, onConfirm }: RenderSte
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2">
                   <span className="text-linha text-fg">{info.label}</span>
-                  {pronta && <Selo tom="ok">pronta</Selo>}
+                  {pronta && <span className="inline-flex rounded-pilula bg-painel-solido"><Selo tom="ok">pronta</Selo></span>}
                   {obrigatoria && (
                     <span className="inline-flex items-center gap-1 text-micro text-fg-2">
                       <Icon name="lock" /> intermediária
