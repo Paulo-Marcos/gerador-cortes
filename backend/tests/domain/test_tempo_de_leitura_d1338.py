@@ -1,4 +1,4 @@
-"""O texto da cena decide quanto tempo ela fica em tela (D-1338, RN-56)."""
+"""O texto da cena decide quanto tempo ela fica em tela (D-1338, RN-59)."""
 
 import pytest
 from app.domain.compartilhado.erros import PedidoInvalido

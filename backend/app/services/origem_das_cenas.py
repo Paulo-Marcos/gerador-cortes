@@ -197,7 +197,7 @@ async def gravar_cenas_geradas(
     D-1075, RN-39: as cenas manuais do plano lido ficam, e as da IA que caem em cima delas
     saem. Lidas a cada volta do laço, sob o mesmo `where`: a manual salva no meio entra.
 
-    D-1338, RN-56: por último, cada cena da IA ganha o tempo que o texto dela pede, no ritmo
+    D-1338, RN-59: por último, cada cena da IA ganha o tempo que o texto dela pede, no ritmo
     do canal. Depois das manuais, para a leitura parar nelas em vez de derrubar a cena que as
     alcançaria.
     """

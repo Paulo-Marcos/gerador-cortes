@@ -1,5 +1,5 @@
 // D-1338: formulário "burro" do ritmo de leitura das cenas. Sem I/O: recebe o ritmo do canal
-// e devolve o novo por `onSave`. Os limites vêm do backend, dono da regra (RN-56); aqui eles
+// e devolve o novo por `onSave`. Os limites vêm do backend, dono da regra (RN-59); aqui eles
 // só se repetem para avisar antes do clique.
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';

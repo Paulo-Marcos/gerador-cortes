@@ -1,4 +1,4 @@
-"""Quanto tempo uma cena precisa ficar em tela para dar para ler (D-1338, RN-56).
+"""Quanto tempo uma cena precisa ficar em tela para dar para ler (D-1338, RN-59).
 
 A duração vinha da IA, que recebia "4s a 7s" para qualquer cena, e ninguém a conferia
 contra o texto: na PROD, listas de 50 palavras saíam em 7 s. Agora o texto manda.

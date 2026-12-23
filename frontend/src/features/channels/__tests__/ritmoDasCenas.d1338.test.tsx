@@ -6,7 +6,7 @@ import { ToastProvider } from '@/components/ui/toaster';
 import { erroDoRitmo, exemploDoRitmo, RitmoDasCenasForm } from '../RitmoDasCenasForm';
 import { RitmoDasCenasSection } from '../RitmoDasCenasSection';
 
-// D-1338 (RN-56): o ritmo de leitura das cenas é do canal, escolhido na tela de Canais.
+// D-1338 (RN-59): o ritmo de leitura das cenas é do canal, escolhido na tela de Canais.
 const RITMO = {
   palavras_por_minuto: 200,
   tempo_maximo_seg: 10,

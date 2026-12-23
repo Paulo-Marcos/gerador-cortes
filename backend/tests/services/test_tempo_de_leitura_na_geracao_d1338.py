@@ -1,4 +1,4 @@
-"""O plano gerado chega ao banco com tempo de leitura (D-1338, RN-56).
+"""O plano gerado chega ao banco com tempo de leitura (D-1338, RN-59).
 
 A conta é testada no domínio; aqui, que a gravação a aplica e respeita a cena manual.
 """

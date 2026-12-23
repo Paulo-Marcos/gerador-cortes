@@ -1,4 +1,4 @@
-"""O ritmo de leitura é do canal: guarda, rota, prompt e geração (D-1338, RN-56)."""
+"""O ritmo de leitura é do canal: guarda, rota, prompt e geração (D-1338, RN-59)."""
 
 from __future__ import annotations
 

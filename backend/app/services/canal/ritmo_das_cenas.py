@@ -1,4 +1,4 @@
-"""O ritmo de leitura das cenas do canal ativo (D-1338, RN-56).
+"""O ritmo de leitura das cenas do canal ativo (D-1338, RN-59).
 
 Decide quanto tempo o texto fica em tela e quantas palavras a IA pode escrever por cena.
 Vive no `settings.db`, por canal, editável na tela de Canais (ADR-0012): cada canal tem o

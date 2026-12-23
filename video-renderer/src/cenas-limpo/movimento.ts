@@ -58,7 +58,7 @@ export function valorDaContagem(quadro: number, valorFinal: number): number {
 
 /**
  * Quantos quadros a cena fica em tela: o que o plano manda, em todo tipo. A barra
- * inferior parava em 4 s, e o texto dela saía antes de dar para ler (D-1338, RN-56).
+ * inferior parava em 4 s, e o texto dela saía antes de dar para ler (D-1338, RN-59).
  */
 export function duracaoEmQuadros(inicioSeg: number, fimSeg: number, fps: number): number {
   return Math.max(1, Math.round(Math.max(0, fimSeg - inicioSeg) * fps));
