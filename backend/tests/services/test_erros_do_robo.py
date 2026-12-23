@@ -20,6 +20,7 @@ from app.models import ErroDoRobo, PublicacaoShort
 from app.routers import shorts as rota_shorts
 from app.services import conta_do_destino, erros_do_robo, publicacao_lote, publicacao_no_tiktok
 from app.services import publicacao_destinos as destinos
+from app.services.causa_do_erro_do_robo import limpar_mensagem
 from sqlalchemy import select
 
 from tests.services import robo_de_teste
@@ -230,7 +231,7 @@ async def test_lote_cancelado_nao_abre_outra_janela(app):
 
 
 @pytest.mark.asyncio
-async def test_o_item_e_o_registro_guardam_a_mensagem_sem_o_caminho(app):
+async def test_o_item_mostra_o_caminho_e_a_tabela_guarda_sem_ele(app):
     app.chrome.nao_abre(vezes=2)
 
     item = await rodar(app, ("short", "s1"), Plataforma.TIKTOK)
@@ -239,7 +240,9 @@ async def test_o_item_e_o_registro_guardam_a_mensagem_sem_o_caminho(app):
         registro = await db.get(PublicacaoShort, item.registro_id)
         erro = (await db.scalars(select(ErroDoRobo))).one()
     assert erro.publicacao_id == item.registro_id
-    assert item.detalhe == registro.detalhe == erro.mensagem
+    assert item.detalhe == registro.detalhe
+    assert robo_de_teste.NAO_ABRIU in item.detalhe
+    assert erro.mensagem == limpar_mensagem(item.detalhe)
     assert "o Chrome nao abriu em browser" in erro.mensagem
     assert "Ana" not in erro.mensagem
 

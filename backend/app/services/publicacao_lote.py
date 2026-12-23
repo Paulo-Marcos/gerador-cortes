@@ -54,7 +54,7 @@ from app.services import (
 )
 
 # D-908: o que o lote É mora em módulo próprio; quem importava daqui continua podendo.
-from app.services.causa_do_erro_do_robo import mensagem_do_erro
+from app.services.causa_do_erro_do_robo import mensagem_do_erro, mensagem_para_a_tela
 from app.services.itens_do_lote import (  # noqa: F401
     SEM_DATA_NA_AGENDA,
     AgendaDoLote,
@@ -342,7 +342,7 @@ async def _publicar_item(
             "[Lote] %s em %s falhou: %s", item.alvo_id[:8], item.plataforma.value, motivo
         )
         estado = estado_da_falha(exc)
-        await _mudar(item, estado, detalhe=motivo, falha=exc)
+        await _mudar(item, estado, detalhe=mensagem_para_a_tela(exc), falha=exc)
         return estado
 
     avisos = resultado.get("avisos") or []

@@ -89,5 +89,13 @@ def limpar_mensagem(texto: str) -> str:
 
 
 def mensagem_do_erro(erro: BaseException) -> str:
-    """A mensagem original, limpa. Nunca vazia: há exceção sem texto."""
+    """A mensagem que se guarda e vai ao log. Nunca vazia: há exceção sem texto."""
     return limpar_mensagem(str(erro)) or type(erro).__name__
+
+
+def mensagem_para_a_tela(erro: BaseException) -> str:
+    """A mensagem do item do lote: sem segredo, com o caminho inteiro do arquivo.
+
+    A tela é do operador, no computador dele: sem as pastas ele não acha o arquivo.
+    """
+    return sem_segredos(str(erro)).strip() or type(erro).__name__
