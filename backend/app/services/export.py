@@ -463,7 +463,7 @@ def _gravar_bruto_no_corte(
     corte: Corte, out_path: Path, duracao_real: float | None, segmentos: list[tuple[float, float]]
 ) -> None:
     corte.arquivo_clip_path = para_relativo_ao_projeto(str(out_path), corte.projeto_id)
-    trechos_do_bruto.gravar(out_path, segmentos)  # D-1024: o boletim mede as emendas com isto
+    trechos_do_bruto.gravar(out_path, segmentos, int(corte.audio_offset_ms or 0))  # D-1024
     # Persiste a duração REAL do arquivo (ffprobe): o frontend mostra o valor
     # exato, não "11:48" para um arquivo de 11:49.343.
     if duracao_real is not None:

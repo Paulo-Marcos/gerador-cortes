@@ -53,7 +53,9 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import zip_longest
 
 # Fatia mais curta que isso e lixo de arredondamento, nao decisao editorial — o
 # mesmo limiar de `arranjo_blocos.DURACAO_MINIMA_SEG` e de `calcular_segmentos`.
@@ -258,7 +260,11 @@ def para_ffmpeg(
 
 
 def com_offsets(
-    segmentos: list[Segmento], *, inicio_seg: float, fim_seg: float
+    segmentos: list[Segmento],
+    *,
+    inicio_seg: float,
+    fim_seg: float,
+    duracoes_reais: Sequence[float | None] = (),
 ) -> list[tuple[Segmento, float]]:
     """Cada segmento com o instante do SHORT em que ele comeca.
 
@@ -270,12 +276,23 @@ def com_offsets(
     ...     [Segmento(45.0, 60.0), Segmento(0.0, 30.0)], inicio_seg=0.0, fim_seg=60.0
     ... )]
     [(45.0, 0.0), (0.0, 15.0)]
+
+    `duracoes_reais` e quanto cada pedaco MEDE depois de recortado: ele fecha em
+    quadro inteiro, e a sobra atrasa a voz dos pedacos seguintes. Sem medida (a
+    previa, ou a sonda que falhou), vale a duracao pedida.
+
+    >>> [off for _, off in com_offsets(
+    ...     [Segmento(0.0, 3.02), Segmento(9.0, 12.0)], inicio_seg=0.0, fim_seg=12.0,
+    ...     duracoes_reais=[3.033, 3.0],
+    ... )]
+    [0.0, 3.033]
     """
     pares: list[tuple[Segmento, float]] = []
     acumulado = 0.0
-    for segmento in efetivos(segmentos, inicio_seg=inicio_seg, fim_seg=fim_seg):
+    usados = efetivos(segmentos, inicio_seg=inicio_seg, fim_seg=fim_seg)
+    for segmento, real in zip_longest(usados, duracoes_reais[: len(usados)]):
         pares.append((segmento, round(acumulado, 3)))
-        acumulado += segmento.duracao_seg
+        acumulado += real or segmento.duracao_seg
     return pares
 
 

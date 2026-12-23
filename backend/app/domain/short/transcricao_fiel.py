@@ -16,7 +16,9 @@ Sem I/O: a escolha da fonte vive no serviço, o modelo pesado na infraestrutura.
 
 from __future__ import annotations
 
+from bisect import bisect_right
 from dataclasses import dataclass
+from itertools import accumulate
 
 # Quando a fonte não informa o fim da palavra (o json3 só traz o início), este é
 # o fôlego que damos à última de cada bloco. Palavra falada raramente passa
@@ -121,6 +123,56 @@ def palavras_de_segmentos(segmentos: list[dict]) -> list[Palavra]:
             continue
         brutas.extend(p for p in segmento.get("palavras", []) or [] if isinstance(p, dict))
     return normalizar_palavras(brutas)
+
+
+# Quanto cada parte do bruto pode sair mais longa que o planejado: o corte só termina
+# em fim de quadro (até 42 ms a 24 fps), e o áudio em fim de pacote. Sobra maior que
+# isto não é arredondamento, é registro de outro bruto.
+_SOBRA_MAXIMA_POR_PARTE_SEG = 0.1
+
+
+def alinhar_ao_bruto(
+    palavras: list[Palavra],
+    *,
+    duracoes: list[float],
+    duracao_real_seg: float,
+    audio_offset_ms: int,
+) -> list[Palavra]:
+    """Leva os tempos PLANEJADOS da auto-legenda para onde a fala está no arquivo.
+
+    A auto-legenda vem da live e foi remapeada somando a duração pedida de cada parte
+    do bruto. O arquivo sai um pouco mais longo que a soma, porque cada parte termina
+    em quadro inteiro; a diferença acumula e a legenda adianta (medido: 514 ms na
+    última de 24 partes). A sobra é repartida por igual entre as partes, o que deixou
+    no máximo 58 ms. O ajuste de áudio do corte move a voz inteira, e a palavra vai junto.
+
+    Exemplo — três partes de 10 s que viraram um arquivo de 30,06 s:
+        >>> palavras = [Palavra("a", 5.0, 5.4), Palavra("b", 25.0, 25.4)]
+        >>> alinhadas = alinhar_ao_bruto(
+        ...     palavras, duracoes=[10.0] * 3, duracao_real_seg=30.06, audio_offset_ms=0
+        ... )
+        >>> [p.inicio_seg for p in alinhadas]
+        [5.0, 25.04]
+    """
+    por_parte = (duracao_real_seg - sum(duracoes)) / len(duracoes) if duracoes else 0.0
+    if not 0 < por_parte <= _SOBRA_MAXIMA_POR_PARTE_SEG:
+        por_parte = 0.0
+    if not por_parte and not audio_offset_ms:
+        return palavras
+
+    comecos = list(accumulate(duracoes[:-1]))
+    alinhadas: list[Palavra] = []
+    for palavra in palavras:
+        partes_antes = bisect_right(comecos, palavra.inicio_seg)
+        desvio = partes_antes * por_parte + audio_offset_ms / 1000
+        alinhadas.append(
+            Palavra(
+                texto=palavra.texto,
+                inicio_seg=round(max(0.0, palavra.inicio_seg + desvio), 3),
+                fim_seg=round(max(0.0, palavra.fim_seg + desvio), 3),
+            )
+        )
+    return alinhadas
 
 
 def recortar(palavras: list[Palavra], inicio_seg: float, fim_seg: float) -> list[Palavra]:

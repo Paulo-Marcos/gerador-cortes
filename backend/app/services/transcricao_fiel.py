@@ -10,8 +10,8 @@ Duas fontes, uma preferência clara:
 Quem consome recebe `Palavra` nos dois casos e não sabe de onde veio. A fonte
 usada volta no resultado só para o operador entender a qualidade que está vendo.
 
-O áudio analisado é o do BRUTO, então os tempos já nascem na timeline certa —
-mesma invariante que sustenta a sugestão de shorts (D-454).
+O áudio que o ASR analisa é o do BRUTO, então os tempos já nascem na timeline certa
+(D-454). Os da auto-legenda são planejados, e passam por `alinhar_ao_bruto` antes de sair.
 """
 
 from __future__ import annotations
@@ -23,8 +23,13 @@ from pathlib import Path
 
 from app.core.channel_paths import resolver_do_projeto
 from app.database import AsyncSessionLocal
-from app.domain.short.transcricao_fiel import Palavra, normalizar_palavras, palavras_de_segmentos
-from app.infrastructure import asr_local
+from app.domain.short.transcricao_fiel import (
+    Palavra,
+    alinhar_ao_bruto,
+    normalizar_palavras,
+    palavras_de_segmentos,
+)
+from app.infrastructure import asr_local, trechos_do_bruto
 from app.models import Corte
 
 logger = logging.getLogger(__name__)
@@ -64,14 +69,24 @@ async def obter_do_corte(corte_id: str, *, permitir_asr: bool = True) -> Transcr
         clip_path = corte.arquivo_clip_path
         projeto_id = corte.projeto_id
         transcricao_final = corte.transcricao_final
+        duracao_real = float(corte.duracao_clip_seg or 0.0)
+        offset_do_corte = int(corte.audio_offset_ms or 0)
 
-    bruto = _bruto_em_disco(clip_path, projeto_id) if permitir_asr else None
-    if bruto is not None:
+    bruto = _bruto_em_disco(clip_path, projeto_id)
+    if bruto is not None and permitir_asr:
         palavras_asr = await asr_local.transcrever_palavras(bruto)
         if palavras_asr:
             return TranscricaoFiel(normalizar_palavras(palavras_asr), FONTE_ASR)
 
     palavras = palavras_de_segmentos(_json_lista(transcricao_final))
+    if bruto is not None:
+        gravado = trechos_do_bruto.ler_audio_offset_ms(bruto)
+        palavras = alinhar_ao_bruto(
+            palavras,
+            duracoes=trechos_do_bruto.ler(bruto) or [],
+            duracao_real_seg=duracao_real,
+            audio_offset_ms=offset_do_corte if gravado is None else gravado,
+        )
     logger.info(
         "[TranscricaoFiel] corte=%s fonte=%s palavras=%d",
         corte_id[:8],

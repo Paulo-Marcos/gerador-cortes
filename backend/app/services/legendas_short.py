@@ -13,6 +13,7 @@ mora. Aqui a responsabilidade acaba nos tokens corretos.
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from app.domain.short import segmentos_short
@@ -40,6 +41,7 @@ async def montar_do_short(
     inicio_seg: float,
     fim_seg: float,
     segmentos: list[segmentos_short.Segmento] | None = None,
+    duracoes_reais: Sequence[float | None] = (),
 ) -> LegendaDoShort:
     """Legenda de um trecho do bruto, pronta para o renderer.
 
@@ -53,6 +55,9 @@ async def montar_do_short(
     `[inicio, fim]` cobre o vao entre os segmentos. O video pularia e o texto
     continuaria lendo o que ninguem ouve.
 
+    `duracoes_reais` é quanto cada pedaço mede depois de recortado; sem ela a voz dos
+    pedaços seguintes atrasa em relação ao texto (medido: 86 ms no sexto pedaço).
+
     Levanta `LookupError` quando o corte não existe. Trecho sem fala devolve
     lista vazia — short de reação ou de imagem existe, e legenda vazia é uma
     resposta válida, não um erro.
@@ -61,7 +66,10 @@ async def montar_do_short(
     janelas = [
         (segmento.inicio_seg, segmento.fim_seg, offset)
         for segmento, offset in segmentos_short.com_offsets(
-            segmentos or [], inicio_seg=inicio_seg, fim_seg=fim_seg
+            segmentos or [],
+            inicio_seg=inicio_seg,
+            fim_seg=fim_seg,
+            duracoes_reais=duracoes_reais,
         )
     ]
     palavras = recortar_varios(transcricao.palavras, janelas)

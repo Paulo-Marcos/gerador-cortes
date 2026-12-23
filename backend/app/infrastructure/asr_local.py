@@ -38,6 +38,7 @@ from pathlib import Path
 from app.config import settings
 from app.infrastructure import audio_em_pedacos
 from app.infrastructure.ffmpeg_runner import run_ffmpeg_simple
+from app.infrastructure.render.ffmpeg_basic import FILTRO_AUDIO_SEM_LACUNAS
 
 logger = logging.getLogger(__name__)
 
@@ -122,7 +123,12 @@ def _apagar_sobras(pasta: Path) -> None:
 
 
 async def _extrair_audio(video_path: Path, nome: str) -> Path:
-    """WAV mono 16 kHz — o formato que os modelos de ASR esperam."""
+    """WAV mono 16 kHz — o formato que os modelos de ASR esperam.
+
+    O áudio do bruto tem um buraco curto de carimbo em cada emenda. O WAV não guarda
+    carimbo: sem preencher os buracos ele sai mais curto que o vídeo, e a legenda
+    adianta mais a cada emenda (medido: 535 ms no fim de um bruto de 20 partes).
+    """
     wav_path = video_path.with_name(nome)
     try:
         await run_ffmpeg_simple(
@@ -132,6 +138,8 @@ async def _extrair_audio(video_path: Path, nome: str) -> Path:
                 "-i",
                 str(video_path),
                 "-vn",
+                "-af",
+                FILTRO_AUDIO_SEM_LACUNAS,
                 "-ac",
                 "1",
                 "-ar",
