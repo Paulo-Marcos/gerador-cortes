@@ -21,6 +21,7 @@ import { comSegundos } from './capaDoShort';
 import { useConfirmarPublicacao, usePublicacoesDoCorte, usePublicarEAtualizar } from './useLotePublicacao';
 import { plataformasJaPublicadas } from './selecaoDoLote';
 import type { ShortSugerido } from './shortsApi';
+import { SeloDaLegenda } from './SeloDaLegenda';
 import { RecusaDoEnvio } from './RecusaDoEnvio';
 import { CUSTO_DE_FICAR_SEM_CAPA } from './semCapa';
 import { Icon, ICONE_DO_CONCEITO } from '@/upgrade/Icon';
@@ -107,9 +108,9 @@ export function PainelPublicacao({ short, corteId, onEscreverPost, onEscolherCap
         </span>
       </button>
 
-      {previa.isLoading && (
-        <p className="text-pequeno text-fg-2">Montando os pacotes…</p>
-      )}
+      <SeloDaLegenda shortId={shortId} />
+
+      {previa.isLoading && <p className="text-pequeno text-fg-2">Montando os pacotes…</p>}
       {previa.isError && (
         <p className="text-pequeno text-fg-3">
           {mensagemErro(previa.error, 'nao consegui montar os pacotes')}

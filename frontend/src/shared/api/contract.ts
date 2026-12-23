@@ -4037,6 +4037,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shorts/conferencia-da-legenda": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar Conferencias */
+        get: operations["listar_conferencias_api_shorts_conferencia_da_legenda_get"];
+        put?: never;
+        /**
+         * Pedir Conferencia
+         * @description Em segundo plano, um por vez. O resultado aparece no GET.
+         */
+        post: operations["pedir_conferencia_api_shorts_conferencia_da_legenda_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shorts/conferencia-da-legenda/parar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Parar Conferencia */
+        post: operations["parar_conferencia_api_shorts_conferencia_da_legenda_parar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shorts/corte/{corte_id}": {
         parameters: {
             query?: never;
@@ -6629,6 +6667,53 @@ export interface components {
             /** Avisos */
             avisos: components["schemas"]["AvisoDeOrigemResponse"][];
         };
+        /** ConferenciaDoShort */
+        ConferenciaDoShort: {
+            /** Comeca Em Seg */
+            comeca_em_seg: number;
+            /** Desvio Ms */
+            desvio_ms: number;
+            /** Fonte Da Legenda */
+            fonte_da_legenda: string;
+            /** Motivo */
+            motivo: string;
+            /** Padrao */
+            padrao: string;
+            /** Palavras Casadas */
+            palavras_casadas: number;
+            /** Palavras Da Legenda */
+            palavras_da_legenda: number;
+            /** Renderizar Resolve */
+            renderizar_resolve: boolean;
+            /** Short Id */
+            short_id: string;
+            /**
+             * Situacao
+             * @enum {string}
+             */
+            situacao: "nao_conferida" | "na_fila" | "conferindo" | "sincronizada" | "fora" | "sem_medida" | "desatualizada";
+        };
+        /** ConferenciaParadaResponse */
+        ConferenciaParadaResponse: {
+            /** Parada */
+            parada: boolean;
+        };
+        /** ConferenciaPedidaResponse */
+        ConferenciaPedidaResponse: {
+            /** Na Fila */
+            na_fila: number;
+        };
+        /** ConferenciasResponse */
+        ConferenciasResponse: {
+            /** Conferindo */
+            conferindo: boolean;
+            /** Feitos */
+            feitos: number;
+            /** Shorts */
+            shorts: components["schemas"]["ConferenciaDoShort"][];
+            /** Total */
+            total: number;
+        };
         /** ConfiguracaoCapaChatgptResponse */
         ConfiguracaoCapaChatgptResponse: {
             /** Fichas */
@@ -9062,6 +9147,11 @@ export interface components {
             pessoas?: string[] | null;
             /** Prompt */
             prompt: string;
+        };
+        /** PedirConferenciaRequest */
+        PedirConferenciaRequest: {
+            /** Short Ids */
+            short_ids: string[];
         };
         /**
          * PendenciaDePublicacao
@@ -18243,6 +18333,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_conferencias_api_shorts_conferencia_da_legenda_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConferenciasResponse"];
+                };
+            };
+        };
+    };
+    pedir_conferencia_api_shorts_conferencia_da_legenda_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedirConferenciaRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConferenciaPedidaResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    parar_conferencia_api_shorts_conferencia_da_legenda_parar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConferenciaParadaResponse"];
                 };
             };
         };

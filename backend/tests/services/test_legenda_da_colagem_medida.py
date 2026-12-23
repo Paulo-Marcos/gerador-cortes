@@ -63,3 +63,17 @@ async def test_o_segundo_pedaco_entra_no_fim_medido_do_primeiro(
     captions = await _render(factory, raiz, monkeypatch, medida)
 
     assert [c["startMs"] for c in captions] == [1000, segunda_palavra_ms]
+
+
+@pytest.mark.asyncio
+async def test_so_o_render_final_guarda_a_legenda_que_queimou(ambiente, jobs):  # noqa: F811
+    """RN-56: a conferência lê daqui o que está no arquivo."""
+    _, raiz = ambiente
+    pasta = raiz / "p1/cortes/c1/shorts/s1"
+
+    await render_short.renderizar_previa("s1")
+    assert not list(pasta.glob("*.legenda.json"))
+
+    await render_short.renderizar_short("s1")
+    registro = json.loads((pasta / "short.mp4.legenda.json").read_text(encoding="utf-8"))
+    assert (registro["captions"], registro["fonte"]) == ([], "auto_legenda")

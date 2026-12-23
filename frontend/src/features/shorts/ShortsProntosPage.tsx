@@ -40,8 +40,10 @@ import {
   redesQueFaltam,
   type FiltroDosProntos,
 } from './centralProntos';
+import { FaixaDaConferencia } from './FaixaDaConferencia';
 import { KitDoShortModal } from './KitDoShortModal';
 import { PublicarEmLoteModal } from './PublicarEmLoteModal';
+import { SeloDaLegenda } from './SeloDaLegenda';
 import { alternar } from './selecaoDoLote';
 import { capaImagemUrl, shortVideoUrl, type ShortPronto } from './shortsApi';
 import { useFechoDoShort } from './useFechoDoShort';
@@ -94,7 +96,6 @@ function FalhaDosProntos({ erro, aoTentar }: { erro: unknown; aoTentar: () => vo
 }
 
 export default function ShortsProntosPage() {
-
   const { data, isLoading, isError, error, refetch } = useShortsProntos();
   const [filtro, setFiltro] = useFiltroNaUrl();
   const [selecionados, setSelecionados] = useState<string[]>([]);
@@ -213,10 +214,11 @@ export default function ShortsProntosPage() {
           </div>
         )}
 
+        <FaixaDaConferencia prontos={visiveis} />
         {visiveis.length > 0 && (
           // D-1203: o cartão com o vídeo 9:16 mede de 724 a 764 px conforme a largura da coluna;
           // sem padding, o miolo é isso menos os 2 px de borda.
-          <div className="cc-lista-longa grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3 [--altura-do-item:750px]">
+          <div className="cc-lista-longa grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3 [--altura-do-item:840px]">
             {visiveis.map((pronto) => (
               <CartaoDaCentral
                 key={pronto.id}
@@ -317,8 +319,7 @@ function CartaoDaCentral({
           className="absolute left-2 top-2 flex cursor-pointer items-center gap-1 rounded-etiqueta bg-black/60 px-1.5 py-1 text-micro text-white"
           title="Incluir no lote"
         >
-          <input name="selecionados"
-            type="checkbox"
+          <input name="selecionados" type="checkbox"
             checked={marcado}
             onChange={onMarcar}
             className="size-3.5 accent-iris"
@@ -364,6 +365,7 @@ function CartaoDaCentral({
           })}
         </div>
 
+        <SeloDaLegenda shortId={pronto.id} />
         <BotaoDoFecho
           icone={<Icon name="file-text" />}
           titulo={pronto.post.gerado ? pronto.post.titulo : 'Escrever o post'}
@@ -413,9 +415,7 @@ function BotaoDoFecho({
         falta ? 'border-dashed border-fio-2' : 'border-fio',
       )}
     >
-      <span className={cn('flex-none', falta ? 'text-iris' : 'opacity-70')}>
-        {icone}
-      </span>
+      <span className={cn('flex-none', falta ? 'text-iris' : 'opacity-70')}>{icone}</span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-pequeno font-semibold">{titulo}</span>
         <span className="block truncate text-micro text-fg-2">{nota}</span>
