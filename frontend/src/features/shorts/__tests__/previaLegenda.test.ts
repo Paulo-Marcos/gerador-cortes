@@ -19,6 +19,7 @@ import {
   POSICAO_Y_MAX,
   POSICAO_Y_MIN,
   POSICAO_Y_PADRAO,
+  QUEBRA_NO_SILENCIO_MS,
   SAFE_ZONE,
   temLugarProprio,
 } from '../previaLegenda';
@@ -61,6 +62,13 @@ describe('acordo com o renderer', () => {
 
     expect(encontrado, 'AGRUPAMENTO_MS sumiu do renderer').not.toBeNull();
     expect(Number(encontrado?.[1])).toBe(AGRUPAMENTO_MS);
+  });
+
+  it('a pausa que quebra a pagina e a mesma que o LegendaShort usa, e ele a usa', () => {
+    const fonte = readFileSync(LEGENDA_DO_RENDERER, 'utf-8');
+
+    expect(Number(/QUEBRA_NO_SILENCIO_MS = (\d+)/.exec(fonte)?.[1])).toBe(QUEBRA_NO_SILENCIO_MS);
+    expect(fonte).toContain('breakOnSilenceAfterMilliseconds: QUEBRA_NO_SILENCIO_MS');
   });
 
   it('a safe zone e a mesma que o LegendaShort usa', () => {
@@ -216,14 +224,10 @@ describe('captionsDoTrecho', () => {
   });
 });
 
-// O agrupamento do `createTikTokStyleCaptions` nao e o que o nome sugere: ele
-// NAO quebra a pagina quando ha um silencio grande entre duas palavras. Ele
-// quebra quando a pagina ACUMULADA ja passou de `combineTokensWithinMilliseconds`
-// — o parametro e o tamanho maximo da pagina, nao o buraco maximo entre tokens.
-//
-// Descoberto rodando o pacote de verdade contra um caso que eu tinha escrito
-// esperando o contrario. Os testes abaixo fixam o comportamento REAL, porque e
-// ele que vai para o arquivo: uma previa que "corrigisse" isso mentiria.
+// Sozinho, o `createTikTokStyleCaptions` NAO quebra a pagina num silencio: ele
+// quebra quando a pagina ACUMULADA ja passou de `combineTokensWithinMilliseconds`.
+// Sem o `breakOnSilenceAfterMilliseconds`, a palavra de depois da pausa entrava na
+// pagina de antes e aparecia na tela segundos antes de ser dita.
 describe('paginasDoTrecho', () => {
   it('quebra quando a pagina acumulada passa de 1200ms', () => {
     const palavras = [
@@ -240,10 +244,7 @@ describe('paginasDoTrecho', () => {
     expect(paginas[1].tokens.map((t) => t.texto.trim())).toEqual(['outra']);
   });
 
-  it('silencio longo NAO quebra a pagina — e assim que o render se comporta', () => {
-    // Tres palavras somando 1000ms, e um silencio de 3 segundos depois. A
-    // pagina nao fechou (1000 < 1200), entao a palavra de depois do silencio
-    // entra na MESMA pagina — e o texto fica na tela durante o silencio todo.
+  it('silencio longo quebra a pagina: a palavra seguinte so aparece quando e dita', () => {
     const paginas = paginasDoTrecho(
       [
         palavra('uma', 0, 0.3),
@@ -254,6 +255,16 @@ describe('paginasDoTrecho', () => {
       0,
       10,
     );
+
+    expect(paginas).toHaveLength(2);
+    expect(paginas[1].tokens.map((t) => t.texto.trim())).toEqual(['outra']);
+    expect(paginas[1].inicioSeg).toBe(4);
+    // A frase de antes segue na tela durante a pausa, como em qualquer troca de pagina.
+    expect(paginaEm(paginas, 3.9)?.tokens).toHaveLength(3);
+  });
+
+  it('pausa curta, de respiro, nao quebra a pagina', () => {
+    const paginas = paginasDoTrecho([palavra('uma', 0, 0.3), palavra('frase', 0.79, 1.0)], 0, 10);
 
     expect(paginas).toHaveLength(1);
   });
