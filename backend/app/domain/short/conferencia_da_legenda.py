@@ -19,8 +19,9 @@ from app.domain.short.transcricao_fiel import Palavra
 
 # Fica entre o que o render certo ainda deixa e o que os defeitos produzem. Medido num
 # bruto sintético: até 60 ms com o tempo certo, de 300 a 535 ms com os defeitos. O ASR
-# também erra a borda de cada palavra: simulando erro de até 160 ms, 200 ms acusa menos
-# de 3% dos shorts certos e acha todos os que estão 300 ms fora do começo ao fim.
+# também erra a borda de cada palavra: simulando erro de 160 ms, 200 ms acha todos os
+# shorts que estão 300 ms fora do começo ao fim. O alarme falso cresce com o tamanho do
+# short: cerca de 2% com 60 palavras, 5% com 100 e 9% com 180.
 LIMIAR_MS = 200
 
 # Uma palavra mal ouvida não é legenda fora: decide a mediana de sete vizinhas, e só
