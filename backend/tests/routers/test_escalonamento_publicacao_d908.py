@@ -41,6 +41,7 @@ def test_get_devolve_o_padrao_e_diz_que_e_o_padrao(client):
         "youtube",
         "youtube_shorts",
         "tiktok",
+        "tiktok_horizontal",
         "instagram_reels",
     ]
     assert corpo["destinos"][0]["parametros"]["blocos"] == ["12:00", "18:00"]

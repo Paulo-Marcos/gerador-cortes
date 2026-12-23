@@ -28,6 +28,7 @@ def canal(monkeypatch):
     parametros = {
         "youtube_shorts": ParametrosDoDestino(("16:00", "19:00", "22:00"), 1, 3, 180),
         "tiktok": ParametrosDoDestino(("12:00",), 2, 2, 30),
+        "tiktok_horizontal": ParametrosDoDestino(("14:30",), 1, 1, 180),
         "instagram_reels": ParametrosDoDestino(("16:00", "19:00", "22:00"), 1, 3, 180),
     }
 
@@ -80,10 +81,10 @@ async def test_parte_do_ultimo_agendado_da_rede(canal):
 
 
 @pytest.mark.asyncio
-async def test_o_tiktok_horizontal_parte_da_mesma_fila_do_tiktok(canal):
+async def test_o_tiktok_horizontal_parte_so_da_propria_fila(canal):
     await svc.prever(ALVOS[:1], [Plataforma.TIKTOK_HORIZONTAL], agora=SEGUNDA_10H)
 
-    assert canal["perguntadas"] == [["tiktok", "tiktok_horizontal"]]
+    assert canal["perguntadas"] == [["tiktok_horizontal"]]
 
 
 @pytest.mark.asyncio

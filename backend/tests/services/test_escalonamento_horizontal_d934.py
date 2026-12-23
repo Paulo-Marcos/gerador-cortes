@@ -4,7 +4,7 @@ A D-908 ligou a agenda só no lote de shorts; o lote do YouTube longo seguia com
 15 minutos fixos a partir de um horário digitado. Aqui se guarda o combinado: N
 cortes no destino `youtube` recebem as datas do motor (`escalonar`) — blocos,
 teto por bloco e por dia, intervalo, transbordo —, partindo do último corte já
-agendado ou publicado no canal, e o TikTok horizontal continua a fila da conta.
+agendado ou publicado no canal, e o TikTok horizontal segue a própria fila.
 """
 
 from __future__ import annotations
@@ -91,13 +91,14 @@ async def test_um_corte_sozinho_recebe_o_proximo_horario_livre(canal):
 
 
 @pytest.mark.asyncio
-async def test_tiktok_horizontal_continua_a_fila_dos_shorts_do_tiktok(canal):
-    """Mesma conta, mesma fila: o horizontal não pisa no bloco que um short já ocupa."""
+async def test_tiktok_horizontal_segue_a_propria_fila(canal):
+    """Mesma conta, duas filas: o horizontal parte do último horizontal, não do short."""
     canal["tiktok"] = datetime(2030, 1, 7, 16, 0, tzinfo=FUSO)
+    canal["tiktok_horizontal"] = datetime(2030, 1, 7, 14, 30, tzinfo=FUSO)
 
     linhas = await svc.prever(DEZ_CORTES[:2], [Plataforma.TIKTOK_HORIZONTAL], agora=SEGUNDA_10H)
 
-    assert [linha.agendar_para for linha in linhas] == ["2030-01-07T19:00", "2030-01-07T22:00"]
+    assert [linha.agendar_para for linha in linhas] == ["2030-01-07T17:30", "2030-01-07T20:30"]
 
 
 @pytest_asyncio.fixture

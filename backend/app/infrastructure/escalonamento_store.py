@@ -5,7 +5,7 @@ do `gancho_padrao_store`, e pelo mesmo motivo: o `settings_store` está no teto
 da catraca de tamanho (D-771), e o assunto é outro.
 
 Uma linha por (canal, chave). A chave é `publico` (as faixas de intensidade) ou
-o nome do destino (`youtube`, `youtube_shorts`, `tiktok`); o valor é JSON,
+o nome do destino (`youtube`, `tiktok`, `tiktok_horizontal`…); o valor é JSON,
 porque cada um tem forma própria (listas de faixas, tuplas de blocos) e um
 blob por chave é mais honesto que doze colunas semiusadas. Ausência de linha é
 "use o padrão" — a mesma cascata parcial da RN-10: o reset apaga a linha.

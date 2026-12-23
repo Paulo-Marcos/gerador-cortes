@@ -51,6 +51,7 @@ def test_sem_linha_vale_o_padrao(tmp_path: Path):
         "youtube",
         "youtube_shorts",
         "tiktok",
+        "tiktok_horizontal",
         "instagram_reels",
     ]
     assert all(d.personalizado is False for d in descrito.destinos)
