@@ -13,7 +13,7 @@ Aqui usamos o TOKEN do canal ATIVO (o mesmo `token.json` do upload) para LER:
 
 Um token emitido antes da lista única de escopos (`youtube_api.ESCOPOS`) pode não
 ter o de analytics (`yt-analytics.readonly`) — nesse caso NÃO quebramos com 500: levantamos
-`YoutubeAnalyticsError(precisa_reautorizar=True)` com a instrução de reautorizar.
+`YoutubeAnalyticsError(precisa_reautorizar=True)` com a instrução de reconectar (RN-57).
 As chamadas ao Google são bloqueantes (googleapiclient); o service as roda fora
 do event loop com `asyncio.to_thread`.
 """
@@ -27,7 +27,9 @@ from http import HTTPStatus
 from app.core.channel_paths import youtube_client_secrets_path, youtube_token_path
 from app.core.logging import operational_error, operational_info
 from app.domain.publicacao.youtube_stats import parsear_duracao_iso8601
-from app.infrastructure.youtube_api import ANALYTICS_SCOPE
+from app.infrastructure.youtube_api import ANALYTICS_SCOPE as ANALYTICS_SCOPE
+from app.infrastructure.youtube_api import permite_estatisticas
+from google.auth.exceptions import GoogleAuthError, TransportError
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
@@ -42,11 +44,16 @@ _METRICAS = (
 _MAX_RESULTS = 200
 
 _INSTRUCAO_REAUTORIZAR = (
-    "O token do YouTube não tem o escopo de estatísticas (yt-analytics.readonly). "
-    "Rode 'python dev-utils/auth_youtube.py' na pasta 'backend' DA INSTALAÇÃO que "
-    "sincroniza (a PROD fica em C:/PRD/gerador-cortes; rodado em outra pasta, o "
-    "script grava o token daquela pasta) e autorize com a conta do canal. Não precisa "
-    "reiniciar: o token é relido a cada sincronização."
+    'Em Configurações, no cartão do canal ativo, clique em "Reconectar YouTube", entre '
+    "com a conta do canal e deixe todas as permissões marcadas. O login vale só para "
+    "esta instalação do app."
+)
+# Sem login que valha, o botão do mesmo cartão se chama "Conectar YouTube".
+_INSTRUCAO_CONECTAR = _INSTRUCAO_REAUTORIZAR.replace("Reconectar", "Conectar")
+
+FALTA_A_PERMISSAO = (
+    "Falta a permissão de estatísticas no login do YouTube deste canal: publicar vídeos "
+    "continua funcionando, mas views e retenção não atualizam. " + _INSTRUCAO_REAUTORIZAR
 )
 
 # Instrução para quando a API está desabilitada no projeto do Google Cloud. Não é
@@ -104,7 +111,7 @@ def carregar_credenciais() -> Credentials:
     token_path = youtube_token_path()
     if not token_path.exists():
         raise YoutubeAnalyticsError(
-            "YouTube não autenticado. " + _INSTRUCAO_REAUTORIZAR, precisa_reautorizar=True
+            "YouTube não conectado. " + _INSTRUCAO_CONECTAR, precisa_reautorizar=True
         )
     if not youtube_client_secrets_path().exists():
         raise YoutubeAnalyticsError(
@@ -117,7 +124,7 @@ def carregar_credenciais() -> Credentials:
         creds = Credentials.from_authorized_user_file(str(token_path))
     except Exception as exc:  # noqa: BLE001 — arquivo corrompido/legado
         raise YoutubeAnalyticsError(
-            f"Não foi possível ler o token do YouTube: {exc}. " + _INSTRUCAO_REAUTORIZAR,
+            f"Não foi possível ler o token do YouTube: {exc}. " + _INSTRUCAO_CONECTAR,
             precisa_reautorizar=True,
         ) from exc
 
@@ -127,19 +134,42 @@ def carregar_credenciais() -> Credentials:
                 creds.refresh(Request())
                 token_path.write_text(creds.to_json(), encoding="utf-8")
             except Exception as exc:  # noqa: BLE001 — refresh_token revogado/expirado
+                if _google_fora_do_ar(exc):
+                    raise YoutubeAnalyticsError(
+                        "O Google não respondeu ao renovar o login do YouTube. Confira a "
+                        "internet; a sincronização tenta de novo na próxima rodada."
+                    ) from exc
                 raise YoutubeAnalyticsError(
-                    "A sessão do YouTube expirou. " + _INSTRUCAO_REAUTORIZAR,
+                    "A sessão do YouTube expirou. " + _INSTRUCAO_CONECTAR,
                     precisa_reautorizar=True,
                 ) from exc
         else:
             raise YoutubeAnalyticsError(
-                "YouTube não autenticado. " + _INSTRUCAO_REAUTORIZAR, precisa_reautorizar=True
+                "YouTube não conectado. " + _INSTRUCAO_CONECTAR, precisa_reautorizar=True
             )
 
-    if not creds.scopes or ANALYTICS_SCOPE not in creds.scopes:
-        raise YoutubeAnalyticsError(_INSTRUCAO_REAUTORIZAR, precisa_reautorizar=True)
+    if not permite_estatisticas(creds):
+        raise YoutubeAnalyticsError(FALTA_A_PERMISSAO, precisa_reautorizar=True)
 
     return creds
+
+
+def falta_a_permissao() -> bool:
+    """O token do canal ativo existe e não tem a permissão de estatísticas? (RN-57)
+
+    Só lê o arquivo, sem rede nem renovação: serve para a tela perguntar à vontade.
+    Token ausente ou ilegível não é falta de permissão, é falta de login.
+    """
+    try:
+        creds = Credentials.from_authorized_user_file(str(youtube_token_path()))
+    except (OSError, ValueError):
+        return False
+    return not permite_estatisticas(creds)
+
+
+def _google_fora_do_ar(exc: Exception) -> bool:
+    """Reconectar não conserta rede caída nem erro passageiro do Google."""
+    return isinstance(exc, TransportError) or (isinstance(exc, GoogleAuthError) and exc.retryable)
 
 
 def listar_uploads(creds: Credentials) -> tuple[str, list[VideoUpload]]:

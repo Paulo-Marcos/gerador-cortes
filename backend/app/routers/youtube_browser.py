@@ -8,7 +8,7 @@ import logging
 
 from app.database import get_db
 from app.routers.resposta_api import RespostaApi, RespostaComCamposOpcionais
-from app.services import lives_do_canal, youtube_auth
+from app.services import lives_do_canal, youtube_auth, youtube_stats
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,6 +29,8 @@ class YoutubeAuthStatusResponse(BaseModel):
     client_secrets_destino: str
     fluxo_em_andamento: bool
     erro: str | None
+    # RN-57: conectado e publicando, mas sem ler views nem retenção.
+    sem_permissao_de_estatisticas: bool | None = None
 
 
 class YoutubeAuthAcaoResponse(BaseModel):
@@ -105,8 +107,10 @@ async def youtube_auth_status():
 
 @router.post("/auth/conectar", response_model=YoutubeAuthAcaoResponse)
 async def youtube_auth_conectar():
-    """Dispara o login OAuth do canal ativo (abre o navegador; grava o token)."""
-    resultado = youtube_auth.iniciar_conexao()
+    """Dispara o login OAuth do canal ativo (abre o navegador; grava o token).
+
+    Token novo gravado, as estatísticas sincronizam na hora (RN-57)."""
+    resultado = youtube_auth.iniciar_conexao(youtube_stats.sincronizador_apos_login())
     if resultado.get("status") == "erro":
         raise HTTPException(status_code=400, detail=resultado.get("mensagem"))
     return resultado
