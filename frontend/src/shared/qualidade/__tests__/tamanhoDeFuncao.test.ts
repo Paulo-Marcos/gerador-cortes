@@ -29,7 +29,6 @@ const TESTES = /(__tests__\/|\.test\.tsx?$)/;
 const EXCECOES: Record<string, number> = {
   "src/components/PromptManualPanel.tsx::PromptManualPanel": 223,
   "src/components/PromptManualPanel.tsx::PromptManualPanel.map": 103,
-  "src/features/channels/ChannelCard.tsx::ChannelCard": 110,
   "src/features/channels/ChannelForm.tsx::ChannelForm": 142,
   "src/features/channels/ChannelsPage.tsx::ChannelsPage": 223,
   "src/features/channels/EditorialScaffoldForm.tsx::EditorialScaffoldForm": 106,

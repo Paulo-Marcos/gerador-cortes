@@ -17,8 +17,8 @@ from app.config import settings  # noqa: E402
 from app.core.channel_paths import youtube_client_secrets_path, youtube_token_path  # noqa: E402
 from app.infrastructure.youtube_api import ESCOPOS  # noqa: E402
 
-# A mesma lista do login pela tela. Rodar este script de novo reemite o token com
-# TODOS os escopos — o backend detecta a falta do de analytics e instrui a isso.
+# A mesma lista do login pela tela, que é o caminho do operador (RN-57): lá a conta é
+# conferida e um login recusado não troca o token. Este script fica para o desenvolvimento.
 SCOPES = ESCOPOS
 
 

@@ -14294,6 +14294,17 @@
           "fluxo_em_andamento": {
             "title": "Fluxo Em Andamento",
             "type": "boolean"
+          },
+          "sem_permissao_de_estatisticas": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sem Permissao De Estatisticas"
           }
         },
         "required": [
@@ -27606,7 +27617,7 @@
     },
     "/api/youtube/auth/conectar": {
       "post": {
-        "description": "Dispara o login OAuth do canal ativo (abre o navegador; grava o token).",
+        "description": "Dispara o login OAuth do canal ativo (abre o navegador; grava o token).\n\nToken novo gravado, as estatísticas sincronizam na hora (RN-57).",
         "operationId": "youtube_auth_conectar_api_youtube_auth_conectar_post",
         "responses": {
           "200": {

@@ -1,11 +1,13 @@
 // E-022 / D-313 / D-1176: aba "Desempenho YouTube". Status do último sync + botão de
 // sincronizar e os levantamentos duração×retenção e título×desempenho. Nasce
-// vazia de forma elegante: sem vídeos, orienta a reautorizar o OAuth e
+// vazia de forma elegante: sem vídeos, orienta a conectar o YouTube e
 // sincronizar. Nunca quebra se o backend pedir reautorização.
+import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { EstadoDeErro } from '@/components/ui/estado-de-erro';
 import { mensagemErro } from '@/lib/mensagemErro';
 import { EstadoVazio } from '@/components/ui/estado-vazio';
+import { LinkDeAcao } from '@/components/ui/link-de-acao';
 import { Selo } from '@/components/ui/selo';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -18,7 +20,7 @@ import {
 } from '@/components/ui/tabela';
 import { useToast } from '@/components/ui/toaster';
 import type { CSSProperties } from 'react';
-import type { LevantamentoDuracao, LevantamentoTitulo } from './api';
+import type { LevantamentoDuracao, LevantamentoTitulo, YoutubeStatsStatus } from './api';
 import {
   useLevantamentoDuracao,
   useLevantamentoTitulo,
@@ -130,6 +132,22 @@ function Secao({ titulo, carregando, children }: { titulo: string; carregando: b
   );
 }
 
+/** RN-57: quem resolve a pendência é o cartão do canal ativo, em Configurações. */
+function AvisoDaSincronizacao({ status }: { status: YoutubeStatsStatus | undefined }) {
+  const linkParaAConexao = (
+    <LinkDeAcao asChild espera>
+      <Link to="/canais">Abrir a conexão do YouTube em Configurações</Link>
+    </LinkDeAcao>
+  );
+  return (
+    <AvisoFalhaSync
+      falha={status?.falha ?? null}
+      sincronizadoEm={status?.sincronizado_em ?? null}
+      acao={status?.falha?.precisa_reautorizar ? linkParaAConexao : undefined}
+    />
+  );
+}
+
 export function YoutubeDesempenhoTab() {
   const { notify } = useToast();
   const status = useYoutubeStatsStatus();
@@ -143,7 +161,9 @@ export function YoutubeDesempenhoTab() {
     sync.mutate(undefined, {
       onSuccess: (resultado) => {
         if (resultado.status === 'erro') {
-          notify(resultado.mensagem ?? 'Não foi possível sincronizar.', { tone: 'error' });
+          notify(resultado.mensagem ?? 'Não foi possível sincronizar.', {
+            tone: resultado.precisa_reautorizar ? 'warning' : 'error',
+          });
         } else {
           notify(resultado.mensagem ?? 'Sincronização iniciada.', { tone: 'success' });
         }
@@ -205,16 +225,13 @@ export function YoutubeDesempenhoTab() {
         </Button>
       </div>
 
-      <AvisoFalhaSync
-        falha={status.data?.falha ?? null}
-        sincronizadoEm={status.data?.sincronizado_em ?? null}
-      />
+      <AvisoDaSincronizacao status={status.data} />
 
       {semDados && !status.isLoading ? (
         <EstadoVazio
           icone="bar-chart"
           titulo="Ainda não há estatísticas do YouTube"
-          descricao="Reautorize o OAuth, se preciso, e clique em Sincronizar para trazer views e retenção dos vídeos publicados."
+          descricao="Conecte o YouTube em Configurações, se preciso, e clique em Sincronizar para trazer views e retenção dos vídeos publicados."
         />
       ) : (
         <>

@@ -63,7 +63,7 @@ export function AnalisesPage() {
   const aba = umDe(parametros.get('aba'), ABAS.map((a) => a.id), ABAS[0].id);
   const trocarAba = (id: string) => gravar({ aba: id === ABAS[0].id ? null : id });
   // D-994: a falha da sync do YouTube precisa ser vista sem abrir a aba.
-  const syncFalhou = !!useYoutubeStatsStatus().data?.falha;
+  const falhaDaSync = useYoutubeStatsStatus().data?.falha;
 
   useDefinirChrome(
     {
@@ -89,10 +89,14 @@ export function AnalisesPage() {
           {ABAS.map(({ id, rotulo }) => (
             <TabsTrigger key={id} value={id}>
               {rotulo}
-              {id === 'youtube' && syncFalhou && (
+              {id === 'youtube' && falhaDaSync && (
                 <span
                   role="img"
-                  aria-label="sincronização com falha"
+                  aria-label={
+                    falhaDaSync.precisa_reautorizar
+                      ? 'o YouTube precisa ser reconectado'
+                      : 'sincronização com falha'
+                  }
                   className="inline-block size-2 rounded-full bg-aviso"
                 />
               )}

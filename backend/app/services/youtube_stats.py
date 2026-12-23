@@ -12,6 +12,8 @@ agregações). Responsabilidades:
 - **staleness**: o status informa `sincronizado_em` e se está velho; como o sync
   é idempotente, pode ser redisparado à vontade; `sincronizar_periodicamente`
   (D-994) o redispara sozinho, e a última falha vai no status para a tela avisar.
+- **pendência** (RN-57): o que só se resolve reconectando o YouTube não é erro da
+  sincronização; fica no status do canal enquanto durar, sem alarme a cada rodada.
 - **levantamentos**: duração×retenção e título×desempenho (JSON/CSV), o insumo
   para calibrar os próximos cortes.
 """
@@ -20,14 +22,18 @@ from __future__ import annotations
 
 import asyncio
 import uuid
+from collections.abc import Callable
 from datetime import datetime
 
+from app.core import channel_paths
 from app.core.logging import operational_error, operational_info
 from app.database import AsyncSessionLocal
 from app.domain.publicacao import youtube_stats as dom
 from app.infrastructure import youtube_analytics
 from app.infrastructure.youtube_analytics import YoutubeAnalyticsError
 from app.models import Corte, MetadadoCorte, YoutubeVideoStat
+from app.services import sincronizacao
+from app.services.tasks import fire_and_forget
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -50,15 +56,44 @@ _DATA_INICIO_LIFETIME = "2005-01-01"
 # Última falha da sync (limpa quando uma sync dá certo). Em memória de propósito: a
 # rodada periódica a repõe logo após o boot, e a causa é sempre a de agora.
 _ultima_falha: dict | None = None
+# O token do canal em que ela aconteceu: no outro canal, ela não diz nada.
+_token_da_falha = ""
+
+# A sincronização de depois do login pode cruzar com a do botão ou a diária, e duas
+# ao mesmo tempo inseririam o mesmo vídeo duas vezes.
+_uma_sync_por_vez = asyncio.Lock()
+
+_CANAL_TROCADO = {
+    "status": "erro",
+    "precisa_reautorizar": False,
+    "mensagem": (
+        "O canal foi trocado, mas o banco aberto ainda é o do anterior. Feche e abra o app "
+        "para sincronizar as estatísticas."
+    ),
+}
 
 
 def _registrar_falha(mensagem: str, *, precisa_reautorizar: bool) -> None:
-    global _ultima_falha
-    _ultima_falha = {
+    global _ultima_falha, _token_da_falha
+    _ultima_falha = _falha(mensagem, precisa_reautorizar=precisa_reautorizar)
+    _token_da_falha = str(channel_paths.youtube_token_path())
+
+
+def _falha(mensagem: str, *, precisa_reautorizar: bool) -> dict:
+    return {
         "mensagem": mensagem,
         "precisa_reautorizar": precisa_reautorizar,
         "em": datetime.utcnow().isoformat(),
     }
+
+
+def _falha_do_canal_ativo() -> dict | None:
+    """A última falha do canal ativo ou, sem ela, a permissão que falta no token dele."""
+    if _ultima_falha and _token_da_falha == str(channel_paths.youtube_token_path()):
+        return _ultima_falha
+    if youtube_analytics.falta_a_permissao():
+        return _falha(youtube_analytics.FALTA_A_PERMISSAO, precisa_reautorizar=True)
+    return None
 
 
 def _limpar_falha() -> None:
@@ -75,6 +110,8 @@ class YoutubeStatsService:
         quando falta o escopo de analytics, em vez de sumir com o erro dentro de
         uma task fire-and-forget.
         """
+        if _banco_e_de_outro_canal():
+            return _CANAL_TROCADO
         try:
             await asyncio.to_thread(youtube_analytics.carregar_credenciais)
         except YoutubeAnalyticsError as exc:
@@ -88,10 +125,20 @@ class YoutubeStatsService:
 
         Erro de token/escopo NÃO levanta: devolve `{status: erro, ...}` para o
         chamador (ou para o log, quando roda em background)."""
+        async with _uma_sync_por_vez:
+            return await YoutubeStatsService._sincronizar_o_canal_ativo()
+
+    @staticmethod
+    async def _sincronizar_o_canal_ativo() -> dict:
+        if _banco_e_de_outro_canal():
+            return _CANAL_TROCADO
         try:
             creds = await asyncio.to_thread(youtube_analytics.carregar_credenciais)
         except YoutubeAnalyticsError as exc:
-            operational_error("YouTubeStats", f"Sync abortado: {exc}")
+            if exc.precisa_reautorizar:
+                operational_info("YouTubeStats", f"Estatísticas em espera: {exc}")
+            else:
+                operational_error("YouTubeStats", f"Sync abortado: {exc}")
             _registrar_falha(str(exc), precisa_reautorizar=exc.precisa_reautorizar)
             return _erro(exc)
 
@@ -144,7 +191,7 @@ class YoutubeStatsService:
             "sincronizado_em": ultimo.isoformat() if ultimo else None,
             "stale": _esta_stale(ultimo),
             "dias_desde_sync": _dias_desde(ultimo),
-            "falha": _ultima_falha,
+            "falha": await asyncio.to_thread(_falha_do_canal_ativo),
             "videos": [_serializar(s) for s in stats],
         }
 
@@ -176,23 +223,50 @@ async def sincronizar_periodicamente(
     cancelamento (fechar o app) o encerra."""
     await asyncio.sleep(espera_inicial_seg)
     while True:
-        try:
-            async with asyncio.timeout(timeout_seg):
-                await YoutubeStatsService.sincronizar()
-        except TimeoutError:
-            operational_error("YouTubeStats", f"Sync periódica passou de {timeout_seg}s.")
-            _registrar_falha(
-                f"A sincronização passou do tempo limite ({timeout_seg:g}s). "
-                "Ela tenta de novo na próxima rodada.",
-                precisa_reautorizar=False,
-            )
-        except Exception as exc:  # noqa: BLE001 — o laço de fundo não pode morrer
-            operational_error("YouTubeStats", f"Sync periódica falhou: {exc}")
-            _registrar_falha(f"Erro inesperado na sincronização: {exc}", precisa_reautorizar=False)
+        await _rodada_em_fundo(timeout_seg)
         await asyncio.sleep(intervalo_seg)
 
 
+def sincronizador_apos_login() -> Callable[[], None]:
+    """O que o login do YouTube chama ao gravar o token novo (RN-57).
+
+    O login termina numa thread; a sincronização usa o banco do event loop. Por isso
+    quem pede o login captura o loop aqui, e a chamada só agenda a rodada nele.
+    """
+    laco = asyncio.get_running_loop()
+
+    def agendar() -> None:
+        fire_and_forget(_rodada_em_fundo(TIMEOUT_SYNC_SEG), name="youtube-stats-sync")
+
+    def pela_thread_do_login() -> None:
+        laco.call_soon_threadsafe(agendar)
+
+    return pela_thread_do_login
+
+
 # ── internos ────────────────────────────────────────────────────────────────
+
+
+async def _rodada_em_fundo(timeout_seg: float) -> None:
+    """Uma sincronização que ninguém espera: a falha vai para o aviso, e não sobe."""
+    try:
+        async with asyncio.timeout(timeout_seg):
+            await YoutubeStatsService.sincronizar()
+    except TimeoutError:
+        operational_error("YouTubeStats", f"Sync em fundo passou de {timeout_seg}s.")
+        _registrar_falha(
+            f"A sincronização passou do tempo limite ({timeout_seg:g}s). "
+            "Ela tenta de novo na próxima rodada.",
+            precisa_reautorizar=False,
+        )
+    except Exception as exc:  # noqa: BLE001 — o laço de fundo não pode morrer
+        operational_error("YouTubeStats", f"Sync em fundo falhou: {exc}")
+        _registrar_falha(f"Erro inesperado na sincronização: {exc}", precisa_reautorizar=False)
+
+
+def _banco_e_de_outro_canal() -> bool:
+    """O canal foi trocado e o app não reiniciou: token de um, banco do outro (D-629)."""
+    return sincronizacao.canal_no_disco() != sincronizacao.canal_do_processo()
 
 
 def _erro(exc: YoutubeAnalyticsError) -> dict:

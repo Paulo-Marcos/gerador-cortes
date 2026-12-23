@@ -5444,6 +5444,8 @@ export interface paths {
         /**
          * Youtube Auth Conectar
          * @description Dispara o login OAuth do canal ativo (abre o navegador; grava o token).
+         *
+         *     Token novo gravado, as estatísticas sincronizam na hora (RN-57).
          */
         post: operations["youtube_auth_conectar_api_youtube_auth_conectar_post"];
         delete?: never;
@@ -11115,6 +11117,8 @@ export interface components {
             erro: string | null;
             /** Fluxo Em Andamento */
             fluxo_em_andamento: boolean;
+            /** Sem Permissao De Estatisticas */
+            sem_permissao_de_estatisticas?: boolean | null;
         };
         /**
          * YoutubeStatsFalha
