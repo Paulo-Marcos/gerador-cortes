@@ -147,6 +147,18 @@ def test_conta_que_ja_e_de_outro_canal_e_recusada_mesmo_sem_conta_gravada(raiz, 
     assert "beta" in estado["erro"]
 
 
+def test_recusar_a_conta_de_outro_canal_nao_toca_no_token_atual(raiz, monkeypatch):
+    token = falso.token_de(raiz, "alfa")
+    antes = falso.gravar_token(token, falso.SEM_ESTATISTICAS)
+    _conta_gravada("beta", "UCbeta", "Canal Beta")
+    falso.google_do_login(monkeypatch, conta=("UCbeta", "Canal Beta"))
+
+    estado = _entrar()
+
+    assert token.read_text(encoding="utf-8") == antes
+    assert estado["conectado"] is True
+
+
 def test_o_login_nao_aprende_a_conta(raiz, monkeypatch):
     """Quem aprende é o envio (RN-31); o login só confere."""
     falso.google_do_login(monkeypatch)
@@ -166,6 +178,7 @@ def test_conta_que_nao_se_le_nao_troca_um_token_que_publica(raiz, monkeypatch, c
 
     assert token.read_text(encoding="utf-8") == antes
     assert "confirmar" in estado["erro"]
+    assert "Você entrou com" not in estado["erro"], "não ler a conta não é conta errada"
 
 
 def test_conta_que_nao_se_le_ainda_conecta_o_canal_sem_token(raiz, monkeypatch):
