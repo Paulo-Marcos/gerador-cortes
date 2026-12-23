@@ -15,14 +15,12 @@ from difflib import SequenceMatcher
 from app.domain.corte.ancora_match import _tokenizar
 from app.domain.corte.corte_mapper import normalizar_cena_remotion
 from app.domain.corte.snap_desvios import achatar_palavras
-from app.domain.corte.tempo_de_leitura import CONTRATO_DO_TAMANHO
 
 # O scaffold de cenas é por canal e mora no banco: um default novo não chegaria a
 # quem já tem o seu. Este bloco vai no prompt pelo código, e a regra vale para todos.
 # Vai DEPOIS do scaffold: numa geração real, no topo, a IA seguiu o "FORMATO FINAL"
 # dele e devolveu 0 frases em 11 cenas. Passa pelo `.format` do scaffold: sem chaves.
-CONTRATO_DA_ORIGEM = (
-    """
+CONTRATO_DA_ORIGEM = """
 
 ORIGEM DE CADA CENA (obrigatório, vale sobre o formato acima):
 O operador do canal confere cada cena antes de publicar, e estes campos são o que ele usa para conferir. Inclua-os em CADA cena do JSON, mesmo que o formato acima não os mostre.
@@ -32,8 +30,6 @@ O operador do canal confere cada cena antes de publicar, e estes campos são o q
 - citacao_autor: para o que foi dito ou lido literalmente, com `autor` sendo quem disse. A paráfrase do apresentador vai em enfase ou card_informacao. Nome próprio com grafia errada na legenda se corrige no texto da cena, não em `frase_da_fala`.
 - destaque_numerico: para número que a fala dá como fato. Número de exemplo ou hipótese leva "Exemplo" em `subtexto`; o rótulo "Dado" é a tela que põe, nunca o `subtexto`.
 - ficha_biografica e marco_historico: datas e obras; cargo ou situação atual só se a fala disser."""
-    + CONTRATO_DO_TAMANHO
-)
 
 _PEDE_A_FRASE = {"destaque_numerico", "citacao_autor"}
 _VEM_DA_MEMORIA = {"ficha_biografica", "marco_historico", "linha_tempo"}

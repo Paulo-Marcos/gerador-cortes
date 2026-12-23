@@ -1,10 +1,14 @@
 """O texto da cena decide quanto tempo ela fica em tela (D-1338, RN-56)."""
 
 import pytest
-from app.domain.corte.origem_da_cena import CONTRATO_DA_ORIGEM
+from app.domain.compartilhado.erros import PedidoInvalido
 from app.domain.corte.tempo_de_leitura import (
+    RITMO_PADRAO,
+    RitmoDeLeitura,
+    contrato_do_tamanho,
     dar_tempo_de_leitura,
     palavras_na_tela,
+    ritmo_valido,
     tempo_de_leitura,
 )
 
@@ -89,6 +93,39 @@ def test_o_que_a_tela_nao_mostra_nao_segura_a_cena():
     assert palavras_na_tela(cena) == 2
 
 
-def test_o_prompt_de_qualquer_canal_pede_texto_curto():
+def test_canal_de_ritmo_rapido_segura_menos_a_mesma_cena():
+    rapido = RitmoDeLeitura(palavras_por_minuto=240, tempo_maximo_seg=8)
+    assert tempo_de_leitura(_cena(20), rapido) == 7.0
+    [cena] = dar_tempo_de_leitura([_cena(20)], _FALA, rapido)
+    assert cena["fim"] == 17.0
+
+
+def test_o_maximo_do_canal_vale_tambem_para_a_duracao_da_ia():
+    [cena] = dar_tempo_de_leitura([_cena(3, dura=7.0)], _FALA, RitmoDeLeitura(150, 6))
+    assert cena["fim"] == 16.0
+
+
+@pytest.mark.parametrize(
+    ("ritmo", "palavras"),
+    [(RITMO_PADRAO, 30), (RitmoDeLeitura(240, 8), 20), (RitmoDeLeitura(90, 6), 5)],
+)
+def test_o_prompt_pede_o_texto_que_cabe_no_tempo_do_canal(ritmo, palavras):
     # O contrato entra no prompt pelo código e passa pelo `.format` do scaffold.
-    assert "No máximo 30 palavras por cena" in CONTRATO_DA_ORIGEM.format()
+    contrato = contrato_do_tamanho(ritmo).format()
+    assert f"No máximo {palavras} palavras por cena" in contrato
+    assert f"a {ritmo.palavras_por_minuto} palavras por minuto" in contrato
+    assert f"até {ritmo.tempo_maximo_seg} segundos" in contrato
+
+
+@pytest.mark.parametrize(("ppm", "teto"), [(90, 6), (240, 30)])
+def test_os_limites_do_ritmo_sao_aceitos(ppm, teto):
+    assert ritmo_valido(ppm, teto) == RitmoDeLeitura(ppm, teto)
+
+
+@pytest.mark.parametrize(
+    ("ppm", "teto", "recado"),
+    [(89, 15, "90 a 240"), (241, 15, "90 a 240"), (150, 5, "6 a 30"), (150, 31, "6 a 30")],
+)
+def test_ritmo_fora_dos_limites_e_recusado(ppm, teto, recado):
+    with pytest.raises(PedidoInvalido, match=recado):
+        ritmo_valido(ppm, teto)

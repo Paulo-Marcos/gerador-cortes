@@ -45,6 +45,7 @@ from app.routers import (
     reinicio_da_live,
     retratos,
     riscados,
+    ritmo_das_cenas,
     shorts,
     sincronizacao,
     youtube_browser,
@@ -184,6 +185,7 @@ app.include_router(youtube_browser.router, prefix="/api/youtube", tags=["YouTube
 app.include_router(app_settings.router, prefix="/api/settings", tags=["Settings"])
 app.include_router(mascot.router, prefix="/api/mascot", tags=["Mascote"])
 app.include_router(operador.router, prefix="/api/operador", tags=["Operador"])
+app.include_router(ritmo_das_cenas.router, prefix="/api/channels", tags=["Canais"])
 app.include_router(retratos.router, prefix="/api/retratos", tags=["Retratos"])
 app.include_router(claude_ia.router, prefix="/api/claude", tags=["Claude IA"])
 app.include_router(diarizacao.router, prefix="/api/diarizacao", tags=["Diarização"])

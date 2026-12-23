@@ -26,6 +26,7 @@ import { MotivosDeExclusaoSection } from './MotivosDeExclusaoSection';
 import { PreRequisitosSection } from './PreRequisitosSection';
 import { PromptsUtilitariosSection } from './PromptsUtilitariosSection';
 import { RankingPesosSection } from './RankingPesosSection';
+import { RitmoDasCenasSection } from './RitmoDasCenasSection';
 import { SituacaoDosCanais } from './SituacaoDosCanais';
 import { AparenciaDaCasca } from '@/upgrade/AparenciaDaCasca';
 import { useDefinirChrome } from '@/upgrade/UpgradeChrome';
@@ -454,6 +455,7 @@ function AparenciaECapasDoCanal() {
       </div>
       <CapaChatgptSection />
       <EstiloDaCapaSection />
+      <RitmoDasCenasSection />
       <FaixaDoShortSection />
       <MotivosDeExclusaoSection />
     </>
