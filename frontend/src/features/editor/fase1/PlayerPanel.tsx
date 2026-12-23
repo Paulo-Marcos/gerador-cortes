@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type CSSProperties } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { useVideoPlayer, type PlayerHandle } from '@/hooks/useVideoPlayer';
 import { useVelocidadeNoVideo } from '@/hooks/useVelocidadeNoVideo';
 import { useLipSyncPreview, type EstadoLipSync } from '@/hooks/useLipSyncPreview';
@@ -62,6 +62,16 @@ export function posicaoInicialDoVideo(
   if (fimSeg > 0 && salva >= fimSeg - MARGEM_FIM_SEG) return inicioSeg;
   return salva;
 }
+
+/**
+ * `HAVE_METADATA`: o navegador já conhece a duração e aceita ir a um instante.
+ *
+ * O `loadedmetadata` pode ter passado antes de o player escutar, então ele também olha se os
+ * metadados já chegaram. Isso vale uma vez por corte aberto (`corteAbertoRef`): o efeito roda
+ * de novo a cada edição, e refazer a ida moveria o vídeo no meio do trabalho. Trocar o vídeo
+ * zera o `readyState` na hora, e quem leva ao corte é o `loadedmetadata` da carga nova.
+ */
+const TEM_METADADOS = 1;
 
 // ─────────────────────────────────────────────────────────────
 // PlayerPanel — replica `design_reference/src/v2_bruto.jsx:627-649`.
@@ -132,7 +142,7 @@ export const PlayerPanel = forwardRef<PlayerHandle, Props>(function PlayerPanel(
   const controls = useVideoPlayer(videoRef);
   useImperativeHandle(ref, () => controls, [controls]);
   const lastTimeRef = useRef(0);
-  const currentTimeRef = useRef(inicioSeg);
+  const corteAbertoRef = useRef<string | null>(null);
 
   // D-228: mantém a última `onTimeUpdate` num ref para não recriar o listener de
   // `timeupdate` quando o pai passa um callback novo a cada render — antes, isso
@@ -162,14 +172,13 @@ export const PlayerPanel = forwardRef<PlayerHandle, Props>(function PlayerPanel(
   // é o preço de mostrar algo que muda com o tempo sem redesenhar o resto.
   const [segundoNaTela, setSegundoNaTela] = useState(inicioSeg);
 
-  useEffect(() => {
+  useLayoutEffect(() => { // antes do fundo do palco, que copia o quadro num efeito comum
     const video = videoRef.current;
     if (!video) return;
     const onTime = () => {
       const t = video.currentTime;
       const prev = lastTimeRef.current;
       lastTimeRef.current = t;
-      currentTimeRef.current = t;
       setSegundoNaTela(t);
       onTimeUpdateRef.current?.(t);
 
@@ -193,9 +202,10 @@ export const PlayerPanel = forwardRef<PlayerHandle, Props>(function PlayerPanel(
       const alvo = posicaoInicialDoVideo(lerPosicaoSalva(posicaoKey), inicioSeg, fimSeg);
       video.currentTime = alvo;
       lastTimeRef.current = alvo;
-      currentTimeRef.current = alvo;
+      corteAbertoRef.current = posicaoKey ?? '';
       posicaoGravadaRef.current = alvo;
     };
+    if (video.readyState >= TEM_METADADOS && corteAbertoRef.current !== (posicaoKey ?? '')) onLoaded();
     video.addEventListener('timeupdate', onTime);
     video.addEventListener('loadedmetadata', onLoaded);
     return () => {
