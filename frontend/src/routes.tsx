@@ -70,7 +70,7 @@ const UpgradeKitPage = lazy(() => import('@/upgrade/UpgradeKitPage'));
 const BibliotecaPage = lazy(() => import('@/features/projetos/BibliotecaPage'));
 const WorkspaceProjetoPage = lazy(() => import('@/features/projeto-detalhe/WorkspaceProjetoPage'));
 // D-599: telas que o design pede e o app ainda nao tinha.
-const FilaPage = lazy(() => import('@/features/fila/FilaPage'));
+const FilaPage = lazy(() => import('@/features/fila/FilaComPendencias'));
 const Erro404Page = lazy(() => import('@/upgrade/Erro404Page'));
 
 export const router = createBrowserRouter([

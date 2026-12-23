@@ -10,7 +10,7 @@ import { useMudarPendencia, usePendencias } from '@/features/shorts/usePendencia
 import { mensagemErro } from '@/lib/mensagemErro';
 import { Icon } from './Icon';
 
-// RN-54 · as publicações que pararam no meio, dentro da gaveta da fila.
+// RN-54 · as publicações que pararam no meio, na gaveta da fila e na tela cheia `/fila`.
 //
 // O cartão do lote só conhece o lote que está na memória do backend. O que sobrou dos
 // anteriores vem do banco e aparece aqui, com a idade. A fila mostra só a pendência viva;
@@ -26,9 +26,9 @@ export interface PendenciasNaFilaProps {
   vazia: boolean;
 }
 
-/** O que a gaveta mostra ao lado deste lote, sem repetir os itens dele. */
-export function usePendenciasDaFila(lote: LotePublicacao | null): PendenciasNaFilaProps {
-  const { data, isError, refetch } = usePendencias();
+/** O que a fila mostra ao lado do cartão deste lote, sem repetir os itens dele. */
+export function usePendenciasDaFila(lote: LotePublicacao | null): PendenciasNaFilaProps & { carregando: boolean } {
+  const { data, isError, isPending, refetch } = usePendencias();
   const vivas = vivasForaDoCartao(data, lote);
   const fora = data?.fora ?? [];
   return {
@@ -38,6 +38,8 @@ export function usePendenciasDaFila(lote: LotePublicacao | null): PendenciasNaFi
     falhou: isError,
     tentarDeNovo: () => void refetch(),
     vazia: vivas.length === 0 && fora.length === 0 && !isError,
+    // Antes da primeira resposta ninguém sabe se há pendência.
+    carregando: isPending,
   };
 }
 
