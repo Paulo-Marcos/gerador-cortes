@@ -12,6 +12,7 @@ import { LinhaDaLista, Lista } from '@/components/ui/lista';
 import { Progresso } from '@/components/ui/progresso';
 import { Selo, type TomDoSelo } from '@/components/ui/selo';
 import { DetalheDasExecucoes } from '@/upgrade/GavetaDaFila';
+import { PendenciasNaFila, type PendenciasNaFilaProps } from '@/upgrade/PendenciasNaFila';
 import { useDefinirChrome } from '@/upgrade/UpgradeChrome';
 
 // ─────────────────────────────────────────────────────────────────
@@ -159,7 +160,12 @@ function FalhaDaFila(props: { motivo: string; aoTentar: () => void; className?: 
   return <EstadoDeErro titulo="Não consegui consultar a fila" {...props} />;
 }
 
-export default function FilaPage() {
+/** RN-54 · vêm prontas da rota (`FilaComPendencias`), que é quem consulta o backend. */
+export interface FilaPageProps {
+  pendencias?: PendenciasNaFilaProps & { carregando: boolean };
+}
+
+export default function FilaPage({ pendencias }: FilaPageProps) {
   const { jobs, removeJob, cancelJob, clearAll, falha, carregando, tentarDeNovo } =
     useWorkbenchQueue();
 
@@ -195,14 +201,22 @@ export default function FilaPage() {
   // oferecido de propósito (ver comentário acima).
   void clearAll;
 
+  // As mesmas regras da gaveta: a falha da fila já avisa, e a das pendências não repete.
+  const paradas = pendencias ? (
+    <div className="mb-4 flex max-w-[960px] flex-col gap-4 empty:hidden">
+      <PendenciasNaFila {...pendencias} falhou={pendencias.falhou && !falha} />
+    </div>
+  ) : null;
+
   if (jobs.length === 0) {
     return (
-      <div className="h-full overflow-auto px-7 py-6">
+      <div className="h-full overflow-auto px-7 py-6 text-fg">
+        {paradas}
         {falha ? (
           <FalhaDaFila motivo={falha} aoTentar={tentarDeNovo} />
-        ) : carregando ? (
+        ) : carregando || pendencias?.carregando ? (
           <EstadoCarregando frase="Consultando a fila…" linhas={2} />
-        ) : (
+        ) : pendencias && !pendencias.vazia ? null : (
           <EstadoVazio
             icone="inbox"
             titulo="Nada na fila"
@@ -215,6 +229,7 @@ export default function FilaPage() {
 
   return (
     <div className="h-full overflow-auto px-7 py-6 text-fg">
+      {paradas}
       {falha ? (
         <FalhaDaFila
           motivo={`${falha} O que está abaixo é o último estado conhecido.`}

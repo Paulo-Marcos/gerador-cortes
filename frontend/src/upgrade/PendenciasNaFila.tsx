@@ -27,8 +27,8 @@ export interface PendenciasNaFilaProps {
 }
 
 /** O que a gaveta mostra ao lado deste lote, sem repetir os itens dele. */
-export function usePendenciasDaFila(lote: LotePublicacao | null): PendenciasNaFilaProps {
-  const { data, isError, refetch } = usePendencias();
+export function usePendenciasDaFila(lote: LotePublicacao | null): PendenciasNaFilaProps & { carregando: boolean } {
+  const { data, isError, isPending, refetch } = usePendencias();
   const vivas = vivasForaDoCartao(data, lote);
   const fora = data?.fora ?? [];
   return {
@@ -38,6 +38,8 @@ export function usePendenciasDaFila(lote: LotePublicacao | null): PendenciasNaFi
     falhou: isError,
     tentarDeNovo: () => void refetch(),
     vazia: vivas.length === 0 && fora.length === 0 && !isError,
+    // Antes da primeira resposta ninguém sabe se há pendência.
+    carregando: isPending,
   };
 }
 
