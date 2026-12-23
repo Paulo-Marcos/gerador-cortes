@@ -29,6 +29,7 @@ from app.domain.publicacao.conta_do_destino import (
     DESTINOS,
     ROTULOS,
     Conta,
+    ContaDivergente,
     ContaIlegivel,
     conferir,
     destino_conhecido,
@@ -48,18 +49,46 @@ def _banco_e_canal() -> tuple[Path, str]:
     return channel_paths.settings_db_path(), channel_paths.active_channel_root().name
 
 
-def conferir_conta(destino: str, logada: Conta) -> None:
-    """Barra o envio se a `logada` não for a do canal; sem conta gravada, aprende-a."""
-    banco, canal = _banco_e_canal()
+def _esperada_e_dono(
+    banco: Path, canal: str, destino: str, logada: Conta
+) -> tuple[Conta | None, str]:
+    """A conta gravada no canal e, sem ela, o OUTRO canal que já tem a `logada`."""
     gravada = conta_do_destino_store.ler_todas(banco, canal).get(destino)
     esperada = Conta(id=gravada[0], nome=gravada[1]) if gravada else None
     dono = (
         "" if gravada else conta_do_destino_store.canal_da_conta(banco, destino, logada.id, canal)
     )
+    return esperada, dono
+
+
+def conferir_conta(destino: str, logada: Conta) -> None:
+    """Barra o envio se a `logada` não for a do canal; sem conta gravada, aprende-a."""
+    banco, canal = _banco_e_canal()
+    esperada, dono = _esperada_e_dono(banco, canal, destino, logada)
     if conferir(destino, esperada, logada, dono_da_logada=dono):
         agora = datetime.now(UTC).isoformat(timespec="seconds")
         conta_do_destino_store.gravar(banco, canal, destino, logada.id, logada.nome, agora)
         logger.info("[Conta] %s do canal %s aprendida: %s", destino, canal, logada.legivel())
+
+
+def conferir_conta_do_login(canal: str, logada: Conta) -> None:
+    """Recusa o login do YouTube com a conta de outro canal, sem aprender nada (RN-57).
+
+    O `canal` é o que pediu o login, e não o ativo: o operador pode trocar de canal
+    enquanto a janela do Google está aberta.
+    """
+    esperada, dono = _esperada_e_dono(channel_paths.settings_db_path(), canal, "youtube", logada)
+    try:
+        conferir("youtube", esperada, logada, dono_da_logada=dono)
+    except ContaDivergente as exc:
+        motivo = (
+            f"este canal publica em {esperada.legivel()}. Escolha a conta certa ou, se trocou "
+            "de propósito, clique em Esquecer em Configurações › Aplicação › Conta de cada "
+            "destino e conecte de novo."
+            if esperada
+            else f"ela já é a conta do canal {dono}. Escolha a conta deste canal."
+        )
+        raise ContaDivergente(f"Você entrou com {logada.legivel()}, mas {motivo}") from exc
 
 
 def contas_do_canal() -> list[dict]:

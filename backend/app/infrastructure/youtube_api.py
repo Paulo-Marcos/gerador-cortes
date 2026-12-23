@@ -16,9 +16,10 @@ from pathlib import Path
 
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
-from google_auth_oauthlib.flow import InstalledAppFlow
+from google_auth_oauthlib.flow import InstalledAppFlow, WSGITimeoutError
 from googleapiclient import discovery
 from googleapiclient import http as google_http
+from oauthlib.oauth2 import AccessDeniedError
 
 Credenciais = Credentials
 
@@ -32,7 +33,32 @@ ESCOPOS = [
     ANALYTICS_SCOPE,
 ]
 
+# O que cada escopo libera, nas palavras da tela.
+_O_QUE_LIBERA = {
+    "https://www.googleapis.com/auth/youtube": "gerenciar o canal",
+    "https://www.googleapis.com/auth/youtube.upload": "enviar vídeos",
+    ANALYTICS_SCOPE: "ver as estatísticas",
+}
+
+# Tempo para escolher a conta, digitar a senha e consentir. Sem prazo, fechar a
+# janela do Google deixava o login "em andamento" até o app reiniciar.
+ESPERA_PELO_LOGIN_SEG = 300
+
 _PARTE_DO_UPLOAD = 8 * 1024 * 1024
+
+
+class LoginNaoConcluido(RuntimeError):
+    """O login acabou sem uma credencial que sirva; a mensagem é para o operador."""
+
+
+class _LoginComPrazo(InstalledAppFlow):
+    def run_local_server(self, **opcoes):
+        return super().run_local_server(timeout_seconds=ESPERA_PELO_LOGIN_SEG, **opcoes)
+
+
+def permite_estatisticas(creds) -> bool:
+    """O operador concedeu a leitura das estatísticas a esta credencial? (RN-57)"""
+    return ANALYTICS_SCOPE in (getattr(creds, "scopes", None) or [])
 
 
 def credenciais_do_arquivo(caminho: Path) -> Credentials:
@@ -49,9 +75,28 @@ def renovar(creds: Credentials) -> None:
 
 
 def autorizar_no_navegador(client_secrets_path: str, scopes: list[str], porta: int) -> Credentials:
-    """Abre o login do Google no navegador e espera a volta na porta local."""
-    flow = InstalledAppFlow.from_client_secrets_file(client_secrets_path, scopes)
-    return flow.run_local_server(port=porta)
+    """Abre o login do Google no navegador e espera a volta na porta local.
+
+    Só devolve credencial com TODOS os `scopes`. A tela do Google deixa desmarcar
+    permissão; nesse caso o oauthlib levanta um `Warning` com o que foi concedido
+    (`new_scope`), aqui traduzido para o que faltou marcar.
+    """
+    flow = _LoginComPrazo.from_client_secrets_file(client_secrets_path, scopes)
+    try:
+        return flow.run_local_server(port=porta)
+    except WSGITimeoutError as exc:
+        raise LoginNaoConcluido("O login no Google não foi concluído a tempo.") from exc
+    except AccessDeniedError as exc:
+        raise LoginNaoConcluido("O acesso não foi autorizado na tela do Google.") from exc
+    except Warning as aviso:
+        faltam = [e for e in scopes if e not in (getattr(aviso, "new_scope", None) or [])]
+        if not faltam:
+            raise
+        permissoes = " e ".join(_O_QUE_LIBERA.get(escopo, escopo) for escopo in faltam)
+        raise LoginNaoConcluido(
+            f"Na tela do Google, ficou sem marcar a permissão de {permissoes}. "
+            "Conecte de novo e deixe todas marcadas."
+        ) from aviso
 
 
 def titulo_do_canal(creds) -> str:
