@@ -173,7 +173,8 @@ async def test_falha_na_medicao_nao_derruba_o_bruto(live, monkeypatch):
     caso = live()
     monkeypatch.setattr(da_live, "_medir", AsyncMock(side_effect=RuntimeError("cv2")))
     assert await caso.preparar(DENTRO) is None
-    assert {p["chave"]: p["status"] for p in BrutoProgress.get("c1")}["render"] == "rodando"
+    estados = {p["chave"]: p["status"] for p in BrutoProgress.get("c1")}
+    assert estados["render"] == "rodando" and estados["sincronia"] == "erro"
 
 
 # ─── quando mede ─────────────────────────────────────────────────────────────

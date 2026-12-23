@@ -51,6 +51,7 @@ DURACAO_DA_JANELA_SEG = 20.0
 _CONFIANCA_MINIMA = 3.5
 _JANELAS_POR_BLOCO = 12
 _PASSO_DO_BLOCO = 4
+_MEIO_DO_BLOCO = _JANELAS_POR_BLOCO // 2
 _SALTO_MINIMO_MS = 100  # 3 quadros: abaixo disso não se percebe nem se distingue do viés
 _BLOCOS_MINIMOS = 2
 # O viés do método ficou entre -133 e +133 ms nos rostos medidos (D-602 e D-1309).
@@ -81,8 +82,8 @@ class Degrau:
 
 @dataclass(frozen=True)
 class _Bloco:
-    centro_seg: float
     lag_ms: float
+    primeira: int  # posição da primeira janela na lista ordenada
 
 
 def achar_degraus(janelas: list[JanelaMedida]) -> list[Degrau]:
@@ -192,8 +193,7 @@ def _blocos_fortes(janelas: list[JanelaMedida]) -> list[_Bloco]:
             break
         lag_ms, forca = _pico(_empilhar([j.curva for j in grupo]))
         if forca >= _CONFIANCA_MINIMA:
-            centro = (grupo[0].inicio_seg + grupo[-1].inicio_seg + DURACAO_DA_JANELA_SEG) / 2
-            blocos.append(_Bloco(centro, lag_ms))
+            blocos.append(_Bloco(lag_ms, i))
     return blocos
 
 
@@ -204,10 +204,9 @@ def _localizar_virada(janelas: list[JanelaMedida], antes: _Bloco, depois: _Bloco
     o nível antigo e as da direita mais favorecem o novo. Uma janela sozinha é ruído; a
     soma dos dois lados não é.
     """
-    folga = _PASSO_DO_BLOCO * DURACAO_DA_JANELA_SEG
-    perto = [
-        j for j in janelas if antes.centro_seg - folga <= j.inicio_seg <= depois.centro_seg + folga
-    ]
+    # Pela posição das janelas, e não pelo tempo: quando a câmera some na virada não há
+    # janela nenhuma perto do centro dos blocos.
+    perto = janelas[antes.primeira + _MEIO_DO_BLOCO - 1 : depois.primeira + _MEIO_DO_BLOCO + 2]
     a_favor_do_antigo = [
         _altura_no_nivel(j.curva, antes.lag_ms) - _altura_no_nivel(j.curva, depois.lag_ms)
         for j in perto

@@ -136,6 +136,13 @@ def _per_segment_cmd(video_path: Path, seg_i: float, seg_f: float, out_path: Pat
     )
 
 
+# Quanto a segunda leitura começa antes: tem de já haver webcam no primeiro quadro do trecho.
+_RECUO_MS = 100
+# Mais que o arredondamento do MKV (1 ms por entrada) e que a diferença dos 29,97 fps
+# (1,5 ms no maior atraso medido); bem menos que meio quadro a 60 fps (8,3 ms).
+_FOLGA_MS = 5
+
+
 def _per_segment_cmd_com_webcam_corrigida(
     video_path: Path,
     seg_i: float,
@@ -150,14 +157,26 @@ def _per_segment_cmd_com_webcam_corrigida(
     adiantada pelo atraso, sai só o retângulo da webcam, colado no mesmo lugar. Mover a
     voz não serviria: consertaria a webcam e estragaria a tela, que está certa.
 
+    A segunda entrada começa ``_RECUO_MS`` antes e volta ao lugar no ``setpts``, com
+    ``_FOLGA_MS`` de adianto. O MKV guarda o tempo em milissegundos inteiros: 22 quadros
+    são 733,33 ms, e com 733 cravados o quadro da webcam chegava 1 ms DEPOIS do quadro que
+    o esperava, em um de cada três. O overlay então repetia o anterior, ou, no começo do
+    trecho, deixava passar a webcam sem correção.
+
     ``eof_action=pass``: no fim da live falta fonte adiantada, e aí vale o quadro original.
     """
     x, y, w, h = caixa_px
-    filtro = f"[1:v]crop={w}:{h}:{x}:{y}[webcam];[0:v][webcam]overlay={x}:{y}:eof_action=pass[v]"
+    alvo_ms = round(seg_i * 1000) + atraso_ms
+    busca_ms = max(0, alvo_ms - _RECUO_MS)
+    filtro = (
+        f"[1:v]setpts=PTS-{(alvo_ms - busca_ms + _FOLGA_MS) / 1000:.3f}/TB,"
+        f"crop={w}:{h}:{x}:{y}[webcam];"
+        f"[0:v][webcam]overlay={x}:{y}:eof_action=pass[v]"
+    )
     return (
         f"ffmpeg -y -nostdin "
         f'-fflags +genpts -ss {seg_to_hms(seg_i)} -i "{video_path}" '
-        f'-fflags +genpts -ss {seg_to_hms(seg_i + atraso_ms / 1000)} -i "{video_path}" '
+        f'-fflags +genpts -ss {seg_to_hms(busca_ms / 1000)} -i "{video_path}" '
         f"-t {seg_to_hms(seg_f - seg_i)} "
         f'-filter_complex "{filtro}" -map "[v]" -map 0:a:0 '
         f"-c:v libx264 -preset ultrafast -fps_mode cfr -c:a pcm_s16le "

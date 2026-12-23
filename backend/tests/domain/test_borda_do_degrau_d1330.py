@@ -59,3 +59,18 @@ def test_o_atraso_normal_diz_o_que_a_camada_atrasada_a_live_toda_tem():
 def test_so_o_que_passa_do_vies_do_metodo_e_atraso_de_verdade():
     assert passa_do_vies(833) and passa_do_vies(-233)
     assert not passa_do_vies(200) and not passa_do_vies(-133) and not passa_do_vies(None)
+
+
+@pytest.mark.parametrize("seed", range(5))
+@pytest.mark.parametrize("minutos_sem_rosto", [4, 8, 10, 12, 15, 40])
+def test_camera_que_some_na_virada_deixa_a_borda_no_sumico(minutos_sem_rosto, seed):
+    # Sem rosto não há janela: some da lista, em vez de vir com a curva vazia. A busca
+    # por tempo ficava sem candidata nenhuma, e a medição da live inteira se perdia.
+    antes, depois = 50, 60
+    lags = [-3] * antes + [None] * minutos_sem_rosto + [-25] * depois
+    janelas = _janelas(lags, seed)
+    del janelas[antes : antes + minutos_sem_rosto]
+    degraus = achar_degraus(janelas)
+    assert len(degraus) == 1
+    assert (antes - 1) * MINUTO <= degraus[0].inicio_seg
+    assert degraus[0].inicio_seg <= (antes + minutos_sem_rosto + 1) * MINUTO

@@ -193,4 +193,4 @@ def test_webcam_adiantada_no_comeco_da_live_nao_pede_fonte_antes_do_zero(tmp_pat
     script = next(c for p, c in pipeline.files.items() if p.suffix == ".bat")
     primeira, segunda = [linha for linha in script.splitlines() if "libx264" in linha]
     assert "overlay" not in primeira
-    assert "overlay" in segunda and "-ss 00:00:09.500" in segunda
+    assert "overlay" in segunda and "-ss 00:00:09.400" in segunda

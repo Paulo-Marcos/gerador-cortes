@@ -34,6 +34,7 @@ from app.domain.corte.segment_calculator import (
     normalizar_desvio,
 )
 from app.infrastructure import trechos_do_bruto
+from app.infrastructure.espera_do_bruto import esperar_o_bruto
 from app.infrastructure.render.bruto_pipeline import RemendoDaWebcam, build_bruto_pipeline
 from app.infrastructure.worker_queue import em_voo, escrever_json_atomico, esperar_o_anterior_parar
 from app.models import Corte, Projeto, StatusCorte
@@ -56,8 +57,7 @@ _TOLERANCIA_DE_DURACAO_SEG = 5.0
 
 logger = logging.getLogger(__name__)
 
-# Quanto esperar a resposta do worker pelo bruto, e de quanto em quanto olhar.
-# A mensagem de timeout ("10 minutos") depende deste número.
+# Quanto esperar um worker que não dá sinal, e de quanto em quanto olhar a fila.
 _ESPERA_PELO_WORKER_S = 600
 _INTERVALO_DE_CONSULTA_S = 2
 _ANTERIOR_NAO_PAROU = "O bruto anterior ainda não parou no worker. Tente de novo em instantes."
@@ -308,7 +308,16 @@ async def _renderizar_no_worker(
         res_file = _enfileirar_bruto(
             corte_id, video_path, out_path, out_dir, segmentos, log_path, remendo
         )
-        erro = await _erro_na_resposta_do_worker(res_file)
+        desistiu = await esperar_o_bruto(
+            fila_dir,
+            job_id,
+            duracao_seg=sum(fim - ini for ini, fim in segmentos),
+            sem_sinal_seg=_ESPERA_PELO_WORKER_S,
+            intervalo_seg=_INTERVALO_DE_CONSULTA_S,
+        )
+        if desistiu:
+            return {"status": "erro", "mensagem": desistiu}
+        erro = _erro_na_resposta_do_worker(res_file)
     if erro:
         return erro
     # Garantia 1: arquivo de saída foi criado com tamanho mínimo.
@@ -374,22 +383,8 @@ def _enfileirar_bruto(
     return res_file
 
 
-async def _erro_na_resposta_do_worker(res_file: Path) -> dict | None:
+def _erro_na_resposta_do_worker(res_file: Path) -> dict | None:
     """O erro da resposta do worker, ou None quando ele respondeu sucesso."""
-    # Aguarda o Native Worker processar (polling com timeout de 10min)
-    elapsed = 0
-    while elapsed < _ESPERA_PELO_WORKER_S:
-        if res_file.exists():
-            break
-        await asyncio.sleep(_INTERVALO_DE_CONSULTA_S)
-        elapsed += _INTERVALO_DE_CONSULTA_S
-
-    if not res_file.exists():
-        return {
-            "status": "erro",
-            "mensagem": "Timeout: Native Worker não respondeu em 10 minutos.",
-        }
-
     try:
         with open(res_file, encoding="utf-8") as f:
             resultado = json.load(f)

@@ -41,13 +41,15 @@ async def preparar_remendo_da_webcam(
     # mesmo quando veio depois de um bruto corrigido. Somar os dois corrigiria em dobro.
     if int(corte.audio_offset_ms or 0) != 0 or not video.is_file():
         return None
+    medicao = "concluido"
     try:
         return await _montar(corte, projeto, video, segmentos)
     except Exception as exc:  # noqa: BLE001 — etapa não-fatal: não derruba o bruto
+        medicao = "erro"
         operational_error("SINCRONIA", f"corte {corte.id[:8]} sem correção da webcam: {exc}")
         return None
     finally:
-        BrutoProgress.marcar(corte.id, "sincronia", "concluido")
+        BrutoProgress.marcar(corte.id, "sincronia", medicao)
         BrutoProgress.marcar(corte.id, "render", "rodando")
 
 
