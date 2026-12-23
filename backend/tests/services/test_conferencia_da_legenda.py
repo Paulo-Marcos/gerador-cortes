@@ -1,4 +1,4 @@
-"""RN-56: a fila que confere, o que fica guardado e as rotas que a tela chama."""
+"""RN-58: a fila que confere, o que fica guardado e as rotas que a tela chama."""
 
 import asyncio
 import os

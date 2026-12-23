@@ -10,7 +10,7 @@ import type { ShortPronto, ShortSugerido } from '../shortsApi';
 import { CONFERENCIA_KEY, intervaloDaLeitura } from '../useConferenciaDaLegenda';
 import { PRONTOS_KEY } from '../useShortsProntos';
 
-// RN-56: o selo mora onde se escolhe e se publica, e os botões chegam à rota certa. A rede
+// RN-58: o selo mora onde se escolhe e se publica, e os botões chegam à rota certa. A rede
 // é de mentira: anota os POST e devolve ao GET o que o teste mandar.
 
 const h = vi.hoisted(() => {

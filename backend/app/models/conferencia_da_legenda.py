@@ -1,4 +1,4 @@
-"""O resultado da conferência da legenda de cada short (RN-56)."""
+"""O resultado da conferência da legenda de cada short (RN-58)."""
 
 from datetime import datetime
 

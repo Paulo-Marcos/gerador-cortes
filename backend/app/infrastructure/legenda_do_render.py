@@ -1,4 +1,4 @@
-"""A legenda que foi queimada no `short.mp4`, guardada ao lado dele (RN-56).
+"""A legenda que foi queimada no `short.mp4`, guardada ao lado dele (RN-58).
 
 A conferência precisa da legenda que está NO arquivo. Remontá-la depois daria outra: a
 transcrição, as bordas e a colagem do short podem ter mudado desde o render.

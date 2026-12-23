@@ -1,4 +1,4 @@
-"""RN-56: o veredito da legenda contra a voz, e quando não dá para ter um."""
+"""RN-58: o veredito da legenda contra a voz, e quando não dá para ter um."""
 
 import random
 

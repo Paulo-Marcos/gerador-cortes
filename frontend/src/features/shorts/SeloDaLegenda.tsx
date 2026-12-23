@@ -1,4 +1,4 @@
-// RN-56: a legenda deste vídeo está no tempo da voz? O selo, o porquê e o que fazer.
+// RN-58: a legenda deste vídeo está no tempo da voz? O selo, o porquê e o que fazer.
 import { Button } from '@/components/ui/button';
 import { mensagemErro } from '@/lib/mensagemErro';
 import { SeloDeEstado } from '@/upgrade/SeloDeEstado';

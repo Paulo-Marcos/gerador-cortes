@@ -1,4 +1,4 @@
-// RN-56: o que a conferência da legenda diz ao operador, fora do componente.
+// RN-58: o que a conferência da legenda diz ao operador, fora do componente.
 //
 // Toda frase fala da LEGENDA contra a VOZ. "Sincronia" sozinha não aparece: a tela já a
 // usa para a voz contra a imagem, que é outro defeito e se corrige em outro lugar.

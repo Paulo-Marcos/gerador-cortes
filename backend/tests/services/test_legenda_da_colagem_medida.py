@@ -67,7 +67,7 @@ async def test_o_segundo_pedaco_entra_no_fim_medido_do_primeiro(
 
 @pytest.mark.asyncio
 async def test_so_o_render_final_guarda_a_legenda_que_queimou(ambiente, jobs):  # noqa: F811
-    """RN-56: a conferência lê daqui o que está no arquivo."""
+    """RN-58: a conferência lê daqui o que está no arquivo."""
     _, raiz = ambiente
     pasta = raiz / "p1/cortes/c1/shorts/s1"
 

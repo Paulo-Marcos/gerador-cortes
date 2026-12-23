@@ -1,4 +1,4 @@
-"""As portas da conferência da legenda dos shorts (RN-56).
+"""As portas da conferência da legenda dos shorts (RN-58).
 
 Endpoints (montados sob `/api/shorts`, pelo router dos shorts):
   GET  /conferencia-da-legenda        — a situação de cada short pronto e a fila

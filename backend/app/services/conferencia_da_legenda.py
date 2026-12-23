@@ -1,4 +1,4 @@
-"""A conferência da legenda dos shorts prontos (RN-56).
+"""A conferência da legenda dos shorts prontos (RN-58).
 
 Ouve o MP4 já renderizado com a transcrição deste computador e compara o instante de
 cada palavra com o da legenda queimada nele. Roda sozinha depois do render final e, a

@@ -8,7 +8,7 @@ import {
   type ConferenciaDoShort,
 } from '../conferenciaDaLegenda';
 
-// RN-56: a frase que o operador lê. "Sem medida" nunca pode soar como "no tempo".
+// RN-58: a frase que o operador lê. "Sem medida" nunca pode soar como "no tempo".
 
 const conferencia = (parcial: Partial<ConferenciaDoShort>): ConferenciaDoShort => ({
   short_id: 's1',

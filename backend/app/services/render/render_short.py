@@ -169,7 +169,7 @@ async def _renderizar_em_background(short_id: str, *, final: bool) -> None:
         logger.exception("[RenderShort] short=%s falhou", short_id[:8])
         ShortsProgress.falhar(short_id, str(exc) or exc.__class__.__name__)
     else:
-        if final:  # RN-56: fora da vaga e do `try`, não segura nem derruba o render
+        if final:  # RN-58: fora da vaga e do `try`, não segura nem derruba o render
             conferencia_da_legenda.pedir([short_id])
 
 

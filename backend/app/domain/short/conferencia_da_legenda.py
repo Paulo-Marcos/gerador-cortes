@@ -1,4 +1,4 @@
-"""Conferência da legenda: o TEXTO queimado no short contra a VOZ do arquivo (RN-56).
+"""Conferência da legenda: o TEXTO queimado no short contra a VOZ do arquivo (RN-58).
 
 Compara o instante de cada palavra da legenda com o instante em que a mesma palavra é
 ouvida no MP4 pronto. Não diz nada sobre a boca e a imagem: isso é a sincronia do vídeo.

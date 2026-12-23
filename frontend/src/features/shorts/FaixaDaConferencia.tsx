@@ -1,4 +1,4 @@
-// RN-56: a conferência da legenda de todos os prontos à vista, com o andamento e a lista
+// RN-58: a conferência da legenda de todos os prontos à vista, com o andamento e a lista
 // de quem ficou fora do tempo. Os shorts que já existiam entram por aqui.
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';

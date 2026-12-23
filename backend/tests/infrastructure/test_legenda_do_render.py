@@ -1,4 +1,4 @@
-"""A conferência só usa a legenda que está queimada no arquivo em disco (RN-56)."""
+"""A conferência só usa a legenda que está queimada no arquivo em disco (RN-58)."""
 
 import json
 import os
