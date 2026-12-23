@@ -34,7 +34,7 @@ from app.domain.corte.segment_calculator import (
     normalizar_desvio,
 )
 from app.infrastructure import trechos_do_bruto
-from app.infrastructure.render.bruto_pipeline import build_bruto_pipeline
+from app.infrastructure.render.bruto_pipeline import RemendoDaWebcam, build_bruto_pipeline
 from app.infrastructure.worker_queue import em_voo, escrever_json_atomico, esperar_o_anterior_parar
 from app.models import Corte, Projeto, StatusCorte
 from app.services.bruto_progress import BrutoProgress
@@ -44,7 +44,9 @@ from app.services.ciclo_de_vida import marcar_corte
 from app.services.export_bruto import _ExportBrutoMixin
 from app.services.export_bulk_queue import _ExportBulkQueueMixin
 from app.services.export_processamento import _ExportProcessamentoMixin
+from app.services.log_do_bruto import registrar_pipeline, registrar_segmentos
 from app.services.pasta_de_rerender import pasta_de_rerender
+from app.services.sincronia_do_bruto import preparar_remendo_da_webcam
 from app.services.tasks import fire_and_forget
 
 # O worker que falha às vezes deixa um arquivo quase vazio no lugar do bruto.
@@ -156,7 +158,7 @@ class ExportService(
             # Log opcional (controlado por settings.bruto_verbose_log).
             log_path = out_dir / "DEBUG_gerar_bruto.log"
             if _log_detalhado():
-                _registrar_segmentos(
+                registrar_segmentos(
                     log_path,
                     corte_id,
                     (inicio_seg, fim_seg, projeto.duracao_segundos),
@@ -165,8 +167,9 @@ class ExportService(
                     segmentos,
                 )
 
+            remendo = await preparar_remendo_da_webcam(corte, projeto, video_path, segmentos)
             erro = await _renderizar_no_worker(
-                corte.id, video_path, out_path, out_dir, segmentos, log_path
+                corte.id, video_path, out_path, out_dir, segmentos, log_path, remendo
             )
             if erro:
                 return erro
@@ -288,32 +291,6 @@ def _segmentos_do_bruto(
     return [(s["start"], s["end"]) for s in segmentos_data]
 
 
-def _registrar_segmentos(
-    log_path: Path,
-    corte_id: str,
-    intervalo: tuple[float, float, float | None],
-    desvios: list[dict],
-    desvios_mesclados: list[dict],
-    segmentos: list[tuple[float, float]],
-) -> None:
-    inicio_seg, fim_seg, duracao_video = intervalo
-    debug_log = (
-        f"================================================================================\n"
-        f"[GERAR_BRUTO DEBUG] Corte: {corte_id}\n"
-        f"Corte range: {inicio_seg}s -> {fim_seg}s  (duracao_video={duracao_video}s)\n"
-        f"Total de {len(desvios)} desvios brutos, {len(desvios_mesclados)} após mesclar sobrepostos:\n"
-    )
-    for i, dv in enumerate(desvios_mesclados):
-        tipo = dv.get("motivo", "???")[:60]
-        debug_log += f"  [{i}] [{dv.get('inicio_seg')}s -> {dv.get('fim_seg')}s] {tipo}\n"
-    debug_log += f"\nSegmentos CALCULADOS: {len(segmentos)}\n"
-    for i, (seg_i, seg_f) in enumerate(segmentos):
-        debug_log += f"  Seg[{i}]: [{seg_i:.3f}s -> {seg_f:.3f}s] dur={seg_f - seg_i:.3f}s\n"
-    debug_log += "================================================================================"
-    log_path.write_text(debug_log, encoding="utf-8")
-    logger.info(debug_log)
-
-
 async def _renderizar_no_worker(
     corte_id: str,
     video_path: Path,
@@ -321,13 +298,16 @@ async def _renderizar_no_worker(
     out_dir: Path,
     segmentos: list[tuple[float, float]],
     log_path: Path,
+    remendo: RemendoDaWebcam | None = None,
 ) -> dict | None:
     """Despacha o bruto ao Native Worker e espera; devolve o erro, ou None se o arquivo saiu."""
     fila_dir, job_id = projetos_dir() / "fila_remotion", f"{corte_id}_bruto"
     if not await esperar_o_anterior_parar(fila_dir, job_id):
         return {"status": "erro", "mensagem": _ANTERIOR_NAO_PAROU}
     with em_voo(job_id, fila_dir):
-        res_file = _enfileirar_bruto(corte_id, video_path, out_path, out_dir, segmentos, log_path)
+        res_file = _enfileirar_bruto(
+            corte_id, video_path, out_path, out_dir, segmentos, log_path, remendo
+        )
         erro = await _erro_na_resposta_do_worker(res_file)
     if erro:
         return erro
@@ -344,6 +324,7 @@ def _enfileirar_bruto(
     out_dir: Path,
     segmentos: list[tuple[float, float]],
     log_path: Path,
+    remendo: RemendoDaWebcam | None = None,
 ) -> Path:
     """Grava o pedido na fila do worker e devolve onde a resposta vai aparecer."""
     # Despacho para o Native Worker (fila JSON evita NotImplementedError do
@@ -367,13 +348,15 @@ def _enfileirar_bruto(
             work_dir=out_dir,
             tmp_dir=tmp_dir,
             segmentos=segmentos,
+            # Só quando há o que corrigir: sem remendo, a chamada é a de sempre.
+            **({"remendo": remendo} if remendo else {}),
         )
         for path, content in pipeline.files.items():
             Path(path).parent.mkdir(parents=True, exist_ok=True)
             Path(path).write_text(content, encoding="utf-8")
 
         if _log_detalhado():
-            _registrar_pipeline(pipeline, out_path, log_path)
+            registrar_pipeline(pipeline, out_path, log_path)
 
         job_data = {
             "id": job_id,
@@ -389,23 +372,6 @@ def _enfileirar_bruto(
         # com "Unexpected end of JSON input" e o job ser descartado.
         escrever_json_atomico(req_file, job_data)
     return res_file
-
-
-def _registrar_pipeline(pipeline, out_path: Path, log_path: Path) -> None:
-    cmd_summary = " ".join(str(c) for c in pipeline.cmd)
-    files_summary = "\n".join(
-        f"  - {p}  ({len(c.encode('utf-8'))} bytes)" for p, c in pipeline.files.items()
-    )
-    detail = (
-        f"\n[PIPELINE DEBUG]\n"
-        f"out_path: {out_path}\n"
-        f"tmp_dir: {pipeline.tmp_dir}\n"
-        f"arquivos auxiliares ({len(pipeline.files)}):\n{files_summary}\n"
-        f"cmd dispatched: {cmd_summary}\n"
-    )
-    logger.info(detail)
-    with open(log_path, "a", encoding="utf-8") as f:
-        f.write(detail)
 
 
 async def _erro_na_resposta_do_worker(res_file: Path) -> dict | None:

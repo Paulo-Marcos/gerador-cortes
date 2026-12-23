@@ -24,6 +24,10 @@ PASSOS_BRUTO: list[tuple[str, str]] = [
 # comuns — a UI mostraria uma etapa que nunca vai rodar.
 PASSO_SHORTS: tuple[str, str] = ("shorts", "Propor shorts (Claude)")
 
+# D-1330: medir a webcam antes do bruto leva minutos e acontece uma vez por live. Só
+# aparece quando acontece: nos outros brutos seria um passo pendente para sempre.
+PASSO_SINCRONIA: tuple[str, str] = ("sincronia", "Medir a sincronia da webcam (uma vez por live)")
+
 # status possíveis por passo: "pendente" | "rodando" | "concluido" | "erro"
 
 # D-1048: o progresso que este bruto iniciou. Um bruto novo do mesmo corte troca a lista
@@ -59,6 +63,17 @@ class BrutoProgress:
             if passo["chave"] == chave:
                 passo["status"] = status
                 return
+
+    @classmethod
+    def comecar_a_medir_sincronia(cls, corte_id: str) -> None:
+        """Põe o passo da medição na lista, antes do render, que passa a esperar por ele."""
+        passos = cls.deste_bruto(corte_id)
+        chaves = [p["chave"] for p in passos]
+        if "render" not in chaves or PASSO_SINCRONIA[0] in chaves:
+            return
+        chave, label = PASSO_SINCRONIA
+        passos.insert(chaves.index("render"), {"chave": chave, "label": label, "status": "rodando"})
+        cls.marcar(corte_id, "render", "pendente")
 
     @classmethod
     def chegou_aos_shorts(cls, corte_id: str) -> bool:

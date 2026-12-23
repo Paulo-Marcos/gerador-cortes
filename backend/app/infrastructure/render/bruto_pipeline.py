@@ -58,6 +58,19 @@ class BrutoPipeline:
     tmp_dir: Path
 
 
+@dataclass(frozen=True)
+class RemendoDaWebcam:
+    """A webcam atrasada em relação à voz, corrigida ao cortar cada part (D-1330).
+
+    - ``caixa_px``: (x, y, largura, altura) da webcam no quadro da fonte, em pixels pares.
+    - ``atrasos_ms``: um por segmento, na mesma ordem. Positivo: imagem atrasada, e a
+      webcam vem do quadro de ``t + atraso``. Zero: a part sai como sempre saiu.
+    """
+
+    caixa_px: tuple[int, int, int, int]
+    atrasos_ms: tuple[int, ...]
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Helpers (puros, sem side-effects)
 # ─────────────────────────────────────────────────────────────────────────────
@@ -123,6 +136,36 @@ def _per_segment_cmd(video_path: Path, seg_i: float, seg_f: float, out_path: Pat
     )
 
 
+def _per_segment_cmd_com_webcam_corrigida(
+    video_path: Path,
+    seg_i: float,
+    seg_f: float,
+    out_path: Path,
+    caixa_px: tuple[int, int, int, int],
+    atraso_ms: int,
+) -> str:
+    """O corte de `_per_segment_cmd`, com o retângulo da webcam lido em `t + atraso`.
+
+    A fonte entra duas vezes. O quadro e a voz saem da primeira, intactos; da segunda,
+    adiantada pelo atraso, sai só o retângulo da webcam, colado no mesmo lugar. Mover a
+    voz não serviria: consertaria a webcam e estragaria a tela, que está certa.
+
+    ``eof_action=pass``: no fim da live falta fonte adiantada, e aí vale o quadro original.
+    """
+    x, y, w, h = caixa_px
+    filtro = f"[1:v]crop={w}:{h}:{x}:{y}[webcam];[0:v][webcam]overlay={x}:{y}:eof_action=pass[v]"
+    return (
+        f"ffmpeg -y -nostdin "
+        f'-fflags +genpts -ss {seg_to_hms(seg_i)} -i "{video_path}" '
+        f'-fflags +genpts -ss {seg_to_hms(seg_i + atraso_ms / 1000)} -i "{video_path}" '
+        f"-t {seg_to_hms(seg_f - seg_i)} "
+        f'-filter_complex "{filtro}" -map "[v]" -map 0:a:0 '
+        f"-c:v libx264 -preset ultrafast -fps_mode cfr -c:a pcm_s16le "
+        f"-avoid_negative_ts make_zero "
+        f'"{out_path}"'
+    )
+
+
 def _concat_cmd_losslesscut_style(concat_list_path: Path, out_path: Path) -> str:
     """Cmd de concat final, estilo LosslessCut.
 
@@ -160,6 +203,23 @@ def _concat_cmd_losslesscut_style(concat_list_path: Path, out_path: Path) -> str
     )
 
 
+def _cmd_da_part(
+    video_path: Path,
+    segmento: tuple[float, float],
+    part: Path,
+    remendo: RemendoDaWebcam | None,
+    indice: int,
+) -> str:
+    inicio, fim = segmento
+    atraso_ms = remendo.atrasos_ms[indice] if remendo else 0
+    # Webcam ADIANTADA nos primeiros instantes da live: não há fonte antes do zero.
+    if not remendo or atraso_ms == 0 or inicio + atraso_ms / 1000 < 0:
+        return _per_segment_cmd(video_path, inicio, fim, part)
+    return _per_segment_cmd_com_webcam_corrigida(
+        video_path, inicio, fim, part, remendo.caixa_px, atraso_ms
+    )
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # API pública: builder do pipeline
 # ─────────────────────────────────────────────────────────────────────────────
@@ -171,6 +231,7 @@ def build_bruto_pipeline(
     work_dir: Path,
     tmp_dir: Path,
     segmentos: list[tuple[float, float]],
+    remendo: RemendoDaWebcam | None = None,
 ) -> BrutoPipeline:
     """Constrói os artefatos pra gerar o bruto a partir dos segmentos.
 
@@ -181,6 +242,7 @@ def build_bruto_pipeline(
         tmp_dir: pasta onde escrever os parts intermediários (.mkv).
         segmentos: lista de (start_seg, end_seg) em coordenadas absolutas do
             vídeo de origem.  Não pode estar vazia.
+        remendo: a correção da webcam atrasada, quando a live tem (D-1330).
 
     Returns:
         BrutoPipeline com os arquivos a escrever (`files`), o comando a
@@ -206,8 +268,8 @@ def build_bruto_pipeline(
     script_path = work_dir / "job_bruto.bat"
 
     cmds: list[str] = [
-        _per_segment_cmd(video_path, seg_i, seg_f, parts[i])
-        for i, (seg_i, seg_f) in enumerate(segmentos)
+        _cmd_da_part(video_path, segmento, part, remendo, i)
+        for i, (segmento, part) in enumerate(zip(segmentos, parts, strict=True))
     ]
     # D-1300: o concat escreve na temporária e só o `move` (renomeio, mesmo volume)
     # entrega. Morto no meio, não sobra um `clip_raw` pela metade com cara de pronto.
