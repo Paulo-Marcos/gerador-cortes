@@ -43,10 +43,9 @@ describe('movimento das cenas no estilo limpo (D-918)', () => {
     expect(analisarNumeroDestaque('45,7%').valor).toBeCloseTo(45.7);
   });
 
-  it('a barra inferior nunca passa de 4 s; as outras cenas duram o que duram', () => {
-    expect(m.duracaoEmQuadros('barra_inferior', 10, 22, 30)).toBe(120);
-    expect(m.duracaoEmQuadros('barra_inferior', 10, 12, 30)).toBe(60);
-    expect(m.duracaoEmQuadros('card_informacao', 10, 22, 30)).toBe(360);
+  it('toda cena, a barra inferior inclusive, dura o que o plano manda (D-1338)', () => {
+    expect(m.duracaoEmQuadros(10, 22, 30)).toBe(360);
+    expect(m.duracaoEmQuadros(10, 12, 30)).toBe(60);
   });
 
   it('o morph só acontece na mesma família e com menos de 0,25 s entre as cenas', () => {
