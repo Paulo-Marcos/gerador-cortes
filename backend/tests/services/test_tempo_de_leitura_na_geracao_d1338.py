@@ -31,7 +31,7 @@ async def fabrica():
     await engine.dispose()
 
 
-async def _gerar(fabrica, manuais: list[dict]) -> list[dict]:
+async def _gerar(fabrica, manuais: list[dict], fim: float = 14.0) -> list[dict]:
     async with fabrica() as db:
         db.add(Projeto(id="p1", youtube_url="u"))
         db.add(
@@ -47,7 +47,7 @@ async def _gerar(fabrica, manuais: list[dict]) -> list[dict]:
             )
         )
         await db.commit()
-    gerada = {"tipo": "enfase", "texto": _TEXTO_GRANDE, "inicio": 10.0, "fim": 14.0}
+    gerada = {"tipo": "enfase", "texto": _TEXTO_GRANDE, "inicio": 10.0, "fim": fim}
     async with fabrica() as db:
         await origem_das_cenas.gravar_cenas_geradas(
             db, "c1", {"formato": "cortes", "cenas": [gerada]}, _FALA, "claude"
@@ -73,4 +73,12 @@ async def test_a_leitura_para_na_manual_em_vez_de_derrubar_a_cena(fabrica):
     }
     da_ia, a_manual = await _gerar(fabrica, [manual])
     assert da_ia["fim"] == 16.0
+    assert a_manual == manual
+
+
+@pytest.mark.asyncio
+async def test_a_duracao_longa_da_ia_nao_derruba_a_cena_perto_de_uma_manual(fabrica):
+    manual = {"tipo": "enfase", "texto": "À mão", "inicio": 20.0, "fim": 23.0, "manual": True}
+    da_ia, a_manual = await _gerar(fabrica, [manual], fim=24.0)
+    assert (da_ia["inicio"], da_ia["fim"]) == (10.0, 19.0)
     assert a_manual == manual

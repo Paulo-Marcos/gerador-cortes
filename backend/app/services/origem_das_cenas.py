@@ -197,18 +197,16 @@ async def gravar_cenas_geradas(
     D-1075, RN-39: as cenas manuais do plano lido ficam, e as da IA que caem em cima delas
     saem. Lidas a cada volta do laço, sob o mesmo `where`: a manual salva no meio entra.
 
-    D-1338, RN-59: por último, cada cena da IA ganha o tempo que o texto dela pede, no ritmo
-    do canal. Depois das manuais, para a leitura parar nelas em vez de derrubar a cena que as
-    alcançaria.
+    D-1338, RN-59: antes de encaixar as manuais, cada cena da IA fica no tempo que o texto
+    dela pede, no ritmo do canal, e para antes da manual em vez de ser descartada por
+    alcançá-la.
     """
     while True:
         corte = await _corte(db, corte_id)
         atual = corte.transcricao_final
+        geradas = levar_cenas_geradas(resultado, transcricao_lida, atual)
         cenas = _encaixar_as_manuais(
-            levar_cenas_geradas(resultado, transcricao_lida, atual), corte.cenas_remotion
-        )
-        cenas["cenas"] = dar_tempo_de_leitura(
-            cenas["cenas"], json.loads(atual or "[]"), ritmo_das_cenas.ritmo_do_canal()
+            _com_tempo_de_leitura(geradas, atual, corte.cenas_remotion), corte.cenas_remotion
         )
         nova = RodadaDasCenas(
             cenas=json.dumps(cenas, ensure_ascii=False),
@@ -222,6 +220,17 @@ async def gravar_cenas_geradas(
         condicao = and_(Corte.transcricao_final == atual, _rodadas_seguem_as_lidas(corte))
         if await _gravar_se(db, corte_id, condicao, valores):
             return cenas
+
+
+def _com_tempo_de_leitura(geradas: dict, transcricao: str | None, gravadas: str | None) -> dict:
+    """O payload da geração com as cenas no tempo de ler, limitadas pelas manuais (RN-59)."""
+    cenas = dar_tempo_de_leitura(
+        extrair_cenas_remotion(geradas),
+        json.loads(transcricao or "[]"),
+        ritmo_das_cenas.ritmo_do_canal(),
+        vizinhas=ler_as_manuais(gravadas),
+    )
+    return {**geradas, "cenas": cenas}
 
 
 def _encaixar_as_manuais(geradas: dict, cenas_gravadas: str | None) -> dict:

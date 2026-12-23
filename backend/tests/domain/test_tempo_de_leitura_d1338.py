@@ -60,6 +60,38 @@ def test_o_fim_para_no_fim_da_fala_do_corte():
     assert cena["fim"] == 16.0
 
 
+def test_a_duracao_longa_da_ia_tambem_para_antes_da_seguinte():
+    primeira, segunda = dar_tempo_de_leitura([_cena(3, dura=14.0), _cena(2, inicio=18.0)], _FALA)
+    assert primeira["fim"] == 17.0
+    assert segunda["inicio"] == 18.0
+
+
+def test_a_duracao_longa_da_ia_tambem_para_no_fim_da_fala():
+    [cena] = dar_tempo_de_leitura([_cena(3, dura=14.0)], [{"start": 0.0, "end": 16.0}])
+    assert cena["fim"] == 16.0
+
+
+def test_a_ordem_em_que_a_ia_manda_as_cenas_nao_importa():
+    segunda, primeira = dar_tempo_de_leitura([_cena(2, inicio=18.0), _cena(20)], _FALA)
+    assert primeira["fim"] == 17.0
+    assert segunda["inicio"] == 18.0
+
+
+def test_perto_demais_da_seguinte_a_cena_fica_o_minimo_e_nao_some():
+    primeira, _ = dar_tempo_de_leitura([_cena(20, dura=14.0), _cena(2, inicio=11.0)], _FALA)
+    assert primeira["fim"] == 14.0
+
+
+def test_a_manual_vizinha_limita_a_cena_sem_entrar_na_conta():
+    manual = _cena(20, inicio=18.0, manual=True)
+    [cena] = dar_tempo_de_leitura([_cena(20, dura=14.0)], _FALA, vizinhas=[manual])
+    assert cena["fim"] == 17.0
+
+
+def test_sem_transcricao_o_tempo_fica_como_veio():
+    assert dar_tempo_de_leitura([_cena(20)], []) == [_cena(20)]
+
+
 def test_os_dois_pares_de_tempo_mudam_juntos():
     [cena] = dar_tempo_de_leitura([_cena(20, inicio_seg=10.0, fim_seg=14.0)], _FALA)
     assert cena["fim"] == cena["fim_seg"] == 20.0
@@ -74,6 +106,41 @@ def test_a_lista_conta_o_titulo_e_os_cinco_itens_que_a_tela_mostra():
     itens = [{"titulo": "dois termos", "detalhe": "mais tres palavras"}] * 6
     cena = {"tipo": "lista_enumerada", "texto": "O título", "itens": itens}
     assert palavras_na_tela(cena) == 2 + 5 * 5
+
+
+# Um campo com um número de palavras só dele: a soma diz quais entraram.
+_TODOS_OS_CAMPOS = {
+    campo: _palavras(2**i)
+    for i, campo in enumerate(
+        ("texto", "subtexto", "contexto", "autor", "obra", "ano", "rotuloA", "rotuloB")
+        + ("numero", "fonte", "motivo", "frase_da_fala", "quem_disse")
+    )
+}
+
+
+@pytest.mark.parametrize(
+    ("tipo", "campos"),
+    [
+        ("enfase", "texto subtexto contexto"),
+        ("card_informacao", "texto subtexto contexto"),
+        ("barra_inferior", "texto subtexto"),
+        ("citacao_autor", "texto autor obra ano"),
+        ("comparativo_contraponto", "rotuloA texto rotuloB subtexto"),
+        ("comparativo_enfase", "rotuloA texto rotuloB subtexto"),
+        ("destaque_numerico", "subtexto numero contexto fonte"),
+        ("ficha_biografica", "texto subtexto contexto ano obra fonte"),
+        ("fonte_referencia", "fonte subtexto"),
+        ("marco_historico", "texto subtexto contexto ano obra"),
+    ],
+)
+def test_cada_tipo_conta_so_os_campos_que_o_card_mostra(tipo, campos):
+    esperado = sum(len(_TODOS_OS_CAMPOS[campo].split()) for campo in campos.split())
+    assert palavras_na_tela({"tipo": tipo, **_TODOS_OS_CAMPOS}) == esperado
+
+
+@pytest.mark.parametrize("tipo", ["destaque_numerico", "fonte_referencia"])
+def test_o_texto_conta_quando_e_ele_que_o_card_mostra_no_lugar(tipo):
+    assert palavras_na_tela({"tipo": tipo, "texto": "três palavras aqui"}) == 3
 
 
 def test_a_linha_do_tempo_conta_os_marcos():
