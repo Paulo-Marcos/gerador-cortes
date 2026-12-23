@@ -161,3 +161,11 @@ it('acompanha de perto enquanto confere e segue perguntando parada, porque o ren
   expect(intervaloDaLeitura(false)).toBeGreaterThan(intervaloDaLeitura(true));
   expect(intervaloDaLeitura(undefined)).toBeLessThanOrEqual(30_000);
 });
+
+it.each([true, false])('a leitura da tela usa esse intervalo (conferindo: %s)', async (conferindo) => {
+  const qc = clienteSemRede((c) => c.setQueryData(CONFERENCIA_KEY, { shorts: [], conferindo, feitos: 0, total: 0 }));
+  tela = await montarDialogo(<SeloDaLegenda shortId="a" />, qc);
+  const leitura = qc.getQueryCache().find({ queryKey: CONFERENCIA_KEY })!;
+  const intervalo = leitura.observers[0].options.refetchInterval as (q: typeof leitura) => number;
+  expect(intervalo(leitura)).toBe(intervaloDaLeitura(conferindo));
+});
