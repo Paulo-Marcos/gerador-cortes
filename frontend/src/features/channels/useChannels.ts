@@ -117,7 +117,12 @@ export function useConectarYoutube() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => youtubeAuthApi.conectar(),
-    onSuccess: () => qc.invalidateQueries({ queryKey: YOUTUBE_AUTH_KEY }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: YOUTUBE_AUTH_KEY });
+      // RN-57: o login novo sincroniza as estatísticas; Análises não pode abrir com o
+      // aviso guardado de antes dele.
+      void qc.invalidateQueries({ queryKey: ['analises'] });
+    },
   });
 }
 

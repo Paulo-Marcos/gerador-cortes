@@ -12,7 +12,7 @@ import { luzDoCanalDe } from '@/lib/luzDoCanal';
 import { cn } from '@/lib/utils';
 import { useUpgradeTheme } from '@/lib/tema';
 import type { Canal, YoutubeAuthStatus } from '@/features/channels/api/canais';
-import { ConectarYoutubeTutorial } from './ConectarYoutubeTutorial';
+import { ConexaoDoYoutube } from './ConexaoDoYoutube';
 import { Icon, ICONE_DO_CONCEITO } from '@/upgrade/Icon';
 
 interface ChannelCardProps {
@@ -26,72 +26,6 @@ interface ChannelCardProps {
   onConectarYoutube?: () => void;
   onDesconectarYoutube?: () => void;
   onChecarYoutube?: () => void;
-}
-
-/** A conexão do YouTube do canal ativo: o estado, e conectar ou desconectar. */
-function LinhaDoYoutube({
-  youtube,
-  busy,
-  onConectar,
-  onDesconectar,
-}: {
-  youtube: YoutubeAuthStatus;
-  busy: boolean;
-  onConectar?: () => void;
-  onDesconectar?: () => void;
-}) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-fio pt-3">
-      <div className="flex min-w-0 items-center gap-2">
-        <Icon name="youtube" size={16} className={youtube.conectado ? 'text-erro' : 'text-fg-3'} />
-        {youtube.fluxo_em_andamento ? (
-          <span className="inline-flex items-center gap-1.5 text-corpo text-fg-2">
-            <Icon name="loader-2" className="animate-spin" />
-            Aguardando login no navegador…
-          </span>
-        ) : youtube.conectado ? (
-          <span className="truncate text-corpo text-fg">
-            YouTube conectado
-            {youtube.canal_titulo && <span className="text-fg-2"> · {youtube.canal_titulo}</span>}
-          </span>
-        ) : (
-          <span className="text-corpo text-fg-2">YouTube desconectado</span>
-        )}
-      </div>
-
-      <div className="flex shrink-0 items-center gap-2">
-        {youtube.conectado ? (
-          <Button
-            type="button"
-            variant="secundario"
-            size="pq"
-            onClick={onDesconectar}
-            disabled={busy || youtube.fluxo_em_andamento}
-          >
-            Desconectar
-          </Button>
-        ) : (
-          <Button
-            type="button"
-            variant="secundario"
-            size="pq"
-            onClick={onConectar}
-            disabled={busy || youtube.fluxo_em_andamento || !youtube.cliente_configurado}
-            title={
-              youtube.cliente_configurado
-                ? undefined
-                : 'Falta o client_secrets.json: veja "Como conectar o YouTube" abaixo'
-            }
-          >
-            {(busy || youtube.fluxo_em_andamento) && (
-              <Icon name="loader-2" className="animate-spin" />
-            )}
-            Conectar YouTube
-          </Button>
-        )}
-      </div>
-    </div>
-  );
 }
 
 export function ChannelCard({
@@ -182,24 +116,13 @@ export function ChannelCard({
       </p>
 
       {canal.ativo && youtube && (
-        <LinhaDoYoutube
+        <ConexaoDoYoutube
           youtube={youtube}
           busy={youtubeBusy}
           onConectar={onConectarYoutube}
           onDesconectar={onDesconectarYoutube}
+          onChecar={onChecarYoutube}
         />
-      )}
-
-      {canal.ativo && youtube && !youtube.conectado && (
-        <ConectarYoutubeTutorial
-          destino={youtube.client_secrets_destino}
-          abertoDeInicio={!youtube.cliente_configurado}
-          onChecarDeNovo={onChecarYoutube}
-        />
-      )}
-
-      {canal.ativo && youtube?.erro && !youtube.fluxo_em_andamento && (
-        <p className="text-pequeno text-erro">Erro no login: {youtube.erro}</p>
       )}
     </li>
   );
