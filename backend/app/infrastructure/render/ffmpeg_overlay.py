@@ -4,6 +4,7 @@ encode final para YouTube. Funções puras que retornam list[str].
 
 from pathlib import Path
 
+from app.infrastructure.render.ffmpeg_basic import FILTRO_AUDIO_SEM_LACUNAS
 from app.infrastructure.render.ffmpeg_common import (
     _CANVAS_NORMALIZE,
     _ffmpeg_decode_thread_args,
@@ -199,5 +200,7 @@ def _build_audio_args(*, normalize: bool) -> list[str]:
     """AAC-LC 256k 48k + loudnorm opcional para YouTube/podcast (RN-34)."""
     args = ["-c:a", "aac", "-b:a", _BITRATE_DO_AUDIO_FINAL, "-ar", "48000"]
     if normalize:
-        args += ["-af", _LOUDNORM_YOUTUBE]
+        # Primeiro as lacunas: o ganho não as fecha, e o player que ignora os carimbos
+        # toca o áudio colado e adianta a voz.
+        args += ["-af", f"{FILTRO_AUDIO_SEM_LACUNAS},{_LOUDNORM_YOUTUBE}"]
     return args
