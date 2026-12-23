@@ -23,8 +23,9 @@ quadros (o método da D-602). Uma janela sozinha é ruído; o empilhamento de
    há régua absoluta. Por isso o que se corrige é o **desvio** em relação ao
    estado normal da própria camada, não o número cru;
 4. cada sequência de >= 2 blocos fortes noutro nível, com desvio >= 100 ms,
-   vira um degrau. A borda fica no meio do caminho entre o último bloco do
-   nível anterior e o primeiro do novo.
+   vira um degrau. A borda fica na janela em que as curvas passam a favorecer
+   o nível novo (D-1330): o bloco tem 12 minutos, e o meio entre dois blocos
+   errava por alguns, tempo em que a correção estragaria o que está certo.
 
 ## Convenção
 
@@ -50,6 +51,7 @@ DURACAO_DA_JANELA_SEG = 20.0
 _CONFIANCA_MINIMA = 3.5
 _JANELAS_POR_BLOCO = 12
 _PASSO_DO_BLOCO = 4
+_MEIO_DO_BLOCO = _JANELAS_POR_BLOCO // 2
 _SALTO_MINIMO_MS = 100  # 3 quadros: abaixo disso não se percebe nem se distingue do viés
 _BLOCOS_MINIMOS = 2
 # O viés do método ficou entre -133 e +133 ms nos rostos medidos (D-602 e D-1309).
@@ -80,8 +82,8 @@ class Degrau:
 
 @dataclass(frozen=True)
 class _Bloco:
-    centro_seg: float
     lag_ms: float
+    primeira: int  # posição da primeira janela na lista ordenada
 
 
 def achar_degraus(janelas: list[JanelaMedida]) -> list[Degrau]:
@@ -97,11 +99,11 @@ def achar_degraus(janelas: list[JanelaMedida]) -> list[Degrau]:
         nivel = median(b.lag_ms for b in blocos[ini:fim])
         if fim - ini < _BLOCOS_MINIMOS or abs(nivel - base) < _SALTO_MINIMO_MS:
             continue
-        inicio = 0.0 if ini == 0 else (blocos[ini - 1].centro_seg + blocos[ini].centro_seg) / 2
+        inicio = 0.0 if ini == 0 else _localizar_virada(ordenadas, blocos[ini - 1], blocos[ini])
         termino = (
             fim_da_live
             if fim == len(blocos)
-            else (blocos[fim - 1].centro_seg + blocos[fim].centro_seg) / 2
+            else _localizar_virada(ordenadas, blocos[fim - 1], blocos[fim])
         )
         # lag negativo = voz antes da boca = imagem atrasada = atraso positivo
         degraus.append(Degrau(round(inicio, 1), round(termino, 1), round(base - nivel)))
@@ -111,6 +113,21 @@ def achar_degraus(janelas: list[JanelaMedida]) -> list[Degrau]:
 def deu_para_medir(janelas: list[JanelaMedida]) -> bool:
     """Se a camada teve sinal: sem ele, "nenhum degrau" não quer dizer sincronizada."""
     return bool(_blocos_fortes(sorted(janelas, key=lambda j: j.inicio_seg)))
+
+
+def medir_atraso_normal(janelas: list[JanelaMedida]) -> int | None:
+    """O atraso da camada no seu estado normal, na convenção do `Degrau`. `None` sem sinal.
+
+    Quase sempre é só o viés do método. Passando dele, a camada esteve atrasada o tempo
+    todo: não há trecho bom com que comparar, e por isso nenhum degrau a denuncia.
+    """
+    blocos = _blocos_fortes(sorted(janelas, key=lambda j: j.inicio_seg))
+    return round(-_linha_de_base(blocos)) if blocos else None
+
+
+def passa_do_vies(atraso_ms: int | None) -> bool:
+    """Se o atraso é grande demais para ser só o viés do método."""
+    return atraso_ms is not None and abs(atraso_ms) > _VIES_MAXIMO_MS
 
 
 def listar_instantes_das_janelas(duracao_seg: float, espaco_seg: float = 60.0) -> list[float]:
@@ -176,9 +193,35 @@ def _blocos_fortes(janelas: list[JanelaMedida]) -> list[_Bloco]:
             break
         lag_ms, forca = _pico(_empilhar([j.curva for j in grupo]))
         if forca >= _CONFIANCA_MINIMA:
-            centro = (grupo[0].inicio_seg + grupo[-1].inicio_seg + DURACAO_DA_JANELA_SEG) / 2
-            blocos.append(_Bloco(centro, lag_ms))
+            blocos.append(_Bloco(lag_ms, i))
     return blocos
+
+
+def _localizar_virada(janelas: list[JanelaMedida], antes: _Bloco, depois: _Bloco) -> float:
+    """O início da primeira janela do nível de `depois`.
+
+    Entre os dois blocos, escolhe a divisão em que as janelas da esquerda mais favorecem
+    o nível antigo e as da direita mais favorecem o novo. Uma janela sozinha é ruído; a
+    soma dos dois lados não é.
+    """
+    # Pela posição das janelas, e não pelo tempo: quando a câmera some na virada não há
+    # janela nenhuma perto do centro dos blocos.
+    perto = janelas[antes.primeira + _MEIO_DO_BLOCO - 1 : depois.primeira + _MEIO_DO_BLOCO + 2]
+    a_favor_do_antigo = [
+        _altura_no_nivel(j.curva, antes.lag_ms) - _altura_no_nivel(j.curva, depois.lag_ms)
+        for j in perto
+    ]
+    melhor = max(
+        range(len(perto)),
+        key=lambda i: sum(a_favor_do_antigo[:i]) - sum(a_favor_do_antigo[i:]),
+    )
+    return perto[melhor].inicio_seg
+
+
+def _altura_no_nivel(curva: tuple[float, ...], lag_ms: float) -> float:
+    """A correlação no atraso pedido, com um quadro de folga para cada lado."""
+    i = round(lag_ms * FPS / 1000) + LAG_MAX_QUADROS
+    return max(curva[max(0, i - 1) : i + 2])
 
 
 def _empilhar(curvas: list[tuple[float, ...]]) -> list[float]:

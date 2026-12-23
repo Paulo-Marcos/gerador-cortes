@@ -3,8 +3,8 @@
 Roda sozinho depois do download, em segundo plano. Para cada camada do layout
 (a webcam `crop_facecam` e a tela `crop_tela`), mede uma janela de 20 s por
 minuto de live e grava em `Projeto.sincronia_da_live` os degraus em que a
-imagem daquela camada se afasta da voz. O que fazer com eles (corrigir o
-bruto) fica para quem gera o bruto.
+imagem daquela camada se afasta da voz. Quem corrige é o bruto
+(`sincronia_do_bruto`, D-1330), que mede antes a live ainda sem medida em dia.
 
 O Paulo decidiu em 22/12/2026 que o sistema aplica sozinho, sem pedir
 confirmação: por isso a medição não espera ninguém e o portão de confiança
@@ -15,9 +15,12 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from weakref import WeakValueDictionary
 
 from app.core.channel_paths import resolver_do_projeto
 from app.core.logging import operational_info
@@ -30,6 +33,8 @@ from app.domain.projeto.sincronia_da_live import (
     converter_degraus_em_json,
     deu_para_medir,
     listar_instantes_das_janelas,
+    medir_atraso_normal,
+    passa_do_vies,
 )
 from app.infrastructure.ffmpeg_runner import probe_duracao, probe_resolucao
 from app.infrastructure.sincronia_da_boca import medir_janela
@@ -42,7 +47,8 @@ _CAMADAS = {"webcam": "crop_facecam", "tela": "crop_tela"}
 # Três ffmpeg de cada vez: a medição divide a máquina com a transcrição que
 # começa logo depois do download.
 _JANELAS_EM_PARALELO = 3
-VERSAO = 1
+# 2: a borda do degrau vem das janelas, e o atraso normal da camada é gravado (D-1330).
+VERSAO = 2
 
 
 def agendar_medicao_da_sincronia(projeto_id: str, video_path: str | Path) -> None:
@@ -65,25 +71,82 @@ async def medir_sincronia_da_live(
 
     Já medida e sem `refazer`: devolve a medida guardada, sem medir de novo.
     """
+    async with _vez_da_live(projeto_id):
+        live = await _ler_live(projeto_id)
+        if live is None:
+            return None
+        if live.medida and not refazer:
+            return live.medida
+        video = video or live.video
+        return await _medir_e_gravar(projeto_id, video, live.layout) if video else None
+
+
+async def obter_medida_em_dia(
+    projeto_id: str, video: Path, *, ao_medir: Callable[[], None]
+) -> dict | None:
+    """A medida que vale para corrigir um bruto agora (D-1330), medindo se for preciso.
+
+    Mede de novo quando a live não tem medida (é antiga, ou o app fechou no meio),
+    quando ela é de outra versão do método ou quando o retângulo da webcam mudou.
+    `ao_medir` avisa que vai demorar: são minutos, uma vez por live.
+    """
+    vez = _vez_da_live(projeto_id)
+    if vez.locked():
+        ao_medir()
+    async with vez:
+        live = await _ler_live(projeto_id)
+        if live is None:
+            return None
+        if live.medida and await _esta_em_dia(live.medida, live.layout, video):
+            return live.medida
+        ao_medir()
+        return await _medir_e_gravar(projeto_id, video, live.layout)
+
+
+@dataclass(frozen=True)
+class _Live:
+    medida: dict | None
+    layout: dict[str, Any]
+    video: Path | None
+
+
+# Uma medição por live de cada vez: os brutos em lote da mesma live, ou o bruto pedido
+# com a medição do download ainda rodando, esperam por ela em vez de medir em dobro.
+_vezes: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
+
+
+def _vez_da_live(projeto_id: str) -> asyncio.Lock:
+    return _vezes.setdefault(projeto_id, asyncio.Lock())
+
+
+async def _ler_live(projeto_id: str) -> _Live | None:
     async with AsyncSessionLocal() as db:
         projeto = await db.get(Projeto, projeto_id)
         if projeto is None:
             return None
-        if projeto.sincronia_da_live and not refazer:
-            return json.loads(projeto.sincronia_da_live)
-        video = video or _video_da_live(projeto)
-        layout = resolver_layout_em_cascata(
-            None,
-            projeto.layout_youtube_padrao,
-            _layout_global(),
+        return _Live(
+            medida=json.loads(projeto.sincronia_da_live) if projeto.sincronia_da_live else None,
+            layout=resolver_layout_em_cascata(
+                None, projeto.layout_youtube_padrao, _layout_global()
+            ),
+            video=_video_da_live(projeto),
         )
-    if video is None:
-        return None
 
+
+async def _esta_em_dia(medida: dict, layout: dict[str, Any], video: Path) -> bool:
+    if medida.get("versao") != VERSAO:
+        return False
+    resolucao = await probe_resolucao(video)
+    if not resolucao:
+        return True
+    atual = converter_caixa_em_pixels(layout["compartilhada"][_CAMADAS["webcam"]], *resolucao)
+    return medida["camadas"]["webcam"]["caixa"] == list(atual)
+
+
+async def _medir_e_gravar(projeto_id: str, video: Path, layout: dict[str, Any]) -> dict | None:
     medida = await _medir(video, layout)
     if medida is None:
         return None
-
     async with AsyncSessionLocal() as db:
         projeto = await db.get(Projeto, projeto_id)
         if projeto is None:
@@ -120,6 +183,7 @@ async def _medir(video: Path, layout: dict[str, Any]) -> dict | None:
             "janelas_medidas": len(instantes),
             "janelas_com_rosto": len(janelas),
             "conclusiva": deu_para_medir(janelas),
+            "atraso_normal_ms": medir_atraso_normal(janelas),
             "degraus": converter_degraus_em_json(achar_degraus(janelas)),
         }
     return {"versao": VERSAO, "medida_em": datetime.now(UTC).isoformat(), "camadas": camadas}
@@ -140,14 +204,23 @@ async def _medir_camada(video: Path, instantes: list[float], caixa) -> list[Jane
 def _resumo(medida: dict) -> str:
     partes = []
     for nome, camada in medida["camadas"].items():
-        degraus = camada["degraus"]
         texto = ", ".join(
             f"{d['atraso_ms']:+d} ms de {d['inicio_seg']:.0f}s a {d['fim_seg']:.0f}s"
-            for d in degraus
+            for d in camada["degraus"]
         )
-        sem_degrau = "sincronizada" if camada["conclusiva"] else "sem sinal para medir"
         partes.append(
             f"{nome} {camada['janelas_com_rosto']}/{camada['janelas_medidas']}: "
-            f"{texto or sem_degrau}"
+            f"{texto or _descrever_sem_degrau(camada)}"
         )
     return "; ".join(partes)
+
+
+def _descrever_sem_degrau(camada: dict) -> str:
+    if not camada["conclusiva"]:
+        return "sem sinal para medir"
+    if passa_do_vies(camada["atraso_normal_ms"]):
+        return (
+            f"{camada['atraso_normal_ms']:+d} ms na live toda, sem trecho bom para comparar "
+            "(não corrijo sozinho)"
+        )
+    return "sincronizada"
