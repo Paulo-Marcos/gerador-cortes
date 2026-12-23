@@ -8,12 +8,15 @@ inclui, então as URLs continuam sob `/api/shorts`.
 
 from __future__ import annotations
 
+from app.routers import conferencia_da_legenda
 from app.routers import shorts_schemas as esquemas
 from app.routers.resposta_api import RespostaApi
 from app.services import fabrica_de_shorts
 from fastapi import APIRouter, HTTPException
 
 router = APIRouter()
+# Entra por aqui, e não por `routers/shorts.py`, que está no teto de tamanho.
+router.include_router(conferencia_da_legenda.router)
 
 
 class FabricaDaLiveResponse(RespostaApi):

@@ -12,12 +12,15 @@ import type { PalavraTranscrita } from './shortsApi';
 // Reimplementar o agrupamento aqui criaria o pior tipo de bug — a tela mostra
 // uma quebra de linha, o arquivo sai com outra, e nada quebra para avisar.
 //
-// Os dois números abaixo ainda são cópias de `LegendaShort.tsx` do renderer,
+// Os três números abaixo ainda são cópias de `LegendaShort.tsx` do renderer,
 // porque os projetos não compartilham módulo. O teste `previaLegenda.test.ts`
 // LÊ aquele arquivo e compara — se um lado mudar sozinho, o teste cai.
 
 /** Espelha `AGRUPAMENTO_MS` em `video-renderer/src/cenas-shorts/LegendaShort.tsx`. */
 export const AGRUPAMENTO_MS = 1200;
+
+/** Espelha `QUEBRA_NO_SILENCIO_MS` no mesmo arquivo: a pausa que fecha a página. */
+export const QUEBRA_NO_SILENCIO_MS = 500;
 
 /** Espelha `SAFE_ZONE` em `video-renderer/src/cenas-shorts/LegendaShort.tsx`. */
 export const SAFE_ZONE = 0.18;
@@ -256,6 +259,7 @@ export function paginasDoTrecho(
   const { pages } = createTikTokStyleCaptions({
     captions,
     combineTokensWithinMilliseconds: AGRUPAMENTO_MS,
+    breakOnSilenceAfterMilliseconds: QUEBRA_NO_SILENCIO_MS,
   });
 
   return pages.map((pagina) => ({

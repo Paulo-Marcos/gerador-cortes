@@ -3108,6 +3108,130 @@
         "title": "ConferenciaDasCenasResponse",
         "type": "object"
       },
+      "ConferenciaDoShort": {
+        "properties": {
+          "comeca_em_seg": {
+            "title": "Comeca Em Seg",
+            "type": "number"
+          },
+          "desvio_ms": {
+            "title": "Desvio Ms",
+            "type": "integer"
+          },
+          "fonte_da_legenda": {
+            "title": "Fonte Da Legenda",
+            "type": "string"
+          },
+          "motivo": {
+            "title": "Motivo",
+            "type": "string"
+          },
+          "padrao": {
+            "title": "Padrao",
+            "type": "string"
+          },
+          "palavras_casadas": {
+            "title": "Palavras Casadas",
+            "type": "integer"
+          },
+          "palavras_da_legenda": {
+            "title": "Palavras Da Legenda",
+            "type": "integer"
+          },
+          "renderizar_resolve": {
+            "title": "Renderizar Resolve",
+            "type": "boolean"
+          },
+          "short_id": {
+            "title": "Short Id",
+            "type": "string"
+          },
+          "situacao": {
+            "enum": [
+              "nao_conferida",
+              "na_fila",
+              "conferindo",
+              "sincronizada",
+              "fora",
+              "sem_medida",
+              "desatualizada"
+            ],
+            "title": "Situacao",
+            "type": "string"
+          }
+        },
+        "required": [
+          "short_id",
+          "situacao",
+          "motivo",
+          "desvio_ms",
+          "padrao",
+          "comeca_em_seg",
+          "palavras_casadas",
+          "palavras_da_legenda",
+          "fonte_da_legenda",
+          "renderizar_resolve"
+        ],
+        "title": "ConferenciaDoShort",
+        "type": "object"
+      },
+      "ConferenciaParadaResponse": {
+        "properties": {
+          "parada": {
+            "title": "Parada",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "parada"
+        ],
+        "title": "ConferenciaParadaResponse",
+        "type": "object"
+      },
+      "ConferenciaPedidaResponse": {
+        "properties": {
+          "na_fila": {
+            "title": "Na Fila",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "na_fila"
+        ],
+        "title": "ConferenciaPedidaResponse",
+        "type": "object"
+      },
+      "ConferenciasResponse": {
+        "properties": {
+          "conferindo": {
+            "title": "Conferindo",
+            "type": "boolean"
+          },
+          "feitos": {
+            "title": "Feitos",
+            "type": "integer"
+          },
+          "shorts": {
+            "items": {
+              "$ref": "#/components/schemas/ConferenciaDoShort"
+            },
+            "title": "Shorts",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "shorts",
+          "conferindo",
+          "feitos",
+          "total"
+        ],
+        "title": "ConferenciasResponse",
+        "type": "object"
+      },
       "ConfiguracaoCapaChatgptResponse": {
         "properties": {
           "fichas": {
@@ -9103,6 +9227,22 @@
           "prompt"
         ],
         "title": "PedirCapaChatgptRequest",
+        "type": "object"
+      },
+      "PedirConferenciaRequest": {
+        "properties": {
+          "short_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Short Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "short_ids"
+        ],
+        "title": "PedirConferenciaRequest",
         "type": "object"
       },
       "PendenciaDePublicacao": {
@@ -24571,6 +24711,88 @@
         "summary": "Update Settings",
         "tags": [
           "Settings"
+        ]
+      }
+    },
+    "/api/shorts/conferencia-da-legenda": {
+      "get": {
+        "operationId": "listar_conferencias_api_shorts_conferencia_da_legenda_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConferenciasResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Listar Conferencias",
+        "tags": [
+          "Shorts"
+        ]
+      },
+      "post": {
+        "description": "Em segundo plano, um por vez. O resultado aparece no GET.",
+        "operationId": "pedir_conferencia_api_shorts_conferencia_da_legenda_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedirConferenciaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConferenciaPedidaResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pedir Conferencia",
+        "tags": [
+          "Shorts"
+        ]
+      }
+    },
+    "/api/shorts/conferencia-da-legenda/parar": {
+      "post": {
+        "operationId": "parar_conferencia_api_shorts_conferencia_da_legenda_parar_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConferenciaParadaResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Parar Conferencia",
+        "tags": [
+          "Shorts"
         ]
       }
     },

@@ -18,6 +18,7 @@ from app.models.canal import (
     YoutubeVideoStat,
 )
 from app.models.capas import UltimoPedidoDeCapa
+from app.models.conferencia_da_legenda import ConferenciaDaLegenda
 from app.models.linha_do_tempo import MarcoDaEsteira
 from app.models.projeto import Corte, MetadadoCorte, Projeto
 from app.models.shorts import (
@@ -33,6 +34,7 @@ __all__ = [
     "AvaliacaoBruto",
     "AvaliacaoThumbnail",
     "Base",
+    "ConferenciaDaLegenda",
     "Corte",
     "CorteSnapshot",
     "ErroDoRobo",

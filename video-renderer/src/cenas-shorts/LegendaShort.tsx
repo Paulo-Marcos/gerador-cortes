@@ -104,6 +104,9 @@ export function useFontesDaLegenda(): boolean {
 /** Agrupamento em página. 200-500ms = palavra a palavra; 1200ms+ = frase. */
 const AGRUPAMENTO_MS = 1200;
 
+/** Pausa que fecha a página: sem ela, a palavra de depois aparece antes de ser dita. */
+const QUEBRA_NO_SILENCIO_MS = 500;
+
 /**
  * D-568: a faixa que a legenda ocupa, com margem dos dois lados.
  *
@@ -180,6 +183,7 @@ export const LegendaShort: React.FC<LegendaShortProps> = ({
       createTikTokStyleCaptions({
         captions,
         combineTokensWithinMilliseconds: AGRUPAMENTO_MS,
+        breakOnSilenceAfterMilliseconds: QUEBRA_NO_SILENCIO_MS,
       }),
     [captions],
   );

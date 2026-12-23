@@ -34,8 +34,9 @@ from app.domain.short import gancho_short, segmentos_short
 from app.domain.short import legenda_short as lugar_da_legenda
 from app.domain.short.formato_video import VERTICAL, Resolucao
 from app.domain.short.moldura_short import COR_PADRAO, faixas
+from app.infrastructure import legenda_do_render
 from app.infrastructure.channel_assets_sync import cor_do_tema
-from app.infrastructure.ffmpeg_runner import probe_resolucao
+from app.infrastructure.ffmpeg_runner import probe_duracao, probe_resolucao
 from app.infrastructure.render.ffmpeg_basic import build_concat_cmd
 from app.infrastructure.render.ffmpeg_short import (
     build_composicao_short_cmd,
@@ -50,7 +51,7 @@ from app.infrastructure.worker_queue import (
     WorkerJobCategory,
 )
 from app.models import Corte, Short, StatusShort
-from app.services import legendas_short, palco_por_escopo
+from app.services import conferencia_da_legenda, legendas_short, palco_por_escopo
 from app.services.app_settings import AppSettingsService
 from app.services.cancelamento_jobs import TrabalhoEmVoo
 from app.services.render.camada_short import props_da_camada
@@ -167,6 +168,9 @@ async def _renderizar_em_background(short_id: str, *, final: bool) -> None:
     except Exception as exc:  # noqa: BLE001 — a falha PRECISA chegar a tela
         logger.exception("[RenderShort] short=%s falhou", short_id[:8])
         ShortsProgress.falhar(short_id, str(exc) or exc.__class__.__name__)
+    else:
+        if final:  # RN-58: fora da vaga e do `try`, não segura nem derruba o render
+            conferencia_da_legenda.pedir([short_id])
 
 
 async def _produzir(short_id: str, *, com_filtro: bool, nome: str) -> ResultadoRender:
@@ -177,16 +181,6 @@ async def _produzir(short_id: str, *, com_filtro: bool, nome: str) -> ResultadoR
     caminho.
     """
     contexto = await _montar_contexto(short_id)
-    legenda = await legendas_short.montar_do_short(
-        contexto.corte_id,
-        contexto.inicio_seg,
-        contexto.fim_seg,
-        # D-604: com a colagem, senao a legenda leria a fala do BURACO — o
-        # material que o operador tirou fora — e o texto seguiria por cima de um
-        # video que pulou.
-        contexto.segmentos,
-    )
-
     estagio = "final" if com_filtro else "previa"
     saida_dir = contexto.diretorio
     saida_dir.mkdir(parents=True, exist_ok=True)
@@ -195,7 +189,15 @@ async def _produzir(short_id: str, *, com_filtro: bool, nome: str) -> ResultadoR
     final = saida_dir / nome
 
     ShortsProgress.marcar(short_id, "recorte", "rodando")
-    await _recortar_o_quadro(contexto, base, estagio=estagio, com_filtro=com_filtro)
+    duracoes = await _recortar_o_quadro(contexto, base, estagio=estagio, com_filtro=com_filtro)
+    legenda = await legendas_short.montar_do_short(
+        contexto.corte_id,
+        contexto.inicio_seg,
+        contexto.fim_seg,
+        # D-604: com a colagem, senao a legenda leria a fala do BURACO que o operador tirou.
+        contexto.segmentos,
+        duracoes_reais=duracoes,
+    )
     ShortsProgress.marcar(short_id, "recorte", "concluido")
 
     props_file = saida_dir / f"camada_{estagio}.props.json"
@@ -246,14 +248,10 @@ async def _produzir(short_id: str, *, com_filtro: bool, nome: str) -> ResultadoR
     )
 
     ShortsProgress.marcar(short_id, "composicao", "concluido")
-
-    logger.info(
-        "[RenderShort] short=%s estagio=%s pronto (legenda: %s, %d palavras)",
-        short_id[:8],
-        estagio,
-        legenda.fonte,
-        legenda.total,
-    )
+    if com_filtro:
+        legenda_do_render.gravar(final, legenda.captions, legenda.fonte)
+    origem = f"legenda: {legenda.fonte}, {legenda.total} palavras"
+    logger.info("[RenderShort] short=%s estagio=%s pronto (%s)", short_id[:8], estagio, origem)
     return ResultadoRender(
         arquivo=final,
         caminho_relativo=para_relativo_ao_projeto(final, contexto.projeto_id),
@@ -442,8 +440,10 @@ def faixas_do_canal(moldura: str) -> list:
 
 async def _recortar_o_quadro(
     contexto: _ContextoRender, saida: Path, *, estagio: str, com_filtro: bool
-) -> None:
+) -> list[float | None]:
     """O video do short, montado a partir de um ou de N pedacos do bruto (D-604).
+
+    Devolve quanto cada pedaco da colagem mediu; a janela unica nao tem o que medir.
 
     UM segmento e o caminho de sempre: um comando, nenhum arquivo intermediario,
     saida byte a byte igual a de antes desta demanda. Esse caso e a esmagadora
@@ -482,7 +482,7 @@ async def _recortar_o_quadro(
             category=WorkerJobCategory.GRADE,
             timeout=_TIMEOUT_RECORTE_SEG,
         )
-        return
+        return []
 
     logger.info(
         "[RenderShort] short=%s colando %d segmentos: %s",
@@ -528,12 +528,12 @@ async def _recortar_o_quadro(
         timeout=_TIMEOUT_RECORTE_SEG,
     )
 
-    # Os pedacos nao sobrevivem a colagem: um short de 12 segmentos deixaria 12
-    # MP4s por estagio no diretorio do projeto, e o operador nao tem como saber
-    # que sao descartaveis. A lista fica — ela e diagnostico barato de por que a
-    # colagem saiu na ordem que saiu.
+    duracoes = [await probe_duracao(pedaco) for pedaco in pedacos]
+    # Os pedacos nao sobrevivem a colagem: seriam 12 MP4s por estagio que o operador nao
+    # sabe que sao descartaveis. A lista fica, como diagnostico barato da ordem da colagem.
     for pedaco in pedacos:
         pedaco.unlink(missing_ok=True)
+    return duracoes
 
 
 def _segmentos_que_cabem_no_bruto(short: Short, corte: Corte) -> list[segmentos_short.Segmento]:

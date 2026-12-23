@@ -263,8 +263,8 @@ export function LegendaPrevia({
           {/* `pagina` pode ser nula em modo arraste: no silêncio da fala fica só
               a caixa, que é o que o operador está posicionando. */}
           {pagina?.tokens.map((token, indice) => {
-            const noShort = tempoAtualSeg - inicioSeg;
-            const corrente = noShort >= token.deSeg && noShort < token.ateSeg;
+            // O mesmo instante que escolheu a página: vale também na colagem.
+            const corrente = estaSendoDita(token, noTempoDoShort);
             return (
               <span
                 key={`${token.deSeg}-${indice}`}
@@ -281,6 +281,10 @@ export function LegendaPrevia({
       </div>
     </div>
   );
+}
+
+function estaSendoDita(token: { deSeg: number; ateSeg: number }, noShortSeg: number | null): boolean {
+  return noShortSeg !== null && noShortSeg >= token.deSeg && noShortSeg < token.ateSeg;
 }
 
 /**
