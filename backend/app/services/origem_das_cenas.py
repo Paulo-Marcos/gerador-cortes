@@ -27,6 +27,7 @@ from app.domain.corte.rodada_das_cenas import (
     comparar_rodadas,
     versao_das_rodadas,
 )
+from app.domain.corte.tempo_de_leitura import dar_tempo_de_leitura
 from app.models import Corte
 from sqlalchemy import CursorResult, and_, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -194,6 +195,9 @@ async def gravar_cenas_geradas(
 
     D-1075, RN-39: as cenas manuais do plano lido ficam, e as da IA que caem em cima delas
     saem. Lidas a cada volta do laço, sob o mesmo `where`: a manual salva no meio entra.
+
+    D-1338, RN-56: por último, cada cena da IA ganha o tempo que o texto dela pede. Depois das
+    manuais, para a leitura parar nelas em vez de derrubar a cena que as alcançaria.
     """
     while True:
         corte = await _corte(db, corte_id)
@@ -201,6 +205,7 @@ async def gravar_cenas_geradas(
         cenas = _encaixar_as_manuais(
             levar_cenas_geradas(resultado, transcricao_lida, atual), corte.cenas_remotion
         )
+        cenas["cenas"] = dar_tempo_de_leitura(cenas["cenas"], json.loads(atual or "[]"))
         nova = RodadaDasCenas(
             cenas=json.dumps(cenas, ensure_ascii=False),
             origem=origem,
