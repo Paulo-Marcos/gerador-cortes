@@ -13,7 +13,6 @@
       "Edit(//**/token.json)",
       "Read(//**/client_secrets.json)",
       "Edit(//**/client_secrets.json)",
-      "Read(//c/PRD/**)",
       "Edit(//c/PRD/**)",
       "Read(//c/DEV/gerador-cortes/*.db*)",
       "Edit(//c/DEV/gerador-cortes/*.db*)",
