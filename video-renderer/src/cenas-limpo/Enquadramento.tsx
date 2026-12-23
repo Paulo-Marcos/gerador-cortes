@@ -47,7 +47,7 @@ function useTempoDestaCena(cena: CenaRemotion): TempoDaCena {
   const continuidade = useContinuidade();
   return {
     ...continuidade,
-    fim: duracaoEmQuadros(cena.tipo, cena.inicio, cena.fim, fps),
+    fim: duracaoEmQuadros(cena.inicio, cena.fim, fps),
     // O mesmo arredondamento do `from` da Sequence na linha do tempo.
     inicio: Math.max(0, Math.round(cena.inicio * fps)),
   };
@@ -59,7 +59,6 @@ export const Enquadramento: FC<{ cena: CenaRemotion; children: ReactNode }> = ({
   const nivel = resolverNivel(cena.sombra_nivel, useSombraPadrao());
   const tempo = useTempoDestaCena(cena);
   const quadro = useQuadroDaCena(tempo.inicio);
-  // A barra inferior para em 4 s mesmo que a cena dure mais (D-918).
   if (quadro < 0 || quadro >= tempo.fim) return null;
   const base: CSSProperties = { position: "absolute", fontFamily: familia };
   // D-1025: a cor do texto é daqui, e não do Bloco. Ênfase, lista, barra e linha do

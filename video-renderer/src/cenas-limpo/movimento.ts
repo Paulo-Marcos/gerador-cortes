@@ -19,9 +19,6 @@ export const QUADROS = {
 /** Quanto a linha sobe ao entrar, em px. */
 export const SUBIDA = 10;
 
-/** A barra inferior (nome de quem fala) nunca fica mais que isto em tela. */
-export const LIMITE_DA_BARRA_INFERIOR_SEG = 4;
-
 /** Abaixo deste intervalo, duas cenas da mesma família viram uma só: o traço fica. */
 export const INTERVALO_DO_MORPH_SEG = 0.25;
 
@@ -59,11 +56,12 @@ export function valorDaContagem(quadro: number, valorFinal: number): number {
   return valorFinal * assentar((quadro - QUADROS.traco) / QUADROS.contagem);
 }
 
-/** Quantos quadros a cena fica em tela; a barra inferior para em 4 s. */
-export function duracaoEmQuadros(tipo: string, inicioSeg: number, fimSeg: number, fps: number): number {
-  const segundos = Math.max(0, fimSeg - inicioSeg);
-  const limite = tipo === "barra_inferior" ? Math.min(segundos, LIMITE_DA_BARRA_INFERIOR_SEG) : segundos;
-  return Math.max(1, Math.round(limite * fps));
+/**
+ * Quantos quadros a cena fica em tela: o que o plano manda, em todo tipo. A barra
+ * inferior parava em 4 s, e o texto dela saía antes de dar para ler (D-1338, RN-59).
+ */
+export function duracaoEmQuadros(inicioSeg: number, fimSeg: number, fps: number): number {
+  return Math.max(1, Math.round(Math.max(0, fimSeg - inicioSeg) * fps));
 }
 
 // As famílias do morph: cenas que são o mesmo Bloco de coluna trocam só o

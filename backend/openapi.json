@@ -11359,6 +11359,85 @@
         "title": "RiscarCorteRequest",
         "type": "object"
       },
+      "RitmoDasCenas": {
+        "description": "O ritmo do canal, com o padrão e os limites que a tela mostra.",
+        "properties": {
+          "padrao_palavras_por_minuto": {
+            "default": 150,
+            "title": "Padrao Palavras Por Minuto",
+            "type": "integer"
+          },
+          "padrao_tempo_maximo_seg": {
+            "default": 15,
+            "title": "Padrao Tempo Maximo Seg",
+            "type": "integer"
+          },
+          "palavras_por_minuto": {
+            "title": "Palavras Por Minuto",
+            "type": "integer"
+          },
+          "ritmo_maximo": {
+            "default": 240,
+            "title": "Ritmo Maximo",
+            "type": "integer"
+          },
+          "ritmo_minimo": {
+            "default": 90,
+            "title": "Ritmo Minimo",
+            "type": "integer"
+          },
+          "segundos_para_achar": {
+            "default": 2.0,
+            "title": "Segundos Para Achar",
+            "type": "number"
+          },
+          "tempo_maximo_maior_seg": {
+            "default": 30,
+            "title": "Tempo Maximo Maior Seg",
+            "type": "integer"
+          },
+          "tempo_maximo_menor_seg": {
+            "default": 6,
+            "title": "Tempo Maximo Menor Seg",
+            "type": "integer"
+          },
+          "tempo_maximo_seg": {
+            "title": "Tempo Maximo Seg",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "palavras_por_minuto",
+          "tempo_maximo_seg",
+          "padrao_palavras_por_minuto",
+          "padrao_tempo_maximo_seg",
+          "ritmo_minimo",
+          "ritmo_maximo",
+          "tempo_maximo_menor_seg",
+          "tempo_maximo_maior_seg",
+          "segundos_para_achar"
+        ],
+        "title": "RitmoDasCenas",
+        "type": "object"
+      },
+      "RitmoDasCenasRequest": {
+        "properties": {
+          "palavras_por_minuto": {
+            "title": "Palavras Por Minuto",
+            "type": "integer"
+          },
+          "tempo_maximo_seg": {
+            "title": "Tempo Maximo Seg",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "palavras_por_minuto",
+          "tempo_maximo_seg"
+        ],
+        "title": "RitmoDasCenasRequest",
+        "type": "object"
+      },
       "RoboDoStudio": {
         "properties": {
           "monetizar": {
@@ -16453,6 +16532,67 @@
           }
         },
         "summary": "Escolher Navegador Do Robo",
+        "tags": [
+          "Canais"
+        ]
+      }
+    },
+    "/api/channels/ativo/ritmo-das-cenas": {
+      "get": {
+        "operationId": "obter_ritmo_das_cenas_api_channels_ativo_ritmo_das_cenas_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RitmoDasCenas"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Obter Ritmo Das Cenas",
+        "tags": [
+          "Canais"
+        ]
+      },
+      "put": {
+        "description": "Grava o ritmo; fora dos limites é recusado com 400.",
+        "operationId": "gravar_ritmo_das_cenas_api_channels_ativo_ritmo_das_cenas_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RitmoDasCenasRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RitmoDasCenas"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Gravar Ritmo Das Cenas",
         "tags": [
           "Canais"
         ]

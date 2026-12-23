@@ -22,7 +22,7 @@ from app.domain.projeto.diarizacao_align import mapa_falantes_para_meta, prefixo
 from app.infrastructure import fila_ia, gemini_client
 from app.models import Corte, Projeto
 from app.services import abertura_do_corte, origem_das_cenas, retrato_wikipedia
-from app.services.canal import editorial_scaffolds, editorial_skills, modelos_ia
+from app.services.canal import editorial_scaffolds, editorial_skills, modelos_ia, ritmo_das_cenas
 from app.services.cenas_em_geracao import ReservaDeCenas, reservar_ou_recusar
 from app.services.claude_ia import gerar_json, registrar_skill_usada
 from sqlalchemy import select
@@ -97,7 +97,8 @@ def _texto_da_parte(
     primeira = i == 0
     if primeira and abertura:
         cabecalho += f"{abertura}\n\n"
-    return cabecalho + (editorial_scaffolds.resolver_scaffold("cenas") + CONTRATO_DA_ORIGEM).format(
+    scaffold = editorial_scaffolds.resolver_scaffold("cenas") + ritmo_das_cenas.contrato()
+    return cabecalho + (scaffold + CONTRATO_DA_ORIGEM).format(
         titulo=corte.titulo_proposto,
         tema_central=corte.tema_central,
         resumo=corte.resumo,
@@ -106,8 +107,7 @@ def _texto_da_parte(
         max_cenas=limites["max_cenas"],
         max_identidade=limites["max_identidade"],
         max_fullscreen=limites["max_fullscreen"],
-        # Só a 1ª parte obriga hook e carrega a abertura (D-295 folding): os
-        # placeholders opcionais seguem para os canais que os usam.
+        # D-295: só a 1ª parte obriga hook e leva a abertura (placeholders opcionais).
         min_primeiros_15s=limites["min_primeiros_15s"] if primeira else 0,
         contextualizacao=(corte.contextualizacao or "").strip() if primeira else "",
         frase_gancho=(corte.frase_gancho_texto or "").strip() if primeira else "",

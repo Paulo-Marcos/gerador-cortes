@@ -643,6 +643,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/channels/ativo/ritmo-das-cenas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Obter Ritmo Das Cenas */
+        get: operations["obter_ritmo_das_cenas_api_channels_ativo_ritmo_das_cenas_get"];
+        /**
+         * Gravar Ritmo Das Cenas
+         * @description Grava o ritmo; fora dos limites é recusado com 400.
+         */
+        put: operations["gravar_ritmo_das_cenas_api_channels_ativo_ritmo_das_cenas_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/channels/ativo/robo-do-studio": {
         parameters: {
             query?: never;
@@ -10024,6 +10045,58 @@ export interface components {
             /** Motivo */
             motivo?: string | null;
         };
+        /**
+         * RitmoDasCenas
+         * @description O ritmo do canal, com o padrão e os limites que a tela mostra.
+         */
+        RitmoDasCenas: {
+            /**
+             * Padrao Palavras Por Minuto
+             * @default 150
+             */
+            padrao_palavras_por_minuto: number;
+            /**
+             * Padrao Tempo Maximo Seg
+             * @default 15
+             */
+            padrao_tempo_maximo_seg: number;
+            /** Palavras Por Minuto */
+            palavras_por_minuto: number;
+            /**
+             * Ritmo Maximo
+             * @default 240
+             */
+            ritmo_maximo: number;
+            /**
+             * Ritmo Minimo
+             * @default 90
+             */
+            ritmo_minimo: number;
+            /**
+             * Segundos Para Achar
+             * @default 2
+             */
+            segundos_para_achar: number;
+            /**
+             * Tempo Maximo Maior Seg
+             * @default 30
+             */
+            tempo_maximo_maior_seg: number;
+            /**
+             * Tempo Maximo Menor Seg
+             * @default 6
+             */
+            tempo_maximo_menor_seg: number;
+            /** Tempo Maximo Seg */
+            tempo_maximo_seg: number;
+        };
+        /** RitmoDasCenasRequest */
+        RitmoDasCenasRequest: {
+            /** Palavras Por Minuto */
+            palavras_por_minuto: number;
+            /** Tempo Maximo Seg */
+            tempo_maximo_seg: number;
+        };
         /** RoboDoStudio */
         RoboDoStudio: {
             /** Monetizar */
@@ -12580,6 +12653,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NavegadorDoRobo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    obter_ritmo_das_cenas_api_channels_ativo_ritmo_das_cenas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RitmoDasCenas"];
+                };
+            };
+        };
+    };
+    gravar_ritmo_das_cenas_api_channels_ativo_ritmo_das_cenas_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RitmoDasCenasRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RitmoDasCenas"];
                 };
             };
             /** @description Validation Error */

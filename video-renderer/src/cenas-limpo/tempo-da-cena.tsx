@@ -21,7 +21,7 @@ export const ContinuidadeContext = createContext<Continuidade>(SEM_CONTINUIDADE)
 export const useContinuidade = (): Continuidade => useContext(ContinuidadeContext);
 
 export interface TempoDaCena extends Continuidade {
-  /** Quadros da cena em tela (a barra inferior já vem limitada a 4 s). */
+  /** Quadros da cena em tela. */
   fim: number;
   /** D-926: o quadro em que a cena começa, no relógio global do vídeo. */
   inicio: number;
