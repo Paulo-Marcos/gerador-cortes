@@ -1,5 +1,6 @@
 // D-994: avisa na tela quando a sincronização do YouTube falha. Antes o erro só
 // ia para o log e a aba seguia dizendo "Último sync: <data velha>" sem causa.
+import type { ReactNode } from 'react';
 import { Icon } from '@/upgrade/Icon';
 import type { YoutubeStatsStatus } from './api';
 
@@ -7,9 +8,11 @@ type Props = {
   falha: YoutubeStatsStatus['falha'];
   /** Última sincronização que deu certo (ISO), se houve. */
   sincronizadoEm: string | null;
+  /** RN-57: o gesto que resolve, quando ele mora em outra tela. */
+  acao?: ReactNode;
 };
 
-export function AvisoFalhaSync({ falha, sincronizadoEm }: Props) {
+export function AvisoFalhaSync({ falha, sincronizadoEm, acao }: Props) {
   if (!falha) return null;
   return (
     <div
@@ -22,6 +25,7 @@ export function AvisoFalhaSync({ falha, sincronizadoEm }: Props) {
           {falha.precisa_reautorizar ? 'Reautorização necessária' : 'A sincronização falhou'}
         </p>
         <p className="mt-1">{falha.mensagem}</p>
+        {acao && <div className="mt-1">{acao}</div>}
         <p className="mt-2 text-pequeno text-fg-3">
           {sincronizadoEm
             ? `Última sincronização com sucesso: ${new Date(sincronizadoEm).toLocaleDateString('pt-BR')}.`

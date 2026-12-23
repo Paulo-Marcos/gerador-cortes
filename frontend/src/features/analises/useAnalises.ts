@@ -1,6 +1,6 @@
 // E-022: camada de I/O (react-query) da Área de Análises. Mantém as abas
 // "burras" — os componentes só consomem estes hooks, sem tocar em fetch direto.
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { projetosApi } from '@/features/projetos/api';
 import {
   analisesApi,
@@ -36,13 +36,34 @@ export function useTelemetriaCortes(projetoId: string | null) {
   });
 }
 
+const PERGUNTA_ENQUANTO_PENDENTE_MS = 10_000;
+
+/**
+ * RN-57: com o YouTube por reconectar, pergunta de novo sozinho, para o aviso sumir quando
+ * o login terminar. Resolvida a falha, os levantamentos guardados são de antes da
+ * sincronização e se refazem.
+ */
+export function statusDoYoutube(qc: QueryClient) {
+  return queryOptions<YoutubeStatsStatus>({
+    queryKey: YT_STATUS_KEY,
+    queryFn: async () => {
+      const antes = qc.getQueryData<YoutubeStatsStatus>(YT_STATUS_KEY);
+      const agora = await analisesApi.obterYoutubeStatsStatus();
+      if (antes?.falha && !agora.falha) {
+        void qc.invalidateQueries({ queryKey: YT_DURACAO_KEY });
+        void qc.invalidateQueries({ queryKey: YT_TITULO_KEY });
+      }
+      return agora;
+    },
+    staleTime: 30_000,
+    refetchInterval: (query) =>
+      query.state.data?.falha?.precisa_reautorizar ? PERGUNTA_ENQUANTO_PENDENTE_MS : false,
+  });
+}
+
 /** Status do último sync do YouTube + lista de vídeos. */
 export function useYoutubeStatsStatus() {
-  return useQuery<YoutubeStatsStatus>({
-    queryKey: YT_STATUS_KEY,
-    queryFn: analisesApi.obterYoutubeStatsStatus,
-    staleTime: 30_000,
-  });
+  return useQuery(statusDoYoutube(useQueryClient()));
 }
 
 export function useLevantamentoDuracao() {
