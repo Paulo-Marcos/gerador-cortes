@@ -51,7 +51,7 @@ _POLL_INTERVAL_SEC = 0.5
 _ESPERA_PELA_PARADA_SEG = 30
 
 
-def _teto_da_espera_na_fila_seg() -> int:
+def teto_da_espera_na_fila_seg() -> int:
     """Quanto um job espera o worker começá-lo antes de desistir (D-843).
 
     Folgado de propósito: o recorte de um short (900 s de execução) espera atrás
@@ -280,7 +280,7 @@ class RemotionWorkerQueue:
                 res_file,
                 ack_file,
                 timeout=job.timeout_sec,
-                espera_na_fila=_teto_da_espera_na_fila_seg(),
+                espera_na_fila=teto_da_espera_na_fila_seg(),
             )
 
         if not respondeu:
