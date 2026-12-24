@@ -58,6 +58,7 @@ MOTIVO_DO_UNLOCK = "só o campo version sobe para {versao} (release, bin/release
 # no próprio PR; a release os junta no [Unreleased] e os apaga no mesmo commit.
 PASTA_DE_FRAGMENTOS = "changelog.d"
 FRAGMENTO = re.compile(r"^[A-Za-z]+-\d+\.(added|changed|deprecated|removed|fixed|security)\.md$")
+PASTA_DE_VERSAO = re.compile(r"\d+(\.\d+)+")
 MOTIVO_DOS_FRAGMENTOS = (
     "fragmentos de changelog.d/ compilados no CHANGELOG da {versao} (release, bin/release.py)"
 )
@@ -99,6 +100,22 @@ def secoes_do_unreleased(changelog: str) -> dict[str, str]:
     return secoes
 
 
+def conferir_marcador_dos_fragmentos(fragmentos: dict[str, str]) -> None:
+    """No CHANGELOG, o que separa uma entrada da outra é só o `- ` na margem: o
+    fragmento sem ele vira continuação da entrada anterior (cinco na 0.8.0)."""
+    errados = [
+        f"{PASTA_DE_FRAGMENTOS}/{nome}"
+        for nome, texto in sorted(fragmentos.items())
+        if texto.strip() and not texto.lstrip("\r\n").startswith("- ")
+    ]
+    if errados:
+        raise ErroDeRelease(
+            "fragmento sem o marcador de lista, que colaria na entrada anterior do CHANGELOG: "
+            f'{", ".join(errados)}. Em cada um, comece o texto por "- " (hífen e espaço, na '
+            "margem) e recue as linhas seguintes com dois espaços"
+        )
+
+
 def secoes_dos_fragmentos(fragmentos: dict[str, str]) -> dict[str, str]:
     """Fragmento (`D-886.added.md` → texto) agrupado na categoria do nome.
 
@@ -106,6 +123,7 @@ def secoes_dos_fragmentos(fragmentos: dict[str, str]) -> dict[str, str]:
     alterar nada. Nome fora do padrão recusa — categoria inventada decidiria
     o número da versão errado.
     """
+    conferir_marcador_dos_fragmentos(fragmentos)
     secoes: dict[str, list[str]] = {}
     for nome, texto in sorted(fragmentos.items()):
         achado = FRAGMENTO.match(nome)
@@ -407,12 +425,45 @@ def ler_fragmentos() -> dict[str, str]:
     }
 
 
+def guias_das_outras_versoes(caminho: Path) -> list[Path]:
+    """Os guia.py instalados ao lado da versão que o caminho aponta, da mais nova
+    para a mais velha. O plugin mora em `<plugin>/<versão>/bin/guia.py`: ao
+    atualizar, a pasta da versão antiga some e a variável fica para trás."""
+    for pasta in caminho.parents:
+        if not PASTA_DE_VERSAO.fullmatch(pasta.name):
+            continue
+        if not pasta.parent.is_dir():
+            return []
+        resto = caminho.relative_to(pasta)
+        irmas = [p for p in pasta.parent.iterdir() if PASTA_DE_VERSAO.fullmatch(p.name)]
+        # Como números, e não como texto: 0.10 é mais nova que 0.9.
+        irmas.sort(key=lambda p: [int(n) for n in p.name.split(".")], reverse=True)
+        return [irma / resto for irma in irmas if (irma / resto).is_file()]
+    return []
+
+
+def como_corrigir_o_guia_py(instalados: list[Path]) -> str:
+    """Só sugere: trocar de motor sozinho lançaria com um que ninguém escolheu."""
+    if not instalados:
+        return "defina GUIA_PY com o caminho do guia.py (o bin/guia.py do plugin) e rode de novo"
+    lista = "\n".join(f"  {guia}" for guia in instalados)
+    return (
+        f"versões do Guia instaladas ao lado dela:\n{lista}\n"
+        f"defina GUIA_PY com o da versão mais nova: {instalados[0]}"
+    )
+
+
 def motor_do_guia() -> str:
     """O guia.py que compila os fragmentos. Explícito: o script não adivinha
     onde o plugin está instalado, e sem motor a release para — nunca lança
     deixando os fragmentos de fora."""
     motor = os.environ.get("GUIA_PY", "").strip()
-    if not motor or not Path(motor).is_file():
+    if motor and not Path(motor).is_file():
+        raise ErroDeRelease(
+            f"GUIA_PY aponta para um arquivo que não existe: {motor}\n"
+            f"{como_corrigir_o_guia_py(guias_das_outras_versoes(Path(motor)))}"
+        )
+    if not motor:
         raise ErroDeRelease(
             f"há fragmentos em {PASTA_DE_FRAGMENTOS}/ e o motor do Guia não foi achado: "
             "defina GUIA_PY com o caminho do guia.py (o bin/guia.py do plugin) e rode de novo"
