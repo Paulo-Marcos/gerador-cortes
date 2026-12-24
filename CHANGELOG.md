@@ -150,7 +150,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (D-1094).
 - Os cards ganham a opção Largura do texto (texto mais largo deixa a letra crescer em zonas largas) e o painel de Cards do modal de posição não rola mais de lado. (D-1102)
 - Menus, diálogos, gavetas, dicas e avisos ganham a pele da Sala escura, com foco preso e devolvido a quem abriu (D-1122).
-O backend serve a miniatura de 64 px da capa (`GET /miniaturas/<projeto>/<arquivo>`, até 4 KB) e o campo `luz` do canal, com duas cores amostradas das capas, para a aurora e o anel do avatar da Sala escura.
+- O backend serve a miniatura de 64 px da capa (`GET /miniaturas/<projeto>/<arquivo>`, até 4 KB) e o campo `luz` do canal, com duas cores amostradas das capas, para a aurora e o anel do avatar da Sala escura.
 - A troca de canal mostra quantas lives cada canal tem, lida do banco de cada um (D-1141).
 - A gaveta da fila tem "Pausar a fila": o render em curso termina e nenhum render novo começa até "Retomar a fila"; o cabeçalho diz que a fila está pausada, e a pausa continua valendo ao recarregar a página. (D-1145)
 - A linha de "Agora" na gaveta da fila mostra a capa do corte. (D-1146)
@@ -237,7 +237,7 @@ O backend serve a miniatura de 64 px da capa (`GET /miniaturas/<projeto>/<arquiv
   no longer anyone's neighbour: "next cut" skips it, it does not block a join
   as a cut in between, and it cannot be joined. It does not count as a deleted
   proposal in the cut telemetry. (D-1097)
-As telas atuais passam a usar as cores da Sala escura: toda variável antiga aponta para os tokens novos, as superfícies ficam sólidas e os cinco temas caem em Claro (Claro, Papel, Névoa) ou Escuro (Ardósia, Escuro). A escolha de paleta de acento deixa de mudar a tela, e as cores se misturam em oklab, porque em oklch o Chrome tingia os cinzas de vermelho (D-1128).
+- As telas atuais passam a usar as cores da Sala escura: toda variável antiga aponta para os tokens novos, as superfícies ficam sólidas e os cinco temas caem em Claro (Claro, Papel, Névoa) ou Escuro (Ardósia, Escuro). A escolha de paleta de acento deixa de mudar a tela, e as cores se misturam em oklab, porque em oklch o Chrome tingia os cinzas de vermelho (D-1128).
 - **The channel glow and the cover thumbnail now come from the backend.** The
   avatar ring takes its two colors from the channel's registered palette, then
   from the colors the backend samples from its covers, and stays neutral when
@@ -262,7 +262,7 @@ As telas atuais passam a usar as cores da Sala escura: toda variável antiga apo
   with the app: the caption and hook previews, and the font pickers, ask for
   them when they open, and the preview text stays hidden until the font has
   arrived, so it is never shown in a fallback font.
-**The Review and Fire screens, which also play video, now follow the Editor and Post-production rule.** The shell glass is solid there and the aurora keeps only the glow halos, with no cover art (D-1142).
+- **The Review and Fire screens, which also play video, now follow the Editor and Post-production rule.** The shell glass is solid there and the aurora keeps only the glow halos, with no cover art (D-1142).
 - **The render queue drawer and the ⌘K palette use the new dark-room look.** The
   queue drawer is a 432 px side dialog with three groups: Now (progress bar,
   stage and "Cancelar"), Waiting (queue position and a ⋯ menu) and Ready this
@@ -411,7 +411,7 @@ As telas atuais passam a usar as cores da Sala escura: toda variável antiga apo
   pasta e shorts) e ficou sem uso na tela desde que o "Excluir de vez" deu lugar
   ao riscar (D-1088, D-1096). Tirar um corte agora é riscar: a proposta e o
   trabalho do operador ficam, a mídia sai, e "Trazer de volta" o recupera (D-1106).
-O módulo `usePalette`, que ainda aplicava no boot a paleta de acento já removida, foi apagado. Nada muda na tela.
+- O módulo `usePalette`, que ainda aplicava no boot a paleta de acento já removida, foi apagado. Nada muda na tela.
 - **The dead `data-sala` attribute is gone.** Its only reader was the old `upgrade.css`,
   removed in D-1191. A new baseline-zero ratchet keeps it out; tests now check the focus
   ring itself. No visual change (D-1193).
@@ -671,7 +671,7 @@ O módulo `usePalette`, que ainda aplicava no boot a paleta de acento já removi
 - A transcrição no computador volta a funcionar: a extração do áudio chamava o Windows sem dizer o programa (`ffmpeg`) e parava em "[WinError 2]" antes de começar (D-1290).
 - A legenda do short feito de uma live transcrita no computador saía com uma palavra por vez, e a última ficava parada até o fim; agora ela sai em frases, como nas lives com legenda do YouTube. Corte que já estava sincronizado se corrige com "Atualizar transcrição" no Editor (D-1291).
 - Transcrever no computador não esgota mais a memória em live longa: o áudio vai ao modelo em pedaços, cortados no silêncio, e o pico não cresce com a duração. Cancelar pela Fila agora para a transcrição em segundos, libera a vez da próxima live e tira a barra "Transcrevendo" da tela; a live que ainda estava chegando vai para erro, com o "Refazer transcrição" à mão (D-1292).
-A legenda e o texto de um corte não perdem mais a fala inteira quando um trecho removido (ou o limite do corte) a corta numa das pontas: as palavras que ficaram continuam, o texto do segmento acompanha elas e, na legenda do YouTube, a primeira palavra do trecho removido não sobra mais na emenda. Cortes já sincronizados se corrigem com "Atualizar transcrição" no Editor (D-1293).
+- A legenda e o texto de um corte não perdem mais a fala inteira quando um trecho removido (ou o limite do corte) a corta numa das pontas: as palavras que ficaram continuam, o texto do segmento acompanha elas e, na legenda do YouTube, a primeira palavra do trecho removido não sobra mais na emenda. Cortes já sincronizados se corrigem com "Atualizar transcrição" no Editor (D-1293).
 - Na lista de cenas da Pós, o selo da origem voltou a ter espaços: aparecia "·daIA·conferida" no lugar de "da IA · conferida". O texto secundário de um item escolhido (tema de render, lista, menu) ficou mais legível, sobretudo na Ardósia. E a lista de títulos que o leitor de tela percorre não pula mais um nível nas telas vazias, nas de erro, em Metadados e em Configurações (D-1294).
 - Cancelar a transcrição fica sem frestas: a live não prende mais em "transcrevendo" se o cancelamento pega a gravação final ou vem duas vezes seguidas, e o yt-dlp da legenda e do chat é encerrado junto, em vez de seguir escrevendo na pasta. Quem cancela durante a legenda deve usar o "Reiniciar falhados" da Biblioteca; depois do vídeo registrado, o "Refazer transcrição" (D-1295).
 - A tela parou de afirmar o que não é verdade em cinco pontos. Sem internet, o app continua lendo e gravando, porque o backend mora no seu PC: antes Metadados dizia "Nenhum corte aprovado" e o clique no Fire se perdia sem aviso. A data da live sai no horário do seu computador, e não mais 3 horas adiantada. Em Metadados, "prontos para o YouTube" conta o mesmo que o botão de publicar. A saudação da Biblioteca avisa quando uma live falhou. E os Shorts contam como "com bruto" só quem tem o bruto (D-1296).
