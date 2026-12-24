@@ -313,11 +313,14 @@ def rodar_portao() -> None:
     """O mesmo portão do AGENTS.md e do CI, na árvore que vai ser lançada."""
     backend, py = RAIZ / "backend", sys.executable
     lint_imports = "from importlinter.cli import lint_imports_command; lint_imports_command()"
+    pytest = [py, "-m", "pytest", "-q", "-p", "no:randomly"]
     for comando in (
         [py, "-m", "ruff", "check", "."],
         [py, "-m", "ruff", "format", "--check", "."],
         [py, "-c", lint_imports],
-        [py, "-m", "pytest", "-q", "-p", "no:randomly"],
+        # Duas partes que somam a suíte: num processo só, ela levou 40 min na 0.8.0.
+        [*pytest, "-m", "not integration", "-n", "6"],
+        [*pytest, "-m", "integration", "-n", "4"],
     ):
         # Um PYTEST_ADDOPTS no terminal filtraria a suíte em silêncio (D-1269).
         rodar(comando, backend, env={"PYTEST_ADDOPTS": ""}, timeout=3600)

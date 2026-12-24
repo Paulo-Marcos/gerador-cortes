@@ -85,12 +85,13 @@ O **suíte completo** (`pytest` sem filtro) roda no CI, em todo PR, e na release
 | Enquanto edita | `pytest --testmon` | 2 s sem mudança; 13 s mudando `hms_to_seg` (132 testes) |
 | Antes de cada commit | `pytest -m "not integration" -n 6` | ~50 s (3.474 testes; ~2 min em série) |
 | Ao fechar uma demanda | `python bin/portao.py` (o ship o roda) | o enxuto, ou 7 a 21 min no completo |
-| Na release (e no CI) | `pytest` (em série no PC) | ~5 min (3.516 testes) |
+| Na release, no PC | `pytest -m "not integration" -n 6` e depois `pytest -m integration -n 4`: as duas partes somam a suíte | ainda não medido no PC; num processo só, 40 min na 0.8.0 |
+| No CI | `pytest -n auto` | ~8 min o CI inteiro (mediana de 100 pushes na `main`) |
 
 - **`integration` marca o teste pesado pelo recurso que ele usa**, não pelo nome: processo externo real (ffmpeg, worker Node, OpenCV), codificação de imagem, ou uma varredura que custa segundos. Teste novo com esse perfil nasce marcado. **Varredura rápida não se marca** (D-805): as catracas de tamanho custam menos de 1 s e, marcadas, ficavam fora do ciclo antes do commit.
 - **O testmon só enxerga código Python executado.** Mudou `pyproject.toml` (contratos), `openapi.json`, script Node ou JSON de fixture: rode o suíte completo.
 - A primeira `pytest --testmon` constrói a base local (`.testmondata`, fora do git) rodando tudo, em cerca de 7 min. `--testmon` não funciona com `-p no:cacheprovider`: o plugin lê opções do cache do pytest.
-- **`-n 6` (pytest-xdist) só no ciclo antes do commit.** Com 6 processos, 4 rodadas seguidas passaram inteiras; com 4 ou 12 apareceram falhas. Dois testes conhecidos podem falhar por ambiente, não por defeito — se um deles falhar, rode de novo em série: `test_os_dois_robos_nunca_dividem_a_porta` (consulta portas e processos da máquina; D-737) e `test_o_app_continua_respondendo_enquanto_o_disco_apaga` (sensível à disputa de CPU; D-752). Falha em qualquer outro teste é real. O suíte completo e o CI seguem em série: os pesados não foram medidos em paralelo.
+- **Em paralelo (pytest-xdist), use `-n 6` no ciclo antes do commit.** Com 6 processos, 4 rodadas seguidas passaram inteiras; com 4 ou 12 apareceram falhas. Dois testes conhecidos podem falhar por ambiente, não por defeito — se um deles falhar, rode de novo em série: `test_os_dois_robos_nunca_dividem_a_porta` (consulta portas e processos da máquina; D-737) e `test_o_app_continua_respondendo_enquanto_o_disco_apaga` (sensível à disputa de CPU; D-752). Falha em qualquer outro teste é real. A release usa o mesmo `-n 6` nos leves e roda os `integration` à parte, com 4 processos. Essa segunda parte só foi medida na nuvem (Linux, 4 núcleos, uma rodada: as mesmas falhas do comando único): no PC, falha nela pede uma rodada em série antes de virar defeito. As partes rodam uma depois da outra, cada uma com limite de 60 min, e a primeira que reprova para a release.
 
 ## As catracas
 
