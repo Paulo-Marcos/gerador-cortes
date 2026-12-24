@@ -49,6 +49,8 @@ const config: Config = {
       erro: { DEFAULT: cc('erro'), cheio: cc('erro-cheio') },
       info: { DEFAULT: cc('info'), suave: cc('info-suave') },
       fire: cc('fire'),
+      // O bloco do menu, só no trilho (ADR-0022).
+      area: { producao: cc('area-producao'), inteligencia: cc('area-inteligencia'), ferramentas: cc('area-ferramentas') },
       foco: cc('foco'),
     },
     extend: {

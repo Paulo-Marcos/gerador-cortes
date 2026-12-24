@@ -6,6 +6,7 @@
    - info = o trabalho do app (baixando, analisando, renderizando);
    - iris = o neutro de marca: onde você está e o que está marcado;
    - ok = no ar ou pronto; erro = falha e riscar.
+   As `area-*` não são voz: dizem em que bloco do menu o item está, e só o ladrilho do trilho as usa (ADR-0022).
 
    Os nomes (`iris`, `feixe`, `aurora`, `halo`) vêm da Sala escura e foram mantidos: são o contrato das
    telas e dos testes. A luz dela (aurora, halos, brilho) está apagada aqui, com alfa zero.
@@ -60,6 +61,9 @@
   --cc-onda-sai: #bfbfbf;
   --cc-onda-voce: #e4b750;
   --cc-onda-fora: #7c8186;
+  --cc-area-producao: #5dadfc;
+  --cc-area-inteligencia: #d58efe;
+  --cc-area-ferramentas: #56ce66;
   --cc-canal-a: #b9f24a;
   --cc-canal-b: #ffe45c;
   --cc-halo-iris: rgba(0, 0, 0, 0);
@@ -119,6 +123,9 @@
   --cc-onda-sai: #3a3a49;
   --cc-onda-voce: #65420e;
   --cc-onda-fora: #777a82;
+  --cc-area-producao: #0b66d6;
+  --cc-area-inteligencia: #8c2dd8;
+  --cc-area-ferramentas: #047c2b;
   --cc-canal-a: #6fae00;
   --cc-canal-b: #d9a400;
   --cc-halo-iris: rgba(0, 0, 0, 0);
@@ -176,6 +183,9 @@
   --cc-onda-sai: #26282b;
   --cc-onda-voce: #412805;
   --cc-onda-fora: #5e6163;
+  --cc-area-producao: #024599;
+  --cc-area-inteligencia: #680ea7;
+  --cc-area-ferramentas: #045819;
   --cc-canal-a: #4c7a00;
   --cc-canal-b: #8a6400;
   --cc-halo-iris: rgba(0, 0, 0, 0);

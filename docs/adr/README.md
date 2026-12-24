@@ -40,3 +40,4 @@ para daqui em diante (status `Aceito`), e dizem o que ainda falta fazer para cum
 | [0019](0019-identidade-em-tres-temas.md) | Identidade em três temas: Ardósia, Névoa e Cinza 18% | Aceito |
 | [0020](0020-vozes-distintas.md) | As vozes da identidade se distinguem entre si | Aceito |
 | [0021](0021-onda-por-estado.md) | A onda do Bruto tem uma cor por estado | Aceito |
+| [0022](0022-cor-por-bloco-do-menu.md) | O menu lateral tem uma cor por bloco | Proposto |
