@@ -279,7 +279,7 @@ Os tokens translúcidos (`painel`, `vidro*`, `pop`, `poco`, `fio*`) já carregam
 |---|---|---|---|---|
 | aguardando | inerte | | proposto | selo "Proposto"; ação "Editar" |
 | baixando, transcrevendo, em análise, publicando | curso | | aprovado/processado com etapas faltando | medidor + "N de 8 · falta …" |
-| analisado, em edição | neutro | | pronto | medidor 7 de 8 com o último em `aviso`; selo "Pronto" (convite) |
+| pronta para analisar, analisado, em edição | neutro | | pronto | medidor 7 de 8 com o último em `aviso`; selo "Pronto" (convite) |
 | pronto para publicar | convite | | no YouTube | selo "No ar" |
 | publicado → "No ar" | ok | | rejeitado | selo "Riscado", título riscado; "Trazer de volta" |
 | erro | erro | | em render | barra de progresso `info` + percentual |

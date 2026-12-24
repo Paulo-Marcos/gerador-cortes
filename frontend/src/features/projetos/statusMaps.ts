@@ -17,6 +17,7 @@ export type EstadoProjetoKey =
   | 'aguardando'
   | 'baixando'
   | 'transcrevendo'
+  | 'a-analisar'
   | 'analise'
   | 'analisado'
   | 'editando'
@@ -46,6 +47,10 @@ const ESTADOS: Record<EstadoProjetoKey, EstadoProjeto> = {
     key: 'transcrevendo',
     label: 'transcrevendo',
   },
+  'a-analisar': {
+    key: 'a-analisar',
+    label: 'pronto p/ analisar',
+  },
   analise: {
     key: 'analise',
     label: 'em análise',
@@ -72,6 +77,12 @@ const ESTADOS: Record<EstadoProjetoKey, EstadoProjeto> = {
   },
 };
 
+/** RN-01: a live baixada e transcrita, parada até o operador mandar analisar. A `pronto` que
+ *  já tem cortes (transcrição refeita depois de um erro, RN-02) segue pelas contagens. */
+export function esperaAnalise(projeto: Pick<Projeto, 'status' | 'total_cortes'>): boolean {
+  return projeto.status === 'pronto' && projeto.total_cortes === 0;
+}
+
 /** Estado único do projeto, na ordem em que o pipeline o atravessa. */
 export function estadoDoProjeto(projeto: Projeto): EstadoProjeto {
   if (projeto.status === 'erro') return ESTADOS.erro;
@@ -79,9 +90,10 @@ export function estadoDoProjeto(projeto: Projeto): EstadoProjeto {
   if (projeto.status === 'pendente') return ESTADOS.aguardando;
   if (projeto.status === 'baixando') return ESTADOS.baixando;
   if (projeto.status === 'transcrevendo') return ESTADOS.transcrevendo;
-  if (projeto.status === 'pronto' || projeto.status === 'analisando') return ESTADOS.analise;
+  if (esperaAnalise(projeto)) return ESTADOS['a-analisar'];
+  if (projeto.status === 'analisando') return ESTADOS.analise;
 
-  // Daqui pra baixo o projeto está `analisado`: quem manda são as contagens.
+  // Daqui pra baixo o projeto já foi analisado: quem manda são as contagens.
   if (projeto.total_publicados > 0) return ESTADOS.publicando;
   if (projeto.total_cortes === 0 || projeto.total_aprovados === 0) return ESTADOS.analisado;
 
@@ -98,6 +110,8 @@ export const TOM_DO_ESTADO: Record<EstadoProjetoKey, TomDoSelo> = {
   aguardando: 'inerte',
   baixando: 'curso',
   transcrevendo: 'curso',
+  // Nada roda: o app espera o operador, mas só aprovar e publicar acendem (D-1289).
+  'a-analisar': 'neutro',
   analise: 'curso',
   // D-1289: "publicando" é live publicada em parte: o app está parado, não em curso.
   publicando: 'neutro',
@@ -113,6 +127,7 @@ export const ROTULO_DO_SELO: Record<EstadoProjetoKey, string> = {
   aguardando: 'Aguardando',
   baixando: 'Baixando',
   transcrevendo: 'Transcrevendo',
+  'a-analisar': 'Pronta para analisar',
   analise: 'Em análise',
   publicando: 'Publicando',
   analisado: 'Analisada',

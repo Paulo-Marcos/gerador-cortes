@@ -1,4 +1,5 @@
 import { aindaPedeAlgo } from '@/features/projetos/limpezaDoProjeto';
+import { esperaAnalise } from '@/features/projetos/statusMaps';
 import type { Projeto } from '@/types/models';
 
 // ─────────────────────────────────────────────────────────────
@@ -14,6 +15,7 @@ import type { Projeto } from '@/types/models';
 export type FilterKey =
   | 'todos'
   | 'nao_publicados'
+  | 'para_analisar'
   | 'analise'
   | 'edicao'
   | 'publicados'
@@ -35,15 +37,21 @@ export const FILTERS: Array<{
     matches: (projeto) => projeto.total_publicados === 0,
   },
   {
+    // A baixada que espera o operador mandar analisar: nada roda nela (RN-01).
+    key: 'para_analisar',
+    label: 'Para analisar',
+    matches: esperaAnalise,
+  },
+  {
     key: 'analise',
     label: 'Em análise',
-    matches: (projeto) => ['pronto', 'analisando'].includes(projeto.status),
+    matches: (projeto) => projeto.status === 'analisando',
   },
   {
     key: 'edicao',
     label: 'Editando',
     matches: (projeto) =>
-      projeto.status === 'analisado' &&
+      ['pronto', 'analisado'].includes(projeto.status) &&
       projeto.total_cortes > 0 &&
       projeto.total_publicados < projeto.total_cortes,
   },
