@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { partesDoEditor } from '@/upgrade/modoFoco';
 import { useModoFocoAtivo } from '@/upgrade/useModoFoco';
 import { BotaoModoFoco } from '../BotaoModoFoco';
@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { segParaHms, segParaMmSs, validarHms } from '../timeUtils';
 import { Icon, ICONE_DO_CONCEITO } from '@/upgrade/Icon';
-import { FERRAMENTA_ICONE, FOCO } from '../salaDoEditor';
+import { FOCO } from '../salaDoEditor';
+import { CamposDoIntervalo } from './CamposDoIntervalo';
 
 // ─────────────────────────────────────────────────────────────
 // BrutoContextStrip — replica `design_reference/src/v2_bruto.jsx:17-203`.
@@ -47,6 +48,8 @@ interface BrutoContextStripProps {
   /** Aplicar manualmente novo intervalo. Chamado quando o usuario clica
    *  em "Aplicar" no editor expansivel. */
   onAplicarIntervalo?: (novoInicioHms: string, novoFimHms: string) => void;
+  /** RN-60: o "Guardar para um tema", que tem os próprios dados. */
+  guardarParaTema?: ReactNode;
 }
 
 export function BrutoContextStrip({
@@ -61,11 +64,13 @@ export function BrutoContextStrip({
   intervaloAberto,
   onToggleIntervalo,
   onAplicarIntervalo,
+  guardarParaTema,
 }: BrutoContextStripProps) {
   // D-1085: no foco a faixa some; fica só o botão de sair, solto no canto.
   if (!partesDoEditor(useModoFocoAtivo()).faixaDeTempos) return <BotaoModoFoco ativo flutuante />;
   return (
-    <div className="flex flex-shrink-0 items-center gap-3 pb-3">
+    // Quebra a linha quando não cabe (o editor de intervalo aberto): espremer comia o "Intervalo".
+    <div className="flex flex-shrink-0 flex-wrap items-center gap-x-3 gap-y-2 pb-3">
       {/* Card "FIM ANTERIOR #N" — v2_bruto.jsx:31-51 */}
       <PrevCard previous={previous} />
 
@@ -118,7 +123,12 @@ export function BrutoContextStrip({
 
       {/* Card "INICIO PROX #N" — v2_bruto.jsx:179-200 */}
       <NextCard next={next} />
-      <BotaoModoFoco ativo={false} />
+      {/* Na ponta: o painel abre sobre a coluna das abas, sem tapar o player nem a onda,
+          mesmo quando a faixa quebra a linha. */}
+      <div className="ml-auto flex items-center gap-3">
+        {guardarParaTema}
+        <BotaoModoFoco ativo={false} />
+      </div>
     </div>
   );
 }
@@ -186,41 +196,16 @@ function IntervaloEditor({
   }, [inicioHms, fimHms]);
 
   const valido = validarHms(inicio) && validarHms(fim);
-  const currentTimeHms = segParaHms(Math.max(0, currentTime), true);
 
   return (
     <div className="flex items-center gap-2 rounded-pilula border border-iris-fio bg-iris-suave px-3 py-1">
-      <div className="flex items-center gap-1">
-        <input name="inicio_hms" type="text"
-          value={inicio}
-          onChange={(e) => setInicio(e.target.value)}
-          spellCheck={false}
-          autoComplete="off"
-          className="h-7 w-[96px] rounded-campo border border-campo bg-poco px-2 font-mono text-pequeno tabular-nums text-fg focus-visible:border-iris focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-iris-suave"
-          aria-label="Início do intervalo"
-        />
-        <CurrentTimeButton
-          ariaLabel="Usar tempo atual no início"
-          title="Usar tempo atual no início"
-          onClick={() => setInicio(currentTimeHms)}
-        />
-      </div>
-      <span className="font-mono text-pequeno text-iris">→</span>
-      <div className="flex items-center gap-1">
-        <input name="fim_hms" type="text"
-          value={fim}
-          onChange={(e) => setFim(e.target.value)}
-          spellCheck={false}
-          autoComplete="off"
-          className="h-7 w-[96px] rounded-campo border border-campo bg-poco px-2 font-mono text-pequeno tabular-nums text-fg focus-visible:border-iris focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-iris-suave"
-          aria-label="Fim do intervalo"
-        />
-        <CurrentTimeButton
-          ariaLabel="Usar tempo atual no fim"
-          title="Usar tempo atual no fim"
-          onClick={() => setFim(currentTimeHms)}
-        />
-      </div>
+      <CamposDoIntervalo
+        inicio={inicio}
+        fim={fim}
+        currentTime={currentTime}
+        onInicio={setInicio}
+        onFim={setFim}
+      />
       <Button
         type="button"
         size="pq"
@@ -231,27 +216,5 @@ function IntervaloEditor({
         Aplicar
       </Button>
     </div>
-  );
-}
-
-function CurrentTimeButton({
-  ariaLabel,
-  title,
-  onClick,
-}: {
-  ariaLabel: string;
-  title: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={ariaLabel}
-      title={title}
-      onClick={onClick}
-      className={FERRAMENTA_ICONE}
-    >
-      <Icon name="clock-3" />
-    </button>
   );
 }
