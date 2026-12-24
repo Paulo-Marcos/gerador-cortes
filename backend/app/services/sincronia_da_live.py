@@ -37,7 +37,7 @@ from app.domain.projeto.sincronia_da_live import (
     passa_do_vies,
 )
 from app.infrastructure.ffmpeg_runner import probe_duracao, probe_resolucao
-from app.infrastructure.sincronia_da_boca import medir_janela
+from app.infrastructure.sincronia_da_boca import Caixa, decodificar_uma_vez, medir_janela
 from app.models import Projeto
 from app.services.app_settings import AppSettingsService
 from app.services.tasks import fire_and_forget
@@ -174,12 +174,14 @@ async def _medir(video: Path, layout: dict[str, Any]) -> dict | None:
     if not resolucao or not duracao:
         return None
     instantes = listar_instantes_das_janelas(duracao)
+    caixas = {
+        nome: converter_caixa_em_pixels(layout["compartilhada"][chave], *resolucao)
+        for nome, chave in _CAMADAS.items()
+    }
     camadas = {}
-    for nome, chave in _CAMADAS.items():
-        caixa = converter_caixa_em_pixels(layout["compartilhada"][chave], *resolucao)
-        janelas = await _medir_camada(video, instantes, caixa)
+    for nome, janelas in (await _medir_camadas(video, instantes, caixas)).items():
         camadas[nome] = {
-            "caixa": list(caixa),
+            "caixa": list(caixas[nome]),
             "janelas_medidas": len(instantes),
             "janelas_com_rosto": len(janelas),
             "conclusiva": deu_para_medir(janelas),
@@ -189,16 +191,30 @@ async def _medir(video: Path, layout: dict[str, Any]) -> dict | None:
     return {"versao": VERSAO, "medida_em": datetime.now(UTC).isoformat(), "camadas": camadas}
 
 
-async def _medir_camada(video: Path, instantes: list[float], caixa) -> list[JanelaMedida]:
+async def _medir_camadas(
+    video: Path, instantes: list[float], caixas: dict[str, Caixa]
+) -> dict[str, list[JanelaMedida]]:
+    """As janelas com rosto de cada camada. Cada instante é decodificado uma vez para todas."""
     vaga = asyncio.Semaphore(_JANELAS_EM_PARALELO)
 
-    async def uma(instante: float) -> JanelaMedida | None:
+    async def no_instante(instante: float) -> list[tuple[float, ...] | None]:
         async with vaga:
-            curva = await asyncio.to_thread(medir_janela, video, instante, caixa)
-        return JanelaMedida(instante, curva) if curva else None
+            return await asyncio.to_thread(_medir_instante, video, instante, list(caixas.values()))
 
-    medidas = await asyncio.gather(*(uma(t) for t in instantes))
-    return [m for m in medidas if m is not None]
+    por_instante = await asyncio.gather(*(no_instante(t) for t in instantes))
+    janelas: dict[str, list[JanelaMedida]] = {nome: [] for nome in caixas}
+    for instante, curvas in zip(instantes, por_instante, strict=True):
+        for nome, curva in zip(caixas, curvas, strict=True):
+            if curva:
+                janelas[nome].append(JanelaMedida(instante, curva))
+    return janelas
+
+
+def _medir_instante(
+    video: Path, instante: float, caixas: list[Caixa]
+) -> list[tuple[float, ...] | None]:
+    with decodificar_uma_vez(video, instante, caixas):
+        return [medir_janela(video, instante, caixa) for caixa in caixas]
 
 
 def _resumo(medida: dict) -> str:
