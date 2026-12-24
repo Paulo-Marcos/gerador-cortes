@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { overlayAberto } from '@/shared/atalhos/shortcuts';
+import { ouvirTeclasPorUltimo } from './ouvirTeclasPorUltimo';
 import { acaoDaTecla } from './teclasDaCasca';
 import { listaDoChrome, type Chrome, type ChromeBarra } from './UpgradeChrome';
 
@@ -71,8 +72,7 @@ export function useAtalhosDaCasca(
       if (acao === 'trilho' || acao === 'busca' || acao === 'fila' || acao === 'primario')
         e.preventDefault();
     };
-    window.addEventListener('keydown', aoTeclar);
-    return () => window.removeEventListener('keydown', aoTeclar);
+    return ouvirTeclasPorUltimo(aoTeclar);
   }, [alternarTrilho, abrirBusca, abrirFila, atual, chrome.barra]);
 }
 
