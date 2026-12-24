@@ -82,16 +82,26 @@ export function useShortcuts(bindings: ShortcutBinding[], enabled = true) {
   }, [bindings, enabled]);
 }
 
+const ROTULO_DA_TECLA: Record<string, string> = {
+  ' ': 'Space',
+  ArrowLeft: '←',
+  ArrowRight: '→',
+  ArrowUp: '↑',
+  ArrowDown: '↓',
+};
+
+/** O nome da tecla na tela: a seta desenhada, a letra em maiúscula, o resto como o navegador diz. */
+function rotuloDaTecla(key: string): string {
+  return ROTULO_DA_TECLA[key] ?? (key.length === 1 ? key.toUpperCase() : key);
+}
+
 /** Formata o atalho para exibição em UI (Ctrl+S, Space, etc). */
-export function formatShortcut(b: ShortcutBinding): string {
+export function formatShortcut(b: Pick<ShortcutBinding, 'key' | 'mod'>): string {
   const parts: string[] = [];
   if (b.mod === 'ctrl' || b.mod === 'any') parts.push('Ctrl');
   if (b.mod === 'ctrl+alt') parts.push('Ctrl', 'Alt');
   if (b.mod === 'shift') parts.push('Shift');
   if (b.mod === 'alt') parts.push('Alt');
-  let label = b.key;
-  if (label === ' ') label = 'Space';
-  else if (label.length === 1) label = label.toUpperCase();
-  parts.push(label);
+  parts.push(rotuloDaTecla(b.key));
   return parts.join('+');
 }

@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { arquivosRastreados } from '@/shared/qualidade/__tests__/catraca';
+import { formatShortcut } from '../shortcuts';
 import {
   SHORTCUTS_REGISTRY,
   assertNoShortcutConflicts,
   effectiveShortcutSpecs,
   parseKeybindingsOverlay,
+  type ShortcutId,
 } from '../shortcutsRegistry';
 
 // A tela de Atalhos lista o registro inteiro e deixa reatribuir cada linha. Sete comandos
@@ -53,5 +55,28 @@ describe('a tecla que o operador salvou para um atalho retirado', () => {
       'bruto.leitura': { key: 'g', mod: 'ctrl+alt' },
     });
     expect(() => assertNoShortcutConflicts(specs)).not.toThrow();
+  });
+});
+
+describe('os textos da tela de Atalhos', () => {
+  const specDe = (id: ShortcutId) => SHORTCUTS_REGISTRY.find((s) => s.id === id)!;
+
+  it('a seta sai desenhada', () => {
+    expect(formatShortcut(specDe('bruto.seekBack5s'))).toBe('←');
+    expect(formatShortcut(specDe('pos.proximaCena'))).toBe('Shift+→');
+    expect(formatShortcut({ key: 'ArrowUp' })).toBe('↑');
+    expect(formatShortcut({ key: 'ArrowDown' })).toBe('↓');
+  });
+
+  it('o aviso de conflito também a desenha', () => {
+    const repetido = { ...specDe('bruto.seekFwd5s'), key: 'ArrowLeft' };
+    expect(() => assertNoShortcutConflicts([specDe('bruto.seekBack5s'), repetido])).toThrow(/← — bruto\.seekBack5s/);
+  });
+
+  it('as descrições têm acento', () => {
+    // As palavras que a varredura achou, não um dicionário.
+    const semAcento =
+      /\b(?:avancar|proxim[oa]|inicio|ultima|alteracao|regiao|video|gravacao|decisao|automatica|esta tudo)\b/i;
+    expect(SHORTCUTS_REGISTRY.map((s) => s.description).filter((d) => semAcento.test(d))).toEqual([]);
   });
 });
