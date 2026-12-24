@@ -2,6 +2,9 @@ import { mensagemErro } from '@/lib/mensagemErro';
 import type { Corte, StatusCorte, StatusExportCorte } from '@/types/models';
 import { statusExportPendente } from '@/features/publicacao/statusExport';
 import { estaAprovado } from '@/lib/statusDoCorte';
+import { moverCorte } from '@/features/editor/useCortes';
+import { estadoDaLinha } from './acoesDaLinha';
+import type { LinhaDoCorte } from './leituraDoMapa';
 
 // ─────────────────────────────────────────────────────────────
 // A lista de cortes do Workspace.
@@ -111,6 +114,26 @@ export function linhaPassaNoFiltro(
   );
 }
 
+/** O valor de `?riscados=` que os traz para a lista. Sem ele, a tela os esconde. */
+export const RISCADOS_A_VISTA = 'visiveis';
+
+/**
+ * Riscado sai da lista e do mapa até o operador pedir (RN-05), e a contagem diz quantos.
+ * Vale o que a linha MOSTRA: rejeitado que consta no YouTube é "No ar", e fica.
+ */
+export function separarOsRiscados<L extends LinhaDoCorte>(
+  linhas: L[],
+  aVista: boolean,
+): { linhas: L[]; riscados: number } {
+  const vivas = linhas.filter((l) => estadoDaLinha(l.corte, l.status) !== 'rejeitado');
+  return { linhas: aVista ? linhas : vivas, riscados: linhas.length - vivas.length };
+}
+
+/** O verbo do botão e quantos ele traz ou leva: "Mostrar 2 riscados", "Ocultar 1 riscado". */
+export function rotuloDosRiscados(total: number, aVista: boolean): string {
+  return `${aVista ? 'Ocultar' : 'Mostrar'} ${total} ${total === 1 ? 'riscado' : 'riscados'}`;
+}
+
 /**
  * D-1032: consulta em erro e sem lista em cache NÃO é "live sem cortes" — essa
  * leitura oferecia "Analisar com a IA", que soma cortes aos existentes. Com a
@@ -130,13 +153,14 @@ export function falhaDaConsulta(q: {
 }
 
 /** Lista vazia: diz por quê, e só oferece analisar quando a live não tem
- *  corte nenhum — não quando a busca ou o filtro "No ar" esconderam todos. */
-export function listaVaziaDoWorkspace(busca: string, soNoAr: boolean, carregados = true) {
+ *  corte nenhum — não quando a busca, o filtro "No ar" ou o riscado esconderam todos. */
+export function listaVaziaDoWorkspace(busca: string, soNoAr: boolean, carregados = true, riscadosOcultos = 0) {
   // D-1038: sem lista e sem falha é a espera (primeira carga, ou "Tentar de novo"
   // em voo: o TanStack volta a `pending` sem erro), nunca "sem cortes".
   if (!carregados) return { texto: 'Carregando os cortes…', ofereceAnalise: false };
   if (soNoAr) return { texto: 'Nenhum corte no ar ainda', ofereceAnalise: false };
   if (busca) return { texto: 'Nenhum corte com esse termo', ofereceAnalise: false };
+  if (riscadosOcultos > 0) return { texto: 'Todos os cortes desta live estão riscados', ofereceAnalise: false };
   return { texto: 'Esta live ainda não tem cortes', ofereceAnalise: true };
 }
 
@@ -166,6 +190,27 @@ export function alvosDoLote<C extends { id: string }>(
  *  vizinho pode estar escondido, e o clique reordenaria às cegas. */
 export function podeReordenar(busca: string, soNoAr: boolean): boolean {
   return !soNoAr && busca.trim() === '';
+}
+
+/**
+ * A nova ordem da live quando a linha troca com a vizinha que se VÊ. Entre as duas pode
+ * haver riscado oculto: um passo só trocaria com ele, e o clique pareceria não fazer nada.
+ */
+export function moverEntreAsVisiveis(
+  cortes: ReadonlyArray<{ id: string }>,
+  linhas: ReadonlyArray<{ status: { corte_id: string } }>,
+  corteId: string,
+  delta: -1 | 1,
+): string[] | null {
+  const posicao = (id: string | undefined) => cortes.findIndex((c) => c.id === id);
+  const naLista = linhas.findIndex((l) => l.status.corte_id === corteId);
+  const vizinho = posicao(linhas[naLista + delta]?.status.corte_id);
+  if (naLista < 0 || vizinho < 0) return null;
+  let ordem = cortes.map((c) => c.id);
+  for (let falta = Math.abs(vizinho - posicao(corteId)); falta > 0; falta -= 1) {
+    ordem = moverCorte(ordem.map((id) => ({ id })), corteId, delta) ?? ordem;
+  }
+  return ordem;
 }
 
 /** Desliga o filtro "No ar" sem perder o resto da URL. */

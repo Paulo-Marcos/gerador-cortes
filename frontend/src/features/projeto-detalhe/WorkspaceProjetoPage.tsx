@@ -18,6 +18,7 @@ import { CorteLinhaAp } from './CorteLinhaAp';
 import { colunasDaLinha, titulosDasColunas } from './colunasDaLista';
 import { faltaSoACapa } from './envioSemCapa';
 import { EnviarAoYoutubeDialog, InformarLinkDialog, LiberarPublicacaoDialog } from './DialogosDaLinha';
+import { BotaoDosRiscados } from './BotaoDosRiscados';
 import { FalhaDosCortes, ListaVazia } from './FalhaDosCortes';
 import { listaVaziaDoWorkspace, podeReordenar } from './cortesDoWorkspace';
 import { abertoNaLista, cortesDoMapa } from './leituraDoMapa';
@@ -63,8 +64,8 @@ function Utilitario({
 }
 
 export default function WorkspaceProjetoPage() {
-  const { agendarEm, alternarSelecao, analisando, analisarDesviosTodos, analiseAberta, aplicarEmLote, atualizarTudo, auditoriaAberta, busca, canalAtivo, capaParaPublicar, confirmacao, confirmarLiberar, confirmarUrlManual, cortes, cortesCarregados, dados, destinoALiberar, dispararTrechosTodos, emLote, enviandoId, enviarYoutube, falhaDosCortes, fires, id, informarUrlDe, liberarDe, linhas, mover, novoCorteAberto, progresso, prontidao, publicarAberto, publicarDe, reordenar, resumo, selecionados, setAgendarEm, setAnaliseAberta, setAuditoriaAberta, setBusca, setDestinoALiberar, setInformarUrlDe, setLiberarDe, setNovoCorteAberto, setPublicarAberto, setPublicarDe, setSelecionados, setTiktokAberto, setUrlManual, soNoAr, statusList, tiktokAberto, tirarFiltroNoAr, urlManual } = useWorkspaceProjeto();
-  const listaVazia = listaVaziaDoWorkspace(busca, soNoAr, cortesCarregados);
+  const { agendarEm, alternarSelecao, analisando, analisarDesviosTodos, analiseAberta, aplicarEmLote, atualizarTudo, auditoriaAberta, busca, canalAtivo, capaParaPublicar, confirmacao, confirmarLiberar, confirmarUrlManual, cortes, cortesCarregados, dados, destinoALiberar, dispararTrechosTodos, emLote, enviandoId, enviarYoutube, falhaDosCortes, fires, id, informarUrlDe, liberarDe, linhas, mover, novoCorteAberto, progresso, prontidao, publicarAberto, publicarDe, reordenar, resumo, riscados, selecionados, setAgendarEm, setAnaliseAberta, setAuditoriaAberta, setBusca, setDestinoALiberar, setInformarUrlDe, setLiberarDe, setNovoCorteAberto, setPublicarAberto, setPublicarDe, setSelecionados, setTiktokAberto, setUrlManual, soNoAr, statusList, tiktokAberto, tirarFiltroNoAr, urlManual } = useWorkspaceProjeto();
+  const listaVazia = { ...listaVaziaDoWorkspace(busca, soNoAr, cortesCarregados, riscados.total), riscados };
   const { abertoId, abrirPeloMapa, abrirPelaLinha } = useCorteAberto();
   const aberto = abertoNaLista(abertoId, linhas);
   const etapasEmColuna = useJanelaMin(BARRA_EM_COLUNA_MIN_PX);
@@ -96,15 +97,15 @@ export default function WorkspaceProjetoPage() {
         abertoId={aberto}
         onAbrir={abrirPeloMapa}
         prontos={prontidao.prontos}
-        fires={fires}
+        fires={fires} riscadosOcultos={riscados.aVista ? 0 : riscados.total}
       />
 
       <section aria-labelledby="lista-dos-cortes" className="flex flex-col gap-3 rounded-cartao border border-fio bg-painel p-3 shadow-topo">
         <div className="flex flex-wrap items-center gap-3">
-          <h2 id="lista-dos-cortes" className="text-secao text-fg">
-            Cortes
-          </h2>
+          <h2 id="lista-dos-cortes" className="text-secao text-fg">Cortes</h2>
           {soNoAr ? <SeloNoAr total={linhas.length} onTirar={tirarFiltroNoAr} /> : null}
+          {/* Riscado fica fora da lista e do mapa; daqui se sabe quantos são e se traz de volta. */}
+          <BotaoDosRiscados {...riscados} />
           <span className="flex-1" />
           <AtalhosDaLista />
           {/* D-867: reanalisar, refazer a transcrição, auditar e abrir a pasta moram no
