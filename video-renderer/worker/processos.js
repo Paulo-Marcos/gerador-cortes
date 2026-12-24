@@ -5,11 +5,16 @@ const path = require("path");
 const { spawn } = require("child_process");
 const { AsyncLocalStorage } = require("node:async_hooks");
 const { clockNow, formatDuration } = require("../worker_time.js");
-const { buildNodeOptions } = require("./ambiente.js");
+const { buildNodeOptions, inteiroDoAmbiente } = require("./ambiente.js");
 const { nivelDeLog } = require("./log.js");
 
 const RENDERER_DIR = path.resolve(__dirname, "..");
 const LINHAS_DE_ERRO_NA_RESPOSTA = 40;
+
+/** Quanto silêncio o watchdog tolera. Valor inválido virava NaN, e NaN nunca dispara (D-1341). */
+function limiteDoWatchdogMs() {
+  return Math.max(1, inteiroDoAmbiente("RENDER_WATCHDOG_MIN", 15, 0)) * 60000;
+}
 
 // O id do job viaja por AsyncLocalStorage em vez de parâmetro: `runCommand`
 // tem 8 pontos de chamada e jobs rodam em paralelo, então uma variável de
@@ -109,9 +114,7 @@ function runCommand(command, args, cwd, shell) {
     // pendurados a noite inteira; sem nenhuma saída do processo por
     // RENDER_WATCHDOG_MIN minutos (default 15), o watchdog mata a árvore e o
     // job vira "erro" retentável em vez de bloquear a fila indefinidamente.
-    const watchdogMs =
-      Math.max(1, parseInt(process.env.RENDER_WATCHDOG_MIN || "15", 10)) *
-      60000;
+    const watchdogMs = limiteDoWatchdogMs();
     let lastActivityAt = Date.now();
     let watchdogDisparado = false;
 
@@ -238,5 +241,6 @@ module.exports = {
   matarFilhos,
   esquecerFilhos,
   jobsComFilhos,
+  limiteDoWatchdogMs,
   runCommand,
 };

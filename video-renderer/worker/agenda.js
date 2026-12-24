@@ -1,5 +1,6 @@
 // Quem pode rodar junto com quem (D-732: saiu do native_worker.js).
 const os = require("os");
+const { inteiroDoAmbiente } = require("./ambiente.js");
 
 // Categorias compatíveis para execução paralela.
 // O backend (RemotionWorkerQueue) marca cada job com uma categoria; o worker
@@ -7,7 +8,7 @@ const os = require("os");
 // execução. Categorias compatíveis NÃO competem pelo mesmo recurso físico:
 //   - BUNDLE   = Node + disco (npx remotion bundle)
 //   - GRADE    = FFmpeg + Intel QSV/GPU
-//   - OVERLAY  = Remotion render (Chromium GPU + libvpx-vp9 CPU)
+//   - OVERLAY  = Remotion render (Chromium GPU + encode ProRes 4444 na CPU)
 //   - RENDER_FINAL = FFmpeg + Intel QSV/GPU
 // BUNDLE ∥ GRADE é seguro porque um é Node/disco e o outro é GPU.
 // GRADE ∥ OVERLAY (Fase 1∥Fase 2): a grade é FFmpeg (QSV/GPU + CPU); o overlay
@@ -50,7 +51,7 @@ function ehExclusiva(category) {
  * `activeJobs` é o Map vivo do worker (jobFile -> { overlay, category }).
  */
 function criarAgenda(activeJobs) {
-  const MAX_PARALLEL_OVERLAYS = Number(process.env.REMOTION_OVERLAY_PARALLEL || "2");
+  const MAX_PARALLEL_OVERLAYS = inteiroDoAmbiente("REMOTION_OVERLAY_PARALLEL", 2, 0);
 
   // D-065: folga mínima de RAM livre (MB) para INICIAR um job concorrente.
   // Um único ffmpeg de compose+encode com vários overlays ProRes 4444 pode
@@ -58,7 +59,7 @@ function criarAgenda(activeJobs) {
   // overlay, ou dois cortes em paralelo) estourava a memória e derrubava as
   // execuções. O gate NUNCA bloqueia o único job ativo — só impede empilhar um
   // segundo quando a RAM disponível já está abaixo da folga. Override por env.
-  const MIN_FREE_MEM_MB = Number(process.env.WORKER_MIN_FREE_MEM_MB || "1024");
+  const MIN_FREE_MEM_MB = inteiroDoAmbiente("WORKER_MIN_FREE_MEM_MB", 1024, 0);
   let lastMemGateLogAt = 0;
 
   function freeMemMB() {
