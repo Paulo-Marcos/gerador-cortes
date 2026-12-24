@@ -426,7 +426,12 @@ def motor_do_guia() -> str:
     onde o plugin está instalado, e sem motor a release para — nunca lança
     deixando os fragmentos de fora."""
     motor = os.environ.get("GUIA_PY", "").strip()
-    if not motor or not Path(motor).is_file():
+    if motor and not Path(motor).is_file():
+        raise ErroDeRelease(
+            f"GUIA_PY aponta para um arquivo que não existe: {motor}. "
+            "Corrija a variável com o caminho do guia.py (o bin/guia.py do plugin) e rode de novo"
+        )
+    if not motor:
         raise ErroDeRelease(
             f"há fragmentos em {PASTA_DE_FRAGMENTOS}/ e o motor do Guia não foi achado: "
             "defina GUIA_PY com o caminho do guia.py (o bin/guia.py do plugin) e rode de novo"
