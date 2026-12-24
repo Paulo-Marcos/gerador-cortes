@@ -77,7 +77,7 @@ const ESTADOS: Record<EstadoProjetoKey, EstadoProjeto> = {
   },
 };
 
-/** RN-01: a live baixada e transcrita, parada até o operador mandar analisar. A `pronto` que
+/** RN-01: a live baixada e transcrita, sem análise rodando nem cortes. A `pronto` que
  *  já tem cortes (transcrição refeita depois de um erro, RN-02) segue pelas contagens. */
 export function esperaAnalise(projeto: Pick<Projeto, 'status' | 'total_cortes'>): boolean {
   return projeto.status === 'pronto' && projeto.total_cortes === 0;
@@ -110,7 +110,7 @@ export const TOM_DO_ESTADO: Record<EstadoProjetoKey, TomDoSelo> = {
   aguardando: 'inerte',
   baixando: 'curso',
   transcrevendo: 'curso',
-  // Nada roda: o app espera o operador, mas só aprovar e publicar acendem (D-1289).
+  // Nada roda nela, e só aprovar e publicar acendem (D-1289).
   'a-analisar': 'neutro',
   analise: 'curso',
   // D-1289: "publicando" é live publicada em parte: o app está parado, não em curso.

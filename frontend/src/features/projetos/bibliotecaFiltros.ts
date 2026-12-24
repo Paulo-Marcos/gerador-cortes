@@ -37,7 +37,7 @@ export const FILTERS: Array<{
     matches: (projeto) => projeto.total_publicados === 0,
   },
   {
-    // A baixada que espera o operador mandar analisar: nada roda nela (RN-01).
+    // A baixada que ainda não foi analisada: nada roda nela (RN-01).
     key: 'para_analisar',
     label: 'Para analisar',
     matches: esperaAnalise,

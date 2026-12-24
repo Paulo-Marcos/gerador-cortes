@@ -11,7 +11,7 @@ import { proximoPasso } from '../proximoPasso';
 import { casaEsperaVoce, estadoDaCasa } from '../regrasDaBiblioteca';
 import { projeto } from './fixtures/projetoDaSala';
 
-// RN-01: a ingestão para em `pronto`, e só o operador manda analisar. A Biblioteca lia
+// RN-01: `pronto` é a live baixada sem análise rodando. A Biblioteca lia
 // `pronto` como `analisando`: a live só baixada girava "Em análise" sem nada rodando.
 
 const baixada = projeto({ status: 'pronto' });
