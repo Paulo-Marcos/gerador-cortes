@@ -77,8 +77,8 @@ def _build_overlay_render_cmd(
 ) -> list[str]:
     """Comando `npx remotion render` para overlay transparente.
 
-    A escolha de codec/pixel-format vem do `codec_profile` (VP9+alpha por
-    padrão; ProRes 4444 disponível para casos especiais).
+    A escolha de codec/pixel-format vem do `codec_profile` (ProRes 4444 por
+    padrão; o VP9 com alpha não funcionou nos overlays).
     """
     return [
         "npx",

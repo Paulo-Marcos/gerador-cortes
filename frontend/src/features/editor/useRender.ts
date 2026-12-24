@@ -3,12 +3,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { progressFromPipelineArtifacts } from '@/features/post-production/postProductionNavigation';
 import type { FaseRender } from '@/features/post-production/renderEtapas';
 import type { PipelineStatusResponse } from '@/types/models';
-import { cortesApi } from './api/cortes';
 import { renderApi } from './api/render';
 import { viuRodarNestaVisita } from './editorEditState';
-import { corteKey, invalidaCorte } from './useCortes';
+import { corteKey } from './useCortes';
 
-// O render do corte: disparar, acompanhar, sincronizar a pós e abrir no Studio.
+// O render do corte: disparar, acompanhar e abrir no Studio.
 // D-723: saiu do useEditor.
 
 export type RenderStartFrom = 'auto' | 'grade' | 'overlays' | 'overlays_continuar' | 'render_final';
@@ -67,14 +66,6 @@ export function usePipelineStatus(corteId: string | undefined, forcePolling = fa
     queryFn: () => renderApi.obterPipelineStatus(corteId!),
     enabled: !!corteId,
     refetchInterval: (query) => (forcePolling || query.state.data?.running ? 2_000 : false),
-  });
-}
-
-export function useSincronizarPosProducao(corteId: string, projetoId?: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: () => cortesApi.sincronizarPosProducao(corteId),
-    onSuccess: () => invalidaCorte(qc, corteId, projetoId),
   });
 }
 

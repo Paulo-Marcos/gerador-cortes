@@ -26,7 +26,6 @@ from app.core.por_loop import PorLoop
 from app.domain.corte.youtube_layout import (
     config_compartilhada_para_full,
     normalizar_layout_youtube,
-    palco_cache_key,
     palco_cache_key_para_config,
     regioes_compartilhadas,
     regioes_full_posicionadas,
@@ -143,11 +142,6 @@ def _coerce_layout(layout_youtube: Any) -> dict | None:
     if isinstance(layout_youtube, dict):
         return layout_youtube
     return None
-
-
-def palco_png_path(layout_youtube: Any) -> Path:
-    """Caminho do PNG do palco em cache (não garante existência)."""
-    return _cache_dir() / f"{palco_cache_key(layout_youtube)}.png"
 
 
 def _props_from_layout(layout: dict) -> dict:

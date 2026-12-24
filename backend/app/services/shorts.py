@@ -1172,13 +1172,13 @@ async def listar_fires_com_bruto() -> list[dict]:
     ao operador. A D-456 faz esse bruto sobreviver a limpeza; aqui a gente
     confere que ele sobreviveu MESMO (o arquivo pode ter sumido por fora do app).
 
-    Ordena do trabalho mais recente para o mais antigo: quem abre a tela quer
-    ver a live que acabou de processar.
+    Ordena do mais recente para o mais antigo: quem abre quer a live que acabou de processar.
     """
     async with AsyncSessionLocal() as db:
         linhas = (
             await db.execute(
                 select(Corte, Projeto)
+                .options(*resumo_dos_fires.COLUNAS_DO_CARTAO)
                 .join(Projeto, Projeto.id == Corte.projeto_id)
                 # D-502: Fire OU indicado a mao — dois caminhos para a mesma fila.
                 .where(or_(Corte.is_fire, Corte.candidato_shorts))

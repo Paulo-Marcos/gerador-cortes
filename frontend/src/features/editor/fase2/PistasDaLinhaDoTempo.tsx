@@ -1,4 +1,4 @@
-import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent, ReactNode, RefObject } from 'react';
+import { memo, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import { Tooltip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import type { CenaRemotion, SegmentoDetectado } from '@/types/models';
@@ -311,8 +311,11 @@ function AlcaDeRedimensionar({
 
 // ── Onda (fundo da pista de Cenas) ─────────────────────────────────────────
 
-/** A onda do corte líquido, presa ao pé da pista: o texto dos blocos fica no alto, sobre ela. */
-function OndaDoAudio({ barras }: { barras: number[] }) {
+/**
+ * A onda do corte líquido, presa ao pé da pista: o texto dos blocos fica no alto, sobre ela.
+ * `memo` (D-1341): a pista renderiza a cada quadro do player, e as ~220 barras não dependem do tempo.
+ */
+const OndaDoAudio = memo(function OndaDoAudio({ barras }: { barras: number[] }) {
   return (
     <div
       aria-hidden
@@ -328,4 +331,4 @@ function OndaDoAudio({ barras }: { barras: number[] }) {
       ))}
     </div>
   );
-}
+});

@@ -113,15 +113,6 @@ export interface TranscricaoLinha {
   speaker?: string;
 }
 
-// D-314: ranking relativo da proposta v2 (D-302). Componentes e total podem
-// faltar em análises parciais — todos opcionais.
-export interface CorteScore {
-  hook?: number;
-  flow?: number;
-  value?: number;
-  total?: number;
-}
-
 /** O corte — o tipo do contrato (D-722), apelido aqui porque as telas o
  *  importam deste arquivo. As listas internas (trechos, transcrição, segmentos,
  *  arranjo, cenas, layout) vêm tipadas do CorteResponse e trazem também as

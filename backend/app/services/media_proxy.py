@@ -169,11 +169,15 @@ class MediaProxyService:
             "f32le",
             "-",
         ]
-        result = subprocess.run(
-            cmd,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-        )
+        try:
+            result = subprocess.run(
+                cmd,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                timeout=_TIMEOUT_DO_PROXY_DE_AUDIO_S,
+            )
+        except subprocess.TimeoutExpired as erro:
+            raise RuntimeError("FFmpeg nao terminou de ler o audio da waveform") from erro
         if result.returncode != 0:
             stderr = result.stderr.decode(errors="replace")[-500:]
             raise RuntimeError(f"FFmpeg falhou ao extrair waveform: {stderr}")
@@ -266,7 +270,9 @@ class MediaProxyService:
 
             samples = await asyncio.to_thread(MediaProxyService._decode_proxy_to_f32, proxy_path)
             actual_duration = max(1.0, len(samples) / MediaProxyService.WAVEFORM_SAMPLE_RATE)
-            peaks = MediaProxyService._calcular_picos(samples, target_points)
+            peaks = await asyncio.to_thread(
+                MediaProxyService._calcular_picos, samples, target_points
+            )
             payload = {
                 "corte_id": corte_id,
                 "offset_sec": start_sec,

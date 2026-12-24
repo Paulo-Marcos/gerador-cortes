@@ -3,6 +3,7 @@ import {
   type JobEstado,
   type QueueJob,
 } from '@/shared/filaGlobal/useWorkbenchQueue';
+import { useRelogio } from '@/shared/filaGlobal/useRelogio';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { EstadoDeErro } from '@/components/ui/estado-de-erro';
@@ -68,13 +69,20 @@ function emAndamento(job: QueueJob): boolean {
  * saber: job restaurado do armazenamento local não traz início confiável, e
  * "0 s" ao lado de "concluído" afirma uma coisa falsa sobre a duração.
  */
-function decorrido(job: QueueJob): string {
-  const fim = job.terminalDesde ?? Date.now();
+function decorrido(job: QueueJob, agora: number): string {
+  const fim = job.terminalDesde ?? agora;
   const seg = Math.round((fim - job.iniciadoEm) / 1000);
   if (!Number.isFinite(seg) || seg <= 0) return '';
   if (seg < 60) return `${seg} s`;
   const min = Math.round(seg / 60);
   return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`;
+}
+
+/** O tempo anda por conta própria (D-1341), e só ele redesenha: a linha fica quieta. */
+function TempoDoJob({ job }: { job: QueueJob }) {
+  const agora = useRelogio(job.terminalDesde == null);
+  const tempo = decorrido(job, agora);
+  return tempo ? <span className="font-mono text-pequeno text-fg-3">{tempo}</span> : null;
 }
 
 function LinhaJob({
@@ -87,7 +95,6 @@ function LinhaJob({
   onRemover: () => void;
 }) {
   const tom = TOM[job.estado];
-  const tempo = decorrido(job);
   const andando = emAndamento(job);
   const [aberta, setAberta] = useState(false);
 
@@ -113,7 +120,7 @@ function LinhaJob({
           <span className="min-w-0">{job.rotulo}</span>
         </button>
         <Selo tom={tom.selo}>{tom.texto}</Selo>
-        {tempo ? <span className="font-mono text-pequeno text-fg-3">{tempo}</span> : null}
+        <TempoDoJob job={job} />
 
         {/* Dois botões diferentes porque são dois atos diferentes: interromper
             o trabalho, ou arquivar a linha de um trabalho que já acabou.

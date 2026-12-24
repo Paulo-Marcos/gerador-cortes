@@ -343,8 +343,3 @@ def registrar_destinos_padrao() -> None:
 
 
 registrar_destinos_padrao()
-
-
-def pasta_do_pacote(arquivo: Path, plataforma: Plataforma) -> Path:
-    """Onde o pacote manual daquela plataforma é escrito."""
-    return arquivo.parent / "publicar" / plataforma.value

@@ -189,7 +189,7 @@ placa) vive só em `frontend/.../youtubeChrome.tsx` e **nunca é rasterizado par
 - **[Variante A] `video-renderer/src/youtube-bg/chrome.tsx`** — espelho (React 19) da geometria + chrome do frontend (`buildChromePaths`, `chromeClipPath`, `CardChrome`, `SpeakerLabel`, `StageChrome`, `SlotBox`, `renderedSize`).
 - **[Variante A] `video-renderer/src/youtube-bg/palco-entry.tsx`** — composição `YoutubePalco` p/ `remotion still`: fundo+chrome+placa com janelas transparentes (mask SVG + caster do drop-shadow).
 - **[Variante A] `scripts/gen-youtube-palco.mjs`** — rasteriza o palco (out + props opcionais).
-- **[Variante A] `backend/app/services/youtube_palco.py`** — `ensure_palco_png` (gera via still, idempotente + dedupe) + `palco_png_path`.
+- **[Variante A] `backend/app/services/youtube_palco.py`** — `ensure_palco_png` (gera via still, idempotente + dedupe).
 - **[Variante A] `backend/projetos/_palco_cache/<hash>.png`** — cache por layout (já gitignored por `backend/projetos/*`).
 
 ### Alterados

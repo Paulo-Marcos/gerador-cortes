@@ -16,6 +16,7 @@ import {
   type QueueJob,
 } from '@/shared/filaGlobal/useWorkbenchQueue';
 import { usePausaDaFila } from '@/shared/filaGlobal/usePausaDaFila';
+import { useRelogio } from '@/shared/filaGlobal/useRelogio';
 import { dividirNosTresGrupos, posicaoNaFila, resumoDaFila } from './cartaoDaFila';
 import { Icon } from './Icon';
 import { LoteNaFila, useLoteDaFila } from './LoteNaFila';
@@ -86,19 +87,6 @@ function horaDe(epochMs: number): string {
   return new Date(epochMs).toLocaleTimeString('pt-BR', { hour12: false });
 }
 
-/**
- * Relógio próprio: o poll só re-renderiza quando algo muda, e é justamente no
- * job travado — que não muda — que o operador precisa ver o tempo correndo.
- */
-function useAgora(): number {
-  const [agora, setAgora] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = window.setInterval(() => setAgora(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-  return agora;
-}
-
 function LinhaDoTempo({ marcos }: { marcos: MarcoJob[] }) {
   if (marcos.length === 0) {
     return <span className="font-mono text-micro text-fg-3">Sem etapas registradas ainda.</span>;
@@ -138,7 +126,7 @@ function ExecucaoDoJob({ job, agora }: { job: QueueJob; agora: number }) {
 
 /** As execuções de um alvo, da mais recente para a mais antiga. */
 export function DetalheDasExecucoes({ jobs }: { jobs: QueueJob[] }) {
-  const agora = useAgora();
+  const agora = useRelogio();
   const ordenados = [...jobs].sort((a, b) => b.iniciadoEm - a.iniciadoEm);
   return (
     <div className="flex flex-col gap-1.5">

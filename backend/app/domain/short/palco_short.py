@@ -35,12 +35,6 @@ from app.domain.short.formato_video import VERTICAL
 CANVAS = VERTICAL
 """1080x1920 — o quadro do short. Todo slot deste arquivo vive dentro dele."""
 
-# Fração da altura que pertence à UI dos apps, em cima e embaixo. Espelha
-# SAFE_ZONE em `video-renderer/src/cenas-shorts/LegendaShort.tsx`: conteúdo
-# colocado ali é conteúdo que o botão de curtir tapa.
-SAFE_ZONE = 0.18
-_TOPO_SEGURO = int(CANVAS.altura * SAFE_ZONE)  # 345
-
 # Menor lado de um slot ajustado. Abaixo disso o bloco some da tela e o operador
 # perde a alça para trazê-lo de volta — o mesmo motivo do mínimo das bordas.
 _LADO_MINIMO = 40

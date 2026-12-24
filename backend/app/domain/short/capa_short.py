@@ -40,7 +40,6 @@ from dataclasses import dataclass
 # features que nao dividem mais nada. O teste confere os dois numeros.
 FRACAO_SEGURA = 1344 / 1920
 FRACAO_TOPO_CORTADO = (1 - FRACAO_SEGURA) / 2
-FRACAO_BASE_CORTADA = 1 - FRACAO_TOPO_CORTADO
 
 # Onde o quadro cai dentro do gancho. Nao no comeco (o fade de entrada ainda
 # corre) e nao no fim (o de saida ja comecou): no meio o texto esta opaco.

@@ -356,7 +356,7 @@ function TranscriptList({
           </div>
         )}
         {linhasFiltradas.map((l, i) => {
-          const ativa = i === linhaAtivaIdx;
+          const ativa = l === linhas[linhaAtivaIdx];
           return (
             <button
               key={`${l.start}-${i}`}
