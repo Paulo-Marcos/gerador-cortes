@@ -39,7 +39,6 @@ CANVAS = VERTICAL
 # SAFE_ZONE em `video-renderer/src/cenas-shorts/LegendaShort.tsx`: conteúdo
 # colocado ali é conteúdo que o botão de curtir tapa.
 SAFE_ZONE = 0.18
-_TOPO_SEGURO = int(CANVAS.altura * SAFE_ZONE)  # 345
 
 # Menor lado de um slot ajustado. Abaixo disso o bloco some da tela e o operador
 # perde a alça para trazê-lo de volta — o mesmo motivo do mínimo das bordas.

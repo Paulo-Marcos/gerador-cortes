@@ -13,6 +13,8 @@ porque seus testes fazem monkeypatch em `cortes.projetos_dir`/`_corte_ja_gerou_b
 
 import json
 import logging
+import subprocess
+from functools import lru_cache
 
 from app.core.channel_paths import projetos_dir, resolver_do_projeto
 from app.domain.compartilhado.time_convert import hms_to_seg
@@ -32,6 +34,24 @@ from sqlalchemy import inspect
 _TIMEOUT_DO_FFPROBE_S = 10
 
 logger = logging.getLogger(__name__)
+
+
+@lru_cache(maxsize=512)
+def _medir_duracao(caminho: str, _versao: tuple[int, int]) -> float:
+    """A duração do arquivo, medida uma vez por versão dele (D-1341).
+
+    A falha levanta erro, e por isso não fica guardada: a próxima resposta tenta de novo.
+    """
+    cmd = ["ffprobe", "-v", "error", "-show_entries", "format=duration"]
+    result = subprocess.run(
+        [*cmd, "-of", "default=noprint_wrappers=1:nokey=1", caminho],
+        capture_output=True,
+        text=True,
+        timeout=_TIMEOUT_DO_FFPROBE_S,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"ffprobe rc={result.returncode}: {result.stderr[-200:]}")
+    return float(result.stdout.strip())
 
 
 async def com_a_marca_das_cenas(corte_id: str):
@@ -192,32 +212,9 @@ def _corte_to_dict(corte: Corte) -> dict:
         p = resolver_do_projeto(corte.arquivo_clip_path, corte.projeto_id)
         if p.exists():
             try:
-                import subprocess
-
-                result = subprocess.run(
-                    [
-                        "ffprobe",
-                        "-v",
-                        "error",
-                        "-show_entries",
-                        "format=duration",
-                        "-of",
-                        "default=noprint_wrappers=1:nokey=1",
-                        str(p),
-                    ],
-                    capture_output=True,
-                    text=True,
-                    timeout=_TIMEOUT_DO_FFPROBE_S,
-                )
-                if result.returncode == 0:
-                    d["duracao_clip_seg"] = float(result.stdout.strip())
-                else:
-                    logger.debug(
-                        "[Cortes] ffprobe falhou em %s (rc=%s): %s",
-                        p.name,
-                        result.returncode,
-                        result.stderr[-200:],
-                    )
+                arquivo = p.stat()
+                versao = (arquivo.st_mtime_ns, arquivo.st_size)
+                d["duracao_clip_seg"] = _medir_duracao(str(p), versao)
             except Exception as erro:  # noqa: BLE001 — duração é acessória
                 # D-654: acessória não quer dizer invisível. Sem este log, um
                 # ffprobe quebrado vira "o editor não mostra a duração" e a

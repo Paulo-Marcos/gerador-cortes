@@ -160,19 +160,6 @@ export function vezDaEtapa(verbo: string | undefined): 'sua' | 'do app' | undefi
   return verbo === 'gerando cenas' ? 'do app' : undefined;
 }
 
-/** O `title` de um pip. Estado ANTES da descrição: é o que se procura. */
-export function dicaDoPip(p: Pip): string {
-  const estado =
-    p.estado === 'feito'
-      ? 'feito'
-      : p.estado === 'agora'
-        ? 'é aqui que parou'
-        : p.estado === 'rejeitado'
-          ? 'corte rejeitado'
-          : 'pendente';
-  return `${p.nome} — ${estado}${p.descricao ? ' · ' + p.descricao : ''}`;
-}
-
 /** "próximo: renderizar overlays" — o rótulo à direita da tira. D-868: o
  *  mesmo verbo da linha do Workspace; eram três vocabulários para a mesma
  *  coisa ("overlays", "Overlays", "renderizar overlays"). */

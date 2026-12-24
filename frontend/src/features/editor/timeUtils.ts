@@ -2,8 +2,6 @@
  * Utilitários de tempo: HH:MM:SS.fff <-> segundos.
  */
 
-const FPS_DEFAULT = 30;
-
 export function segParaHms(seg: number, comMs = false): string {
   if (!Number.isFinite(seg) || seg < 0) seg = 0;
   const h = Math.floor(seg / 3600);
@@ -27,11 +25,6 @@ export function hmsParaSeg(hms: string): number {
 
 export function validarHms(hms: string): boolean {
   return /^\d{1,2}:\d{2}:\d{2}(\.\d{1,3})?$/.test(hms.trim());
-}
-
-/** Avança/retrocede 1 frame assumindo fps. */
-export function frameStep(seg: number, dir: 1 | -1, fps = FPS_DEFAULT): number {
-  return Math.max(0, seg + dir / fps);
 }
 
 /**

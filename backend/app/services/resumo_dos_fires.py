@@ -12,9 +12,40 @@ from __future__ import annotations
 from app.core.channel_paths import resolver_do_projeto
 from app.domain.short.capa_do_fire import escolher_capa_do_fire
 from app.domain.short.shorts_prontos import redes_do_corte
-from app.models import MetadadoCorte, MetadadoShort, PublicacaoShort, Short, StatusShort
+from app.models import (
+    Corte,
+    MetadadoCorte,
+    MetadadoShort,
+    Projeto,
+    PublicacaoShort,
+    Short,
+    StatusShort,
+)
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import load_only, raiseload
+
+# D-1341: só as colunas que o cartão mostra. Sem isto a consulta trazia, e
+# ordenava, a transcrição inteira da live uma vez por Fire. Ler outra coluna
+# (ou as relações `selectin`) levanta erro, em vez de voltar a pesar calado.
+COLUNAS_DO_CARTAO = (
+    load_only(
+        Corte.id,
+        Corte.projeto_id,
+        Corte.numero,
+        Corte.titulo_proposto,
+        Corte.tema_central,
+        Corte.duracao_clip_seg,
+        Corte.arquivo_clip_path,
+        Corte.is_fire,
+        Corte.candidato_shorts,
+        Corte.shorts_finalizados_em,
+        raiseload=True,
+    ),
+    raiseload(Corte.metadado),
+    raiseload(Corte.snapshot),
+    load_only(Projeto.id, Projeto.titulo_live, Projeto.arquivo_video_path, raiseload=True),
+)
 
 
 async def completar(db: AsyncSession, fires: list[dict]) -> None:

@@ -22,9 +22,10 @@ O render passa por um **portão global** (`services/render/remotion_render.py`):
   render só entra se houver pelo menos `RENDER_MIN_RAM_LIVRE_MB` livres, porque a
   etapa de grade já trabalha perto do limite de memória. O primeiro render nunca
   espera. Se não der para ler a RAM, o segundo não é vetado.
-- O worker (`native_worker.js`) mantém os limites dele por categoria de job, e a
-  concorrência de frames do Remotion vem de `REMOTION_CONCURRENCY` (padrão 12,
-  validado).
+- O worker (`native_worker.js`) mantém os limites dele por categoria de job. A
+  concorrência de frames do Remotion vem no `--concurrency` que o backend manda em
+  cada render; `REMOTION_CONCURRENCY` (padrão 12, validado) só vale para o comando
+  que chega sem ele.
 
 - **D-843:** o render do **short** passa pelo mesmo portão (`vaga_de_render`). Corte e
   short dividem as mesmas vagas, porque a máquina é uma só. Antes, cada clique de short

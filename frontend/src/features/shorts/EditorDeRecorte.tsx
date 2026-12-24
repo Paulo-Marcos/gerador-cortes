@@ -1,7 +1,5 @@
-import { Button } from '@/components/ui/button';
 import { BlocosArrastaveis } from './BlocosArrastaveis';
 import type { Limites, Retangulo } from './arrastarSlot';
-import { Icon } from '@/upgrade/Icon';
 
 // D-499: o recorte deste short sobre o quadro-fonte.
 //
@@ -48,41 +46,5 @@ export function EditorDeRecorte({ recortes, fonte, ativo, onGravar }: Props) {
       substantivo="o recorte de"
       onSoltar={(regiao, retangulo) => onGravar({ [regiao]: retangulo })}
     />
-  );
-}
-
-/** O botão que liga o modo, com o desfazer ao lado quando há o que desfazer. */
-export function ControlesDoRecorte({
-  ativo,
-  marcados,
-  ocupado,
-  onAlternar,
-  onDesfazer,
-}: {
-  ativo: boolean;
-  /** As regiões que ESTE short remarcou — as outras seguem no preset. */
-  marcados: string[];
-  ocupado: boolean;
-  onAlternar: () => void;
-  onDesfazer: () => void;
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <Button variant="secundario" aria-pressed={ativo} size="pq" onClick={onAlternar}>
-        <Icon name="crop" />
-        {ativo ? 'marcando o recorte' : 'Recortar da live'}
-      </Button>
-      {marcados.length > 0 && (
-        <>
-          <span className="font-code text-micro text-fg-2">
-            {marcados.join(', ')} · deste short
-          </span>
-          <Button variant="fantasma" size="pq" disabled={ocupado} onClick={onDesfazer}>
-            <Icon name="rotate-ccw" />
-            voltar ao preset
-          </Button>
-        </>
-      )}
-    </div>
   );
 }

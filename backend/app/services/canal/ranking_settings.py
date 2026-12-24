@@ -120,8 +120,6 @@ _CRITERIOS: tuple[CriterioRanking, ...] = (
     ),
 )
 
-_CRITERIOS_POR_KEY: dict[str, CriterioRanking] = {c.key: c for c in _CRITERIOS}
-
 
 def catalogo() -> tuple[CriterioRanking, ...]:
     """Os critérios do ranking, na ordem de exibição."""

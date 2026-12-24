@@ -3,7 +3,6 @@ import {
   useCallback,
   useContext,
   useLayoutEffect,
-  useMemo,
   useState,
   type ReactNode,
 } from 'react';
@@ -303,24 +302,25 @@ export function listaDoChrome(chrome: Chrome): { lista?: ChromeLista; atual?: Ch
   return { lista, atual };
 }
 
-type ChromeStore = {
-  chrome: Chrome;
-  definir: (c: Chrome | null) => void;
-};
-
-const ChromeContext = createContext<ChromeStore | null>(null);
+// D-1341: dois contextos. A tela só publica (`definir`, que nunca muda); assinando também o
+// `chrome`, ela renderizava de volta a cada publicação sua.
+const ChromeContext = createContext<Chrome | null>(null);
+const DefinirContext = createContext<((c: Chrome | null) => void) | null>(null);
 
 export function UpgradeChromeProvider({ children }: { children: ReactNode }) {
   const [chrome, setChrome] = useState<Chrome>({});
   // `definir` precisa ser estável: ela entra no efeito de `useDefinirChrome`,
   // e uma identidade nova a cada render viraria laço infinito.
   const definir = useCallback((c: Chrome | null) => setChrome(c ?? {}), []);
-  const valor = useMemo<ChromeStore>(() => ({ chrome, definir }), [chrome, definir]);
-  return <ChromeContext.Provider value={valor}>{children}</ChromeContext.Provider>;
+  return (
+    <DefinirContext.Provider value={definir}>
+      <ChromeContext.Provider value={chrome}>{children}</ChromeContext.Provider>
+    </DefinirContext.Provider>
+  );
 }
 
 export function useChrome(): Chrome {
-  return useContext(ChromeContext)?.chrome ?? {};
+  return useContext(ChromeContext) ?? {};
 }
 
 /**
@@ -339,11 +339,11 @@ export function useChrome(): Chrome {
  * e a chegada de dados deixam de pintar o quadro intermediário.
  */
 export function useDefinirChrome(chrome: Chrome, deps: unknown[]) {
-  const store = useContext(ChromeContext);
+  const definir = useContext(DefinirContext);
   useLayoutEffect(() => {
-    if (!store) return;
-    store.definir(chrome);
-    return () => store.definir(null);
+    if (!definir) return;
+    definir(chrome);
+    return () => definir(null);
     // Este hook tem API de dependências, como o próprio useEffect: quem decide
     // quando republicar é a tela, pela lista `deps` que ela passa — `chrome` é
     // recriado a cada render e não pode ser o gatilho. Por isso a lista não é

@@ -474,8 +474,8 @@ export function WorkbenchQueueProvider({ children }: { children: ReactNode }) {
   const filaGlobal = useConsultaDaFila<JobRemoto>(temAtivo);
   const situacao = useSituacaoDaFila(filaGlobal);
 
-  const remotos = filaGlobal.data?.jobs;
-  const atualizadoEm = filaGlobal.dataUpdatedAt;
+  const { data, dataUpdatedAt: atualizadoEm, refetch } = filaGlobal;
+  const remotos = data?.jobs;
   useEffect(() => {
     if (!remotos) return;
     setEstado((anterior) => mesclarFila(anterior, remotos));
@@ -542,9 +542,9 @@ export function WorkbenchQueueProvider({ children }: { children: ReactNode }) {
         ),
       }));
       await filaGlobalApi.cancelarJob(id);
-      await filaGlobal.refetch();
+      await refetch();
     },
-    [filaGlobal],
+    [refetch],
   );
 
   const clearAll = useCallback(() => {

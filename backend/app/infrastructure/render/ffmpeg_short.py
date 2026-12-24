@@ -37,10 +37,6 @@ from app.domain.short.palco_short import PlanoPalco, Recorte
 from app.infrastructure.render.cinema_filters import montar_grade_sem_letterbox
 from app.infrastructure.render.ffmpeg_overlay import _build_audio_args
 
-# ProRes 4444 é o único codec com alpha que o overlay do Remotion entrega de
-# forma confiável neste projeto — VP9/.webm foi testado e não funciona.
-CODEC_OVERLAY = "prores_ks"
-
 # O fundo do palco vertical: onde a tela compartilhada nao preenche o slot, e
 # esta cor que aparece, e ela precisa pertencer ao canal, nao ser um preto
 # qualquer.

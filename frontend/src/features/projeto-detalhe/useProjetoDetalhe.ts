@@ -94,18 +94,6 @@ export function useRefazerTranscricao(projetoId: string) {
   });
 }
 
-export function useReanalisar(projetoId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: () => analiseApi.reanalisarProjeto(projetoId),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: exportStatusKey(projetoId) });
-      qc.invalidateQueries({ queryKey: cortesProjetoKey(projetoId) });
-      qc.invalidateQueries({ queryKey: ['projetos'] });
-    },
-  });
-}
-
 // F-038 — análise completa via Claude (substitui cortes + encadeia
 // refazer-transcrição no backend). Mesmas invalidações da reanálise.
 export function useAnalisarViaClaude(projetoId: string) {
@@ -178,18 +166,6 @@ export function useAnalisarDesviosTodos(projetoId: string) {
   }
 
   return { disparar, disparado: disparado || mutation.isPending };
-}
-
-export function useAnalisarIntervalo(projetoId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (body: AnalisarIntervaloRequest) => analiseApi.analisarIntervalo(projetoId, body),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: exportStatusKey(projetoId) });
-      qc.invalidateQueries({ queryKey: cortesProjetoKey(projetoId) });
-      qc.invalidateQueries({ queryKey: ['projetos'] });
-    },
-  });
 }
 
 export function useImportarAnalise(projetoId: string) {

@@ -69,10 +69,6 @@ class ProjetoRenderConfig:
     def timeline_composition(self) -> str:
         return "OverlayTimelineV2" if self.versao == "v2" else "OverlayTimeline"
 
-    @property
-    def youtube_composition(self) -> str:
-        return "CenaYouTubeV2" if self.versao == "v2" else "CenaYouTube"
-
     def overlay_props_extra(self) -> dict:
         """Props extras a injetar em renders V2 (sombra padrão da composição)."""
         if self.versao == "v2":

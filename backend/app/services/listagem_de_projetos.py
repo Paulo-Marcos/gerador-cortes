@@ -19,6 +19,7 @@ contados em Python, na passada pelos cortes, a regra tem uma cópia só.
 
 from __future__ import annotations
 
+import asyncio
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -73,7 +74,8 @@ async def listar_projetos() -> list[dict]:
         fires = await _fires_pendentes(db, ids)
         da_live = await _cortes_da_live(db, ids)
 
-    publicacao = _situacao_da_publicacao(da_live)
+    # Em thread: é um `exists()` por corte ainda fora do YouTube (D-1341).
+    publicacao = await asyncio.to_thread(_situacao_da_publicacao, da_live)
     lista = []
     for p in projetos:
         stats = cortes.get(p.id)

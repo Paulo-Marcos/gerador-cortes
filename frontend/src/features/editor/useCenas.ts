@@ -44,14 +44,6 @@ export function useAvisosDasCenas(corteId: string | undefined) {
 
 const SEM_AVISOS: { tipo: string | null; inicio: number; mensagem: string }[] = [];
 
-export function useGerarCenasRemotion(corteId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: () => cenasApi.gerarCenasRemotion(corteId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: corteKey(corteId) }),
-  });
-}
-
 export function useImportarCenasRemotion(corteId: string) {
   const qc = useQueryClient();
   return useMutation({

@@ -68,23 +68,6 @@ export function useStatusBruto(corteId: string | undefined) {
   });
 }
 
-// F-038 — passos do gerar/regerar bruto, para o dropdown de acompanhamento.
-// Faz polling enquanto o bruto processa (ativo) OU enquanto algum passo do
-// backend ainda está rodando (ex.: cenas via Claude depois do vídeo pronto).
-export function useBrutoProgress(corteId: string | undefined, ativo: boolean) {
-  return useQuery({
-    queryKey: ['corte', corteId, 'bruto-progress'],
-    queryFn: () => brutoApi.brutoProgress(corteId!),
-    enabled: !!corteId,
-    refetchInterval: (query) => {
-      const passos =
-        (query.state.data as { passos?: { status: string }[] } | undefined)?.passos ?? [];
-      const rodando = passos.some((p) => p.status === 'rodando');
-      return ativo || rodando ? 1_500 : false;
-    },
-  });
-}
-
 export function useGerarBruto(corteId: string, projetoId?: string) {
   const qc = useQueryClient();
   const { notify } = useToast();

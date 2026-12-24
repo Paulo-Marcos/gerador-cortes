@@ -73,10 +73,6 @@ class PacotePublicacao:
     # D-895: o corte longo no YouTube, que o robô liga como "vídeo relacionado".
     url_video_longo: str = ""
 
-    @property
-    def publicavel_por_api(self) -> bool:
-        return self.modo is ModoPublicacao.API
-
 
 class Destino:
     """Base dos destinos. Subclasse define `plataforma`, `modo` e `publicar`."""

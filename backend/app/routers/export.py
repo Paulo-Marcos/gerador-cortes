@@ -26,6 +26,7 @@ from app.services.cancelamento_jobs import (
     cancelar_job,
 )
 from app.services.cenas_em_geracao import esta_gerando
+from app.services.colunas_do_status import COLUNAS_DO_STATUS
 from app.services.export import ExportService
 from app.services.jobs_globais import JobsGlobais
 from app.services.liberacao_publicacao import liberar_publicacao
@@ -92,6 +93,7 @@ def _artefatos_de_cada_corte(cortes) -> dict[str, tuple[bool, bool, bool]]:
 async def status_export(projeto_id: str, db: AsyncSession = Depends(get_db)):
     result = await db.execute(
         select(Corte)
+        .options(*COLUNAS_DO_STATUS)
         .where(Corte.projeto_id == projeto_id)
         # D-992: a mesma regra da Biblioteca, do mesmo lugar. Esta tela sempre
         # pediu os dois status, mas com a lista escrita à mão aqui; a listagem
@@ -371,11 +373,6 @@ async def liberar_publicacao_do_corte(corte_id: str, body: LiberarPublicacaoRequ
         raise HTTPException(status_code=400, detail=mensagem)
 
     return resultado
-
-
-class BulkProcessarRequest(BaseModel):
-    corte_ids: list[str]
-    filtro: str = "nenhum"
 
 
 @router.get("/fila-global", response_model=export_schemas.FilaGlobalResponse)
