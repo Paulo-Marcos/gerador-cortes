@@ -46,7 +46,7 @@ describe('estadoDoProjeto', () => {
     expect(estadoDoProjeto(makeProjeto({ status: 'pendente' })).key).toBe('aguardando');
     expect(estadoDoProjeto(makeProjeto({ status: 'baixando' })).key).toBe('baixando');
     expect(estadoDoProjeto(makeProjeto({ status: 'transcrevendo' })).key).toBe('transcrevendo');
-    expect(estadoDoProjeto(makeProjeto({ status: 'pronto' })).key).toBe('analise');
+    expect(estadoDoProjeto(makeProjeto({ status: 'pronto' })).key).toBe('a-analisar');
     expect(estadoDoProjeto(makeProjeto({ status: 'analisando' })).key).toBe('analise');
   });
 
