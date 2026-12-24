@@ -99,6 +99,22 @@ def secoes_do_unreleased(changelog: str) -> dict[str, str]:
     return secoes
 
 
+def conferir_marcador_dos_fragmentos(fragmentos: dict[str, str]) -> None:
+    """No CHANGELOG, o que separa uma entrada da outra é só o `- ` na margem: o
+    fragmento sem ele vira continuação da entrada anterior (cinco na 0.8.0)."""
+    errados = [
+        f"{PASTA_DE_FRAGMENTOS}/{nome}"
+        for nome, texto in sorted(fragmentos.items())
+        if texto.strip() and not texto.lstrip("\r\n").startswith("- ")
+    ]
+    if errados:
+        raise ErroDeRelease(
+            "fragmento sem o marcador de lista, que colaria na entrada anterior do CHANGELOG: "
+            f'{", ".join(errados)}. Em cada um, comece o texto por "- " (hífen e espaço, na '
+            "margem) e recue as linhas seguintes com dois espaços"
+        )
+
+
 def secoes_dos_fragmentos(fragmentos: dict[str, str]) -> dict[str, str]:
     """Fragmento (`D-886.added.md` → texto) agrupado na categoria do nome.
 
@@ -106,6 +122,7 @@ def secoes_dos_fragmentos(fragmentos: dict[str, str]) -> dict[str, str]:
     alterar nada. Nome fora do padrão recusa — categoria inventada decidiria
     o número da versão errado.
     """
+    conferir_marcador_dos_fragmentos(fragmentos)
     secoes: dict[str, list[str]] = {}
     for nome, texto in sorted(fragmentos.items()):
         achado = FRAGMENTO.match(nome)
