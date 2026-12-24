@@ -7,7 +7,7 @@ import { renderApi } from './api/render';
 import { viuRodarNestaVisita } from './editorEditState';
 import { corteKey } from './useCortes';
 
-// O render do corte: disparar, acompanhar, sincronizar a pós e abrir no Studio.
+// O render do corte: disparar, acompanhar e abrir no Studio.
 // D-723: saiu do useEditor.
 
 export type RenderStartFrom = 'auto' | 'grade' | 'overlays' | 'overlays_continuar' | 'render_final';
