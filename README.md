@@ -57,7 +57,7 @@ Linux, macOS e Docker não são suportados.
 | Chave da API da Anthropic | IA do Claude sem assinatura, cobrada por uso (`IA_CLAUDE_TRANSPORTE=api` no `backend/.env`) |
 | Antigravity CLI (`agy`) | IA pela sua assinatura do Google |
 | Credencial do Google Cloud (`client_secrets.json`) | publicar no YouTube |
-| Chave da API do Gemini | cenas, desvios e imagens de capa |
+| Chave da API do Gemini | imagens de capa |
 | Google Chrome | publicação assistida no TikTok e no Instagram |
 
 Sem nenhum CLI de IA nem chave de API o app funciona no **modo manual**: ele monta o

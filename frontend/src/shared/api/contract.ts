@@ -1071,8 +1071,7 @@ export interface paths {
          * @description Cria um corte manualmente a partir de [inicio_hms, fim_hms] (F-056).
          *
          *     Sincroniza a transcrição automaticamente para popular `transcricao_corte`
-         *     e `transcricao_final`. A busca de trechos a remover (Gemini) fica a cargo
-         *     do frontend, chamando POST /cortes/{id}/analisar-desvios-ia em seguida.
+         *     e `transcricao_final`.
          */
         post: operations["criar_corte_manual_api_cortes_projeto__projeto_id__manual_post"];
         delete?: never;
@@ -1199,26 +1198,6 @@ export interface paths {
          * @description Análise Técnica: Usa FFmpeg para detectar silêncios e recalcular a transcrição.
          */
         post: operations["analisar_desvios_corte_api_cortes__corte_id__analisar_desvios_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/cortes/{corte_id}/analisar-desvios-ia": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Analisar Desvios Ia
-         * @description Analisa desvios (repetições, erros) via Gemini IA.
-         */
-        post: operations["analisar_desvios_ia_api_cortes__corte_id__analisar_desvios_ia_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1717,26 +1696,6 @@ export interface paths {
          *     além do bruto (D-160).
          */
         post: operations["gerar_bruto_api_cortes__corte_id__gerar_bruto_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/cortes/{corte_id}/gerar-cenas-remotion": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Gerar Cenas Remotion
-         * @description Gera cenas visuais via Gemini AI a partir da transcrição final do corte.
-         */
-        post: operations["gerar_cenas_remotion_api_cortes__corte_id__gerar_cenas_remotion_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13837,37 +13796,6 @@ export interface operations {
             };
         };
     };
-    analisar_desvios_ia_api_cortes__corte_id__analisar_desvios_ia_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                corte_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CorteResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     aprovar_corte_api_cortes__corte_id__aprovar_post: {
         parameters: {
             query?: never;
@@ -14647,37 +14575,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MensagemDoCorteResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    gerar_cenas_remotion_api_cortes__corte_id__gerar_cenas_remotion_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                corte_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CenasDoCorteResponse"];
                 };
             };
             /** @description Validation Error */

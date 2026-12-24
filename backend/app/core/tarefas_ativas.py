@@ -65,9 +65,7 @@ ETAPAS_IA: dict[str, tuple[str, str]] = {
     "resumo": ("metadados", "Regerando resumo"),
     "padroes-thumbnail": ("thumbnail", "Analisando padrões de capa"),
     "sentimento-ranking": ("ranking", "Avaliando sentimento das lives"),
-    "desvios": ("trechos", "Detectando desvios"),
     "thumbnail-imagem": ("thumbnail", "Gerando imagem da capa"),
-    "cenas-gemini": ("cenas", "Gerando cenas"),
     "ajuste-de-cena": ("cenas", "Ajustando uma cena"),
 }
 

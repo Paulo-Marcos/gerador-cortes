@@ -17991,7 +17991,7 @@
     },
     "/api/cortes/projeto/{projeto_id}/manual": {
       "post": {
-        "description": "Cria um corte manualmente a partir de [inicio_hms, fim_hms] (F-056).\n\nSincroniza a transcrição automaticamente para popular `transcricao_corte`\ne `transcricao_final`. A busca de trechos a remover (Gemini) fica a cargo\ndo frontend, chamando POST /cortes/{id}/analisar-desvios-ia em seguida.",
+        "description": "Cria um corte manualmente a partir de [inicio_hms, fim_hms] (F-056).\n\nSincroniza a transcrição automaticamente para popular `transcricao_corte`\ne `transcricao_final`.",
         "operationId": "criar_corte_manual_api_cortes_projeto__projeto_id__manual_post",
         "parameters": [
           {
@@ -18359,49 +18359,6 @@
           }
         },
         "summary": "Analisar Desvios Corte",
-        "tags": [
-          "Cortes"
-        ]
-      }
-    },
-    "/api/cortes/{corte_id}/analisar-desvios-ia": {
-      "post": {
-        "description": "Analisa desvios (repetições, erros) via Gemini IA.",
-        "operationId": "analisar_desvios_ia_api_cortes__corte_id__analisar_desvios_ia_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "corte_id",
-            "required": true,
-            "schema": {
-              "title": "Corte Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CorteResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Analisar Desvios Ia",
         "tags": [
           "Cortes"
         ]
@@ -19584,49 +19541,6 @@
           }
         },
         "summary": "Gerar Bruto",
-        "tags": [
-          "Cortes"
-        ]
-      }
-    },
-    "/api/cortes/{corte_id}/gerar-cenas-remotion": {
-      "post": {
-        "description": "Gera cenas visuais via Gemini AI a partir da transcrição final do corte.",
-        "operationId": "gerar_cenas_remotion_api_cortes__corte_id__gerar_cenas_remotion_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "corte_id",
-            "required": true,
-            "schema": {
-              "title": "Corte Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CenasDoCorteResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Gerar Cenas Remotion",
         "tags": [
           "Cortes"
         ]
