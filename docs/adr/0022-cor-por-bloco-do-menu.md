@@ -15,7 +15,8 @@ roxo é o destaque; azul é o trabalho do app; verde é pronto.
 ## Decisão
 
 1. **A cor diz o bloco do menu, não um estado:** Produção azul, Inteligência roxo, Ferramentas verde. A Fila de
-   render, que mora em Produção, leva o azul; o anel de progresso dela segue em `info`.
+   render fica de fora: o disco dela é estado (`info`), e sobre um ladrilho azul um azul passaria pelo outro. O
+   ladrilho dela é neutro (`vidro-3`).
 2. **São tokens próprios** (`area-producao`, `area-inteligencia`, `area-ferramentas`), só do trilho. As vozes não
    mudam de valor.
 3. **A cor mora só no ladrilho do ícone:** o glifo cheio sobre 20% da mesma cor. Título de bloco e rótulo ficam

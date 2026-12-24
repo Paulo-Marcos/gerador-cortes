@@ -1,5 +1,5 @@
 // ADR-0022: o menu lateral ganhou cor. Cada bloco tem a sua (Produção azul, Inteligência roxo,
-// Ferramentas verde), só no ladrilho do ícone. O item atual continua sendo o do ladrilho neutro cheio,
+// Ferramentas verde), só no ladrilho do ícone. A Fila fica de fora: o disco dela é estado. O item atual continua sendo o do ladrilho neutro cheio,
 // e a cor do bloco não pode passar pela do destaque nem pela de um estado (ADR-0019, ADR-0020).
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
@@ -36,22 +36,24 @@ function itens(html: string) {
       glifo: cor?.[3],
       forca: Number(cor?.[2]) / 100,
       atual: atributos.includes('aria-current="page"'),
+      discoEmNeutro: /bg-vidro-3(?:(?!<\/span>).)*conic-gradient\(var\(--cc-info\)/.test(dentro),
       neutroCheio: dentro.includes('bg-iris text-sobre-iris'),
     };
   });
 }
 
 describe.each([true, false])('a cor de cada bloco (expandido: %s)', (expandido) => {
-  it('todo item leva a cor do seu bloco, e a Fila de render a de Produção', () => {
+  it('todo item leva a cor do seu bloco; a Fila, que mostra estado, fica no ladrilho neutro', () => {
     const vistos = itens(trilho({ expandido, telaAtual: 'erro' }));
     const esperado = [
       ...menu.producao.map((i) => [i.texto, 'producao']),
-      [FILA.titulo, 'producao'],
+      [FILA.titulo, undefined],
       ...menu.inteligencia.map((i) => [i.texto, 'inteligencia']),
       ...menu.ferramentas.map((i) => [i.texto, 'ferramentas']),
     ];
     expect(vistos.map((i) => [i.nome, i.area])).toEqual(esperado);
     for (const i of vistos) expect(i.glifo, i.nome).toBe(i.area);
+    expect(vistos.filter((i) => i.discoEmNeutro).map((i) => i.nome)).toEqual([FILA.titulo]);
   });
 
   it.each(AREAS.flatMap((a) => menu[a]).map((i) => [i.id, i.texto, i.to] as const))(
@@ -61,7 +63,10 @@ describe.each([true, false])('a cor de cada bloco (expandido: %s)', (expandido) 
       const [atual, ...outros] = vistos.filter((i) => i.atual);
       expect(outros).toEqual([]);
       expect(atual).toMatchObject({ nome: texto, area: undefined, neutroCheio: true });
-      for (const i of vistos.filter((v) => !v.atual)) expect(i, i.nome).toMatchObject({ neutroCheio: false, area: expect.any(String) });
+      for (const i of vistos.filter((v) => !v.atual)) {
+        expect(i.neutroCheio, i.nome).toBe(false);
+        expect(Boolean(i.area) || i.discoEmNeutro, i.nome).toBe(true);
+      }
     },
   );
 });
@@ -104,8 +109,8 @@ describe.each(Object.entries(LONGE_DA_VOZ))('no tema %s', (nome, longeDaVoz) => 
     for (const a of AREAS) expect(contraste(cor('iris'), ladrilho(a, 'painel')), a).toBeGreaterThanOrEqual(3);
   });
 
-  it('o progresso da Fila se vê a 3:1 sobre o ladrilho azul', () => {
-    for (const f of FUNDOS) expect(contraste(cor('info'), ladrilho('producao', f)), f).toBeGreaterThanOrEqual(3);
+  it('o progresso da Fila se vê a 3:1 sobre o ladrilho neutro dela', () => {
+    expect(contraste(cor('info'), cor('vidro-3'))).toBeGreaterThanOrEqual(3);
   });
 
   it('a cor do bloco não passa pelo destaque nem por um estado', () => {

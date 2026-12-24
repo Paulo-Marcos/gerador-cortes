@@ -30,7 +30,8 @@ declaram o mesmo conjunto de tokens, em `frontend/src/styles/tokens.css`.
 
 **A cor do menu não é voz, é endereço** ([ADR-0022](../adr/0022-cor-por-bloco-do-menu.md)). No trilho, o ladrilho
 do ícone leva a cor do bloco: Produção em azul (`area-producao`), Inteligência em roxo (`area-inteligencia`),
-Ferramentas em verde (`area-ferramentas`). Vale só ali: nunca em texto, botão, fita ou fora do trilho. O item
+Ferramentas em verde (`area-ferramentas`). Vale só ali: nunca em texto, botão, fita ou fora do trilho. A Fila
+de render não leva cor de bloco: o disco dela é estado (`info`), sobre um ladrilho neutro. O item
 atual troca essa cor pelo neutro cheio (`iris`), e por isso é o único ladrilho sólido da coluna.
 
 O destaque é roxo na Ardósia e na Névoa, e dourado no Cinza 18%, onde o roxo some no meio-tom.

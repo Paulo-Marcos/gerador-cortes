@@ -60,10 +60,12 @@ const FOCO = 'focus-visible:outline focus-visible:outline-2 focus-visible:outlin
 
 /** A cor do bloco no ladrilho (ADR-0022): azul, roxo e verde dizem ONDE o item mora no menu, não o
  *  estado dele. O atual troca essa cor pelo neutro cheio, e por isso é o único que muda de forma. */
-const LADRILHO_DA_AREA: Record<Grupo, string> = {
+const LADRILHO: Record<Grupo | 'estado', string> = {
   producao: 'bg-area-producao/20 text-area-producao',
   inteligencia: 'bg-area-inteligencia/20 text-area-inteligencia',
   ferramentas: 'bg-area-ferramentas/20 text-area-ferramentas',
+  // A Fila: o disco dela já fala em cor, a do trabalho do app. Fundo neutro para um azul não passar pelo outro.
+  estado: 'bg-vidro-3',
 };
 
 /** A linha de um item: ladrilho do ícone + rótulo. Recolhido, só o ladrilho. */
@@ -77,13 +79,13 @@ function classesDoItem(ativo: boolean, expandido: boolean) {
   );
 }
 
-function Ladrilho({ area, ativo, expandido, children }: { area: Grupo; ativo: boolean; expandido: boolean; children: ReactNode }) {
+function Ladrilho({ tom, ativo, expandido, children }: { tom: Grupo | 'estado'; ativo: boolean; expandido: boolean; children: ReactNode }) {
   return (
     <span
       className={cn(
         'inline-grid flex-none place-items-center',
         expandido ? 'size-7 rounded-ladrilho' : 'size-8 rounded-ladrilho',
-        ativo ? 'bg-iris text-sobre-iris' : LADRILHO_DA_AREA[area],
+        ativo ? 'bg-iris text-sobre-iris' : LADRILHO[tom],
       )}
     >
       {children}
@@ -112,7 +114,7 @@ function ItemDoTrilho({ item, area, ativo, expandido, aviso }: { item: DestinoDe
       aria-current={ativo ? 'page' : undefined}
       className={classesDoItem(ativo, expandido)}
     >
-      <Ladrilho area={area} ativo={ativo} expandido={expandido}>
+      <Ladrilho tom={area} ativo={ativo} expandido={expandido}>
         <Icon name={item.icone} size={16} />
       </Ladrilho>
       {expandido ? <span className="truncate">{item.texto}</span> : null}
@@ -138,7 +140,7 @@ function ItemDaFila({ fila, ativa, erro, expandido }: { fila: FilaDoTrilho; ativ
       aria-current={ativa ? 'page' : undefined}
       className={cn(classesDoItem(ativa, expandido), 'text-left')}
     >
-      <Ladrilho area="producao" ativo={ativa} expandido={expandido}>
+      <Ladrilho tom="estado" ativo={ativa} expandido={expandido}>
         {/* R4: progresso é estado, não ação — a gaveta já fala em info. */}
         <span aria-hidden style={anel} className="size-4 rounded-full bg-[conic-gradient(var(--cc-info)_var(--p),var(--cc-poco)_0)]" />
       </Ladrilho>
