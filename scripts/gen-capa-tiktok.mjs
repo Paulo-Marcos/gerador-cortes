@@ -14,4 +14,6 @@ gerarStill({
   entry: "src/youtube-bg/capa-tiktok-entry.tsx",
   composicao: "CapaTikTok",
   saidaDeTeste: ".tmp/capa-tiktok-test.png",
+  // A arte chega nos props, em data URI; a capa não lê nada de `public/`.
+  usaPublic: false,
 });

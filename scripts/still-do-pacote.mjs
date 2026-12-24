@@ -11,7 +11,16 @@
 // vez: empacotar outro apaga este (`setup-cache.js`) e a conta volta cheia.
 // Com `pacoteDir`, o pacote é montado uma vez por versão do renderer (D-963).
 import { execSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -22,7 +31,9 @@ const renderer = resolve(repo, "video-renderer");
 // render pode estar lendo dele agora.
 const PACOTES_ANTERIORES_GUARDADOS = 1;
 
-export function gerarStill({ entry, composicao, saidaDeTeste }) {
+// `usaPublic: false` monta o pacote sem a cópia de `video-renderer/public/` (o
+// mascote do canal, ~160 MB). Só para composição que não chama `staticFile`.
+export function gerarStill({ entry, composicao, saidaDeTeste, usaPublic = true }) {
   const [saida, props, pasta] = process.argv.slice(2);
   const entryAbsoluto = resolve(renderer, entry);
   const out = resolve(repo, saida ?? saidaDeTeste);
@@ -30,7 +41,7 @@ export function gerarStill({ entry, composicao, saidaDeTeste }) {
   mkdirSync(dirname(out), { recursive: true });
 
   if (pacote && !existsSync(join(pacote, "index.html"))) {
-    montarPacote(entryAbsoluto, pacote);
+    montarPacote(entryAbsoluto, pacote, usaPublic);
   }
 
   const propsArg = props ? ` --props="${resolve(repo, props)}"` : "";
@@ -64,11 +75,14 @@ function remotion(comando) {
 // Monta numa pasta temporária e só então troca: um node morto no meio do
 // webpack não deixa pacote pela metade com cara de pronto. O backend garante
 // que só um node monta por vez; os pacotes de versões antigas saem aqui.
-function montarPacote(entry, destino) {
+function montarPacote(entry, destino, usaPublic) {
   const temporario = `${destino}.tmp-${process.pid}`;
   rmSync(temporario, { recursive: true, force: true });
   mkdirSync(dirname(destino), { recursive: true });
-  remotion(`bundle "${entry}" --out-dir="${temporario}"`);
+  const publicVazia = usaPublic ? null : mkdtempSync(join(tmpdir(), "public-vazia-"));
+  const publicArg = publicVazia ? ` --public-dir="${publicVazia}"` : "";
+  remotion(`bundle "${entry}" --out-dir="${temporario}"${publicArg}`);
+  if (publicVazia) rmSync(publicVazia, { recursive: true, force: true });
   rmSync(destino, { recursive: true, force: true });
   renameSync(temporario, destino);
   apagarPacotesAntigos(destino);

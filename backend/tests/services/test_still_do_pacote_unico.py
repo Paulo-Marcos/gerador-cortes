@@ -8,6 +8,7 @@ os três geradores.
 
 import asyncio
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -140,6 +141,27 @@ async def test_geradores_diferentes_nao_esperam_a_vez_um_do_outro(tmp_path, monk
     assert await asyncio.gather(_gerar("capa"), _gerar("palco")) == [(0, "ok"), (0, "ok")]
 
 
+def test_nada_do_que_a_capa_importa_le_a_pasta_public():
+    """O pacote da capa sai sem `public/`: um `staticFile` aqui daria 404 no PNG."""
+    fonte = ct._REPO_ROOT / "video-renderer" / "src"
+    fila, vistos = [fonte / "youtube-bg" / "capa-tiktok-entry.tsx"], set()
+    while fila:
+        arquivo = fila.pop()
+        if arquivo in vistos:
+            continue
+        vistos.add(arquivo)
+        texto = arquivo.read_text(encoding="utf-8")
+        assert not re.search(r"\bstaticFile\s*\(", texto), f"{arquivo.name} le de public/"
+        for alvo in re.findall(r"""(?:from|import)\s*\(?["'](\.[^"']+)["']""", texto):
+            base = (arquivo.parent / alvo).resolve()
+            candidatos = [base, *(base.with_name(base.name + ext) for ext in (".ts", ".tsx"))]
+            achado = next((c for c in candidatos if c.is_file()), None)
+            assert achado, f"import nao resolvido: {alvo} em {arquivo.name}"
+            if achado.suffix in {".ts", ".tsx"}:
+                fila.append(achado)
+    assert {"capa-tiktok.tsx", "capa-tiktok-limpa.tsx", "chrome.tsx"} <= {a.name for a in vistos}
+
+
 # ─── O gerador de verdade ───
 
 _PROPS_DA_CAPA = {
@@ -178,6 +200,8 @@ def test_a_capa_do_pacote_e_igual_a_do_entry_cru(tmp_path: Path, estilo: str):
 
     assert _gerar("montando.png", pacote) == do_entry
     assert _gerar("reaproveitando.png", pacote) == do_entry
+    # O mascote do canal (~160 MB) não vai junto: a capa não o usa.
+    assert not [p for p in (Path(pacote) / "public").rglob("*") if p.is_file()]
 
 
 @pytest.mark.integration  # sobe o node de verdade (D-751)
