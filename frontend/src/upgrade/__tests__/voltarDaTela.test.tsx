@@ -30,8 +30,14 @@ describe('para onde a seta leva', () => {
     expect(seta).toContain('href="/shorts"');
   });
 
-  it('nas telas da live, segue a migalha de cima', () => {
-    for (const tela of ['cortes', 'pos', 'metadados', 'revisao', 'projeto', 'shorts'] as const) expect(voltarDaTela(tela)).toBeUndefined();
+  it('tela sem regra própria segue a migalha de cima', () => {
+    expect(voltarDaTela('projeto')).toBeUndefined();
+    const html = renderToStaticMarkup(
+      <MemoryRouter initialEntries={['/projetos/p1']}>
+        <LinhaDoTopo trilha={trilhaDaTela('projeto', ['Live'], 'p1')} />
+      </MemoryRouter>,
+    );
+    expect(html).toMatch(/<a [^>]*aria-label="Voltar para Biblioteca"[^>]*>/);
   });
 });
 
