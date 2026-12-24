@@ -41,3 +41,43 @@ def test_guia_py_errado_para_a_release_antes_do_portao(tmp_path, monkeypatch, ve
 
     with pytest.raises(release.ErroDeRelease, match="nao-existe.py"):
         release.preparar("0.8.1", "resumo", verificar=verificar)
+
+
+# ---- a sugestão, quando a versão apontada foi trocada por outra --------------
+
+
+def _instalar(plugin: Path, *versoes: str) -> None:
+    for versao in versoes:
+        motor = plugin / versao / "bin" / "guia.py"
+        motor.parent.mkdir(parents=True)
+        motor.write_text("", encoding="utf-8")
+
+
+def _erro_do_motor(monkeypatch, caminho: Path) -> str:
+    monkeypatch.setenv("GUIA_PY", str(caminho))
+    with pytest.raises(release.ErroDeRelease) as erro:
+        release.motor_do_guia()
+    return str(erro.value)
+
+
+def test_guia_py_de_versao_removida_sugere_a_mais_nova_comparada_como_versao(tmp_path, monkeypatch):
+    _instalar(tmp_path, "0.9.3", "0.10.0", "0.8.1")
+    (tmp_path / "0.11.0").mkdir()  # pasta sem o guia.py não é candidata
+
+    erro = _erro_do_motor(monkeypatch, tmp_path / "0.7.0" / "bin" / "guia.py")
+
+    listados = [linha.strip() for linha in erro.splitlines() if linha.startswith("  ")]
+    assert listados == [
+        str(tmp_path / versao / "bin" / "guia.py") for versao in ("0.10.0", "0.9.3", "0.8.1")
+    ]
+    assert f"defina GUIA_PY com o da versão mais nova: {listados[0]}" in erro
+
+
+@pytest.mark.parametrize("pasta", ["0.7.0", "sem-versao"])
+def test_guia_py_sem_versoes_irmas_diz_so_como_definir(tmp_path, monkeypatch, pasta):
+    (tmp_path / "outra-coisa").mkdir()
+
+    erro = _erro_do_motor(monkeypatch, tmp_path / pasta / "bin" / "guia.py")
+
+    assert "defina GUIA_PY com o caminho do guia.py" in erro
+    assert "mais nova" not in erro
