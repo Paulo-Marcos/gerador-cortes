@@ -1,6 +1,7 @@
 // ADR-0022: o menu lateral ganhou cor. Cada bloco tem a sua (Produção azul, Inteligência roxo,
-// Ferramentas verde), só no ladrilho do ícone. A Fila fica de fora: o disco dela é estado. O item atual continua sendo o do ladrilho neutro cheio,
-// e a cor do bloco não pode passar pela do destaque nem pela de um estado (ADR-0019, ADR-0020).
+// Ferramentas verde), só no ladrilho do ícone. A Fila fica de fora: o disco dela é estado. O item atual
+// continua sendo o do ladrilho neutro cheio, e a cor do bloco não pode passar pela do destaque nem pela
+// de um estado (ADR-0019, ADR-0020). Cor e fundo medidos saem do HTML, nunca de um nome escrito aqui.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import postcss from 'postcss';
@@ -9,7 +10,7 @@ import { MemoryRouter } from 'react-router-dom';
 import tailwindcss from 'tailwindcss';
 import { describe, expect, it, vi } from 'vitest';
 import { distancia, oklab } from '@/styles/__tests__/distanciaDeCor';
-import { contraste, sobre, TEMAS, type Rgb } from '@/styles/__tests__/pilhaSobreAurora';
+import { contraste, descrever, piorSobre, sobre, superficies, TEMAS, textosDo, type Estado, type Rgb, type Texto } from '@/styles/__tests__/pilhaSobreAurora';
 import config from '../../../tailwind.config';
 import { GlobalRail, type GlobalRailProps } from '../GlobalRail';
 import { menuDoTrilho, type Grupo } from '../upgradeRoutes';
@@ -42,6 +43,13 @@ function itens(html: string) {
   });
 }
 
+const DE_AREA = /\barea-/;
+/** O ícone vira texto, para o modelo de contraste achar os fundos dele. */
+const icones = (html: string) => textosDo(html.replace(/<svg.*?<\/svg>/g, 'ÍCONE')).filter((x) => x.texto === 'ÍCONE');
+const ladrilhoDe = (x: Texto) => x.elementos[x.elementos.length - 1].classes.join(' ');
+/** O fundo de trás do ladrilho: o do item, ou o do trilho quando o item não pinta o seu. */
+const atrasDoLadrilho = (x: Texto, estado: Estado) => superficies({ ...x, elementos: x.elementos.slice(0, -1) }, estado).at(-1)!.tokens[0];
+
 describe.each([true, false])('a cor de cada bloco (expandido: %s)', (expandido) => {
   it('todo item leva a cor do seu bloco; a Fila, que mostra estado, fica no ladrilho neutro', () => {
     const vistos = itens(trilho({ expandido, telaAtual: 'erro' }));
@@ -54,6 +62,16 @@ describe.each([true, false])('a cor de cada bloco (expandido: %s)', (expandido) 
     expect(vistos.map((i) => [i.nome, i.area])).toEqual(esperado);
     for (const i of vistos) expect(i.glifo, i.nome).toBe(i.area);
     expect(vistos.filter((i) => i.discoEmNeutro).map((i) => i.nome)).toEqual([FILA.titulo]);
+  });
+
+  it('a cor do bloco mora só no ladrilho: nem texto, nem item, nem título, nem ponto de aviso', () => {
+    const html = trilho({ expandido, telaAtual: 'erro', filaComErro: true, avisos: { novidades: '2 novidades' } });
+    const pintados = [...html.matchAll(/<\w+ [^>]*class="([^"]*)"/g)].map((m) => m[1]).filter((c) => DE_AREA.test(c));
+    const ladrilhos = icones(html).map(ladrilhoDe).filter((c) => DE_AREA.test(c));
+    expect(pintados).toEqual(ladrilhos);
+    expect(ladrilhos).toHaveLength(AREAS.flatMap((a) => menu[a]).length);
+    for (const c of ladrilhos) expect(c.split(' ').filter((k) => DE_AREA.test(k))).toHaveLength(2);
+    expect(textosDo(html).filter((x) => DE_AREA.test(x.pais.flat().join(' '))).map((x) => x.texto)).toEqual([]);
   });
 
   it.each(AREAS.flatMap((a) => menu[a]).map((i) => [i.id, i.texto, i.to] as const))(
@@ -91,22 +109,32 @@ describe.each(Object.entries(LONGE_DA_VOZ))('no tema %s', (nome, longeDaVoz) => 
   const cor = (token: string) => t.cor(token).slice(0, 3) as Rgb;
   const forca = itens(trilho({ telaAtual: 'erro' }))[0].forca;
   const ladrilho = (a: Grupo, fundo: string) => sobre([...cor(`area-${a}`), forca], cor(fundo));
-  // O trilho é painel; o item sob o ponteiro, vidro-2.
-  const FUNDOS = ['painel', 'vidro-2'];
 
   it('o ícone se vê a 3:1 no próprio ladrilho (WCAG 1.4.11), em repouso e sob o ponteiro', () => {
-    for (const a of AREAS) for (const f of FUNDOS)
-      expect(contraste(cor(`area-${a}`), ladrilho(a, f)), `${a}/${f}`).toBeGreaterThanOrEqual(3);
+    const pintados = [true, false].flatMap((expandido) => icones(trilho({ expandido, telaAtual: 'erro' }))).filter((x) => DE_AREA.test(ladrilhoDe(x)));
+    expect(pintados.length).toBeGreaterThan(0);
+    for (const x of pintados) for (const estado of ['repouso', 'pairando'] as const) {
+      const a = /bg-area-(\w+)/.exec(ladrilhoDe(x))![1] as Grupo;
+      const f = atrasDoLadrilho(x, estado);
+      expect(contraste(cor(`area-${a}`), ladrilho(a, f)), `${a}/${f} (${estado})`).toBeGreaterThanOrEqual(3);
+    }
   });
 
-  it('o rótulo do item se lê a 4,5:1', () => {
-    expect(contraste(cor('fg-2'), cor('painel')), 'repouso').toBeGreaterThanOrEqual(4.5);
-    for (const [texto, f] of [['fg', 'vidro-2'], ['sobre-iris', 'iris']]) expect(contraste(cor(texto), cor(f)), texto).toBeGreaterThanOrEqual(4.5);
+  it('todo texto do trilho se lê a 4,5:1: rótulo em repouso, sob o ponteiro e no atual, e título de bloco', () => {
+    const textos = textosDo(trilho({}, '/projetos'));
+    for (const nome of ['Produção', 'Biblioteca', 'Shorts', 'Fila de render', FILA.sub, 'Configurações']) expect(textos.map((x) => x.texto)).toContain(nome);
+    for (const x of textos) expect(piorSobre(t, x, [cor('bg')]), descrever(x)).toBeGreaterThanOrEqual(4.5);
   });
 
   it('o ladrilho do atual se solta por luz, a 3:1, do próprio item e do ladrilho de qualquer bloco', () => {
-    expect(contraste(cor('iris'), cor('vidro-2')), 'o próprio item').toBeGreaterThanOrEqual(3);
-    for (const a of AREAS) expect(contraste(cor('iris'), ladrilho(a, 'painel')), a).toBeGreaterThanOrEqual(3);
+    for (const expandido of [true, false]) {
+      const [atual, ...outros] = icones(trilho({ expandido }, '/projetos')).filter((x) => x.pais.flat().includes('bg-iris'));
+      expect(outros).toEqual([]);
+      const cheio = cor(superficies(atual).at(-1)!.tokens[0]);
+      expect(contraste(cheio, cor(atrasDoLadrilho(atual, 'repouso'))), 'o próprio item').toBeGreaterThanOrEqual(3);
+      expect(piorSobre(t, atual, [cor('bg')]), 'o ícone dele').toBeGreaterThanOrEqual(3);
+      for (const a of AREAS) expect(contraste(cheio, ladrilho(a, 'painel')), a).toBeGreaterThanOrEqual(3);
+    }
   });
 
   it('o progresso da Fila se vê a 3:1 sobre o ladrilho neutro dela', () => {

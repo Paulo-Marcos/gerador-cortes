@@ -32,7 +32,7 @@ declaram o mesmo conjunto de tokens, em `frontend/src/styles/tokens.css`.
 do ícone leva a cor do bloco: Produção em azul (`area-producao`), Inteligência em roxo (`area-inteligencia`),
 Ferramentas em verde (`area-ferramentas`). Vale só ali: nunca em texto, botão, fita ou fora do trilho. A Fila
 de render não leva cor de bloco: o disco dela é estado (`info`), sobre um ladrilho neutro. O item
-atual troca essa cor pelo neutro cheio (`iris`), e por isso é o único ladrilho sólido da coluna.
+atual troca essa cor pelo neutro cheio (`iris`), e por isso se destaca dos tingidos.
 
 O destaque é roxo na Ardósia e na Névoa, e dourado no Cinza 18%, onde o roxo some no meio-tom.
 

@@ -59,7 +59,7 @@ export type GlobalRailProps = {
 const FOCO = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-foco';
 
 /** A cor do bloco no ladrilho (ADR-0022): azul, roxo e verde dizem ONDE o item mora no menu, não o
- *  estado dele. O atual troca essa cor pelo neutro cheio, e por isso é o único que muda de forma. */
+ *  estado dele. O atual troca essa cor pelo neutro cheio, e por isso se destaca dos tingidos. */
 const LADRILHO: Record<Grupo | 'estado', string> = {
   producao: 'bg-area-producao/20 text-area-producao',
   inteligencia: 'bg-area-inteligencia/20 text-area-inteligencia',

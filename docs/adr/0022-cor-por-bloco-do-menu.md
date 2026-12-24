@@ -26,8 +26,10 @@ roxo é o destaque; azul é o trabalho do app; verde é pronto.
 
 ## Consequências
 
-- O destaque continua sendo o único roxo em fundo cheio, contorno ou texto. No menu, o roxo é um ícone de 16 px.
-- O roxo do bloco e o do destaque são parentes: 0,064 em OKLab na Ardósia. O que os separa de fato é a forma e o
+- O destaque continua sendo o único roxo em fundo cheio, contorno ou texto. No menu, o
+  roxo é um ícone sobre um ladrilho de 28 px (32 recolhido), tingido a 20%.
+- O roxo do bloco e o do destaque são parentes: 0,064 em OKLab na Ardósia, e
+  0,042 em deuteranopia. O que os separa de fato é a forma e o
   lugar.
 - O ícone perde contraste em relação ao cinza de antes (de 5,8:1 ou mais para 3,3:1 ou mais). Fica acima dos 3:1
   que o WCAG AA pede de um ícone; o rótulo ao lado não mudou.
