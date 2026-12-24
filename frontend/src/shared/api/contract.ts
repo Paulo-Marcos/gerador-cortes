@@ -5491,6 +5491,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/temas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar Temas */
+        get: operations["listar_temas_api_temas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/temas/passagens-do-corte/{corte_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar Passagens Do Corte
+         * @description As passagens já guardadas que passam por este corte.
+         */
+        get: operations["listar_passagens_do_corte_api_temas_passagens_do_corte__corte_id__get"];
+        put?: never;
+        /**
+         * Guardar Passagem
+         * @description Guarda um intervalo da live para um tema; repetido, não duplica.
+         */
+        post: operations["guardar_passagem_api_temas_passagens_do_corte__corte_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/temas/passagens/{passagem_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Desfazer Passagem
+         * @description Tira a passagem do tema.
+         */
+        delete: operations["desfazer_passagem_api_temas_passagens__passagem_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/youtube/auth/conectar": {
         parameters: {
             query?: never;
@@ -7871,6 +7932,20 @@ export interface components {
             /** Instante Seg */
             instante_seg?: number | null;
         };
+        /** GuardarPassagemRequest */
+        GuardarPassagemRequest: {
+            /**
+             * Anotacao
+             * @default
+             */
+            anotacao: string;
+            /** Fim Seg */
+            fim_seg: number;
+            /** Inicio Seg */
+            inicio_seg: number;
+            /** Tema */
+            tema: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -9106,6 +9181,32 @@ export interface components {
             texto: string;
             /** Total Partes */
             total_partes: number;
+        };
+        /** PassagemGuardadaResponse */
+        PassagemGuardadaResponse: {
+            /** Ja Guardada */
+            ja_guardada: boolean;
+            passagem: components["schemas"]["PassagemResponse"];
+        };
+        /** PassagemResponse */
+        PassagemResponse: {
+            /** Anotacao */
+            anotacao: string;
+            /** Fala */
+            fala: string;
+            /** Fim Seg */
+            fim_seg: number;
+            /** Id */
+            id: string;
+            /** Inicio Seg */
+            inicio_seg: number;
+            /** Tema */
+            tema: string;
+        };
+        /** PassagensDoCorteResponse */
+        PassagensDoCorteResponse: {
+            /** Passagens */
+            passagens: components["schemas"]["PassagemResponse"][];
         };
         /** PassoDoBruto */
         PassoDoBruto: {
@@ -10952,6 +11053,13 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** TemaResponse */
+        TemaResponse: {
+            /** Id */
+            id: string;
+            /** Nome */
+            nome: string;
+        };
         /** TemaSelecionadoResponse */
         TemaSelecionadoResponse: {
             /** Canal Id */
@@ -10960,6 +11068,11 @@ export interface components {
             selecionado: boolean;
             /** Tema Id */
             tema_id: string;
+        };
+        /** TemasResponse */
+        TemasResponse: {
+            /** Temas */
+            temas: components["schemas"]["TemaResponse"][];
         };
         /** ThumbnailEnviadaResponse */
         ThumbnailEnviadaResponse: {
@@ -20630,6 +20743,121 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AmbienteResponse"];
+                };
+            };
+        };
+    };
+    listar_temas_api_temas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemasResponse"];
+                };
+            };
+        };
+    };
+    listar_passagens_do_corte_api_temas_passagens_do_corte__corte_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                corte_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassagensDoCorteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    guardar_passagem_api_temas_passagens_do_corte__corte_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                corte_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuardarPassagemRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassagemGuardadaResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    desfazer_passagem_api_temas_passagens__passagem_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                passagem_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
