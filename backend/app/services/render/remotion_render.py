@@ -47,19 +47,15 @@ def _obter_render_gate() -> asyncio.Semaphore:
     return _render_gate.obter()
 
 
-def _ram_minima_para_segundo_slot_mb() -> float:
-    return max(0.0, float(os.getenv("RENDER_MIN_RAM_LIVRE_MB", "8192")))
-
-
 async def _aguardar_folga_de_ram(avisar: Callable[[str], None]) -> None:
     """Segura o slot extra enquanto a RAM estiver apertada.
 
     Só se aplica quando já existe render ativo (o primeiro nunca espera).
     Leitura de RAM indisponível (None) não veta — vira comportamento D-440.
     """
-    from app.infrastructure.memoria import ram_disponivel_mb
+    from app.infrastructure.memoria import folga_minima_de_ram_mb, ram_disponivel_mb
 
-    limiar = _ram_minima_para_segundo_slot_mb()
+    limiar = folga_minima_de_ram_mb()
     while _renders_ativos > 0:
         livre = ram_disponivel_mb()
         if livre is None or livre >= limiar:

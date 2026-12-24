@@ -35,7 +35,7 @@ from app.domain.corte.segment_calculator import (
 )
 from app.infrastructure import trechos_do_bruto
 from app.infrastructure.espera_do_bruto import esperar_o_bruto
-from app.infrastructure.render.bruto_pipeline import RemendoDaWebcam, build_bruto_pipeline
+from app.infrastructure.render.bruto_pipeline import RemendoDaWebcam
 from app.infrastructure.worker_queue import em_voo, escrever_json_atomico, esperar_o_anterior_parar
 from app.models import Corte, Projeto, StatusCorte
 from app.services.bruto_progress import BrutoProgress
@@ -49,6 +49,7 @@ from app.services.log_do_bruto import registrar_pipeline, registrar_segmentos
 from app.services.pasta_de_rerender import pasta_de_rerender
 from app.services.sincronia_do_bruto import preparar_remendo_da_webcam
 from app.services.tasks import fire_and_forget
+from app.services.trilhas_do_bruto import build_bruto_pipeline
 
 # O worker que falha às vezes deixa um arquivo quase vazio no lugar do bruto.
 _TAMANHO_MINIMO_DO_BRUTO_BYTES = 1024
@@ -348,8 +349,7 @@ def _enfileirar_bruto(
     req_file.unlink(missing_ok=True)
     res_file.unlink(missing_ok=True)
 
-    # Pipeline única: per-segment com PTS contíguo + concat estilo
-    # LosslessCut.  Detalhes em app.infrastructure.render.bruto_pipeline.
+    # Per-segment com PTS contíguo + concat estilo LosslessCut (ver bruto_pipeline).
     with pasta_de_rerender(out_dir, job_id) as tmp_dir:
         pipeline = build_bruto_pipeline(
             video_path=video_path,

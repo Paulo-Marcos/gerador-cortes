@@ -28,6 +28,13 @@ A abordagem atual (LosslessCut-style) é a **única** que entrega:
 - Output sample-exato (709.343s reais para 80 segmentos somando 708.127s
   intended — drift dentro de 1.5s, distribuído como frames extras de
   fim-de-segmento, sem gaps perceptíveis).
+
+## Trilhas: os trechos cortados ao mesmo tempo
+
+Com ``trilhas > 1``, os cortes se dividem em N ``.bat`` que rodam juntos, e o concat
+espera todos. Continua sendo UM job do worker, da categoria exclusiva: nada roda ao
+lado dele, então o paralelismo não soma com o do portão de render (ADR-0014). Cada
+part sai do mesmo comando, byte a byte, e a ordem é a da concat list.
 """
 
 from dataclasses import dataclass
@@ -79,6 +86,7 @@ class RemendoDaWebcam:
 _BAT_HEADER = ["@echo off", "chcp 65001 >nul", "setlocal"]
 _BAT_CHECK = "if %errorlevel% neq 0 exit /b %errorlevel%"
 _BAT_FOOTER = "exit /b %errorlevel%"
+_NOME_DA_TRILHA = "job_bruto_trilha_{}.bat"
 
 
 def _bat_for(commands: list[str]) -> str:
@@ -239,6 +247,51 @@ def _cmd_da_part(
     )
 
 
+def _dividir_em_trilhas(segmentos: list[tuple[float, float]], trilhas: int) -> list[list[int]]:
+    """Os índices dos trechos de cada trilha, com a duração equilibrada entre elas.
+
+    Do trecho mais longo ao mais curto, cada um vai para a trilha menos carregada: numa
+    divisão por contagem, a trilha que ficasse com os longos seguraria as outras no fim.
+    """
+    divisao: list[list[int]] = [[] for _ in range(min(trilhas, len(segmentos)))]
+    carga = [0.0] * len(divisao)
+    duracao = [fim - inicio for inicio, fim in segmentos]
+    for i in sorted(range(len(segmentos)), key=lambda i: -duracao[i]):
+        menos_carregada = carga.index(min(carga))
+        divisao[menos_carregada].append(i)
+        carga[menos_carregada] += duracao[i]
+    return [sorted(indices) for indices in divisao]
+
+
+def _bat_da_trilha(cortes: list[str], pronta: Path, falhou: Path) -> str:
+    """Os cortes de uma trilha. Avisa que acabou por arquivo, e para se outra falhou.
+
+    ``-v error -stats``: o worker devolve só as últimas linhas do stderr (D-641), e o
+    relatório normal da trilha que ainda corta empurraria para fora o erro da que caiu.
+    O ``-stats`` fica: é o sinal de vida que o watchdog do worker escuta (D-440).
+    """
+    linhas = list(_BAT_HEADER)
+    for corte in cortes:
+        linhas.append(f'if exist "{falhou}" exit /b 1')
+        linhas.append(corte.replace("ffmpeg ", "ffmpeg -v error -stats ", 1))
+        linhas.append(f'if %errorlevel% neq 0 (type nul > "{falhou}" & exit /b 1)')
+    linhas.append(f'type nul > "{pronta}"')
+    return "\n".join(linhas)
+
+
+def _bat_com_trilhas(prontas: list[Path], concat: str) -> str:
+    """O ``.bat`` do job: solta as trilhas, espera todas e só então concatena.
+
+    As trilhas vão num pipe porque o ``cmd`` só segue quando TODOS os lados acabam, e
+    porque assim são filhas dele: o ``taskkill /T`` do cancelamento alcança todas, o que
+    um ``start`` não garante. O código de saída de um pipe é só o do último lado; quem diz
+    se cada trilha chegou ao fim é o arquivo que ela deixa.
+    """
+    trilhas = " | ".join(f".\\{_NOME_DA_TRILHA.format(n)}" for n in range(len(prontas)))
+    conferencias = [f'if not exist "{pronta}" exit /b 1' for pronta in prontas]
+    return "\n".join([*_BAT_HEADER, trilhas, *conferencias, concat, _BAT_FOOTER])
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # API pública: builder do pipeline
 # ─────────────────────────────────────────────────────────────────────────────
@@ -251,6 +304,7 @@ def build_bruto_pipeline(
     tmp_dir: Path,
     segmentos: list[tuple[float, float]],
     remendo: RemendoDaWebcam | None = None,
+    trilhas: int = 1,
 ) -> BrutoPipeline:
     """Constrói os artefatos pra gerar o bruto a partir dos segmentos.
 
@@ -262,6 +316,7 @@ def build_bruto_pipeline(
         segmentos: lista de (start_seg, end_seg) em coordenadas absolutas do
             vídeo de origem.  Não pode estar vazia.
         remendo: a correção da webcam atrasada, quando a live tem (D-1330).
+        trilhas: quantos trechos cortar ao mesmo tempo. Com 1, um atrás do outro.
 
     Returns:
         BrutoPipeline com os arquivos a escrever (`files`), o comando a
@@ -286,7 +341,7 @@ def build_bruto_pipeline(
     concat_list = work_dir / "concat_list.txt"
     script_path = work_dir / "job_bruto.bat"
 
-    cmds: list[str] = [
+    cortes: list[str] = [
         _cmd_da_part(video_path, segmento, part, remendo, i)
         for i, (segmento, part) in enumerate(zip(segmentos, parts, strict=True))
     ]
@@ -294,15 +349,26 @@ def build_bruto_pipeline(
     # entrega. Morto no meio, não sobra um `clip_raw` pela metade com cara de pronto.
     montado = (tmp_dir / "bruto_montado.mkv").resolve()
     concat = _concat_cmd_losslesscut_style(concat_list, montado)
-    cmds.append(f'{concat} && move /y "{montado}" "{out_path}" >nul')
+    entrega = f'{concat} && move /y "{montado}" "{out_path}" >nul'
 
     concat_content = "\n".join(f"file '{str(p).replace(chr(92), '/')}'" for p in parts)
 
+    files = {concat_list: concat_content}
+    divisao = _dividir_em_trilhas(segmentos, trilhas)
+    if len(divisao) > 1:
+        prontas = [(tmp_dir / f"trilha_{n}.pronta").resolve() for n in range(len(divisao))]
+        falhou = (tmp_dir / "trilha.falhou").resolve()
+        for n, indices in enumerate(divisao):
+            da_trilha = [cortes[i] for i in indices]
+            files[work_dir / _NOME_DA_TRILHA.format(n)] = _bat_da_trilha(
+                da_trilha, prontas[n], falhou
+            )
+        files[script_path] = _bat_com_trilhas(prontas, entrega)
+    else:
+        files[script_path] = _bat_for([*cortes, entrega])
+
     return BrutoPipeline(
-        files={
-            concat_list: concat_content,
-            script_path: _bat_for(cmds),
-        },
+        files=files,
         cmd=["cmd", "/c", script_path.name],
         tmp_dir=tmp_dir,
     )

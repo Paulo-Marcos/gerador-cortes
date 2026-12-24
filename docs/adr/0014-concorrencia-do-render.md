@@ -38,6 +38,11 @@ O render passa por um **portão global** (`services/render/remotion_render.py`):
 - **D-844:** quem divide a vaga aparece na fila global. O render do short é o job
   `short:<id>` (na espera ou rodando, com o passo), e cancelá-lo para a task e os jobs
   do worker, como o render do corte.
+- **Trilhas do bruto:** o bruto não ocupa vaga no portão, porque o job dele já é
+  exclusivo no worker (categoria `default`). O paralelismo dele fica **dentro** desse job:
+  `BRUTO_TRECHOS_EM_PARALELO` trechos cortados ao mesmo tempo (padrão 3), e em série
+  quando a RAM livre está abaixo do mesmo `RENDER_MIN_RAM_LIVRE_MB`. Soltar brutos de
+  cortes diferentes ao mesmo tempo daria o mesmo ganho somando por fora do portão.
 
 ## Consequências
 

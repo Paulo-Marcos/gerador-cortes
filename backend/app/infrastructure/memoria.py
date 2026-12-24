@@ -8,7 +8,13 @@ o pool trata None como "sem veto").
 from __future__ import annotations
 
 import ctypes
+import os
 import sys
+
+
+def folga_minima_de_ram_mb() -> float:
+    """RAM livre exigida para pôr mais um trabalho pesado ao lado do que já roda (D-441)."""
+    return max(0.0, float(os.getenv("RENDER_MIN_RAM_LIVRE_MB", "8192")))
 
 
 def ram_disponivel_mb() -> float | None:
