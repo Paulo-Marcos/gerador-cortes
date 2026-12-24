@@ -66,6 +66,7 @@ GitHub faz o papel do Guia:
    prompt pede outro): depois do squash ele não conta. O commit leva a área no
    escopo (`🐛 fix(fila): ...`), e o squash acrescenta o ` (#N)` ao assunto. Depois de abrir o PR, a sessão
    acrescenta o fragmento `changelog.d/PR-<N>.<categoria>.md`, com o texto
+   começando por `- ` na margem (sem ele a release recusa o fragmento) e
    terminando em `(#N)`. Na nuvem, o `gh pr` não funciona (o proxy recusa
    GraphQL); a sessão abre o PR pela ferramenta dela ou pelo `gh api`.
 2. **As skills por etapa** são as da tabela do `AGENTS.md`. As globais chegam
