@@ -10,6 +10,721 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-24
+
+### Added
+- **The Pós scene list reads as a plan.** Each scene says where it came from:
+  from the AI and checked, needs checking (the source warnings from D-1018),
+  manual, or struck. The same color and icon mark the scene in the timeline,
+  with a legend, and screen readers hear the origin too. A scene becomes manual
+  when you create it with "Gerar manual" or rewrite what an AI scene says (its
+  text, type, number and so on); moving it in time, changing its look or typing
+  its source does not count. Until D-1075, generating the scenes again still
+  replaces the whole plan, manual scenes included: the label says only
+  "manual" and promises nothing more.
+- **Striking a scene instead of deleting it.** The trash button became "Riscar".
+  The struck scene stays in the list, crossed out, with "Trazer de volta", and
+  stays out of the video: the render, the overlays and the editor preview skip
+  it, the final review timeline no longer draws it, and its source warnings no
+  longer count among the cut's pending items. Saving a struck or restored scene
+  undoes the plan validation, like any other scene change.
+- **"Marcar validadas" became "Validar o plano (faltam N)".** N counts the scenes
+  that still need checking; the warnings never block validation. With no scenes
+  the button stays disabled, as before (D-1070).
+- **Generating the scenes again keeps the previous round, to undo and compare.**
+  A new generation used to replace the whole scene plan and the old one was lost.
+  Now the round it replaces is kept, one only, with who generated it (Claude,
+  Gemini or manual), when, and whether it was validated. `GET
+  /api/cortes/{id}/cenas-remotion/rodadas` returns the current and the previous
+  round with what came in, what went out and which fields changed in each scene;
+  `POST .../rodadas/desfazer` swaps the two, so undoing again redoes. Undo holds
+  the scenes' mark like a generation and refuses, writing nothing, if the scenes
+  changed since the comparison (`versao`) or between its read and its write. The
+  sync carries the previous round along, so an undo after cutting a stretch puts
+  each scene back on its phrase. Backend only: the buttons come in D-1073
+  (D-1071).
+- **Undo and compare the scene round in Post-production.** The scene plan header
+  now shows which round is on screen ("rodada atual · Claude · há 4 min"), read
+  from the rounds API (D-1071). The API keeps two rounds and does not number
+  them, so the line says "atual" instead of a number. "Desfazer rodada" goes back
+  to the previous round and the same button then reads "Refazer rodada", because
+  undoing swaps the two. Its tooltip says what comes back and whether that plan
+  was validated: validation travels with the round, so the final render (D-1072)
+  unlocks or locks with it. The button is disabled with no previous round, while
+  scenes are being generated and while scene edits are unsaved, with the
+  reason shown next to it. If the server
+  refuses because the scenes changed since the comparison, the screen shows the
+  server's sentence and reloads the plan; the success message only appears after
+  the server answers. "Comparar com a rodada anterior" opens the app's modal with
+  what came in, what went out and, scene by scene, which fields changed (before
+  → after); manual and struck scenes keep their plan labels. With no previous
+  round the compare button is hidden. Joining two cuts now clears the previous
+  round of the cut that stays: it belonged to one half only, so after a join
+  there is nothing to undo until the next generation (Paulo's decision,
+  07/11/2026; RN-37) (D-1073).
+- **Ask the AI to adjust one scene in Post-production.** The selected scene card
+  now has "Pedir ajuste desta cena à IA" ("ex.: encurte para caber em duas
+  linhas") and a "Pedir ajuste" button: the operator asks for a change to that
+  scene without generating the whole plan again. The request reuses the scene
+  generation path: the channel's scene scaffold and scene skill, the subtitles
+  around the scene, and the same provider that generated the current plan
+  (Gemini if the plan came from Gemini, otherwise Claude). The answer is a
+  proposal: the card shows before and after for each changed field, with
+  "Aceitar" and "Descartar". Only "Aceitar" writes, and only that scene, and it
+  clears the plan validation like any other change. If the plan changed since
+  the request, the server refuses and says so. What the AI does not mention stays
+  as it was (portrait, card layout, and the timing, when it returns the same
+  subtitle and duration). Manual and struck scenes get no request field. While
+  the AI works, the card says so and offers "Cancelar", which kills the
+  `claude -p` process (D-1045); with Gemini it frees the cut at once, but the
+  `agy` process still runs to its timeout, the gap D-1045 left open. Adjusting a scene and generating the whole plan
+  never run together on the same cut: each refuses the other upfront, and
+  "Gerar cenas" is disabled during an adjustment. Each adjustment is counted in
+  the AI telemetry as its own step, `ajuste-de-cena` (RN-40) (D-1074).
+- **Focus mode in the cut editor.** `Shift+F` (or the new button on the editor
+  strip) hides the whole shell — rail, top bar, step track, context column,
+  header, action bar, the segments column and the timecode strip — and puts the
+  browser in full screen, leaving only the player and the waveform at the
+  largest height. The same shortcut or Esc leaves; leaving full screen through
+  the browser also leaves the mode, and if the browser refuses full screen the
+  shell focus still applies. Nothing is saved: each column returns exactly as
+  it was left. Approve and reject stay on `A` and `R`. The shortcut is
+  reassignable on the Shortcuts page.
+- **Decisions tab in the cut editor, with "Back to the AI's edge".** The
+  "Trechos" tab of the editor's right column is now "Decisões": numbered
+  questions, one under the other, in a column that scrolls as a whole, and no
+  counter on the tab (each question says in its title how much leaves). This
+  release brings question 2, "Tirar os desvios de assunto? sai X": every segment
+  is a block that says whose edge it is — "Auto · borda da IA" or "Manual · você
+  ajustou", by the same rule as the timeline (D-1091), so the app's silence and
+  the initial analysis read as the AI's — with what leaves and how the splice
+  reads (SAI/FICA) and a "Riscar" button. The AI round header names who made it
+  ("rodada da IA · Claude") and how many segments "Desfazer rodada" takes.
+  "Gerar (acrescenta)" and "+ Trecho no cursor" moved to the end of the
+  question; the "+" now marks 5 s from the player cursor, like the timeline
+  button, instead of a fixed 00:00–00:05. A segment whose edge was dragged gets
+  "Voltar à borda da IA": it copies the edge the round gave back to start and
+  end, the segment belongs to the round again and "Desfazer rodada" takes it
+  once more (Paulo's decision P10, 08/11/2026; RN-36). An unsaved drag is saved
+  first. The silence (question 1) and sound (question 3) questions come in their
+  own releases (D-1089).
+- **The cut timeline says what stays, what goes, and whose edge it is.** Each
+  segment that leaves the cut is drawn by case, with a legend under the
+  waveform: kept, removed with the AI's edge, removed with an edge you adjusted,
+  and inside another segment (counted once). The origin comes from the round
+  stamp the segment already carries, so moving an AI edge by hand shows at a
+  glance. In the preview, a segment that leaves shows "SAI · 17 s · silencio",
+  the reason and where the splice lands, with a "Ouvir a emenda" button that
+  plays a few seconds before, skips the segment and stops a few seconds after.
+  (D-1091)
+- **Struck cuts at the end of the cut list, with "Trazer de volta".** In the
+  cut editor, a struck cut no longer sits among the live cuts, and `J`/`K`
+  skip it. It moves to a "Riscados · N" section at the end of "Cortes da live"
+  (also in the cut picker of a narrow window), with its number and title
+  struck through, the reason chips when there is a reason, the line "Proposta
+  e trabalho guardados; a mídia saiu." and the button "Trazer de volta (regera
+  o bruto)", which returns the cut to its previous stage and regenerates the
+  raw clip on its own. A reason picked in the notice after `R` shows up in the
+  section right away. In Post-production and Final review, which share the same
+  cut list, struck cuts only drop out of the list and of `J`/`K`, with no
+  section: bringing a cut back is a curation call. The "next cut" start shown
+  in the editor skips struck cuts too. The cut API now returns
+  `motivo_riscado`.
+- **The silence question, answered for all at once.** Question 1 of the
+  editor's Decisões tab, "1 · Tirar o silêncio? Sai X", sums every silence the
+  app found (pauses of 0.8 s or more). One answer covers them all: "Tirar todos"
+  takes them all out, "Manter todos" crosses them all out, each in a single
+  request. Every silence that leaves shows the splice (SAI/FICA, with "pausa,
+  sem fala" when nothing is said inside it) and its own "Riscar", the way to keep
+  one as an exception. Question 2 no longer lists silences or counts them in its
+  total. A crossed-out silence now stays crossed out: generating the raw clip
+  again, or pressing the Silences button, used to put it back, in both lists at
+  once. Both still record every other silence found, with the 0.5 s
+  deduplication, and the 0.8 s threshold is unchanged (Paulo's decision P9,
+  08/11/2026; RN-36) (D-1093).
+- **Under the cut timeline, a strip says what the raw cut will have.** "O BRUTO
+  VAI TER" reads "fica 17:43 de 20:11", "sai 2:28 em 3 trechos (1 dentro de
+  outro)" and "sincronia do áudio 0 ms". The numbers are the same as the Cuts
+  step summary and the editor header, a segment inside another counts once,
+  and the audio sync shows the current value as you adjust it, read-only
+  (D-1094).
+- Os cards ganham a opção Largura do texto (texto mais largo deixa a letra crescer em zonas largas) e o painel de Cards do modal de posição não rola mais de lado. (D-1102)
+- Menus, diálogos, gavetas, dicas e avisos ganham a pele da Sala escura, com foco preso e devolvido a quem abriu (D-1122).
+- O backend serve a miniatura de 64 px da capa (`GET /miniaturas/<projeto>/<arquivo>`, até 4 KB) e o campo `luz` do canal, com duas cores amostradas das capas, para a aurora e o anel do avatar da Sala escura.
+- A troca de canal mostra quantas lives cada canal tem, lida do banco de cada um (D-1141).
+- A gaveta da fila tem "Pausar a fila": o render em curso termina e nenhum render novo começa até "Retomar a fila"; o cabeçalho diz que a fila está pausada, e a pausa continua valendo ao recarregar a página. (D-1145)
+- A linha de "Agora" na gaveta da fila mostra a capa do corte. (D-1146)
+- No editor do corte, o palco mostra o quadro centrado sobre uma imagem parada e desfocada do próprio quadro, capturada uma vez ao abrir o corte; se a captura falhar, o fundo continua liso. (D-1157)
+- **The AI score is a ring in the cut's action bar.** In the editor, Pós and
+  Revisão, the "IA 21/30" badge became the score ring (the same one as the cut
+  list, colored by the same bands: 24+ green, 20 to 23 blue, below 20 amber)
+  with "Por quê" beside it. Clicking either opens the reasons, as the W key
+  does; the tooltip still lists the three partial scores. Screen readers hear
+  "Nota da IA 21 de 30, Por quê".
+- A linha do tempo do editor ganhou a filmstrip: os quadros do vídeo numa tira acima da onda, no mesmo eixo dela (rola e dá zoom junto), com o véu do que sai cobrindo as duas. O backend tira os quadros só dos quadros-chave, na primeira vez que o corte abre, e guarda o sprite em cache. (D-1159)
+- A lista de Shorts mostra a capa 9:16 de cada corte: a do primeiro short pronto ou, sem ela, a capa vertical do corte. (D-1170)
+- Os perfis do navegador do robô param de crescer sem limite. Cada vez que o robô abre o Chrome ou o Edge de uma plataforma, o cache que o navegador refaz sozinho (páginas, JavaScript compilado, sombreadores da placa de vídeo) sai antes, e o cache das páginas passa a ter teto de 256 MB. O mesmo acontece no fim de um lote que fecha o navegador e, em fundo, quando o app sobe. Login, cookies e dados dos sites ficam intactos, e nada é apagado com o navegador do perfil aberto. Para ver o tamanho de cada perfil, antes e depois, rode `python dev-utils/perfis_do_navegador.py` dentro de `backend` (D-1299).
+- A PROD sobe só o que o app usa. O frontend passa a ser o build, servido na mesma porta 4300 por um processo de uns 20 MB, no lugar do servidor de desenvolvimento que chegava a 1,2 GB. O endereço não muda: o app do Edge, a fila e os painéis guardados continuam valendo. O Remotion Studio sai do início e sobe só quando você for usar o botão "Abrir no Studio", com `.\studio.ps1`. O novo `.\stop-dev.ps1` encerra só os processos da pasta onde roda e confere que nenhuma porta dela ficou aberta (D-1304).
+- Depois do download, o app mede sozinho, em segundo plano, se a webcam ou a tela da live saem de sincronia com a voz ao longo do tempo. Notebook lento costuma atrasar só a câmera, em degraus: na live do Haddad, ~0,7 s entre 1h32 e 2h15. Os degraus ficam guardados na live, prontos para a correção automática do bruto, que chega numa próxima versão (D-1323).
+- Cada mudança de status do projeto, do corte, do short e da publicação passa a ficar registrada com a hora, assim como a publicação do corte no YouTube e no TikTok. O render final e o envio ao YouTube gravam quando começaram e como terminaram. A próxima análise da esteira mede onde a peça espera, sem precisar deduzir dos logs.
+- O bruto corrige sozinho a webcam que ficou atrasada em relação à voz no meio da live (notebook lento): só o retângulo da câmera é puxado para o lugar, e a tela e a voz não mudam. Render, grade e shorts herdam. Live antiga, ainda sem medida, é medida antes do primeiro bruto, com um passo próprio no acompanhamento: são alguns minutos, uma vez por live. Corte com ajuste manual de sincronia fica como o operador deixou (D-1330).
+- A tela cheia da Fila também mostra as publicações que pararam no meio, com as mesmas ações da gaveta. Ela só diz "Nada na fila" quando não há job nem publicação esperando.
+- Rodada de trechos vazia não passa mais em silêncio: num corte com mais de 5 minutos, a aba Decisões avisa "A IA não achou trechos", diz qual provedor voltou vazio e oferece gerar com o outro. Se os dois voltaram vazios, a tela diz isso e não oferece mais nada. Nada roda sozinho, e a rodada vazia fica marcada no log do corte, com o provedor (#589).
+- Falha de IA agora diz por quê e não se repete em rajada. A aba "Chamadas de IA" mostra a causa, o código de saída e o fim da saída de erro, com as senhas e os tokens reconhecidos trocados por "[oculto]". Depois de três chamadas seguidas com falha, o Claude ou o Gemini fica suspenso: uma faixa no topo da tela diz o motivo e oferece "Retomar", e os lotes de trechos continuam do próximo corte. Cada etapa ganhou o próprio limite de espera: o sentimento do ranking desiste em 3 minutos, em vez de até 30 (#593).
+- Analisar a live com o Claude e com o Gemini não deixa mais dois cortes do mesmo trecho. Quando as propostas se sobrepõem em 30% ou mais da menor, vira um corte só, do começo mais cedo ao fim mais tarde, e ele mostra o intervalo que cada IA sugeriu. Corte em que você já mexeu não muda: a outra proposta entra como corte próprio (#594).
+- Vídeo sem capa não vai mais ao YouTube nem ao TikTok sem você confirmar, no corte e no short. O envio para, diz o motivo e oferece "Publicar sem capa", e a escolha fica registrada. Nos lotes, o vídeo sem capa é pulado e os outros seguem; um interruptor leva todos. O robô do TikTok, que subia o corte mesmo sem capa, agora para antes de abrir o navegador. O Instagram continua como estava (#595).
+- A gaveta da fila mostra as publicações que pararam no meio, mesmo as de lotes antigos, com a idade de cada uma. Dá para dispensar a que você não vai mais publicar. As que passam de 14 dias vão para "Fora da fila", e "Retomar" devolve qualquer uma, com o prazo recomeçado. Nada é apagado nem cancelado na rede (#601).
+- Cada erro do robô no TikTok e no Instagram agora tem categoria: página mudou, navegador, login, API ou outro. Análises mostra quantos de cada tipo apareceram por semana, nas últimas 8, com a mensagem original de cada um. Quando o navegador não abre, o robô tenta de novo sozinho, uma vez e só antes de enviar o vídeo. Os erros de antes desta versão aparecem como "sem categoria" (#602).
+- O TikTok agora tem duas filas na mesma conta: uma para os cortes horizontais e outra para os shorts. Cada uma segue o próprio ritmo e parte só do seu último item, então um short agendado não empurra mais o próximo horizontal. O padrão dos horizontais é 14:30, 17:30 e 20:30, até 3 por dia, e dá para mudar por canal na tela de Canais. O que já estava agendado não muda de data. O horizontal também passa a respeitar o limite de 10 dias do TikTok (#609).
+- O app confere a legenda de cada short contra a voz e mostra o resultado em Prontos e no painel de publicar: no tempo, adiantada ou atrasada (quanto e onde começa), ou sem medida, com o motivo. Roda sozinha depois do render; os shorts antigos se conferem pelo botão "Conferir legendas", em Prontos. Precisa da transcrição deste computador ligada (#613).
+
+### Changed
+- **The final render waits for the validated scene plan, and the Filters tab
+  left Post-production.** "Render final" (and "Render again") stays disabled
+  until the scene plan is validated, with the reason beside it ("Renderizar
+  libera quando o plano estiver validado"), and enables the moment the plan is
+  validated, without a reload. The backend refuses the same request with a 400
+  that says what is missing, so a request from any other path is held too; a
+  partial render (grade or overlays only) is still free. An empty plan can
+  be validated too: what unlocks the render is the operator's decision, not
+  having scenes (RN-38). With zero scenes and no generation running, the
+  scenes panel offers "Validar sem cenas" in place of "Validar o plano
+  (faltam N)". The Filters
+  tab is gone from Post-production: the render filter belongs to the channel
+  (RN-25), so the panel now shows a "Filtro do canal (global)" line with the
+  current filter and a link to Channels → Application, where it is edited
+  (`/canais?aba=aplicacao` now opens that tab). "Fonte dos cards", which only
+  lived inside the Filters tab, moved to the Layout tab (D-1072).
+- **Strike a cut instead of deleting it.** In the cut editor, `R` (and the
+  new "Riscar corte" button next to "Approve" in the bottom bar) strikes the
+  cut right away, with no dialog, and moves to the next cut. A struck cut stays
+  in the database as `rejeitado`, keeping the AI proposal and everything the
+  operator adjusted; its heavy media (raw clip, grade, overlays, renders) is
+  released with the same rule as the project cleanup, so a Fire with pending
+  shorts keeps what it still has to publish. The notice that follows offers
+  the optional reason (the channel's chips) and Undo — the same "bring back"
+  the struck list will use — which returns the cut to approved (if it was
+  approved or rendered) or proposed, and regenerates the raw clip on its own. A cut already on YouTube cannot be struck: the button
+  stays dimmed with the hint "Já está no YouTube". "Excluir corte" left the
+  editor's More menu, and the telemetry counts a struck cut as deleted, with
+  its reason.
+- **The Cuts step says what stays and what goes.** With a cut open, the Cuts
+  stop on the step track reads "fica 17:43 · sai 2:28": the net length of the
+  raw cut and the total its segments take out, in minutes and seconds, instead
+  of "sai 148 s". A cut with no segment reads "fica 1:40 · nada sai". A segment
+  inside another still counts once, and the open "N conferir" stays at the end
+  (D-1090).
+- **The audio sync is now question 3 of the Decisões tab.** "3 · O som bate
+  com a boca?" left the player: the header shows the current offset ("0 ms",
+  "+40 ms"), the text says what changes and what stays ("Muda: só o áudio
+  anda. Fica: o vídeo, as bordas e os trechos."), and the −100/−10/+10/+100
+  steps and the headphones (live preview) sit below it. The slider and the
+  reset button are gone. "Está certo" marks the question as answered and turns
+  the headphones off, so the video has sound again. It saves nothing new (the
+  offset still goes with Save), any new step clears it, and it lasts only for
+  this visit. Leaving the question (another tab, the hidden column, another
+  cut) also turns the headphones off. Ctrl+, and Ctrl+. still move the audio
+  10 ms (Paulo's decisions of 10/11/2026) (D-1095).
+- Na lista de cortes da live, R risca o corte direto, sem diálogo, como no editor: o aviso traz o motivo e o Desfazer, e o foco segue para a linha vizinha. Corte já no YouTube não se risca ("Já está no YouTube"). O diálogo "Excluir de vez" saiu do app. "Gerar trechos de todos os cortes" pula os riscados; "Refazer transcrição" segue sincronizando-os. (D-1096)
+- **"Juntar com o próximo" strikes the second cut instead of deleting it, with
+  no browser confirm.** Joining two cuts no longer asks through the browser's
+  `confirm`, and the second cut is no longer deleted: it becomes a struck cut,
+  keeping its title, Fire, approval and the AI proposal, and its media is
+  released as in "Limpar" (a pending Fire keeps its media). The notice "Cortes
+  juntados." offers "Trazer de volta", which returns that cut to its previous
+  stage and regenerates its raw clip; the joined cut keeps the merged span, so
+  a full undo is "Trazer de volta" plus "Dividir" at the join. A struck cut is
+  no longer anyone's neighbour: "next cut" skips it, it does not block a join
+  as a cut in between, and it cannot be joined. It does not count as a deleted
+  proposal in the cut telemetry. (D-1097)
+- As telas atuais passam a usar as cores da Sala escura: toda variável antiga aponta para os tokens novos, as superfícies ficam sólidas e os cinco temas caem em Claro (Claro, Papel, Névoa) ou Escuro (Ardósia, Escuro). A escolha de paleta de acento deixa de mudar a tela, e as cores se misturam em oklab, porque em oklch o Chrome tingia os cinzas de vermelho (D-1128).
+- **The channel glow and the cover thumbnail now come from the backend.** The
+  avatar ring takes its two colors from the channel's registered palette, then
+  from the colors the backend samples from its covers, and stays neutral when
+  there is neither. The aurora's thumbnail is fetched from the backend's small
+  image route; the in-browser downscale is only a fallback when that route fails.
+- **The app has three themes: Dark, Light and Auto.** The old palettes (Paper,
+  Mist, Slate and the accent colors) are gone. A saved Slate or Dark theme
+  opens as Dark, Paper, Mist or Light as Light, and with nothing saved the app
+  now opens Dark (it used to open light). Auto follows the system and switches
+  with it. The theme sits on the page itself, with the matching color scheme and
+  browser-bar color.
+- **The operator-name routes no longer freeze the app while the disk answers.** `GET`/`PUT /api/operador` were `async def` calling synchronous SQLite, so every other request waited; they are now plain `def` and run on a worker thread. The store opener was renamed to `abrir_banco`.
+- **The new shell: no top bar, a glass rail and a floating action bar.** Outside
+  a live the rail stays open (244 px) and each screen has its own header, with
+  search on Ctrl K. Inside a live the rail folds to 64 px and a single top line
+  holds back, the live's steps and the clip picker. The channel card at the top
+  of the rail switches channels. The live's cover lights the background, except
+  in the Editor and Post, which play video and get no blur at all. Settings ›
+  Appearance gains "Reduce effects", and a "Skip to content" link comes first.
+- **The interface now uses only Plus Jakarta Sans and JetBrains Mono.** The five
+  video fonts (Anton, Bebas Neue, Montserrat, Poppins, Oswald) no longer load
+  with the app: the caption and hook previews, and the font pickers, ask for
+  them when they open, and the preview text stays hidden until the font has
+  arrived, so it is never shown in a fallback font.
+- **The Review and Fire screens, which also play video, now follow the Editor and Post-production rule.** The shell glass is solid there and the aurora keeps only the glow halos, with no cover art (D-1142).
+- **The render queue drawer and the ⌘K palette use the new dark-room look.** The
+  queue drawer is a 432 px side dialog with three groups: Now (progress bar,
+  stage and "Cancelar"), Waiting (queue position and a ⋯ menu) and Ready this
+  session. The cut's stage strip shows eight named dashes and a sentence ("3 of
+  8 · next: apply filter") in the cut list and the post-production screen,
+  instead of three-letter codes. The 404 page, the cut list column and the video
+  frame follow the same look (D-1144).
+- A Biblioteca virou a sala de entrada: saudação com o seu nome, o cartão "Continue" com o próximo passo da live em que você mexeu por último, a régua dos últimos 8 dias e as colunas "Esperando você" e "No ar há pouco". Sem lives, a tela mostra "Cole o link" com "Baixar a live" (D-1148).
+- **The live's cuts screen uses the new dark-room look, with the live map tied to
+  the list.** The live map sits in the one card with a light edge, with how much of
+  the live became cuts, how many are ready and how many are fire. Clicking a cut on
+  the map takes you to its row, and the focused row lights its cut on the map. Each
+  row shows the eight-step meter with its sentence, the AI score as a ring, one
+  state badge and one text action; "Editar" left the row (the title and the cover
+  open the editor). The only main button is the action bar's. The send-to-YouTube,
+  confirm-link and release dialogs keep focus inside and return it to the row
+  (D-1149).
+- **The clip editor uses the new dark-room look.** The header says where you are
+  ("Clip 2 of 5 · live") and holds a compact live map between previous and next:
+  that is how you switch clips now, and the side list of clips is gone from the
+  editor. Struck clips show as dashed pills, and "Struck · N" next to the arrows
+  still brings one back. On the timeline, what stays is lit and what goes gets a
+  striped veil: an iris outline marks the ones you adjusted, an amber outline the
+  one under the playhead, and the playhead carries a time label. The "Why this
+  clip?" window, the stage caption, the tabs and the transport follow the same
+  look, with no blur anywhere on this screen. Cutting, the silence veil, Undo and
+  J/K work as before (D-1150).
+- Na Biblioteca, a data passa a ficar acima da saudação, e o destaque colorido fica só no seu nome. Sem nome configurado, a saudação aparece sem destaque.
+- **An approved cut is no longer called "Proposto" on the live map.** On *Cortes da live*,
+  the map now has an *approved* state (approved or already processed): the pill stays unlit,
+  like a proposed one, while its screen-reader label and the badge of the open cut say
+  **Aprovado** (D-1152).
+- Na Biblioteca, a régua passa a mostrar **as últimas 8 lives**, uma casa por live com a data, no lugar dos últimos 8 dias; a capa fica em cima do título, que assim se lê nas 8 casas. No mapa compacto da live, o número de um corte curto some quando não cabe, em vez de encostar no do vizinho (o leitor de tela continua lendo o número).
+- **A cut row now offers the action from the design table.** On *Cortes da live*, a proposed
+  cut shows **Editar** (opens the editor) and a struck-out cut shows **Trazer de volta**.
+  Only the title of a struck-out row is crossed out now, so the action no longer looks
+  disabled. Approving still works through the **A** key, multi-selection and the "Aprovar os N
+  propostos" button (D-1154).
+- **Coding agents may now delete the database copies left in worktrees, while
+  production and the main tree stay locked.** The deny list in
+  `.claude/settings.json` blocked every `*.db` relative to the session folder.
+  That stopped an agent from removing the production copies it had placed in a
+  worktree for screenshots, and those copies had already broken a ship. The same
+  relative pattern never reached production from a worktree session.
+
+  The new rules use absolute paths:
+  - **Production (`C:\PRD`) is fully denied.** That includes code and logs, so
+    an agent session can read nothing there. Opening it up takes an edit to
+    this file.
+  - **The main tree's `instance/` is fully denied.**
+  - **Databases elsewhere in the main tree are denied** at its root, in every
+    top-level folder and in `.claude`, together with the SQLite `-wal` and
+    `-shm` files. A test requires a rule for every tracked folder and for the
+    known ignored ones.
+  - **The `.db` files under `.claude/worktrees` are free.**
+
+  These rules also stop `rm`, `mv`, `cp` and `cat`. They do not stop an
+  interpreter: `python -c` or a script can still read or delete a denied file.
+  The deny list holds back the usual path, not a sandbox.
+
+  `.env`, `token.json` and `client_secrets.json` are now also denied on any
+  drive, so the main tree's `backend/.env` is no longer readable from a worktree
+  session. The relative secret rules, `~/.ssh` and `~/.aws` stay as they were
+  (D-1156).
+- **Post-production uses the new dark-room look.** The timeline now has three lanes on one ruler
+  (Scenes, Layout, Audio) with a needle that shows the time in the clip, and the scene under it is
+  marked. The plan header shows a single badge ("Plan validated" or "Needs validating"). Until the
+  plan is validated the main button of the action bar is "Validate plan" (it can always be pressed);
+  rendering still waits for the validated plan, as before. The preview's "With scenes / Video only"
+  switch and the Remotion Studio button moved out from over the video, which has no blur. Every
+  post-production panel and dialog moved to the new tokens, type scale and focus ring.
+- **Metadata, covers and review use the dark-room look.** The metadata screen shows
+  one clip at a time in three columns (list, form, covers): a 40 px title field with
+  its counter and "regenerate" on the label line, the cover text with a help line, a
+  collapsible "Description, chapters and tags" block that says "filled" or "missing"
+  even when closed, and a "How it looks on YouTube" preview at the bottom. The YouTube
+  and TikTok covers are both in view (no tabs); the TikTok one has "Generate in ChatGPT",
+  "Upload art" and a "More" menu in two groups (Art and Prompt). One primary action per
+  screen ("Publish N clips", in the action bar). The final review still plays video,
+  with no blur.
+- A lista de Shorts ganhou o visual da Sala escura: agrupada por live, uma linha por corte com um selo só, e Editar, Finalizar e Gerar com IA no menu ⋯ da linha, sem botão primário (D-1168).
+- A primária da Revisão passa a ser "Publicar N cortes", com os prontos para publicar que ainda não estão no YouTube; sem nenhum, fica desligada com o motivo ao lado. O clique continua levando à live. (D-1171)
+- **Settings use the new dark-room look.** The active channel shows in an identity card with the
+  light beam and an avatar ringed by the channel's light; the render theme and the stage style are
+  now option cards (the chosen one in iris instead of red); the tabs and the section index follow
+  the new design, and "New channel" moved to the header. The Application tab gets "What the app
+  calls you": the name the Library greeting uses.
+- **Analytics, the live ranking, live search and cover patterns move to the
+  Sala escura design.** Analytics gets a strip of four KPIs (label with an icon,
+  value, context; with no data it says "Sem dados" and why, never a zero), real
+  tabs, a live select with its own loading state ("Carregando lives…" plus
+  "Buscando as lives do canal.") and an empty state for the result area; "Exportar
+  CSV de todas as lives" is now a secondary action in the header. The ranking, the
+  live search, the cover-pattern results and the "Entenda a nota" dialog use the
+  shared `Tabela`, with loading, empty and error states. Live search keeps a
+  single primary button, "Baixar e processar", shown only when a live is selected;
+  Analytics and the ranking have none. The KPI component takes an optional `icone`
+  (D-1176).
+- **Queue, Shortcuts and What's new move to the Sala escura design.** The Queue
+  page lists each job as a row with a state badge, a progress bar and a red
+  Cancel only on jobs still running; Shortcuts uses the new table, tag, search
+  and key components; and What's new is now the second tab of Shortcuts (the
+  `/novidades` link still works and opens that tab) (D-1178).
+- **Shorts screens finish the move to the Sala escura tokens.** Selected and
+  focused controls in the curation, hook, cover and post dialogs use the `iris`
+  accent, text fields get a visible focus ring, small labels drop forced
+  capitals, and the cover/timeline/mask geometry is driven by CSS variables
+  instead of inline styles (D-1182).
+- **Every button in the app now uses the Sala escura button contract.** The
+  remaining `default`/`outline`/`ghost`/`danger`/`secondary` buttons in channels,
+  editor, live detail and shorts moved to `secundario`, `fantasma` and
+  `destrutivo`, with the 30 px `pq` size; selected toggles use `aria-pressed`.
+  A source test keeps the old contract from coming back (D-1189, closes D-1173).
+- **The old CSS layers are gone.** `upgrade.css`, `upgrade-temas.css`, the `--wb-*`
+  bridge, the legacy Button contract and the old Tailwind color keys were removed;
+  only the Sala escura tokens remain. Loose rounded corners, link colors and button
+  weights now follow what each class says. New `--cc-violeta` token for the
+  "Redundância" segment; the editor title uses the `titulo` step (D-1191, closes H-24).
+- Os cantos de cartões, campos, selos e caixas passam a seguir a escala de raios do visual Sala escura; uma checagem automática impede que voltem valores soltos (D-1194).
+- A lista completa da Biblioteca, a de Shorts e a de Prontos para publicar só desenham os itens perto da tela: com dezenas de lives, cortes ou shorts, abrir e rolar fica mais leve, sem a rolagem pular. O menu "⋯", os diálogos e o foco pelo teclado continuam iguais. As tabelas de Ranking e de Buscar lives ficam como estão, porque o navegador não aplica esse recurso em tabela. (D-1203)
+- Botões e abas soltos dos trechos, dos Shorts e da capa viraram pílula, pelos componentes da Sala escura (D-1216).
+- O seletor de tema das Configurações virou o `Segmented` da Sala escura, em pílula e com o visto na escolha; a antiga barra de topo do editor, que nenhuma tela desenhava, foi apagada (D-1217).
+- Nenhum job do CI fica mais preso por 6 horas: além do Windows, os de segredos, backend, frontend, renderer e o “CI ok” agora têm um prazo, com folga sobre a execução mais lenta medida (D-1218).
+- A publicação da release e o registro da auditoria também não ficam mais presos por 6 horas no GitHub: os dois ganharam um prazo, com folga sobre a execução mais lenta medida (D-1224).
+- O re-ship ficou enxuto: quando um head do PR já passou pelo portão completo e a diferença até o HEAD é pequena (até 12 arquivos e 400 linhas, sem dependência, config de teste, workflow, `bin/`, migration nem contrato), o `bin/portao.py` roda só lint e tipos do lado tocado, a camada de varredura do backend (catracas, docs, CI, travas) e os testes ligados aos arquivos tocados. A primeira linha da saída diz qual portão rodou e por quê; o CI segue rodando a suíte inteira. Contrato com o Guia: `GUIA_GATE_BASE` e `GUIA_GATE_MODE` (D-1264).
+- O `npm audit` do CI só reprova alerta alto ou crítico no PR que muda o `package.json`, o `package-lock.json` ou o `npm-shrinkwrap.json` da pasta. Num PR que não mexe nas dependências, o alerta novo aparece como aviso com o GHSA e o PR passa: em 01/12 um aviso numa biblioteca que ninguém tocou deixou vermelho todo PR e congelou a fila duas vezes. Sem conseguir medir o diff, e na rodada agendada, o portão segue estrito. As exceções datadas da D-872 continuam; vencida, a exceção volta a barrar no PR que mexe nas dependências e na rodada agendada, e nos outros vira aviso. Um job diário (`npm-audit-alerta.yml`) abre uma issue por GHSA alto novo na `main`, o pedido de hotfix, e a fecha quando o alerta some (D-1265).
+- O re-ship enxuto roda o portão completo quando o delta toca CSS de `frontend/src/` ou a config do Tailwind e do PostCSS: só o `npm run build`, que o delta não roda, confere a CSS (D-1266).
+- Um commit vazio sobre a base do re-ship enxuto não a invalida mais: o portão decide que "a base é o próprio HEAD" comparando o tree, não o commit, e o próximo ship segue no delta (D-1267).
+- A demanda que nasce numa sessão na nuvem passa a usar o número do GitHub (`#N`), e não um `D-NNN` que ela não consegue ver: o commit leva a área no escopo e o fragmento do changelog se chama `PR-<N>.<categoria>.md`, forma que o hook de commit, a release e a tela de Novidades já aceitavam e que agora um teste prende. As skills de cada etapa ficam escritas no `AGENTS.md`, para valerem igual no PC e na nuvem, e quem escreve o PR não o audita. É um piloto com as próximas 5 demandas da nuvem (D-1268).
+- O portão do ship ficou enxuto já no primeiro ship: `bin/portao.py` mede o PR desde o ponto da `main` de onde ele saiu e roda lint e tipos do lado tocado, as catracas, os testes ligados aos arquivos tocados e, sempre, os testes que leem o repositório como dado, dos dois lados (menos os `integration`, que ficam com o CI e a release; achados pelo meio de ler, sem lista à mão). O teto passou de 12 arquivos e 400 linhas para 25 e 1000; dependência, configuração, `bin/`, migration, contrato, CSS, arquivo apagado e binário seguem no completo. O CI roda tudo no PR, e a release roda tudo no PC, com teste que prende a lista. `GUIA_GATE_MODE=full` segue forçando o completo (D-1269).
+- A Biblioteca mostra só as lives em que você vai mexer. A live limpa sem Fire pendente sai do "Continue", da régua, das colunas e da frase do cabeçalho, e fica só na lista completa ("Ver as N lives"); com Fire pendente, ou enquanto o vídeo é baixado de novo, continua. "As últimas 8 lives" são as baixadas por último, "Esperando você" são as que estão voltando ao disco, as que falharam e as começadas que falta publicar, "No ar há pouco" virou "Com Fire pendente" e as publicadas com a mídia no disco aparecem em "Prontas para limpar". A ação do cartão da live com Fire pendente, já publicada ou limpa, é "Fazer os shorts" (D-1271).
+- A onda do editor do corte ficou mais fácil de mirar. A borda dos trechos tem 1 px e as alças de arrastar perderam o fio preto de 2 px, então o limite do trecho se lê no pixel sem tapar a onda; o trecho sob a agulha ganha o contorno de aviso também em 1 px. O que sai leva um véu liso no lugar da hachura diagonal, e a onda aparece inteira por baixo, também na filmstrip. O trecho ajustado por você segue diferente do da IA pela borda íris e por um friso íris no topo. O que fica deixou o vidro branco e ganhou um lilás leve (íris suave), no claro e no escuro, e a legenda "fica, aceso" mostra a mesma cor (D-1272).
+- A prévia da Pós ficou maior: o vídeo ganha a altura do próprio quadro na largura da coluna, e a coluna rola quando a janela é baixa (em 1280×720 o vídeo passou de 249×140 para 629×354). A linha do tempo recolhe e expande pelo chevron do cabeçalho, e a escolha fica lembrada; recolhida, fica uma tira fina com as trocas de cena nas cores da origem, e clicar nela leva a agulha. A legenda das origens saiu de entre as faixas para um popover atrás do botão "Legenda", no cabeçalho (abre pelo teclado, fecha no Esc). Cenas e Áudio viraram uma faixa só, com a onda ao fundo: o clique leva a agulha e o Ctrl+clique seleciona a cena. A faixa de Layout virou um fio baixo, que só marca onde o palco muda. O seletor "Com cenas · Só o vídeo" e o "Abrir no Remotion Studio" subiram para a barra de cima da prévia (D-1274).
+- Reels com 90 segundos ou mais não vai mais para o Meta Business Suite, que recusa vídeo longo ("trim the video to be less than 90 seconds"): mesmo com data no lote, ele sobe pelo robô do instagram.com e sai na hora. O item perde o "agendado para", o "sua vez" manda clicar em Publicar e explica por quê, e o publicado diz "publicado na hora". Os Reels mais curtos seguem agendados pelo Business Suite, e no fim do lote a aba do instagram.com já publicada também fecha (D-1281).
+- A Biblioteca abre direto na grade de todas as lives, com a busca, os chips de filtro e a ordem: a "sala" de entrada (o "Continue de onde parou", a régua das últimas 8 lives e as colunas "Esperando você", "Com Fire pendente" e "Prontas para limpar") saiu, junto com o botão "Voltar à sala". O cabeçalho continua com a saudação e a frase do estado da casa ("6 cortes esperam o seu ok."). Sem preferência salva, a grade abre no filtro "Não limpos", só com o que dá para mexer agora; as lives limpas que ainda pedem algo (Fire pendente ou vídeo voltando ao disco) ganharam o chip "Limpos com pendência", para ver quando for o caso; o filtro e a ordem escolhidos continuam lembrados e na URL (D-1282).
+- A Biblioteca de um canal sem lives passa a dizer "Tudo pronto. Falta a primeira live.", sem citar a "sala" que saiu da tela (D-1285).
+- O app ganhou uma identidade visual nova, em três temas: **Ardósia** (escuro, o padrão), **Névoa** (claro) e **Cinza 18%** (meio-tom, para julgar a cor do vídeo). A troca fica em Configurações → Aplicação, e o Auto alterna entre Ardósia e Névoa. A cor de destaque agora aponta a decisão que é sua (o corte por aprovar, as cenas por validar, a publicação, o botão da vez); o azul é o trabalho do app, e onde você está ou o que está marcado ficou neutro. Os estados viraram etiquetas de ponta cortada, e só a que espera por você vem torta. A letra passa a ser Barlow, com Roboto Mono nos números; a agulha da linha do tempo ficou reta e neutra; a aurora, o brilho e a vinheta sobre as capas saíram. Quem já tinha escolhido Escuro ou Claro continua no par correspondente (D-1289).
+- No piloto da nuvem, a própria sessão que abriu o PR chama uma subagente de contexto limpo para auditar, com pedido fixo e uma tentativa por head; o relatório vai para o PR mesmo reprovado, e a rodada seguinte audita só o delta. Antes era preciso abrir uma segunda sessão à mão (D-1311).
+- Da segunda rodada em diante, o pedido fixo da auditoria na nuvem diz em que head a rodada anterior parou, para a pr-audit auditar só o delta em vez de refazer tudo (D-1315).
+- A tela de Shorts e o andamento dos cortes de uma live abrem mais rápido: a consulta deixou de trazer do banco as transcrições inteiras que essas telas não mostram.
+- O app responde melhor durante o trabalho pesado: a onda de áudio e a conferência dos arquivos publicados saíram da linha que atende as telas, e a duração do vídeo bruto só é medida de novo quando o arquivo muda.
+- As telas redesenham menos à toa quando a fila é consultada sem novidade e quando a linha do tempo toca.
+
+### Removed
+- Saiu o endpoint `DELETE /api/cortes/{id}`, que apagava o corte de vez (linha,
+  pasta e shorts) e ficou sem uso na tela desde que o "Excluir de vez" deu lugar
+  ao riscar (D-1088, D-1096). Tirar um corte agora é riscar: a proposta e o
+  trabalho do operador ficam, a mídia sai, e "Trazer de volta" o recupera (D-1106).
+- O módulo `usePalette`, que ainda aplicava no boot a paleta de acento já removida, foi apagado. Nada muda na tela.
+- **The dead `data-sala` attribute is gone.** Its only reader was the old `upgrade.css`,
+  removed in D-1191. A new baseline-zero ratchet keeps it out; tests now check the focus
+  ring itself. No visual change (D-1193).
+- A rota antiga `POST /api/projetos/{id}/reiniciar-download` foi removida: ela falhava em todo pedido ao tentar apagar a transcrição, e a tela não a usava (D-1314).
+- As miniaturas do vídeo saíram da faixa da onda, na edição do Bruto, e a onda de áudio ocupa o espaço delas: numa janela de 1440×900 ela ficava sem altura e agora aparece. Clicar no modo ponteiro, dar zoom com Ctrl + roda, arrastar e a agulha continuam iguais. As duas rotas que só serviam as miniaturas, `GET /api/cortes/{id}/faixa-de-quadros` e a da imagem, também saíram (#596).
+
+### Fixed
+- **Tagging a release no longer breaks on long release notes.** The 0.7.0 tag
+  message reached 76,202 characters and went to `git tag` as a `-m` argument,
+  which Windows refuses above about 32 thousand (WinError 206): every check had
+  passed and the tag had to be created by hand. `bin/release.py` now writes the
+  message to a temporary file, passes it with `-F` (still `--cleanup=verbatim`,
+  so the `### Added` headings stay) and deletes the file at the end; long
+  arguments are shortened in the script's log instead of printed whole. A
+  breaking change is now declared only by opening the entry with the
+  `**BREAKING**` (or `BREAKING:`) marker: the word elsewhere in an entry, as in
+  the Pillow 13 fix (D-982), no longer counts, so from 1.0 on it cannot force a
+  major (D-1067).
+- **The release script counts every form of the breaking marker again.** After
+  D-1067 only `**BREAKING**` and `BREAKING:` opened a breaking change, so an
+  entry written as `**BREAKING:**` or `BREAKING CHANGE:` would have suggested a
+  patch from 1.0 on. `bin/release.py` now reads the whole word BREAKING, in
+  capitals, at the start of a line (with or without the list dash or bold); the
+  word in the middle of a sentence, a quoted marker and `BREAKINGS` still do
+  not count (D-1068).
+- **The screenshot script fails loudly instead of returning copies.** On 0.7.0
+  `scripts/capturar-telas.mjs` exited 0 with 28 images, 13 of them identical to
+  others: the dark theme was written to a key the current shell no longer reads,
+  and seven modal buttons had been renamed or moved, so the silent `?.click()`
+  captured the screen behind them. The script now writes the theme the shell
+  reads (`upgrade-theme`) and stops, naming the screen, when a button is missing
+  or disabled, when a modal does not open, when the theme did not apply, or when
+  a capture has the same hash as an earlier one. The modal list follows the
+  current shell: Reanalisar and Auditar análise under "Mais", Publicar em massa
+  in the Metadata footer, Novo corte in the Workspace header, the editor
+  shortcuts by Shift+?, "Nova live" in the Library, and the ⌘K search palette in
+  place of the removed tab bar. The fixed project IDs are gone: by default the
+  script asks the API for a project with its video on disk and one with several
+  cuts (preferring cuts ready to publish); `CAPTURA_PROJETO_VIDEO` and
+  `CAPTURA_PROJETO_CORTES` still override, and an unknown ID stops the run
+  (D-1069).
+- **Generating the scenes again no longer deletes the manual ones.** Every AI
+  generation that replaces a cut's scenes (Claude, Gemini through `agy` or the
+  API, and the AI answer pasted in the manual modal) used to overwrite the whole
+  plan, so a scene the operator created or rewrote (`manual: true`) vanished
+  without notice. Now manual scenes stay as they are: text, times, type and the
+  struck-out state. A new AI scene that overlaps a manual one is dropped (touching
+  edges do not count, and a struck-out manual scene also blocks, since "Bring
+  back" puts it on the video again); the others come in and the plan is sorted by
+  start time. The AI scenes of the old plan are replaced, struck out or not. The
+  previous round keeps the whole plan, manual scenes included, so undo returns to
+  exactly what it was. In Post, the manual label now reads "manual · a IA não
+  mexe", a short line says how many AI scenes were left out until the operator
+  saves the plan, and the "generate again" confirmation no longer says manual edits
+  are lost (D-1075).
+- Pós: o painel das cenas não encolhe mais abaixo de 240 px, e o botão "Validar o plano (faltam N)" aparece inteiro em 1280 px mesmo com o painel arrastado até o mínimo (antes o fim do rótulo era cortado) (D-1077)
+- **The caption's profanity mask no longer shows as `[&nbsp;__&nbsp;]`.** The
+  YouTube VTT writes its text HTML-escaped, and the parser only stripped the
+  tags: the mask, the `>>` speaker change and `&` reached the transcript as
+  entities, and the Cortes step showed them in the speech that goes and in the
+  seam. The parser now decodes them, and so does the function that prepares
+  the transcript for the cut sync, the live analysis and the scenes plan; the
+  API decodes what each cut saved before, without rewriting the database. The
+  metadata prompt of an old cut gets clean text after its next sync, and the
+  "next stretch" of the evaluation after "Refazer transcrição" (D-1083).
+- **The scene list in Post gets its height back.** Each step of the Post redesign
+  (D-1070 to D-1075) stacked a fixed block above the scene list, and in a common
+  900 px window only two scenes fit. What is reference now folds away and nothing
+  is lost: the editorial opening shows one line and opens on click, the origin
+  legend sits behind "Legenda" at the end of the numbers line and opens over the
+  list, and the round fits in one line with "Desfazer" and a compare icon (the
+  reason a disabled button is off stays visible). The channel filter is a chip in
+  the tab row instead of a fixed strip, and the action bar at the bottom stays on
+  one row from about 940 px of bar width (it was 1518 px) and only wraps as a
+  safety net when the buttons no longer fit: open items shrink with an ellipsis
+  and the render reason gives way before the buttons. At 1520×900 the list goes
+  from 2 to 5 scenes (D-1086).
+- **A TikTok tab held for review no longer looks stuck on the schedule.** When
+  RN-26 holds a landscape cut that has no vertical cover, the robot hands the
+  tab over without publishing — but it handed it over with the time picker
+  still open, which read as "frozen mid-scheduling". The robot now closes the
+  picker with Escape after checking the time, reads the field again, and stops
+  at the scheduling step if closing changed it. In the batch panel the item's
+  detail wraps instead of being truncated, so the reason it did not publish on
+  its own ("Nao publiquei sozinho porque…") is shown in full (D-1098).
+- Etapa Cortes: um trecho de menos de 0,05 s agora aparece como "sai 0:01" no resumo e na faixa O bruto vai ter, em vez de "nada sai" com um segundo a menos no fica (D-1099)
+- **The reason a ChatGPT cover did not come back survives a restart.** The
+  robot's queue kept each cover's step and stop reason in memory only, so a
+  refusal from ChatGPT ("pode violar nossas diretrizes…") vanished when the
+  backend restarted, and the vertical TikTok cover stayed missing with nothing
+  on the card while RN-26 held the post. The last request of each cover is now
+  written to the channel database at every step, and the card reads it back
+  when the queue no longer has it. A request that was still queued or drawing
+  when the app restarted shows as stopped, asking to try again, instead of
+  "Gerando no ChatGPT…" or nothing (D-1100).
+- **A struck cut stays struck when asked to be struck again, and a file in use
+  is counted once.** A request to set an already struck cut to "rejeitado" no
+  longer undoes the strike behind the scenes: the stage it came from, its count
+  as a deleted proposal and its released raw clip stay as they were, and no raw
+  clip is generated for it, so "Trazer de volta" still returns it to where it
+  was. When a file is in use while striking, the notice now says "1 arquivo em
+  uso ficou no disco" instead of counting that file twice. (D-1101)
+- **The ChatGPT cover's saved trail no longer leaks memory or loses its last
+  step on shutdown.** Each step written to the channel database (D-1100) stayed
+  in an in-memory set forever; finished writes now leave it. A write caught by
+  the end of the event loop was cut in the middle of opening the database, so
+  the step never arrived and the database thread crashed with "Event loop is
+  closed" after the loop closed; the loop now waits for it. A request cancelled
+  while queued still never overwrites the newer request of the same cover, now
+  with a test (D-1103).
+- **Side-by-side comparison no longer doubles the card in a wide box.** In a wide full-video card box, each side of the comparison took the whole box width, so the two columns summed to twice the box and the scale shrank the text. The two sides now split the box width (minus the "vs" and the 40 px gaps); stacked and no-box layouts are unchanged (D-1104).
+- Aba Decisões: a pergunta 2 ("Tirar os desvios de assunto?") passa a dizer o mesmo "sai" da faixa O bruto vai ter e do resumo da etapa Cortes, com a mesma conta e o mesmo formato (com líquida fracionária ela dizia 2:28 e a faixa 2:29), e o trecho que passa da janela do corte conta só a parte de dentro (D-1105)
+- Largura do texto dos cards: a tela diz o mínimo de 240 px e já mostra o valor aplicado, e um valor infinito no banco (também na caixa do vídeo cheio) é ignorado em vez de derrubar o render (D-1107)
+- **A vitrine `/upgrade/kit` passa a ter um seletor de tema só, no cabeçalho.** Antes,
+  quem usava o tema Claro saía dela com a tela escura. Agora o tema volta como estava (D-1135).
+- **The speaker label in the preview now has the same weight as in the video.**
+  The render only loads Inter 500 and 700, so the name comes out at 700, while the
+  preview loaded 800 and 900 and showed it at 900. The preview now asks for the
+  same weights as the render. Tests also cover the preview staying hidden until the
+  font arrives (D-1140).
+- **The Fire shelf (Prateleira) no longer blurs the glass over its videos.** It is a
+  screen with video, like the editor, the post-production and the review: the aura
+  stays on the two halos and the glass is solid, so the browser stops recomputing the
+  blur on every frame (D-1147, closes the last screen with video left out of the rule).
+- **The sync status is back on every screen.** Since the new shell replaced the top
+  bar (D-1137), the "synced / updating" notice had vanished outside a live; the
+  Library carried a provisional chip. It now lives at the foot of the rail, for the
+  whole app, with an error state, and a screen reader hears it only when the state
+  changes (not on every 3 s refresh of an active live); the Library chip is gone
+  (D-1160).
+- **Clip editor details after the dark-room redesign.** When one segment to be removed sits inside another, the amber outline under the playhead now marks the inner one, the one drawn on top. The clip details window, which the editor opens from "More" → "Editar metadados deste corte" ("edit this clip's metadata"), no longer mentions a list behind it, since the editor has none (D-1162).
+- **The Metadata cut list shows every cut again.** Since the redesign, only the
+  open cut had a thumbnail, and a closed cut with only part of its metadata
+  looked empty. The list now reads each cut's metadata, so all thumbnails and
+  the partial, complete and empty dots are back (D-1174).
+- Metadados, entre 1024 e 1279 px de largura: a coluna das capas passa a ter largura fixa. Antes, um aviso longo a alargava até a metade da tela e apertava o formulário.
+- No Ranking, a linha de cada live volta a mostrar dois destaques do tom do público, e não só o primeiro.
+- Em Análises, aba "Proposta × Final", o select de live volta a "Selecione uma live…" quando a escolha some (Voltar do navegador ou live apagada), em vez de seguir mostrando a live anterior.
+- **Final accessibility and performance audit of the Sala escura redesign.** Every screen
+  was checked against the acceptance list (`docs/design/aceitacao.md`) in dark and light,
+  at 1440 and 1920 px, from the keyboard: at most 3 blurred surfaces per screen, none where
+  video plays, and the editor performs the same as before the redesign. Fixed along the way:
+  the collapsed rail links now have a name, five screens no longer nest a second `<main>`,
+  dialogs keep scrolling inside, the waveform shows its focus ring, editor labels have
+  their accents, fields no longer offer the browser's autofill, and the `⋯` menu works with
+  the arrow keys (D-1195, closes H-25 and the E-069 epic's last story).
+- Em Cortes da live e em Metadados, o subtítulo do cabeçalho volta a ser lido com capa clara: ganhou um painel translúcido atrás (de 1,0:1 para 5,9:1 no pior caso medido). Na linha do topo, um subtítulo que só caberia cortado ("10…") agora sai de vez.
+- **Settings dialogs no longer throw away what you typed.** In the channel identity,
+  editorial skill, scaffold and utility prompt dialogs, Esc, clicking outside and the ✕ now
+  ask "Descartar alterações?" when something is unsaved; with nothing changed they close
+  right away. The guard lives in the shared `Dialog` (D-1197).
+- **Every form field now has a name.** Inputs, selects and text areas carry the `name`
+  of the value they edit, and number and link fields ask for the matching keyboard. A new
+  check rejects a field without a name. Looks are unchanged (D-1198).
+- As imagens do app passam a declarar a proporção (`width` e `height`) e a carregar só quando aparecem (`loading="lazy"`): o navegador reserva o espaço antes de a foto chegar. Nada muda de tamanho na tela, e um teste de varredura barra a imagem nova que entrar sem esses atributos ou sem `alt` (D-1199).
+- **A screen reader now follows the command palette.** The arrow keys already chose a
+  result, but nothing said which one. The search field is now an ARIA combobox that points
+  at the active option in a named list, recent items are announced under their group, and
+  the number of results is read as you type. Keyboard behaviour and looks are unchanged
+  (D-1200).
+- **The keyboard keeps its place when you strike or switch cuts in the editor.**
+  "Riscar corte", the arrows and pills of the live map, J/K and the toast's
+  "Desfazer" now put the focus on the title of the cut that opens, instead of
+  dropping it on the page body. A toast also stops its timer while the focus or
+  the mouse is on it, so "Desfazer" no longer vanishes while you are using it
+  (D-1201).
+- Aba e filtro agora ficam no endereço: a aba das Configurações e a das Análises, a live escolhida em Proposta × Final e o filtro e a busca da lista de Shorts. Recarregar ou colar o link abre no mesmo estado, e o voltar do navegador desfaz a escolha (a busca digitada não cria um passo por letra). (D-1202)
+- Com o backend fora, o Editor, a Fila, Análises, Shorts, Prontos, Cortes da live, Metadados e Configurações dizem o que falhou, em português, com "Tentar de novo"; a Fila deixou de dizer "Nada na fila" e o Editor de ficar em "Carregando o corte…" (D-1204).
+- Sair com alteração não salva agora pede confirmação também nos formulários de Configurações (duração dos shorts, blocos por rede, quando o público está lá e pesos do ranking), ao trocar de seção, de aba ou de tela e ao recarregar a janela; e nas caixas com campo do resto do app (post, gancho, presets, posicionamento, metadados, publicação, adicionar corte). Num campo que só vale ao sair dele, o Esc deixou de perder o que foi digitado (D-1205).
+- Com capa clara no tema escuro, voltam a ser lidos a coluna de cortes em Metadados e, em Cortes da live, o título grande, o mapa da live, as dicas de atalho e o cabeçalho da tabela: ganharam um painel translúcido atrás (no pior caso medido, de 1,0:1 para 4,95:1 ou mais).
+- Um teste travado não segura mais o CI por 6 horas: o job do Windows é cortado em 30 minutos, e um teste que passa de 5 minutos encerra o processo com a pilha e o próprio nome no log (D-1207).
+- No Editor, quando a troca de corte é cancelada porque o ajuste não salvou, abrir aquele corte depois (por um link, sem pedir) não rouba mais o foco do teclado (D-1209).
+- Metadados e Cortes da live: o console do navegador não repete mais o erro "No queryFn was passed". A hora que versiona a imagem das capas passou a ser lida direto do cache, sem criar uma consulta sem função de busca.
+- No mapa da live do Editor e da Biblioteca, o corte aprovado sem render final passa a ser "Aprovado", e não "Pronto", inclusive o que só tem o bruto. "Pronto" fica para o corte renderizado. A luz das pílulas não mudou (D-1213).
+- O eixo do mapa da live usa um formato só: h:mm:ss em lives de 1 h ou mais, m:ss nas menores. No mapa compacto, os rótulos passam a hora cheia quando não cabem, e nenhum encosta no tempo do fim (D-1214).
+- O check obrigatório de travas não reprova mais um PR por testes que entraram na main depois que a branch nasceu: no PR ele compara a partir do ponto em que a branch saiu da main (D-1220).
+- O Lock Check e o hook de commit passam a barrar teste travado com nome acentuado (ou com outro caractere que o git cita entre aspas) e teste trocado por link simbólico: antes, os dois mudavam sem `[unlock:...]` (D-1222).
+- O corte que perde o vídeo final sem ter sido publicado (Limpar, riscar ou juntar) deixa de aparecer como "Pronto" no mapa do Editor e da Biblioteca: volta a "Aprovado", e o editor não oferece mais um vídeo que não existe. Se o arquivo fica no disco (corte Fire com shorts pendentes, ou vídeo em uso), o corte segue "Pronto". O corte publicado no YouTube segue "Pronto" mesmo depois que o app apaga o vídeo, como em Cortes da live. Na primeira abertura depois de atualizar, o app acerta os cortes que já tinham perdido o vídeo.
+- O Lock Check deixa de julgar o PR com o verificador e as regras que o próprio PR traz: o CI usa os do base, e mexer no `bin/check-lock.py`, no `registry.yaml` ou no `lock-ignore.txt` passa a pedir `[unlock:regras-das-travas]`. Antes, uma linha no `lock-ignore.txt` deixava um teste travado mudar sem marca (D-1227).
+- Na aba Layout, os campos "Início" e "Fim" de cada intervalo voltam a mostrar o tempo inteiro, com o décimo (em janelas estreitas só aparecia "0"). No painel estreito o "Fim" desce para a linha de baixo, e o "Modo" ganhou uma linha própria, sem cortar "Compartilhada". Clicar na linha do rótulo "Início" ou "Fim" deixou de recuar 0,1 s sem querer: clicar na palavra agora leva ao campo.
+- A coluna de contexto recolhida (a tira de 36 px em Metadados e no Editor) fica no mesmo tom da coluna aberta, e o botão que a devolve volta a aparecer com capa clara no tema escuro (de 1,3:1 para mais de 3:1).
+- Com capa clara no tema escuro, voltam a ser lidos o aviso de "Metadados ainda não gerados" com os dois botões, a linha do topo (número do corte, contagens das etapas, ações e o aviso de quantos estão prontos) e a lista de cortes em Cortes da live. A tecla "↵" do botão principal e o "etapas da live" da Biblioteca, que se liam mal com qualquer capa, também passam.
+- Ao abrir o Editor, a onda do áudio não ganha mais um tracinho na borda esquerda: eram o corte e os trechos desenhados antes de o áudio carregar, com largura zero, e o que estava sob a agulha deixava ali um contorno amarelo solto (D-1234).
+- No Editor, o console do navegador deixou de acusar "Cannot update a component (AvisoDeSincroniaDoApp) while rendering a different component (PendenciasDoCorte)": o aviso de sincronização do trilho passa a ser avisado das mudanças do cache fora do render de outras telas (D-1235).
+- A busca da lista de Cortes da live agora fica no endereço: recarregar, colar o link ou voltar à tela mantém o que foi digitado. Digitar não tira o cursor do campo, nem quando o endereço aponta um corte. (D-1236)
+- O filtro de Prontos para publicar e o filtro, a ordem e a busca da lista completa da Biblioteca agora ficam no endereço. Na Biblioteca, o que está no endereço vale; sem ele, vale a sua última escolha de filtro e ordem. Abrir um link não troca essa escolha. (D-1237)
+- **The outline, the caption and the jump now talk about the same stretch.**
+  With one stretch inside another, the outline under the playhead already went
+  to the inner one (D-1162), but the caption over the video and the "no cuts"
+  jump took the first stretch in the list. The caption now names the outlined
+  stretch, and the jump goes where the render resumes: the end of the merged
+  block of overlapping or touching stretches. Before, with the inner stretch
+  listed first, the player landed inside the outer one and played a slice of
+  what the render cuts. The outline itself now follows what the waveform draws
+  on top: an "inside" band beats a shorter full-height stretch that crosses it,
+  and the shortest only breaks ties within the same layer (D-1238).
+- Voltar e avançar pelo teclado (⌘[ ⌘]) e os atalhos ⌘1…⌘4 agora devolvem cada tela com a aba e o filtro em que ela ficou. Trocar de filtro não cria um lugar novo no histórico. (D-1239)
+- **The Lock Check now rejects what it cannot judge, and locked tests can no
+  longer be switched off from the side.** With an empty base SHA the workflow
+  would have read the checker from the pull request's own checkout, and a diff
+  line without a TAB counted as a new, free file: both now fail, even with an
+  unlock mark, and the local hook blocks the commit when git fails. Two new
+  locks require a mark: `coleta-dos-testes` (`conftest.py`, `*pytest.ini`,
+  `*pytest.toml` and `frontend/vitest.config.ts`, creation included, because a
+  new `conftest.py` or `pytest.toml` can skip a locked test) and
+  `fluxos-do-github` (`.github/workflows/`, new files included; it cannot stop
+  an edit to `lock-check.yml` itself). Plain JavaScript tests (`*.test.cjs`,
+  `*.test.mjs`, `scripts/test-*.mjs`) are now locked as tests. Lock patterns
+  ignore letter case, because Windows reads `Pytest.toml` as `pytest.toml`. The
+  job also got
+  a 15-minute limit, a pinned PyYAML, no stored checkout token, and file names
+  and commit messages in its log no longer run as runner commands (D-1240,
+  D-1241, D-1242, D-1228, D-1229, D-1225).
+- Com uma capa clara atrás, no tema Escuro, o "Voltar" e a busca da linha do topo não somem mais: cada um ganhou um painel próprio. Em Metadados, com os metadados já gerados, o formulário, as capas e o aviso do Desfazer passam a ficar num painel, e rótulos, contadores e ajudas deixaram o cinza mais claro; o "Influenciar a capa", o voto marcado em "Avaliar capa" e os selos de "preenchida"/"falta" também passaram a ser lidos com qualquer capa (D-1244).
+- Em Cortes da live, o primeiro clique na lista não se perde mais: o mapa guarda o lugar do resumo do corte aberto, e a lista deixa de descer entre o aperto e a soltura do botão. Valia para a caixinha, as setas de ordem, a capa, o título, a ação da linha e o ⋯ (D-1245).
+- O card da Biblioteca deixa de pedir "Renderizar" um corte que o mapa já mostra como "Pronto" por estar publicado no YouTube. Um corte com o link do YouTube gravado, mas sem o id do vídeo, agora conta como pronto e como publicado no card, nos chips das redes e no próximo passo, mesmo depois de a limpeza apagar o vídeo.
+- Em Configurações, o link do projeto no ChatGPT, a meta de claridade das capas, o seu nome e o motivo de exclusão novo agora pedem confirmação antes de se perderem, ao trocar de seção, de aba ou de tela e ao recarregar a janela. A conferência automática dos diálogos com campo deixou de aceitar declaração vazia ou que cobria o campo do vizinho (D-1249, D-1255).
+- O padrão do horizontal, editado pela tela de Canais, não volta mais ao começo nem fecha o diálogo do nome do preset quando a tela por trás se redesenha: a caixa de posicionamento só recomeça o rascunho quando abre (D-1250). No painel de layout estreito, os textos do bloco Modo e da escada de posicionamento saem inteiros, numa linha própria abaixo dos botões, e o título "Segmento (padrão)" não encosta mais no Definir (D-1246).
+- **Every versioned test now has a runner, and test collection is harder to
+  switch off.** Two renderer tests never ran: the worker clock test now runs
+  with the card contracts (`test:cards`, whose value a test now requires), and
+  the `AutoFitText` test moved to the frontend's Vitest. Pytest collection hooks
+  are only accepted in `conftest.py`, any `*.test.*` or `*.spec.*` file is now a
+  locked test, the Lock Check's PyYAML must match the backend's, and the docs
+  state what the locks do not cover (D-1253, D-1252).
+- **A test now catches a second copy of React's `scheduler`.** Since D-1248 the
+  test helper `assentar()` waits for React's `scheduler` queue to go idle, which
+  only works if the `scheduler` the test imports is the same file react-dom
+  loads. A Dependabot bump of `scheduler` alone, or a react-dom asking for a newer
+  range, would nest a second copy and the helper would silently wait on an empty
+  queue. `schedulerUnico.d1256.test.ts` now fails when the two resolutions differ,
+  and Dependabot groups `react`, `react-dom` and `scheduler` so they move
+  together (D-1256).
+- A capa da linha e a do TikTok deixam de disparar no console o aviso do React "Cannot update a component while rendering a different component": o `useHoraDaLeitura` passa a ouvir o cache pelo `batchCalls`, como o aviso de sincronia já fazia desde o D-1235 (D-1258).
+- O `npm audit` do CI volta a passar: o `react-router` e o `react-router-dom` sobem de 7.18.4 para 7.18.5 no frontend (alertas altos GHSA-2rq8-3rm6-2w8f e GHSA-qhgm-jj2j-75wj), e o `cross-spawn`, que vem por tabela, sobe de 7.0.6 para 7.1.2 no frontend e no video-renderer. A 7.1.2 fecha o alerta crítico GHSA-ghv9-86vm-4v8m e também o alto GHSA-w3gc-668g-rf8f, ambos de injeção de comando no Windows. Além disso, corrige a regressão da 7.1.0/7.1.1 ao rodar arquivos de lote achados no PATH. Os alertas moderados e baixos seguem informativos (D-1260).
+- O job "Dependabot Updates" do pip em `/backend` para de reprovar na `main` (e de travar a fila de merge): o novo `backend/.python-version` (3.11, o piso do projeto e o `--python-version` dos três locks) faz o Dependabot recompilar no 3.11, e não no 3.15, onde o matplotlib da diarização não tem wheel e o build do fonte esbarrava no download bloqueado do freetype (`dependency_file_not_resolvable` em httpx, pyyaml, sqlalchemy e pyannote-audio). De quebra, os PRs dele deixam de fixar o `numpy==2.5.3`, que exige Python 3.12 e reprovava o CI de 3.11. Nenhuma versão instalada muda (D-1261).
+- A gaveta da fila põe em "Esperando" o render de corte que ainda não começou: segurado pela fila pausada ("Fila pausada: começa quando você retomar"), sem vaga livre ("Aguardando vez na fila de render") ou esperando RAM. Antes ele aparecia em "Agora" com o selo "rodando" e a etapa explicando a espera. O render ganhou o estado `waiting` no backend, publicado na fila global como "aguardando"; ao pegar a vaga, volta para "Agora" com "Iniciando render final". O editor segue tratando a espera como render em voo: o botão fica travado e o progresso continua sendo lido (D-1262).
+- O `npm audit` do CI volta a passar no video-renderer: o `ws`, que vem por tabela do `@remotion/renderer` 4.0.535 (fixado em 8.21.0), sobe para 8.23.0 por um `overrides` no `package.json`, sem subir o Remotion. A 8.23.0 fecha o alerta alto GHSA-37g9-w4hg-h9qr (falta de memória por respostas automáticas a ping sem limite) e não tem alerta conhecido depois dela. O render de overlay em ProRes 4444 segue igual (D-1263).
+- O ranking de lives para de chamar o Claude no primeiro aviso de limite, em vez de insistir live por live, e uma chamada que falha não apaga mais a nota de sentimento nem os destaques que a live já tinha. O ranking que parou no limite vale 1 hora, não 24. O Claude só reavalia a live que ainda não tem nota ou cujos likes ou comentários mudaram 20% ou mais desde a avaliação; o "Atualizar ranking" refaz os números do YouTube de todas e segue a mesma regra. Recarregar a página no meio de uma atualização não começa outra (D-1270).
+- A prévia da Pós volta a mostrar o vídeo inteiro: ela desenhava o quadro no tamanho real (1920×1080) e a caixa cortava tudo menos o canto de cima. Agora o quadro encolhe para caber, sem perder a proporção, com faixas dos lados quando sobra largura; a linha do tempo e a barra de ação continuam à vista sem rolar. A barra de controles do player saiu de cima do vídeo: tocar e pausar é no Espaço ou com um clique no vídeo (D-1273).
+- **Scheduling a Reel in Business Suite no longer reports a false failure.** With
+  "publish on my own" on, the robot clicked Schedule, the Reel was scheduled, and
+  after 120 s it still said "Cliquei em agendar e nao vi a lista de agendados",
+  left the tab open and held the rest of the batch. The wait slept with
+  `time.sleep`, and in sync Playwright `page.url` only changes when the client
+  reads the navigation event during a call to the page, so the URL stayed on the
+  Reels composer. The wait now goes through the page (`wait_for_timeout`), as the
+  TikTok and instagram.com robots already did, and a tab that dies after the
+  click asks the operator to check it instead of failing as a generic error
+  (D-1276).
+- Finalizar os shorts de um Fire numa live já limpa agora solta o bruto e as camadas dos shorts que ele guardava, como o Limpar faria. Antes a live continuava marcada como limpa com a mídia no disco: na PROD eram 16,6 GB em cinco lives, que a Biblioteca nem mostrava mais. Se algum arquivo estiver em uso, a live volta a aparecer para limpar (D-1278).
+- Agendar no TikTok um dia que o calendário não oferece não termina mais no erro cru "Timeout 15000ms exceeded" do botão "Next month": o robô desiste em segundos e para no passo de agendamento, dizendo que o dia está fora da janela e pedindo para marcar a data à mão na aba aberta, antes de publicar (D-1280).
+- Legenda automática do YouTube sem fala (só "Língua estrangeira", "[música]") não passa mais por legenda boa: a ingestão e o "Refazer transcrição" a recusam com o motivo, e pedir trechos baixa a legenda de novo antes de chamar a IA, em vez de devolver zero trechos sem explicar (D-1283).
+- "Gerar trechos" não espera mais o download do chat da live quando precisa baixar a legenda de novo, e dois cliques na mesma live baixam uma vez só; a análise que encontra a legenda sem fala no fim mostra o motivo junto dos cortes criados, em vez de "Erro na análise" (D-1284).
+- A live cuja legenda do YouTube falta, vem sem fala ou é bloqueada (HTTP 429) passa a ser transcrita no computador, com tempo por palavra, em segundo plano e com a barra "Transcrevendo" na tela; o app pede só a faixa original da legenda (nunca a tradução automática) e diz quando o YouTube bloqueou o download, em vez de "ainda não publicou" (D-1286).
+- A live que o reinício do app pegava no meio da transcrição ficava presa para sempre em "transcrevendo", sem botão que a destravasse; agora, ao subir, o app a passa para erro, e ela volta com "Refazer transcrição" (menu "Mais" da tela da live) ou, se o vídeo ainda não tinha sido registrado, com "Reiniciar falhados" na Biblioteca (D-1287).
+- A transcrição no computador volta a funcionar: a extração do áudio chamava o Windows sem dizer o programa (`ffmpeg`) e parava em "[WinError 2]" antes de começar (D-1290).
+- A legenda do short feito de uma live transcrita no computador saía com uma palavra por vez, e a última ficava parada até o fim; agora ela sai em frases, como nas lives com legenda do YouTube. Corte que já estava sincronizado se corrige com "Atualizar transcrição" no Editor (D-1291).
+- Transcrever no computador não esgota mais a memória em live longa: o áudio vai ao modelo em pedaços, cortados no silêncio, e o pico não cresce com a duração. Cancelar pela Fila agora para a transcrição em segundos, libera a vez da próxima live e tira a barra "Transcrevendo" da tela; a live que ainda estava chegando vai para erro, com o "Refazer transcrição" à mão (D-1292).
+- A legenda e o texto de um corte não perdem mais a fala inteira quando um trecho removido (ou o limite do corte) a corta numa das pontas: as palavras que ficaram continuam, o texto do segmento acompanha elas e, na legenda do YouTube, a primeira palavra do trecho removido não sobra mais na emenda. Cortes já sincronizados se corrigem com "Atualizar transcrição" no Editor (D-1293).
+- Na lista de cenas da Pós, o selo da origem voltou a ter espaços: aparecia "·daIA·conferida" no lugar de "da IA · conferida". O texto secundário de um item escolhido (tema de render, lista, menu) ficou mais legível, sobretudo na Ardósia. E a lista de títulos que o leitor de tela percorre não pula mais um nível nas telas vazias, nas de erro, em Metadados e em Configurações (D-1294).
+- Cancelar a transcrição fica sem frestas: a live não prende mais em "transcrevendo" se o cancelamento pega a gravação final ou vem duas vezes seguidas, e o yt-dlp da legenda e do chat é encerrado junto, em vez de seguir escrevendo na pasta. Quem cancela durante a legenda deve usar o "Reiniciar falhados" da Biblioteca; depois do vídeo registrado, o "Refazer transcrição" (D-1295).
+- A tela parou de afirmar o que não é verdade em cinco pontos. Sem internet, o app continua lendo e gravando, porque o backend mora no seu PC: antes Metadados dizia "Nenhum corte aprovado" e o clique no Fire se perdia sem aviso. A data da live sai no horário do seu computador, e não mais 3 horas adiantada. Em Metadados, "prontos para o YouTube" conta o mesmo que o botão de publicar. A saudação da Biblioteca avisa quando uma live falhou. E os Shorts contam como "com bruto" só quem tem o bruto (D-1296).
+- Quando algo falha, seis telas passaram a explicar em português e a oferecer "Tentar de novo": Buscar lives, Ranking, Revisão, Pós, Curadoria e Prateleira. Antes apareciam "Failed to fetch" ou o código do erro com o JSON do backend. A Pós deixa de ficar em "Carregando cenas..." para sempre quando o backend não responde. Sem resposta, as telas também não dizem mais "0 lives", "nada pronto para publicar" ou "este projeto não tem cortes" (D-1297).
+- A pasta temporária `tmp_rerender_*` de cada bruto some quando o corte termina, dê certo ou não, em vez de ficar ocupando disco (eram 14 pastas e 3,4 GB). Ao abrir, o app também recolhe as que sobraram há mais de 24 h, sem tocar na de um corte ainda na fila, e diz no log quantas pastas e quantos MB saíram (D-1298).
+- Cancelar o bruto pela Fila agora para o ffmpeg no worker em segundos; antes ele seguia rodando até o fim. Gerar o bruto de novo logo depois funciona: o pedido novo espera o anterior sair, e um cancelamento velho não o derruba. O bruto antigo só é apagado quando o novo fica pronto, sem nunca sobrar um arquivo pela metade com cara de pronto, e o render final usa sempre o mesmo bruto que o editor mostra, mesmo quando uma regeração é recusada ou cancelada (D-1300).
+- As cópias dos vídeos que o TikTok guarda no navegador do robô voltaram a sair depois de cada envio. O Chrome do robô nascia na página de upload, e essa aba, que ninguém usa, fazia a faxina achar que havia um envio esperando o seu Publicar; ela nunca rodava, e o perfil juntou 1,84 GB de MP4. Agora ele nasce na lista de publicações do Studio, e a faxina segue esperando quando há de verdade um vídeo do lote aguardando o clique (D-1301).
+- Subir o app na pasta principal do DEV não derruba mais os servidores que os agentes deixam de pé nos worktrees. O `dev.ps1` e o `clean-dev.ps1` reconheciam como seus os processos de qualquer pasta cujo nome começasse igual — `C:\DEV\gerador-cortes-worktrees\...` passava por `C:\DEV\gerador-cortes` — e encerravam o Vite e o backend de quem estava trabalhando ao lado. Agora o caminho só conta até o fim do nome da pasta, como no `bin/servidores.py` (D-1302).
+- **The TikTok robot finds the video field again.** The upload page changed the
+  hidden file input's `accept` from a MIME type to a list of extensions
+  (`.mp4,.mov,.mkv,...`), and the robot, which looked for `video` in it, found
+  no field and stopped the batch with "a pagina de upload nao carregou". The
+  selector now matches either form, and still skips the cover's image-only
+  input (D-1303).
+- Subir o app na pasta principal do DEV não derruba mais os servidores das sessões do app do Claude, que moram dentro dela, em `.claude\worktrees\`. O `dev.ps1` e o `clean-dev.ps1` agora poupam essas pastas, como o `stop-dev.ps1` já fazia. E o botão "Abrir no Remotion Studio" passa a abrir o Studio da própria instalação: com portas alternativas, ele apontava para a 3200, a da PROD (D-1305).
+- Subir, limpar ou parar o app na pasta principal do DEV não encerra mais o FFmpeg de um render em andamento num worktree. Os worktrees usam as dependências da pasta principal, e o FFmpeg do Remotion aparecia como se fosse dela. Agora o `dev.ps1`, o `clean-dev.ps1` e o `stop-dev.ps1` conferem quem lançou o processo antes de encerrá-lo (D-1306).
+- Os testes do worker de render (`test_worker_recuperacao_d640.py`) deixam de apostar que o Node sobe em 3 s: esperam o boot com prazo de 30 s e, se estourar, mostram a saída do worker. Isso acaba com a falha ao acaso "o ack_ órfão sobreviveu ao boot" em runner lento do CI (D-1307).
+- A live em erro ganha "Reiniciar" no próprio card: o app retoma da etapa que falhou (refaz a análise se a transcrição está gravada, refaz a transcrição se o vídeo está no disco, senão baixa de novo). Antes o "Reiniciar falhados" aparecia para toda live em erro, mas só pegava a que estava sem vídeo, e a que falhou depois de baixar ficava presa (D-1308).
+- A voz deixa de se adiantar a cada emenda no vídeo longo. O bruto tem pequenas lacunas no relógio do áudio entre as parts, e a grade e o ajuste de sincronia do corte usavam um `aresample` que colava as amostras em vez de preencher as lacunas: a voz chegava até 100 ms antes da boca, em dente de serra, e o ajuste gravava esse dente no próprio bruto, dessincronizando os shorts. Agora os três comandos usam uma constante só que preenche as lacunas com silêncio (D-1312, issues #561 e #562).
+- O "Reiniciar falhados" da Biblioteca retoma cada live em erro pela etapa em que ela parou (download, transcrição ou análise), em vez de só baixar de novo a que estava sem vídeo; e a live com legenda sem fala não volta mais para a IA.
+- O "Reiniciar" do card, o "Reiniciar falhados" e uma segunda aba já não retomam a mesma live ao mesmo tempo: quem chega depois é avisado de que ela está em andamento, sem novo download da legenda.
+- O teste que prova a grade e os overlays do render em paralelo deixa de reprovar sob carga: confere a sobreposição pela ordem dos eventos, não por um teto de tempo de parede (D-1320).
+- O Vite do frontend subiu da 8.3.4 para a 8.4.4 e saiu da faixa do alerta crítico GHSA-p4f5-76q4-ffq7 (servidor de desenvolvimento exposto na rede permitia execução remota). O CI agendado volta a passar no portão do npm audit.
+- O download da live não trava mais com a máquina ocupada: o vigia que interrompe o yt-dlp mudo deixou de criar uma thread nova a cada linha de progresso e passou a ser um só, do começo ao fim (D-1333).
+- Quando uma publicação do lote falha, o item volta a mostrar o caminho inteiro do arquivo, para você achá-lo no computador; segredos continuam ocultos, e a lista de erros do robô segue sem as pastas (D-1335).
+- **Scenes now stay on screen long enough to be read.** The AI used to pick
+  between 4 and 7 seconds for any scene, and nothing checked that against the
+  text, so a 50-word list left after 7 seconds. Each generated scene now gets
+  2 seconds plus the time to read what is on the card, stopping 1 second before
+  the next scene and at the end of the speech (RN-59). The reading pace and the
+  longest scene are set per channel on the Channels screen (150 words per
+  minute and 15 seconds by default), and the scene prompt asks for the amount
+  of text that fits. The lower third no longer leaves after 4 seconds in the
+  clean style: it lasts what the plan says, like the other scenes. Manual
+  scenes and the chat question keep their own time. The times in
+  plans already generated only change when the scenes are generated again, but
+  their lower thirds stay for the whole planned time on the next render
+  (D-1338).
+- Com uma busca ativa na aba Transcrição, a linha acesa volta a ser a fala que está tocando; antes ela podia apontar outra fala da lista filtrada.
+- Um valor inválido nas variáveis de ambiente do worker de render não desliga mais, em silêncio, a proteção que encerra um render travado: agora vale o padrão.
+- As estatísticas do YouTube deixam de pedir reautorização a cada renovação do token. O envio de vídeo e a tela de Canais regravavam o token sem o escopo de estatísticas; agora a renovação mantém os escopos concedidos, e o login pela tela também pede o de estatísticas. Quem já está com o token sem esse escopo precisa reautorizar uma última vez (#586).
+- O short sai sem a faixa preta em cima e embaixo: o filtro de cor levava junto as barras de cinema do vídeo longo, que caíam sobre o vídeo vertical. Agora ele aplica só a cor, e onde o vídeo não cobre aparece o palco. Short já renderizado precisa ser renderizado de novo (#587).
+- Na Pós, a linha do tempo fica sempre à vista: o vídeo passa a caber no espaço que ela deixa, em vez de empurrá-la para baixo. Os controles do player voltaram, numa barra embaixo do vídeo: tocar, cena anterior e próxima, tempo, som e volume, velocidade, tela cheia e modo foco. O `Ctrl+U` (1x ↔ velocidade de trabalho) e o `Shift+F` (modo foco) agora respondem na Pós como no Bruto, e `Shift+←` / `Shift+→` levam à cena anterior e à próxima (#588).
+- As cores de estado se distinguem melhor nos três temas. O roxo do destaque, o verde de "pronto", o azul de "o app está trabalhando", o vermelho de falha e o laranja do Fire eram tons claros e parecidos entre si; agora cada um tem cor mais forte, e o botão principal se solta do painel. Os estados também se separam melhor para quem tem daltonismo (#597).
+- Na edição do Bruto, a onda de áudio abre sempre no corte: em cerca de metade das vezes ela ficava rolada no começo do áudio. Recarregar o áudio também não a manda mais para o começo. E ela não some mais em janela baixa: a 1024×900 ficava sem altura, e agora o painel da linha do tempo guarda pelo menos 48 px para ela, cedidos pelo vídeo. Na primeira abertura, a divisória entre o vídeo e a linha do tempo volta ao tamanho padrão (#604).
+- Na lista de cortes da live, o horário que cada IA sugeriu para o corte juntado fica do mesmo tamanho que o do próprio corte. Ele saía maior e chamava mais atenção que o intervalo que vale (#606).
+- Na edição do Bruto, a onda de áudio mostra pela cor o que fica, o que sai pela IA, o que sai ajustado por você e o que está fora do corte, nos três temas. O véu do que sai passou para trás da onda, que não some mais dentro dele, e a agulha e o tempo dela ficam sempre à vista. A legenda traz as mesmas cores e ganhou o "fora do corte" (#607).
+- Na edição do Bruto, o vídeo abre sempre no corte. Quando ele carregava rápido demais, ou o computador estava ocupado, o player perdia o aviso de "vídeo pronto" e ficava no segundo 0, com a onda junto; acontecia mais ao trocar de corte com J e K. O fundo desfocado atrás do vídeo também volta a mostrar o quadro do corte, em vez de ficar vazio (#608).
+- O cartão do canal agora avisa quando o YouTube está conectado, mas sem a permissão de estatísticas: publicar funciona, views e retenção não atualizam, e o botão "Reconectar YouTube" está ali mesmo. O aviso em Análises leva até ele, em vez de pedir um comando no terminal, e o app não registra mais um erro a cada abertura. Ao reconectar, os números atualizam na hora. Se o login for cancelado, ficar incompleto ou vier de outra conta, a conexão que já existia continua valendo (#612).
+- A legenda dos shorts sai no tempo da voz também quando o corte tem muitos trechos emendados: antes ela podia aparecer até meio segundo adiantada, e o erro crescia a cada emenda. Vale para os shorts renderizados a partir desta versão (#613).
+- Depois de uma pausa na fala, a palavra seguinte da legenda do short só aparece quando é dita; antes ela já surgia durante o silêncio (#613).
+- O áudio do vídeo final, do short e do corte, não tem mais pequenas lacunas nas emendas, que em alguns players adiantavam a voz (#613).
+
 ## [0.7.0] - 2026-11-06
 
 ### Added
@@ -1828,7 +2543,8 @@ First public release.
   chunks (see `docs/interno/historico-arquitetura-2026-05.md` §8).
 - Single-flight audio proxy with hybrid seek (I-039).
 
-[Unreleased]: https://github.com/Paulo-Marcos/gerador-cortes/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/Paulo-Marcos/gerador-cortes/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/Paulo-Marcos/gerador-cortes/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/Paulo-Marcos/gerador-cortes/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/Paulo-Marcos/gerador-cortes/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Paulo-Marcos/gerador-cortes/compare/v0.4.0...v0.5.0
