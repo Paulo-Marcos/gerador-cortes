@@ -14,6 +14,7 @@ import { resolveThumbUrl } from '@/lib/api';
 import { urlDaMiniatura } from '@/lib/miniaturaDaCapa';
 import { formatarDuracao } from '@/lib/utils';
 import { Icon } from '@/upgrade/Icon';
+import { VINDO_DA_LISTA } from '@/upgrade/voltarDaTela';
 import { dicaDoWorkspace, itensDoMenuDoFire } from './acoesDoFire';
 import { ContagemChips } from './ContagemChips';
 import { RedesDoFire } from './RedesDoFire';
@@ -41,7 +42,7 @@ export function LinhaDoFire({ fire, liveRodando }: { fire: FireComBruto; liveRod
   const finalizado = Boolean(fire.finalizado_em);
 
   const itens = itensDoMenuDoFire(fire, {
-    editar: () => navegar(`/shorts/${fire.corte_id}`),
+    editar: () => navegar(`/shorts/${fire.corte_id}`, { state: VINDO_DA_LISTA }),
     alternarFinalizado: () => marcar.mutate({ corteId: fire.corte_id, finalizado: !finalizado }),
     gerar: () => gerar.mutate(),
     liveRodando,
@@ -58,6 +59,7 @@ export function LinhaDoFire({ fire, liveRodando }: { fire: FireComBruto; liveRod
       <div className="min-w-0">
         <Link
           to={`/shorts/${fire.corte_id}`}
+          state={VINDO_DA_LISTA}
           title={fire.titulo}
           className="block truncate rounded-etiqueta text-linha text-fg hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco"
         >
@@ -86,7 +88,7 @@ export function LinhaDoFire({ fire, liveRodando }: { fire: FireComBruto; liveRod
       </div>
       <ContagemChips shorts={fire.shorts} />
       <LinkDeAcao asChild>
-        <Link to={`/shorts/${fire.corte_id}/workspace`} title={dicaDoWorkspace(fire)}>
+        <Link to={`/shorts/${fire.corte_id}/workspace`} state={VINDO_DA_LISTA} title={dicaDoWorkspace(fire)}>
           Abrir workspace
         </Link>
       </LinkDeAcao>

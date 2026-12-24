@@ -1,13 +1,13 @@
 import type { ReactNode, RefObject } from 'react';
-import { Link } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { ATRIBUTO_DO_SUBTITULO, juntarNoMais, pecasNoAperto, useApertoDaBarra } from './apertoDaBarra';
-import { Icon } from './Icon';
 import { BUSCA_LARGA_MIN_PX, useJanelaMin } from './medidas';
 import { PontaDaBarra } from './PontaDaBarra';
 import { AcoesDaTela, type ScreenAction } from './ScreenHeader';
 import { SeletorDoCorte } from './SeletorDoCorte';
 import type { ChromeAtual, ChromeEstado, ChromeLista } from './UpgradeChrome';
-import type { Migalha } from './upgradeRoutes';
+import { telaDaRota, type Migalha } from './upgradeRoutes';
+import { SetaDeVoltar, voltarDaTela } from './voltarDaTela';
 
 // ─────────────────────────────────────────────────────────────────
 // D-1137 (E-069 H-13) · A linha do topo, dentro de uma live (DIRECAO §7.0).
@@ -56,7 +56,7 @@ export function LinhaDoTopo({ trilha, titulo, etapas, atual, seletorCompacto = f
   const chave = [...trilha.map((m) => m.texto), ...acoes.map((a) => a.texto), cabecalho?.sub, atual?.titulo, estado?.texto].join('|');
   const aperto = useApertoDaBarra(chave);
   const pecas = pecasNoAperto(aperto.nivel);
-  const voltar = destinoDoVoltar(trilha);
+  const voltar = voltarDaTela(telaDaRota(useLocation().pathname)) ?? destinoDoVoltar(trilha);
 
   return (
     <header
@@ -67,14 +67,7 @@ export function LinhaDoTopo({ trilha, titulo, etapas, atual, seletorCompacto = f
         // D-1244: o ícone solto na aurora dava 1,4 com capa branca no Escuro (piso de 3:1 do que
         // não é texto). Ganha o painel próprio, como cada ação da linha (§8.1).
         <span className="inline-flex flex-none rounded-pilula bg-painel">
-          <Link
-            to={voltar.to}
-            title={`Voltar para ${voltar.texto}`}
-            aria-label={`Voltar para ${voltar.texto}`}
-            className="inline-grid size-[38px] flex-none place-items-center rounded-pilula text-fg-2 hover:bg-vidro-2 hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco"
-          >
-            <Icon name="arrow-left" size={16} />
-          </Link>
+          <SetaDeVoltar para={voltar.to} texto={voltar.texto} />
         </span>
       ) : null}
       {titulo ? <h1 className="sr-only">{titulo}</h1> : null}
