@@ -1835,6 +1835,7 @@
         "properties": {
           "arquivo": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "Arquivo",
             "type": "string"
           }
@@ -1849,6 +1850,7 @@
         "properties": {
           "arquivo": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "Arquivo",
             "type": "string"
           }
@@ -1863,6 +1865,7 @@
         "properties": {
           "arquivo": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "Arquivo",
             "type": "string"
           }
@@ -1877,6 +1880,7 @@
         "properties": {
           "arquivo": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "Arquivo",
             "type": "string"
           }
@@ -1891,6 +1895,7 @@
         "properties": {
           "arquivo": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "Arquivo",
             "type": "string"
           }
@@ -1905,6 +1910,7 @@
         "properties": {
           "arquivo": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "Arquivo",
             "type": "string"
           }
@@ -1919,6 +1925,7 @@
         "properties": {
           "arquivo": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "Arquivo",
             "type": "string"
           },
@@ -1938,6 +1945,7 @@
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "File",
             "type": "string"
           }
