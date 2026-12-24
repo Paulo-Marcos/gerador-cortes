@@ -2519,23 +2519,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/export/corte/{corte_id}/processar-multiversion": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Processar Multiversion */
-        post: operations["processar_multiversion_api_export_corte__corte_id__processar_multiversion_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/export/corte/{corte_id}/publicacao/liberar": {
         parameters: {
             query?: never;
@@ -2558,23 +2541,6 @@ export interface paths {
          *     Não apaga nada na plataforma nem no disco: só a memória do app.
          */
         post: operations["liberar_publicacao_do_corte_api_export_corte__corte_id__publicacao_liberar_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/export/corte/{corte_id}/versoes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Listar Versoes */
-        get: operations["listar_versoes_api_export_corte__corte_id__versoes_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8835,16 +8801,6 @@ export interface components {
             /** Para Indice */
             para_indice: number;
         };
-        /**
-         * MultiversionResponse
-         * @description A geração roda em segundo plano; a resposta só confirma o disparo.
-         */
-        MultiversionResponse: {
-            /** Filtros */
-            filtros: string[];
-            /** Message */
-            message: string;
-        };
         /** NavegadorDoRobo */
         NavegadorDoRobo: {
             /**
@@ -9521,11 +9477,6 @@ export interface components {
             alvos: string[];
             /** Plataformas */
             plataformas: string[];
-        };
-        /** ProcessarMultiversionRequest */
-        ProcessarMultiversionRequest: {
-            /** Filtros */
-            filtros?: string[] | null;
         };
         /**
          * ProgressoDoBrutoResponse
@@ -11341,29 +11292,6 @@ export interface components {
             /** Variacoes */
             variacoes: string[];
         };
-        /**
-         * VersaoExport
-         * @description Uma versão do corte com um filtro aplicado (multiversão).
-         *
-         *     Os campos vêm da pasta da versão; `preview` vem do `meta.json` que o
-         *     processamento grava ao lado do vídeo, e só existe quando o arquivo existe.
-         */
-        VersaoExport: {
-            /** Completo Disponivel */
-            completo_disponivel: boolean;
-            /** Descricao */
-            descricao: string;
-            /** E Preview */
-            e_preview: boolean;
-            /** Filtro */
-            filtro: string;
-            /** Nome */
-            nome: string;
-            /** Preview */
-            preview?: boolean | null;
-            /** Tamanho Mb */
-            tamanho_mb: number;
-        };
         /** VersaoResponse */
         VersaoResponse: {
             /** Data */
@@ -11372,13 +11300,6 @@ export interface components {
             novidades: components["schemas"]["NovidadeResponse"][];
             /** Versao */
             versao: string;
-        };
-        /** VersoesResponse */
-        VersoesResponse: {
-            /** Corte Id */
-            corte_id: string;
-            /** Versoes */
-            versoes: components["schemas"]["VersaoExport"][];
         };
         /** VoltarABordaDaIaRequest */
         VoltarABordaDaIaRequest: {
@@ -16079,44 +16000,6 @@ export interface operations {
             };
         };
     };
-    processar_multiversion_api_export_corte__corte_id__processar_multiversion_post: {
-        parameters: {
-            query?: {
-                preview?: boolean;
-                preview_segundos?: number;
-            };
-            header?: never;
-            path: {
-                corte_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ProcessarMultiversionRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MultiversionResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     liberar_publicacao_do_corte_api_export_corte__corte_id__publicacao_liberar_post: {
         parameters: {
             query?: never;
@@ -16139,37 +16022,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LiberarPublicacaoResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    listar_versoes_api_export_corte__corte_id__versoes_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                corte_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VersoesResponse"];
                 };
             };
             /** @description Validation Error */

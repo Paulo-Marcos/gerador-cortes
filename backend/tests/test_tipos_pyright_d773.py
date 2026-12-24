@@ -66,7 +66,7 @@ EXCECOES = {
     "app/routers/avaliacao_bruto.py::reportInvalidTypeForm": 4,
     "app/routers/cortes.py::reportArgumentType": 3,
     "app/routers/errors.py::reportArgumentType": 1,
-    "app/routers/export.py::reportArgumentType": 2,
+    "app/routers/export.py::reportArgumentType": 1,
     "app/routers/metadados.py::reportArgumentType": 1,
     "app/routers/presets.py::reportInvalidTypeForm": 2,
     "app/routers/projetos.py::reportAttributeAccessIssue": 1,
