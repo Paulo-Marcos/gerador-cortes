@@ -5,8 +5,7 @@
 // assiste sem som.
 //
 // Ele NÃO é uma cena. As cenas (texto em qualquer momento, N vezes, por cima da
-// fala que a legenda já escreve) saíram na D-560, e o interruptor delas
-// (`CENAS_LIGADAS`) não tem nada a ver com este arquivo. Um letreiro na porta do
+// fala que a legenda já escreve) saíram do app (D-560). Um letreiro na porta do
 // cinema não é alguém acendendo a luz no meio do filme.
 //
 // Os números abaixo são cópias de `backend/app/domain/short/gancho_short.py`, porque

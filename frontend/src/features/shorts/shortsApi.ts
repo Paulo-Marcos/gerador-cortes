@@ -1,8 +1,7 @@
 // D-458: cliente HTTP da fábrica de shorts. D-722: sobre o cliente gerado do
-// contrato — os tipos daqui são os do `openapi.json`, com duas exceções que a
-// tela lê pelos tipos dela: as cenas do short (o contrato da cena é da D-725)
-// e a aparência do preset de gancho. A conversão das duas mora aqui, num lugar
-// só, em `paraOShortDaTela` e no `ganchoPadrao`.
+// contrato — os tipos daqui são os do `openapi.json`, com uma exceção que a
+// tela lê pelo tipo dela: a aparência do preset de gancho. A conversão mora
+// aqui, num lugar só, no `ganchoPadrao`.
 
 import { comEscolhaDeCapa } from './semCapa';
 import type { GanchoShortPreset } from '@/types/presets';
@@ -30,24 +29,13 @@ export function motivoDoErro(erro: unknown, padrao: string): string {
 
 export type StatusShort = Schema<'ShortResponse'>['status'];
 
-/** Os quatro tipos de cena vertical — espelha `cenas-shorts/schema.ts`. */
-export type TipoCenaShort = 'hook' | 'numero' | 'citacao' | 'cta';
-
-export interface CenaShort {
-  tipo: TipoCenaShort;
-  inicio: number;
-  fim: number;
-  texto: string;
-  apoio?: string;
-}
-
 export type ContagemShorts = Schema<'ContagemDeShorts'>;
 export type FireComBruto = Schema<'FireDaFabrica'>;
 export type AndamentoDaLive = Schema<'AndamentoDaLive'>;
 export type Retangulo = Schema<'RetanguloDoPalco'>;
 
-/** O short como a tela o lê: o do contrato, com as cenas pelo tipo da tela. */
-export type ShortSugerido = Omit<Schema<'ShortResponse'>, 'cenas'> & { cenas: CenaShort[] };
+/** O short como a tela o lê. */
+export type ShortSugerido = Schema<'ShortResponse'>;
 
 /** A decisão da curadoria: só o que veio é aplicado. */
 export interface AtualizarShortBody {
@@ -152,21 +140,9 @@ export type ElegibilidadeShorts = Schema<'ElegibilidadeResponse'>;
 
 // ─── Conversões e caminhos ─────────────────────────────────────────────────
 
-type ShortDoContrato = Schema<'ShortResponse'>;
-const paraOShortDaTela = (short: ShortDoContrato) => short as unknown as ShortSugerido;
 // O patch da tela usa os tipos dela (retângulos, segmentos, status); o corpo do
 // contrato aceita o mesmo, mais frouxo. A conversão é só de tipo.
 const paraOCorpoDoShort = (body: AtualizarShortBody) => body as Schema<'AtualizarShortRequest'>;
-const comShort = <T extends { short: ShortDoContrato }>(r: T): Omit<T, 'short'> & { short: ShortSugerido } => ({
-  ...r,
-  short: paraOShortDaTela(r.short),
-});
-const comShorts = <T extends { shorts: ShortDoContrato[] }>(
-  r: T,
-): Omit<T, 'shorts'> & { shorts: ShortSugerido[] } => ({
-  ...r,
-  shorts: r.shorts.map(paraOShortDaTela),
-});
 
 const doCorte = (corteId: string) => ({ params: { path: { corte_id: corteId } } });
 const doShort = (shortId: string) => ({ params: { path: { short_id: shortId } } });
@@ -198,8 +174,8 @@ export const shortsApi = {
   elegibilidade: (corteId: string) =>
     dados(api.GET('/api/shorts/corte/{corte_id}/elegibilidade', doCorte(corteId))),
 
-  gerarManualmente: async (corteId: string) =>
-    comShorts(await dados(api.POST('/api/shorts/corte/{corte_id}/gerar', doCorte(corteId)))),
+  gerarManualmente: (corteId: string) =>
+    dados(api.POST('/api/shorts/corte/{corte_id}/gerar', doCorte(corteId))),
 
   /** D-803: um clique por live — baixa se foi limpa, refaz os brutos, propõe os shorts. */
   gerarDaLive: (projetoId: string) =>
@@ -207,19 +183,17 @@ export const shortsApi = {
 
   andamentoDasLives: () => dados(api.GET('/api/shorts/lives/andamento')),
 
-  criarManual: async (corteId: string, body: { inicio_seg: number; fim_seg: number; titulo?: string }) =>
-    comShort(
-      await dados(
-        api.POST('/api/shorts/corte/{corte_id}', {
-          ...doCorte(corteId),
-          // O mesmo padrão do backend: sem título, nasce sem título.
-          body: { titulo: '', ...body },
-        }),
-      ),
+  criarManual: (corteId: string, body: { inicio_seg: number; fim_seg: number; titulo?: string }) =>
+    dados(
+      api.POST('/api/shorts/corte/{corte_id}', {
+        ...doCorte(corteId),
+        // O mesmo padrão do backend: sem título, nasce sem título.
+        body: { titulo: '', ...body },
+      }),
     ),
 
-  listarDoCorte: async (corteId: string) =>
-    comShorts(await dados(api.GET('/api/shorts/corte/{corte_id}', doCorte(corteId)))),
+  listarDoCorte: (corteId: string) =>
+    dados(api.GET('/api/shorts/corte/{corte_id}', doCorte(corteId))),
 
   /** D-507: os arranjos possíveis. Com `corteId`, diz o que as regiões dele permitem. */
   arranjosDePalco: (corteId = '') =>
@@ -271,33 +245,15 @@ export const shortsApi = {
   transcricaoDoCorte: (corteId: string) =>
     dados(api.GET('/api/shorts/corte/{corte_id}/transcricao', doCorte(corteId))),
 
-  atualizar: async (shortId: string, body: AtualizarShortBody) =>
-    comShort(
-      await dados(api.PATCH('/api/shorts/{short_id}', { ...doShort(shortId), body: paraOCorpoDoShort(body) })),
-    ),
+  atualizar: (shortId: string, body: AtualizarShortBody) =>
+    dados(api.PATCH('/api/shorts/{short_id}', { ...doShort(shortId), body: paraOCorpoDoShort(body) })),
 
   descartarBruto: (corteId: string) => dados(api.DELETE('/api/shorts/corte/{corte_id}/bruto', doCorte(corteId))),
-
-  // D-485: os dois disparam e voltam na hora. Quem acompanha e o progresso.
-  definirCenas: async (shortId: string, cenas: CenaShort[]) =>
-    comShort(
-      await dados(
-        api.PUT('/api/shorts/{short_id}/cenas', {
-          ...doShort(shortId),
-          body: { cenas: cenas as unknown as Record<string, unknown>[] },
-        }),
-      ),
-    ),
-
-  /** D-497: a IA lê a transcrição do trecho e propõe os cartões — já gravados. */
-  sugerirCenas: async (shortId: string, provider: ProviderIA = 'claude') =>
-    comShort(await dados(api.POST('/api/shorts/{short_id}/cenas/sugerir', doShortComProvider(shortId, provider)))),
 
   /**
    * D-565: a IA propoe variacoes do gancho da abertura — e NAO grava.
    *
-   * Diferente do `sugerirCenas`, que volta com o short ja alterado. Aqui o
-   * retorno e so a lista: o operador compara e escolhe, e a gravacao passa pelo
+   * O retorno e so a lista: o operador compara e escolhe, e a gravacao passa pelo
    * PATCH normal. O gancho e a promessa do short, e escolher por ele seria a
    * decisao mais editorial da tela tomada pela maquina.
    */
@@ -342,8 +298,8 @@ export const shortsApi = {
     dados(api.POST('/api/shorts/corte/{corte_id}/publicar/tiktok-horizontal/confirmar', doCorte(corteId))),
 
   /** D-477: acha o rosto no trecho e centra o 9:16 nele — ja gravado. */
-  enquadrarPeloRosto: async (shortId: string): Promise<VereditoDoRosto> =>
-    comShort(await dados(api.POST('/api/shorts/{short_id}/enquadrar', doShort(shortId)))),
+  enquadrarPeloRosto: (shortId: string): Promise<VereditoDoRosto> =>
+    dados(api.POST('/api/shorts/{short_id}/enquadrar', doShort(shortId))),
 
   /** D-499: as cores do canal oferecidas como fundo do short. */
   fundosDoPalco: () => dados(api.GET('/api/shorts/palco/fundos')),
@@ -464,12 +420,10 @@ export const shortsApi = {
   publicacoesDoCorte: (corteId: string) =>
     dados(api.GET('/api/shorts/corte/{corte_id}/publicacoes', doCorte(corteId))),
 
-  sugerirAgora: async (corteId: string, provider: ProviderIA = 'claude') =>
-    comShorts(
-      await dados(
-        api.POST('/api/shorts/corte/{corte_id}/sugerir', {
-          params: { path: { corte_id: corteId }, query: { provider } },
-        }),
-      ),
+  sugerirAgora: (corteId: string, provider: ProviderIA = 'claude') =>
+    dados(
+      api.POST('/api/shorts/corte/{corte_id}/sugerir', {
+        params: { path: { corte_id: corteId }, query: { provider } },
+      }),
     ),
 };

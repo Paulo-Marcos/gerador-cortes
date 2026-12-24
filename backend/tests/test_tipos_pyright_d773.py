@@ -101,7 +101,7 @@ EXCECOES = {
     "app/services/render/pipeline_render.py::reportOptionalMemberAccess": 1,
     "app/services/render/render_short.py::reportArgumentType": 6,
     "app/services/render/render_short.py::reportAttributeAccessIssue": 2,
-    "app/services/render/render_short.py::reportOptionalMemberAccess": 13,
+    "app/services/render/render_short.py::reportOptionalMemberAccess": 12,
     "app/services/shorts_prontos.py::reportOptionalMemberAccess": 1,
     "app/services/validacao_publicacao.py::reportArgumentType": 4,
     "app/services/youtube.py::reportArgumentType": 1,

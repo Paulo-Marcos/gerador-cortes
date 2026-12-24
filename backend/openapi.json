@@ -3051,26 +3051,6 @@
         "title": "CenasGeradasResponse",
         "type": "object"
       },
-      "CenasSugeridasResponse": {
-        "properties": {
-          "descartes": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Descartes",
-            "type": "array"
-          },
-          "short": {
-            "$ref": "#/components/schemas/ShortResponse"
-          }
-        },
-        "required": [
-          "short",
-          "descartes"
-        ],
-        "title": "CenasSugeridasResponse",
-        "type": "object"
-      },
       "ClaridadeDaCapa": {
         "description": "A medida da capa publicada e a meta do canal (D-909).",
         "properties": {
@@ -4005,24 +3985,6 @@
           "decisao"
         ],
         "title": "DecisaoSegmentoRequest",
-        "type": "object"
-      },
-      "DefinirCenasRequest": {
-        "description": "As cenas do short, na timeline dele (que comeca no zero).",
-        "properties": {
-          "cenas": {
-            "items": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "title": "Cenas",
-            "type": "array"
-          }
-        },
-        "required": [
-          "cenas"
-        ],
-        "title": "DefinirCenasRequest",
         "type": "object"
       },
       "DefinirNomeDoOperador": {
@@ -12180,14 +12142,6 @@
             "title": "Arranjo Palco",
             "type": "string"
           },
-          "cenas": {
-            "items": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "title": "Cenas",
-            "type": "array"
-          },
           "corte_id": {
             "title": "Corte Id",
             "type": "string"
@@ -12389,8 +12343,7 @@
           "legenda_y",
           "legenda_largura",
           "palco_short_preset",
-          "origem",
-          "cenas"
+          "origem"
         ],
         "title": "ShortResponse",
         "type": "object"
@@ -27373,116 +27326,6 @@
         ]
       }
     },
-    "/api/shorts/{short_id}/cenas": {
-      "put": {
-        "description": "Grava as cenas do short — hook, número, citação, CTA (D-494).",
-        "operationId": "definir_cenas_api_shorts__short_id__cenas_put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "short_id",
-            "required": true,
-            "schema": {
-              "title": "Short Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DefinirCenasRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ShortEditadoResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Definir Cenas",
-        "tags": [
-          "Shorts"
-        ]
-      }
-    },
-    "/api/shorts/{short_id}/cenas/sugerir": {
-      "post": {
-        "description": "A IA propõe os cartões deste trecho e já os grava (D-497).\n\nSíncrono de propósito: o operador está olhando para o painel de cenas quando\npede, e um fire-and-forget o obrigaria a ficar recarregando para saber se\nchegou. A chamada leva alguns segundos — menos que a de propor os shorts,\nporque a transcrição é a de um trecho, não a do bruto inteiro.",
-        "operationId": "sugerir_cenas_api_shorts__short_id__cenas_sugerir_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "short_id",
-            "required": true,
-            "schema": {
-              "title": "Short Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "provider",
-            "required": false,
-            "schema": {
-              "default": "claude",
-              "enum": [
-                "claude",
-                "gemini"
-              ],
-              "title": "Provider",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CenasSugeridasResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Sugerir Cenas",
-        "tags": [
-          "Shorts"
-        ]
-      }
-    },
     "/api/shorts/{short_id}/enquadrar": {
       "post": {
         "description": "Acha o rosto de quem fala e centra o recorte 9:16 nele (D-477).\n\nSíncrono: são ~2 segundos, e o operador está olhando para a janela de\nenquadramento quando pede. Devolve o short já com o foco gravado, mais o\nveredito — inclusive quando ele é \"não achei\", que é resposta e não erro.",
@@ -27528,7 +27371,7 @@
     },
     "/api/shorts/{short_id}/ganchos": {
       "post": {
-        "description": "A IA propoe variacoes do gancho da abertura — e NAO grava (D-565).\n\nDiferente do `cenas/sugerir`, que persiste o resultado. Aqui o retorno e uma\nlista para o operador comparar: as variacoes so viram gancho quando ele\nclica numa, pelo PATCH normal. Gravar por conta propria escolheria por ele,\ne o gancho e a promessa do short — a decisao mais editorial que existe nesta\ntela.\n\nSincrono pelo mesmo motivo do `cenas/sugerir`: o operador esta com o modal\naberto olhando para o campo, e um fire-and-forget o obrigaria a recarregar\npara saber se chegou.",
+        "description": "A IA propoe variacoes do gancho da abertura — e NAO grava (D-565).\n\nO retorno e uma lista para o operador comparar: as variacoes so viram gancho quando ele\nclica numa, pelo PATCH normal. Gravar por conta propria escolheria por ele,\ne o gancho e a promessa do short — a decisao mais editorial que existe nesta\ntela.\n\nSincrono de proposito: o operador esta com o modal\naberto olhando para o campo, e um fire-and-forget o obrigaria a recarregar\npara saber se chegou.",
         "operationId": "sugerir_ganchos_api_shorts__short_id__ganchos_post",
         "parameters": [
           {
@@ -27875,7 +27718,7 @@
     },
     "/api/shorts/{short_id}/previa": {
       "post": {
-        "description": "Produz a PRÉVIA: vertical com legenda e cenas, sem o filtro (D-483).\n\nServe para julgar antes de gastar a passada boa. Não é um passo do final —\nfinalizar reprocessa do zero, porque o filtro tem de rodar junto com o\nrecorte e antes do overlay.",
+        "description": "Produz a PRÉVIA: vertical com legenda e gancho, sem o filtro (D-483).\n\nServe para julgar antes de gastar a passada boa. Não é um passo do final —\nfinalizar reprocessa do zero, porque o filtro tem de rodar junto com o\nrecorte e antes do overlay.",
         "operationId": "renderizar_previa_api_shorts__short_id__previa_post",
         "parameters": [
           {
@@ -28126,7 +27969,7 @@
     },
     "/api/shorts/{short_id}/renderizar": {
       "post": {
-        "description": "Produz o MP4 vertical do short (recorte 9:16 + legenda + cenas).",
+        "description": "Produz o MP4 vertical do short (recorte 9:16 + legenda + gancho).",
         "operationId": "renderizar_api_shorts__short_id__renderizar_post",
         "parameters": [
           {
