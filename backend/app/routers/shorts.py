@@ -16,8 +16,6 @@ Endpoints:
   GET  /corte/{corte_id}/palco    — de onde vem as regioes deste corte
   PUT  /corte/{corte_id}/palco    — aponta um preset do canal para o corte
   PATCH /{short_id}               — a decisão do operador: status e/ou bordas
-  PUT  /{short_id}/cenas          — as cenas do short (hook, numero, citacao, cta)
-  POST /{short_id}/cenas/sugerir  — a IA propoe os cartoes deste trecho
   POST /{short_id}/ganchos        — a IA propoe variacoes do gancho de abertura
   GET  /{short_id}/post           — o texto de publicacao gravado deste short
   POST /{short_id}/post/gerar     — a IA escreve titulo, descricao e hashtags
@@ -388,23 +386,6 @@ async def atualizar(short_id: str, body: AtualizarShortRequest):
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
-class DefinirCenasRequest(BaseModel):
-    """As cenas do short, na timeline dele (que comeca no zero)."""
-
-    cenas: list[dict]
-
-
-@router.put("/{short_id}/cenas", response_model=esquemas.ShortEditadoResponse)
-async def definir_cenas(short_id: str, body: DefinirCenasRequest):
-    """Grava as cenas do short — hook, número, citação, CTA (D-494)."""
-    try:
-        return {"short": await shorts_store.definir_cenas(short_id, body.cenas)}
-    except LookupError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-
-
 @router.post("/{short_id}/enquadrar", response_model=esquemas.EnquadramentoResponse)
 async def enquadrar(short_id: str):
     """Acha o rosto de quem fala e centra o recorte 9:16 nele (D-477).
@@ -427,36 +408,16 @@ async def enquadrar(short_id: str):
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
-@router.post("/{short_id}/cenas/sugerir", response_model=esquemas.CenasSugeridasResponse)
-async def sugerir_cenas(short_id: str, provider: ProviderIA = "claude"):
-    """A IA propõe os cartões deste trecho e já os grava (D-497).
-
-    Síncrono de propósito: o operador está olhando para o painel de cenas quando
-    pede, e um fire-and-forget o obrigaria a ficar recarregando para saber se
-    chegou. A chamada leva alguns segundos — menos que a de propor os shorts,
-    porque a transcrição é a de um trecho, não a do bruto inteiro.
-    """
-    from app.services import shorts as shorts_store
-
-    try:
-        return await shorts_store.sugerir_cenas(short_id, provider)
-    except LookupError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-
-
 @router.post("/{short_id}/ganchos", response_model=esquemas.VariacoesDeGanchoResponse)
 async def sugerir_ganchos(short_id: str, provider: ProviderIA = "claude"):
     """A IA propoe variacoes do gancho da abertura — e NAO grava (D-565).
 
-    Diferente do `cenas/sugerir`, que persiste o resultado. Aqui o retorno e uma
-    lista para o operador comparar: as variacoes so viram gancho quando ele
+    O retorno e uma lista para o operador comparar: as variacoes so viram gancho quando ele
     clica numa, pelo PATCH normal. Gravar por conta propria escolheria por ele,
     e o gancho e a promessa do short — a decisao mais editorial que existe nesta
     tela.
 
-    Sincrono pelo mesmo motivo do `cenas/sugerir`: o operador esta com o modal
+    Sincrono de proposito: o operador esta com o modal
     aberto olhando para o campo, e um fire-and-forget o obrigaria a recarregar
     para saber se chegou.
     """
@@ -535,7 +496,7 @@ async def atualizar_post(short_id: str, body: AtualizarPostRequest):
 
 @router.post("/{short_id}/renderizar", response_model=esquemas.RenderDisparadoResponse)
 async def renderizar(short_id: str):
-    """Produz o MP4 vertical do short (recorte 9:16 + legenda + cenas)."""
+    """Produz o MP4 vertical do short (recorte 9:16 + legenda + gancho)."""
     from app.services.render import render_short
 
     try:
@@ -546,7 +507,7 @@ async def renderizar(short_id: str):
 
 @router.post("/{short_id}/previa", response_model=esquemas.RenderDisparadoResponse)
 async def renderizar_previa(short_id: str):
-    """Produz a PRÉVIA: vertical com legenda e cenas, sem o filtro (D-483).
+    """Produz a PRÉVIA: vertical com legenda e gancho, sem o filtro (D-483).
 
     Serve para julgar antes de gastar a passada boa. Não é um passo do final —
     finalizar reprocessa do zero, porque o filtro tem de rodar junto com o

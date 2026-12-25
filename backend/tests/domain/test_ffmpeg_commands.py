@@ -11,7 +11,6 @@ from app.infrastructure.render.ffmpeg_commands import (
     build_filter_complex_cmd,
     build_filter_string,
     build_lossless_cut_cmd,
-    build_normalize_cmd,
     build_overlay_filter_string,
     build_remux_cmd,
     build_silence_detect_proxy_cmd,
@@ -286,30 +285,6 @@ class TestBuildSilenceDetectCmds:
 
     def test_aceita_path_alem_de_str(self):
         assert build_silence_detect_proxy_cmd(Path("dir") / "p.flac")[3].endswith("p.flac")
-
-
-class TestBuildNormalizeCmd:
-    def test_comeca_com_ffmpeg(self):
-        cmd = build_normalize_cmd(VIDEO, OUTPUT)
-        assert cmd[0] == "ffmpeg"
-
-    def test_contem_loudnorm(self):
-        cmd = build_normalize_cmd(VIDEO, OUTPUT)
-        assert any("loudnorm" in arg for arg in cmd)
-
-    def test_sem_filtro_vf_nao_tem_vf(self):
-        cmd = build_normalize_cmd(VIDEO, OUTPUT)
-        assert "-vf" not in cmd
-
-    def test_com_filtro_vf_tem_vf(self):
-        cmd = build_normalize_cmd(VIDEO, OUTPUT, filtro_vf="vignette")
-        assert "-vf" in cmd
-        idx = cmd.index("-vf")
-        assert cmd[idx + 1] == "vignette"
-
-    def test_output_no_fim(self):
-        cmd = build_normalize_cmd(VIDEO, OUTPUT)
-        assert cmd[-1] == str(OUTPUT)
 
 
 class TestBuildRemuxCmd:

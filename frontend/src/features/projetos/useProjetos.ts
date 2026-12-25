@@ -1,5 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useToast } from '@/components/ui/toaster';
 import { projetosApi, type CriarProjetoRequest } from '@/features/projetos/api';
+import { mensagemDaLimpeza } from '@/features/projetos/limpezaDoProjeto';
+import { mensagemErro } from '@/lib/mensagemErro';
 import type { Projeto, StatusProjeto } from '@/types/models';
 
 const PROJETOS_KEY = ['projetos'] as const;
@@ -43,11 +46,17 @@ export function useRemoverProjeto() {
 
 export function useLimparArquivos() {
   const qc = useQueryClient();
+  const { notify } = useToast();
   return useMutation({
     // O backend preserva sozinho o bruto dos Fires com shorts pendentes; a tela
     // não pergunta mais nada, só manda limpar.
     mutationFn: ({ id }: LimparArquivosArgs) => projetosApi.limparArquivosProjeto(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: PROJETOS_KEY }),
+    // Aqui, e não no card: limpa, a live sai do filtro "Não limpos" e o card some com o aviso.
+    onSuccess: (resultado) => {
+      notify(mensagemDaLimpeza(resultado), { tone: 'success' });
+      return qc.invalidateQueries({ queryKey: PROJETOS_KEY });
+    },
+    onError: (erro) => notify(mensagemErro(erro, 'Não deu para limpar a live.'), { tone: 'error' }),
   });
 }
 

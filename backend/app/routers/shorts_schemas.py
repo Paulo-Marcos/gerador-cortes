@@ -1,8 +1,7 @@
 """Schemas de resposta da fábrica de shorts (D-722).
 
 Descrevem o que as rotas de `routers/shorts.py` devolvem. O `response_model`
-FILTRA: campo omitido aqui seria cortado da resposta. As cenas do short passam
-como objeto (o contrato da cena é da D-725).
+FILTRA: campo omitido aqui seria cortado da resposta.
 """
 
 from typing import Any, Literal
@@ -90,7 +89,6 @@ class ShortResponse(RespostaApi):
     legenda_largura: float
     palco_short_preset: str
     origem: str
-    cenas: list[dict[str, Any]]
 
 
 class ShortsDoCorteResponse(RespostaApi):
@@ -111,11 +109,6 @@ class SugestoesDeShortsResponse(RespostaApi):
 class ShortsGeradosResponse(SugestoesDeShortsResponse):
     # D-472: o bruto teve de ser regerado antes (sem tocar na pós-produção).
     bruto_regerado: bool
-
-
-class CenasSugeridasResponse(RespostaApi):
-    short: ShortResponse
-    descartes: list[str]
 
 
 class EnquadramentoResponse(RespostaApi):

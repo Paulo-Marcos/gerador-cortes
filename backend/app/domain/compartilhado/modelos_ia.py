@@ -3,8 +3,8 @@
 A skill não escolhe modelo: escolhe uma FAIXA — pesado, médio ou rápido — e a
 configuração do canal diz qual modelo do Claude e qual do Gemini (Antigravity)
 responde por ela. Quando um modelo sai de uso, troca-se num lugar só, na tela,
-em vez de receita por receita. As chamadas pela API do Gemini (cenas, desvios e a
-imagem da thumbnail) não têm faixa: têm um modelo de texto e um de imagem.
+em vez de receita por receita. A imagem da thumbnail, pela API do Gemini, não
+tem faixa: tem um modelo só dela.
 
 O gravado é PARCIAL, como a cascata de layout (RN-10): papel ausente herda o
 padrão daqui, e só se grava o que difere dele — assim, mudar um padrão no código
@@ -34,7 +34,6 @@ PADRAO: dict[str, str] = {
     "gemini_pesado": "gemini-3.8-flash-high",
     "gemini_medio": "gemini-3.8-flash-high",
     "gemini_rapido": "gemini-3.8-flash-medium",
-    "gemini_api_texto": "gemini-2.5-flash",
     "gemini_api_imagem": "gemini-2.5-flash-image",
 }
 
@@ -56,10 +55,6 @@ class ModelosIa:
 
     def gemini(self, faixa: Faixa) -> str:
         return self.escolhas[f"gemini_{faixa.value}"]
-
-    @property
-    def gemini_api_texto(self) -> str:
-        return self.escolhas["gemini_api_texto"]
 
     @property
     def gemini_api_imagem(self) -> str:

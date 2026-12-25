@@ -231,22 +231,6 @@ _CATALOGO: tuple[SkillCatalogo, ...] = (
         lentes_tipo=None,
     ),
     SkillCatalogo(
-        key="cenas-short-expert",
-        arquivo="cenas-short.md",
-        etapa="Propor cenas do short",
-        descricao=(
-            "Le a transcricao de UM trecho vertical ja escolhido e propoe os "
-            "cartoes que entram por cima do video: gancho, numero, citacao e "
-            "chamada. Roda sob demanda, na tela de Shorts, depois de o operador "
-            "aprovar o trecho. Separada de 'Gerar cenas' porque o repertorio e "
-            "outro: la sao fichas e enfases num video de 10 minutos, aqui sao "
-            "quatro cartoes disputando 30 segundos de tela vertical."
-        ),
-        faixa=Faixa.MEDIO,
-        thinking_setting="claude_cli_thinking_tokens_cenas_short",
-        lentes_tipo=None,
-    ),
-    SkillCatalogo(
         key="gancho-short-expert",
         arquivo="gancho-short.md",
         etapa="Gancho da abertura do short",

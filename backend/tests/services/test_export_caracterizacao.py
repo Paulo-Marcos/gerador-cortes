@@ -25,7 +25,6 @@ class TestSuperficePublica:
         "get_fila_youtube",
         "bulk_upload_youtube_impl",
         "gerar_bruto_via_worker",
-        "processar_multiversion",
     ]
 
     METODOS_INTERNOS = [
@@ -36,8 +35,6 @@ class TestSuperficePublica:
         "_probe_duracao",
         "_resolver_video_path",
         "_aplicar_audio_offset",
-        "_normalizar_audio",
-        "_adicionar_intro_outro",
         "_gerar_metadados_txt",
     ]
 

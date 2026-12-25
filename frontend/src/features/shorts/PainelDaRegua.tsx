@@ -130,9 +130,6 @@ export function PainelDaRegua({
           campos eram a única via. Agora a régua abre a 50px/s e vai a
           20x, e cada pixel vale milissegundos: a alça faz o que os
           campos faziam, olhando para a onda em vez de para um número. */}
-      {/* D-560: as CENAS saíram da tela junto com o render. O
-          `CENAS_LIGADAS` do `render_short.py` é o interruptor único para
-          religar as duas pontas; o componente e os dados ficam onde estão. */}
     </div>
   );
 }

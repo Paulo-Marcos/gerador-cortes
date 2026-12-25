@@ -1,4 +1,4 @@
-"""O que a camada do Remotion do short recebe: cenas, gancho e legenda.
+"""O que a camada do Remotion do short recebe: gancho e legenda.
 
 Saiu do `render_short.py` (D-913), que está no teto de tamanho: o render monta
 o quadro e chama o Remotion; o CONTEÚDO do props.json da camada mora aqui.
@@ -14,11 +14,10 @@ from app.services import palco_componentes
 def props_da_camada(contexto: Any, captions: list) -> dict:
     """O props.json da camada do short, já com as heranças resolvidas.
 
-    `contexto` é o `_ContextoRender` do `render_short` (cenas, gancho, cor,
+    `contexto` é o `_ContextoRender` do `render_short` (gancho, cor,
     fonte e lugar da legenda, duração).
     """
     return {
-        "cenas": contexto.cenas,
         "gancho": contexto.gancho,
         "captions": captions,
         # D-563: a cor da palavra corrente. Vazio = o acento do canal,

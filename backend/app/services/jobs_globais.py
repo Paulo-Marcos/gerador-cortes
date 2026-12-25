@@ -328,7 +328,7 @@ def _jobs_capa_chatgpt() -> list[JobGlobal]:
 # ── IA e demais tarefas pesadas ─────────────────────────────────────────────
 # `TarefasAtivas` cobre o que não tem store próprio: as consultas de IA (que
 # rodam síncronas no request) e as background tasks mapeadas (ingestão, render
-# multi-versão, palco). Sem progresso numérico — o estado é binário.
+# palco). Sem progresso numérico — o estado é binário.
 
 _TAREFA_PROGRESSO = {"rodando": 50, "concluido": 100, "erro": 0, "cancelado": 0}
 

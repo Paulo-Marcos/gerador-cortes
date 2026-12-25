@@ -131,8 +131,7 @@ async def criar_corte_manual(
     """Cria um corte manualmente a partir de [inicio_hms, fim_hms] (F-056).
 
     Sincroniza a transcrição automaticamente para popular `transcricao_corte`
-    e `transcricao_final`. A busca de trechos a remover (Gemini) fica a cargo
-    do frontend, chamando POST /cortes/{id}/analisar-desvios-ia em seguida.
+    e `transcricao_final`.
     """
     try:
         corte = await CorteService.criar_manual(
@@ -515,17 +514,6 @@ async def bruto_progress(corte_id: str):
     return {"passos": BrutoProgress.get(corte_id)}
 
 
-@router.post("/{corte_id}/gerar-cenas-remotion", response_model=CenasDoCorteResponse)
-async def gerar_cenas_remotion(corte_id: str, _marca: None = Depends(com_a_marca_das_cenas)):
-    """Gera cenas visuais via Gemini AI a partir da transcrição final do corte."""
-    try:
-        return await CenasRemotionService.gerar_cenas(corte_id)
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e)) from e
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Erro ao gerar cenas: {str(e)}") from e
-
-
 @router.get("/{corte_id}/cenas-remotion/prompt", response_model=PromptDasCenasResponse)
 async def exportar_prompt_cenas(corte_id: str):
     """Retorna o prompt para geração de cenas Remotion sem chamar a IA."""
@@ -591,18 +579,6 @@ async def importar_desvios(corte_id: str, body: ImportarDesviosRequest):
         return _corte_to_dict(corte)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
-    except Exception as e:
-        raise erro_interno(e) from e
-
-
-@router.post("/{corte_id}/analisar-desvios-ia", response_model=CorteResponse)
-async def analisar_desvios_ia(corte_id: str, db: AsyncSession = Depends(get_db)):
-    """Analisa desvios (repetições, erros) via Gemini IA."""
-    from app.services.desvios import DesviosService
-
-    try:
-        corte = await DesviosService.analisar_ia(corte_id)
-        return _corte_to_dict(corte)
     except Exception as e:
         raise erro_interno(e) from e
 

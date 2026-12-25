@@ -1,9 +1,7 @@
-"""As cenas e os ganchos do short sugeridos pela IA (D-695).
+"""Os ganchos do short sugeridos pela IA (D-695).
 
-Teste de caracterização: fixa o que os dois caminhos fazem hoje — o que pedem à
-IA, a quem pedem, o que devolvem ou gravam — antes de saírem do claude_ia para
-os shorts. As duas referências que o movimento troca ficam no topo; o resto são
-bordas: banco em memória e clientes de IA.
+Teste de caracterização: fixa o que o caminho pede à IA, a quem pede e o que
+devolve. As bordas são o banco em memória e os clientes de IA.
 """
 
 import json
@@ -17,7 +15,6 @@ from app.services.canal import editorial_scaffolds, editorial_skills
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
-sugerir_cenas = shorts_store.sugerir_cenas
 sugerir_ganchos = shorts_store.sugerir_ganchos
 
 
@@ -122,44 +119,6 @@ def ia(monkeypatch):
     return chamadas, resposta
 
 
-# ─── As cenas ───
-
-
-@pytest.mark.asyncio
-async def test_as_cenas_aceitas_sao_gravadas_no_short(banco, ia):
-    chamadas, _ = ia
-
-    resultado = await sugerir_cenas("s1")
-
-    assert [cena["tipo"] for cena in resultado["short"]["cenas"]] == ["hook"]
-    assert resultado["descartes"] == []
-    (chamada,) = chamadas
-    assert (chamada["cliente"], chamada["skill"]) == ("claude", "cenas-short-expert")
-    contexto = chamada["contexto"]
-    assert (contexto.projeto_id, contexto.corte_id, contexto.short_id) == ("proj-1", "c1", "s1")
-    assert "o juro composto trabalha contra" in chamada["prompt"]
-
-
-@pytest.mark.asyncio
-async def test_cena_que_nao_serve_vira_descarte_explicado(banco, ia):
-    _, resposta = ia
-    resposta["json"] = {"cenas": [{"tipo": "cta", "inicio": 1, "fim": 4, "texto": "assista"}]}
-
-    resultado = await sugerir_cenas("s1")
-
-    assert resultado["short"]["cenas"] == []
-    assert len(resultado["descartes"]) == 1
-
-
-@pytest.mark.asyncio
-async def test_as_cenas_pelo_gemini_usam_o_modelo_gemini(banco, ia):
-    chamadas, _ = ia
-
-    await sugerir_cenas("s1", "gemini")
-
-    assert (chamadas[0]["cliente"], chamadas[0]["model"]) == ("gemini", "gemini-qualidade")
-
-
 # ─── Os ganchos ───
 
 
@@ -182,7 +141,5 @@ async def test_short_inexistente_levanta_lookup_sem_chamar_a_ia(banco, ia):
 
     with pytest.raises(LookupError):
         await sugerir_ganchos("nao-existe")
-    with pytest.raises(LookupError):
-        await sugerir_cenas("nao-existe")
 
     assert chamadas == []

@@ -200,12 +200,9 @@ def _checar_cenas_no_intervalo(cenas_raw: str | list | None, duracao_esperada: f
 def _checar_duracao(duracao_final: float | None, duracao_esperada: float) -> Checagem:
     """Duração do vídeo final: BLOQUEIA quando falta vídeo no fim.
 
-    O vídeo de upload inclui abertura/encerramento concatenados
-    (`_adicionar_intro_outro`), então ele é sempre MAIOR que a duração líquida
-    do corte. Por isso comparar-e-bloquear pelo valor exato daria falso-positivo
-    (D-369) — mas a desigualdade vale sempre: um final MENOR que a líquida só
-    acontece se o vídeo foi truncado, e é isso que checamos. Acima do esperado
-    segue como informação (a diferença é a abertura/encerramento).
+    Comparar-e-bloquear pelo valor exato daria falso-positivo (D-369), mas a
+    desigualdade vale sempre: um final MENOR que a líquida só acontece se o vídeo
+    foi truncado, e é isso que checamos. Acima do esperado segue como informação.
     """
     if duracao_final is None:
         return Checagem(

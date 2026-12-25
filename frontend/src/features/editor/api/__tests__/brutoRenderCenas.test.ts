@@ -71,13 +71,6 @@ describe('renderApi', () => {
 });
 
 describe('cenasApi', () => {
-  it('gera as cenas', async () => {
-    await (await cenas()).gerarCenasRemotion('c1');
-
-    expect(chamadas[0].method).toBe('POST');
-    expect(chamadas[0].url).toBe(`${API}/cortes/c1/gerar-cenas-remotion`);
-  });
-
   it('importa as cenas como vieram', async () => {
     const payload = { formato: 'cortes', cenas: [{ tipo: 'citacao', startLeg: 1 }] };
 

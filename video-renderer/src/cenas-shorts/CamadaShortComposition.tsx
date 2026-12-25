@@ -4,12 +4,11 @@ import { z } from "zod";
 import { ESTILOS_DA_LEGENDA } from "./sombrasDaLegenda";
 import { CamadaShort } from "./index";
 import { useFontesDaLegenda } from "./LegendaShort";
-import { TIPOS_CENA_SHORT } from "./schema";
 import { useFontesDoPreset } from "../theme-v2";
 
 // D-466: a composição que o render do short desenha.
 //
-// Ela produz SÓ A CAMADA — cenas e legenda sobre fundo transparente — e não o
+// Ela produz SÓ A CAMADA — gancho e legenda sobre fundo transparente — e não o
 // vídeo. O vídeo é recortado, reenquadrado e gradado pelo FFmpeg antes, e a
 // camada entra por cima depois.
 //
@@ -18,14 +17,6 @@ import { useFontesDoPreset } from "../theme-v2";
 // worker e diagnóstico existentes valem para os dois), e a grade tem de rodar
 // ANTES do texto — filtro aplicado depois mexeria na cor da legenda, que já foi
 // desenhada certa.
-
-export const cenaShortSchema = z.object({
-  tipo: z.enum(TIPOS_CENA_SHORT as unknown as [string, ...string[]]),
-  inicio: z.number(),
-  fim: z.number(),
-  texto: z.string(),
-  apoio: z.string().optional(),
-});
 
 export const captionShortSchema = z.object({
   text: z.string(),
@@ -59,7 +50,6 @@ export const lugarDaLegendaSchema = z.object({
 });
 
 export const camadaShortSchema = z.object({
-  cenas: z.array(cenaShortSchema),
   /** D-565: o gancho da abertura. `null` = este short nao tem, que e o comum. */
   gancho: ganchoShortSchema.nullable().default(null),
   captions: z.array(captionShortSchema),
@@ -78,7 +68,6 @@ export const camadaShortSchema = z.object({
 export type CamadaShortSchema = z.infer<typeof camadaShortSchema>;
 
 export const CamadaShortComposition: React.FC<CamadaShortSchema> = ({
-  cenas,
   captions,
   gancho,
   legendaCor,
@@ -86,9 +75,9 @@ export const CamadaShortComposition: React.FC<CamadaShortSchema> = ({
   legendaLugar,
   legendaEstilo,
 }) => {
-  // D-642: o short é quem pede estas fontes, e só ele. As cenas usam as
+  // D-642: o short é quem pede estas fontes, e só ele. O gancho usa as
   // variáveis do preset "atual" (não há `FontPresetProvider` aqui, então valem
-  // os literais do `FONTS_V2`) e a legenda/gancho usam o catálogo próprio.
+  // os literais do `FONTS_V2`) e a legenda e o gancho usam o catálogo próprio.
   useFontesDoPreset("atual");
   useFontesDaLegenda();
 
@@ -96,7 +85,6 @@ export const CamadaShortComposition: React.FC<CamadaShortSchema> = ({
     // Fundo transparente: o alpha é o produto desta composição.
     <AbsoluteFill style={{ backgroundColor: "transparent" }}>
       <CamadaShort
-        cenas={cenas as CamadaShortSchema["cenas"] as never}
         captions={captions as never}
         gancho={gancho ?? null}
         legendaCor={legendaCor}
