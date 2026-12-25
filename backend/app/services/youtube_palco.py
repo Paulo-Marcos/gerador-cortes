@@ -21,8 +21,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from app.core import channel_paths, process_runner
-from app.core.por_loop import PorLoop
+from app.core import channel_paths
+from app.core import process_runner as process_runner  # os testes do palco o trocam por aqui
 from app.domain.corte.youtube_layout import (
     config_compartilhada_para_full,
     normalizar_layout_youtube,
@@ -31,6 +31,7 @@ from app.domain.corte.youtube_layout import (
     regioes_full_posicionadas,
     resolver_layout_em_cascata,
 )
+from app.services import remotion_still
 from app.services.render.pipeline_render_helpers import fingerprint_do_bundle_async
 
 logger = logging.getLogger(__name__)
@@ -49,8 +50,7 @@ _TIMEOUT_DO_GERADOR_SEG = 300
 # D-963: a vez que empacota. Mesmo prazo do bundle dos overlays: o webpack leva
 # 60 s com a máquina quieta e passou de 300 s com os overlays rodando na PROD.
 _TIMEOUT_COM_EMPACOTAMENTO_SEG = 1800
-# D-942: o que o `remotion still` escreve quando o Chrome não atende em 25 s.
-_CHROME_NAO_ATENDEU = "while trying to connect to the browser"
+# D-942: quantas vezes tentar quando o Chrome não atende.
 _TENTATIVAS_COM_CHROME_MUDO = 3
 _ESPERA_ENTRE_TENTATIVAS_SEG = 5
 
@@ -127,10 +127,6 @@ class PalcoPngGeracaoError(RuntimeError):
 # Dedupe de gerações concorrentes da MESMA chave — sem isso, salvar o layout
 # várias vezes dispara N bundles do Remotion em paralelo (o "storm").
 _inflight: set[str] = set()
-
-# D-963: enquanto o pacote não existe, só um node por vez o monta; os outros
-# esperam e saem direto para o still. Um por event loop (D-700).
-_vez_de_empacotar: PorLoop[asyncio.Lock] = PorLoop(asyncio.Lock)
 
 
 def _coerce_layout(layout_youtube: Any) -> dict | None:
@@ -345,25 +341,15 @@ async def _rodar_gerador(destino: Path, props_path: str) -> tuple[int, str]:
     e o render inteiro bloqueou por uma falha de carga. Outra falha não se
     repete: é de layout ou de ambiente, e a segunda tentativa daria o mesmo.
     """
-    pacote = await _pacote_do_palco()
-    argumentos = ["node", str(_GEN_SCRIPT), str(destino), props_path, str(pacote)]
-    for tentativa in range(1, _TENTATIVAS_COM_CHROME_MUDO + 1):
-        try:
-            resultado = await _rodar_com_o_pacote(argumentos, pacote)
-        except process_runner.ProcessoEstourouOTempo as exc:
-            # Timeout cai no caminho de falha visível de sempre (D-750).
-            return -1, str(exc)
-        chrome_mudo = _CHROME_NAO_ATENDEU in resultado.saida
-        if resultado.returncode == 0 or not chrome_mudo:
-            break
-        if tentativa < _TENTATIVAS_COM_CHROME_MUDO:
-            logger.warning(
-                "gen-youtube-palco: o Chrome nao atendeu (tentativa %d de %d); tentando de novo",
-                tentativa,
-                _TENTATIVAS_COM_CHROME_MUDO,
-            )
-            await asyncio.sleep(_ESPERA_ENTRE_TENTATIVAS_SEG)
-    return resultado.returncode, resultado.saida
+    return await remotion_still.rodar_do_pacote(
+        ["node", str(_GEN_SCRIPT), str(destino), props_path],
+        achar_pacote=_pacote_do_palco,
+        cwd=_REPO_ROOT,
+        timeout=_TIMEOUT_DO_GERADOR_SEG,
+        timeout_empacotando=_TIMEOUT_COM_EMPACOTAMENTO_SEG,
+        tentativas=_TENTATIVAS_COM_CHROME_MUDO,
+        espera_seg=_ESPERA_ENTRE_TENTATIVAS_SEG,
+    )
 
 
 async def _pacote_do_palco() -> Path:
@@ -374,17 +360,6 @@ async def _pacote_do_palco() -> Path:
     pasta, e o gerador monta um pacote novo.
     """
     return _PACOTES_DIR / await fingerprint_do_bundle_async(_RENDERER_DIR)
-
-
-async def _rodar_com_o_pacote(argumentos: list[str], pacote: Path) -> process_runner.Resultado:
-    """Roda o gerador; se o pacote falta, só um por vez o monta (D-963)."""
-    if not (pacote / "index.html").exists():
-        async with _vez_de_empacotar.obter():
-            if not (pacote / "index.html").exists():
-                return await process_runner.rodar(
-                    argumentos, cwd=_REPO_ROOT, timeout=_TIMEOUT_COM_EMPACOTAMENTO_SEG
-                )
-    return await process_runner.rodar(argumentos, cwd=_REPO_ROOT, timeout=_TIMEOUT_DO_GERADOR_SEG)
 
 
 async def _ensure_png_para_props(
