@@ -63,13 +63,13 @@ describe('MedidorDeEtapas', () => {
     expect(html.match(/data-estado="falta"/g)).toHaveLength(5);
   });
 
-  it('corte riscado: o primeiro traço é falha e a frase é "corte rejeitado" em erro', () => {
+  it('corte riscado: o primeiro traço é falha e a frase é "corte riscado" em erro', () => {
     const h = renderToStaticMarkup(
       <MedidorDeEtapas tira={montarTira(status({ raw_pronto: true }), 'rejeitado')} />,
     );
     expect(h.match(/data-estado="falha"/g)).toHaveLength(1);
     expect(h).not.toContain('data-estado="agora"');
-    expect(h).toContain('corte rejeitado');
+    expect(h).toContain('corte riscado');
     expect(h).toContain('text-erro');
   });
 
