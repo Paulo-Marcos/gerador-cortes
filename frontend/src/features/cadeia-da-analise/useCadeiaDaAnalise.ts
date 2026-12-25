@@ -2,11 +2,9 @@ import { useEffect, useRef } from 'react';
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/components/ui/toaster';
 import { mensagemErro } from '@/lib/mensagemErro';
-import { cortesProjetoKey, exportStatusKey, projetoKey } from '@/shared/chavesDeCache';
+import { cadeiaKey, cortesProjetoKey, exportStatusKey, projetoKey } from '@/shared/chavesDeCache';
 import { cadeiaApi } from './api';
 import { cadeiaPodeAndar, marcoDaCadeia } from './leituraDaCadeia';
-
-export const cadeiaKey = (projetoId: string) => ['projeto', projetoId, 'cadeia'] as const;
 
 // A cadeia anda no backend, sem gesto que avise a tela: só perguntando se descobre.
 const POLL_MS = 3_000;

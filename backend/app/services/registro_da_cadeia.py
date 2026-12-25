@@ -12,9 +12,11 @@ import logging
 from collections.abc import Awaitable, Callable
 
 from app.database import AsyncSessionLocal
+from app.domain.compartilhado.provider_ia import ProviderIA
 from app.domain.projeto import cadeia_da_analise as dominio
 from app.domain.projeto.cadeia_da_analise import Cadeia
 from app.models import Projeto
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +37,21 @@ def retomar_a_cadeia(projeto: Projeto) -> None:
     projeto.cadeia_da_analise = dominio.gravar(
         dominio.retomar(dominio.ler(projeto.cadeia_da_analise))
     )
+
+
+async def dar_baixa(db: AsyncSession, projeto_id: str, ia: ProviderIA) -> None:
+    """Esta IA analisou a live fora da cadeia (um botão, a reanálise): não falta mais.
+
+    Sem isto a tela seguiria dizendo que ela falhou, e o "Repetir o que faltou" pagaria a
+    mesma análise de novo. A live que nunca pediu a cadeia continua sem ela.
+    """
+    # Relê: a análise leva minutos, e a sessão de quem pediu guarda a live de antes dela.
+    projeto = await db.get(Projeto, projeto_id, populate_existing=True)
+    cadeia = dominio.ler(projeto.cadeia_da_analise) if projeto else None
+    if projeto is not None and cadeia is not None:
+        cadeia.concluir(ia)
+        projeto.cadeia_da_analise = dominio.gravar(cadeia)
+        await db.commit()
 
 
 async def ler_da_live(projeto_id: str) -> Cadeia | None:

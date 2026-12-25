@@ -21,14 +21,10 @@ from app.domain.projeto.analise_aditiva import bucket_de_30s, mesclar_descartado
 from app.domain.projeto.diarizacao_align import mapa_falantes_para_meta
 from app.domain.projeto.transcricao_utils import motivo_transcricao_inutilizavel
 from app.models import Corte, CorteSnapshot, Projeto, StatusProjeto
-from app.services import depois_da_analise, juncao_das_analises
+from app.services import depois_da_analise, juncao_das_analises, registro_da_cadeia
 from app.services.canal import editorial_skills
 from app.services.ciclo_de_vida import mudar_projeto
-from app.services.claude_ia import (
-    SKILL_CORTES,
-    ClaudeIaService,
-    _carregar_transcricao_raw,
-)
+from app.services.claude_ia import SKILL_CORTES, ClaudeIaService, _carregar_transcricao_raw
 from app.services.tasks import fire_and_forget
 from sqlalchemy import delete as sa_delete
 from sqlalchemy import select as sa_select
@@ -540,6 +536,10 @@ class AnaliseService:
         vão para o status da live, ERRO com o motivo, que é o que a tela lê."""
         try:
             resultado = await AnaliseService.analisar_via_claude(projeto_id)
+            # RN-61: na reanálise, o Claude respondeu. A baixa sai em outra sessão porque a
+            # análise já fechou a dela.
+            async with AsyncSessionLocal() as db:
+                await registro_da_cadeia.dar_baixa(db, projeto_id, "claude")
             motivo = (resultado or {}).get("aviso_transcricao")
         except Exception as e:  # noqa: BLE001 — tarefa de fundo: a falha vai para o status do projeto
             motivo = str(e)

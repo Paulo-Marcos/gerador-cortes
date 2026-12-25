@@ -527,10 +527,10 @@ async def analisar_intervalo(
     body: AnalisarIntervaloRequest,
     db: AsyncSession = Depends(get_db),
 ):
-    """
-    Gera novos cortes para um intervalo de tempo específico da transcrição
-    e os adiciona ao projeto sem remover os cortes existentes.
-    """
+    """Gera cortes para um intervalo da transcrição, somando aos que existem.
+
+    Recusada enquanto a cadeia automática roda na live (RN-61)."""
+    cadeia_da_analise.recusar_se_em_curso(projeto_id)
     projeto = await db.get(Projeto, projeto_id)
     if not projeto:
         raise HTTPException(status_code=404, detail="Projeto não encontrado")

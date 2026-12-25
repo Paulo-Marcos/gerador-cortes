@@ -9,9 +9,9 @@ from app import database
 from app.core.channel_paths import projetos_dir, resolver_do_projeto
 from app.infrastructure import causa_da_falha, disjuntor_ia
 from app.models import Corte, Projeto, StatusCorte, StatusProjeto
-from app.services import cadeia_da_analise, corte, encerramento, tasks
+from app.services import cadeia_da_analise, corte, encerramento, retomada_da_cadeia, tasks
 from app.services.registro_da_cadeia import pedir_a_cadeia
-from sqlalchemy import update
+from sqlalchemy import event, update
 
 from tests.services.cadeia_de_mentira import (
     Banco,
@@ -194,13 +194,15 @@ async def test_o_clique_no_meio_da_cadeia_e_recusado_e_nada_roda_em_dobro(banco,
         projeto_id = await criar_live(http)
         await esperar(lambda: ias.analises() == ["claude"])
 
+        intervalo = {"inicio_hms": "00:00:10", "fim_hms": "00:10:00"}
         for rota in (
+            f"/api/projetos/{projeto_id}/analisar-intervalo",
             f"/api/projetos/{projeto_id}/cadeia",
             f"/api/projetos/{projeto_id}/cadeia/repetir",
             f"/api/projetos/{projeto_id}/reanalisar",
             f"/api/claude/projeto/{projeto_id}/analisar?provider=gemini",
         ):
-            resposta = await http.post(rota)
+            resposta = await http.post(rota, json=intervalo)
             assert resposta.status_code == 400, f"{rota}: {resposta.text}"
             assert "já está em andamento" in resposta.json()["detail"]
 
@@ -346,3 +348,102 @@ async def test_id_que_nao_e_de_uma_live_e_recusado_antes_do_disco(banco, ias, ro
     assert resposta.status_code in (400, 404)
     assert set(projetos_dir().glob("*")) == antes
     assert cadeia_da_analise.andamento("..\\fora") is None
+
+
+# ─── a IA que respondeu fora da cadeia também dá baixa nela ───────────────────
+
+
+async def _live_sem_o(ias, http, *quebradas: str) -> str:
+    ias.quebradas = dict.fromkeys(quebradas, "Sessão vencida")
+    projeto_id = await criar_live(http)
+    await esperar_o_fundo()
+    ias.quebradas = {}
+    ias.chamadas.clear()
+    return projeto_id
+
+
+@pytest.mark.asyncio
+async def test_a_ia_que_faltava_respondendo_pelo_botao_encerra_a_pendencia(banco, ias):
+    async with cliente() as http:
+        projeto_id = await _live_sem_o(ias, http, "gemini")
+        assert (await _situacao(http, projeto_id))["pode_repetir"] is True
+
+        botao = await http.post(f"/api/claude/projeto/{projeto_id}/analisar?provider=gemini")
+        assert botao.status_code == 200, botao.text
+        await esperar_o_fundo()
+
+        situacao = await _situacao(http, projeto_id)
+        assert situacao["etapas"]["gemini"] == {
+            "etapa": "gemini",
+            "situacao": "feita",
+            "motivo": "",
+        }
+        assert situacao["pode_repetir"] is False
+        ias.chamadas.clear()
+        assert (await http.post(f"/api/projetos/{projeto_id}/cadeia/repetir")).status_code == 400
+        assert await subir_o_backend() == []
+    assert ias.chamadas == []
+
+
+@pytest.mark.asyncio
+async def test_com_as_duas_falhando_o_botao_resolve_so_a_que_respondeu(banco, ias):
+    async with cliente() as http:
+        projeto_id = await _live_sem_o(ias, http, "claude", "gemini")
+        botao = await http.post(f"/api/claude/projeto/{projeto_id}/analisar?provider=claude")
+        assert botao.status_code == 200, botao.text
+        await esperar_o_fundo()
+        etapas = (await _situacao(http, projeto_id))["etapas"]
+        assert (etapas["claude"]["situacao"], etapas["gemini"]["situacao"]) == ("feita", "falhou")
+
+        ias.chamadas.clear()
+        assert (await http.post(f"/api/projetos/{projeto_id}/cadeia/repetir")).status_code == 202
+        await esperar_o_fundo()
+    assert ias.analises() == ["gemini"]
+
+
+@pytest.mark.asyncio
+async def test_reanalisar_do_zero_da_baixa_no_claude(banco, ias):
+    async with cliente() as http:
+        projeto_id = await _live_sem_o(ias, http, "claude")
+        assert (await http.post(f"/api/projetos/{projeto_id}/reanalisar")).status_code == 200
+        await esperar_o_fundo()
+        situacao = await _situacao(http, projeto_id)
+    assert situacao["etapas"]["claude"]["situacao"] == "feita"
+    assert situacao["pode_repetir"] is False
+
+
+@pytest.mark.asyncio
+async def test_botao_que_falha_nao_da_baixa(banco, ias):
+    async with cliente() as http:
+        projeto_id = await _live_sem_o(ias, http, "gemini")
+        ias.quebradas = {"gemini": "Sessão vencida"}
+        await http.post(f"/api/claude/projeto/{projeto_id}/analisar?provider=gemini")
+        await esperar_o_fundo()
+        assert (await _situacao(http, projeto_id))["etapas"]["gemini"]["situacao"] == "falhou"
+
+
+# ─── a transcrição de horas não é lida à toa ──────────────────────────────────
+
+
+@pytest.mark.asyncio
+async def test_a_tela_e_o_boot_nao_carregam_a_transcricao(banco, ias):
+    """A tela pergunta a cada 3 s, e o boot passa por toda live que já teve a cadeia."""
+    lidas: list[str] = []
+    await banco.gravar(_live("feita", StatusProjeto.ANALISADO, cadeia_da_analise=pedir_a_cadeia()))
+    motor = database.AsyncSessionLocal.kw["bind"].sync_engine
+
+    def anotar(_c, _cursor, sql, *_resto):
+        lidas.append(sql)
+
+    event.listen(motor, "before_cursor_execute", anotar)
+    await cadeia_da_analise.situacao("feita")
+    monitoradas = len(lidas)
+    async with database.AsyncSessionLocal() as db:
+        await db.execute(retomada_da_cadeia._interrompidas())
+    event.remove(motor, "before_cursor_execute", anotar)
+
+    assert 0 < monitoradas < len(lidas)
+    colunas = [sql.split("FROM")[0] for sql in lidas]
+    assert not [c for c in colunas if "projetos.transcricao_raw" in c and "substr" not in c], (
+        colunas
+    )

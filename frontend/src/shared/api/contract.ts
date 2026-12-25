@@ -3572,8 +3572,9 @@ export interface paths {
         put?: never;
         /**
          * Analisar Intervalo
-         * @description Gera novos cortes para um intervalo de tempo específico da transcrição
-         *     e os adiciona ao projeto sem remover os cortes existentes.
+         * @description Gera cortes para um intervalo da transcrição, somando aos que existem.
+         *
+         *     Recusada enquanto a cadeia automática roda na live (RN-61).
          */
         post: operations["analisar_intervalo_api_projetos__projeto_id__analisar_intervalo_post"];
         delete?: never;

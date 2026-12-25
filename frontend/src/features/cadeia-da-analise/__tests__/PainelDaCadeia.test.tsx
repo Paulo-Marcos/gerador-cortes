@@ -12,7 +12,9 @@ vi.mock('../api', () => ({ cadeiaApi: { situacao: vi.fn(), repetir } }));
 
 const { ToastProvider } = await import('@/components/ui/toaster');
 const { PainelDaCadeia } = await import('../PainelDaCadeia');
-const { cadeiaKey, mutacaoDeRepetir, relerALive } = await import('../useCadeiaDaAnalise');
+const { mutacaoDeRepetir, relerALive } = await import('../useCadeiaDaAnalise');
+const { cadeiaKey } = await import('@/shared/chavesDeCache');
+const { opcoesDaAnaliseComAsDuas } = await import('@/features/diarizacao/useDiarizacao');
 const { cadeiaPodeAndar, marcoDaCadeia } = await import('../leituraDaCadeia');
 const { BotaoAnalisarLive } = await import('@/features/projeto-detalhe/BotaoAnalisarLive');
 const { useAcaoDeAnalisar } = await import('@/features/projeto-detalhe/useAcaoDeAnalisar');
@@ -129,6 +131,13 @@ describe('os botões', () => {
     qc.setQueryData(cadeiaKey('live'), cadeia(['falhou', 'feita', 'feita']));
     await new MutationObserver(qc, mutacaoDeRepetir(qc, 'live', vi.fn())).mutate();
     expect(repetir).toHaveBeenCalledWith('live');
+    expect(qc.getQueryState(cadeiaKey('live'))?.isInvalidated).toBe(true);
+  });
+
+  it('a análise pedida pelo botão faz o quadro reler o que ainda falta', () => {
+    const qc = new QueryClient();
+    qc.setQueryData(cadeiaKey('live'), cadeia(['feita', 'falhou', 'feita']));
+    opcoesDaAnaliseComAsDuas(qc, 'live', vi.fn()).onSuccess([]);
     expect(qc.getQueryState(cadeiaKey('live'))?.isInvalidated).toBe(true);
   });
 

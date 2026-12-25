@@ -41,7 +41,7 @@ from app.services.corte import CorteService
 from app.services.depois_da_analise import FOLGA_ENTRE_CORTES_SEG
 from app.services.tasks import fire_and_forget
 from app.services.transcricao_interrompida import concluir_apesar_de_cancelar
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 logger = logging.getLogger(__name__)
 
@@ -95,12 +95,21 @@ class SituacaoDaCadeia:
 
 async def situacao(projeto_id: str) -> SituacaoDaCadeia:
     async with AsyncSessionLocal() as db:
-        projeto = await db.get(Projeto, projeto_id)
-        if projeto is None:
-            raise NaoEncontrado("Projeto não encontrado")
-        cadeia = dominio.ler(projeto.cadeia_da_analise)
-        tem_transcricao = tem_transcricao_gravada(projeto.transcricao_raw)
-        parada = projeto.status in _PARADA
+        # Só o começo da transcrição: a tela pergunta a cada 3 s, e a de uma live de horas
+        # tem megabytes. Basta para distinguir a vazia (`[]`) da gravada.
+        comeco = func.substr(func.trim(Projeto.transcricao_raw), 1, 16)
+        linha = await db.execute(
+            select(Projeto.cadeia_da_analise, Projeto.status, comeco).where(
+                Projeto.id == projeto_id
+            )
+        )
+        lida = linha.one_or_none()
+    if lida is None:
+        raise NaoEncontrado("Projeto não encontrado")
+    gravada, status, transcricao = lida
+    cadeia = dominio.ler(gravada)
+    tem_transcricao = tem_transcricao_gravada(transcricao)
+    parada = status in _PARADA
     passo = andamento(projeto_id)
     etapas = [
         EtapaDaCadeia(

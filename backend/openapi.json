@@ -23964,7 +23964,7 @@
     },
     "/api/projetos/{projeto_id}/analisar-intervalo": {
       "post": {
-        "description": "Gera novos cortes para um intervalo de tempo específico da transcrição\ne os adiciona ao projeto sem remover os cortes existentes.",
+        "description": "Gera cortes para um intervalo da transcrição, somando aos que existem.\n\nRecusada enquanto a cadeia automática roda na live (RN-61).",
         "operationId": "analisar_intervalo_api_projetos__projeto_id__analisar_intervalo_post",
         "parameters": [
           {

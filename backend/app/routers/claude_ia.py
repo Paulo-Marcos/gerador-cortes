@@ -13,7 +13,13 @@ from app.domain.compartilhado.erros import ErroDeDominio
 from app.domain.compartilhado.provider_ia import provider_do_modelo
 from app.models import Corte, Projeto
 from app.routers.resposta_api import RespostaApi
-from app.services import ajuste_da_cena, cadeia_da_analise, telemetria_ia, trechos_com_legenda
+from app.services import (
+    ajuste_da_cena,
+    cadeia_da_analise,
+    registro_da_cadeia,
+    telemetria_ia,
+    trechos_com_legenda,
+)
 from app.services.analise import AnaliseService
 from app.services.bruto_do_corte import recusar_cenas_com_bruto_em_andamento
 from app.services.cenas_em_geracao import esta_gerando
@@ -139,6 +145,7 @@ async def analisar_via_claude(
         resultado = await AnaliseService.analisar_via_claude(
             projeto_id, usar_diarizacao=usar_diarizacao, provider=provider
         )
+        await registro_da_cadeia.dar_baixa(db, projeto_id, provider)
         return {
             "message": "Análise via IA concluída",
             "projeto_id": projeto_id,
