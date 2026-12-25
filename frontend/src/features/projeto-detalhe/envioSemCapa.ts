@@ -1,4 +1,5 @@
 import type { PedidoConfirmacao } from '@/components/ui/confirm-dialog';
+import type { NotifyOptions } from '@/components/ui/toaster';
 import { recusadoSemCapa } from '@/features/shorts/semCapa';
 import { mensagemErro } from '@/lib/mensagemErro';
 import type { StatusExportCorte } from '@/types/models';
@@ -12,6 +13,15 @@ export function faltaSoACapa(status: StatusExportCorte): boolean {
   );
 }
 
+/** O aviso segue o operador pelas telas: sem isto, não se sabe de qual corte ele fala. */
+const doCorte = (numero: number | undefined) => (numero === undefined ? undefined : `Corte #${numero}.`);
+
+/** O vídeo subiu. Com ressalva, o aviso traz o que falta fazer, e por isso espera ser lido. */
+export function avisoDoEnvio(numero: number | undefined, ressalva?: string | null): [string, NotifyOptions] {
+  if (!ressalva) return ['Upload enviado para o YouTube.', { tone: 'success' }];
+  return [ressalva, { title: doCorte(numero), tone: 'warning', duracaoMs: null }];
+}
+
 /**
  * O upload falhou. Recusado só pela capa, a tela diz por quê e pergunta; o resto é aviso.
  * Cobre a tela que ainda não sabia que a capa sumiu.
@@ -19,14 +29,15 @@ export function faltaSoACapa(status: StatusExportCorte): boolean {
 export function tratarFalhaDoEnvio(
   erro: unknown,
   tela: {
+    numero: number | undefined;
     perguntar: (pedido: PedidoConfirmacao, acao: () => void) => void;
-    avisar: (texto: string, opcoes: { tone: 'error' }) => void;
+    avisar: (texto: string, opcoes: NotifyOptions) => void;
     enviarSemCapa: () => void;
   },
 ) {
   const motivo = mensagemErro(erro, 'Falha ao enviar para o YouTube.');
   if (!recusadoSemCapa(erro)) {
-    tela.avisar(motivo, { tone: 'error' });
+    tela.avisar(motivo, { title: doCorte(tela.numero), tone: 'error' });
     return;
   }
   tela.perguntar(

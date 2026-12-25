@@ -35,8 +35,6 @@ from sqlalchemy import select
 # Mais de um minuto além do fim é tempo absoluto da live, não erro de borda.
 _EXCEDENTE_DE_TEMPO_ABSOLUTO_SEG = 60
 
-# Extensões de thumbnail aceitas em upload_ready/ (mesma ordem do upload real).
-
 
 @dataclass
 class Checagem:

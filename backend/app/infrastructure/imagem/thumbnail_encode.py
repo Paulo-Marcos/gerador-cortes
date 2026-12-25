@@ -56,10 +56,18 @@ def detectar_mimetype(dados: bytes) -> str:
     return "application/octet-stream"
 
 
-def _codificar(imagem: Image.Image, qualidade: int) -> bytes:
+def _codificar(imagem: Image.Image, qualidade: int, **opcoes: int) -> bytes:
+    try:
+        return _salvar(imagem, quality=qualidade, optimize=True, **opcoes)
+    except OSError:
+        # Com `optimize`, o Pillow precisa do JPEG inteiro num espaço que ele estima pelo
+        # tamanho da imagem; a capa com muito grão não cabe ali. Sem ele, só pesa um pouco mais.
+        return _salvar(imagem, quality=qualidade, **opcoes)
+
+
+def _salvar(imagem: Image.Image, **opcoes: int) -> bytes:
     buffer = io.BytesIO()
-    # subsampling=0 é 4:4:4 — croma na resolução total.
-    imagem.save(buffer, "JPEG", quality=qualidade, optimize=True, subsampling=0)
+    imagem.save(buffer, "JPEG", **opcoes)
     return buffer.getvalue()
 
 
@@ -83,7 +91,8 @@ def preparar_para_youtube(
         imagem = aberta.convert("RGB")
 
     for qualidade in _QUALIDADES:
-        convertido = _codificar(imagem, qualidade)
+        # subsampling=0 é 4:4:4 — croma na resolução total.
+        convertido = _codificar(imagem, qualidade, subsampling=0)
         if len(convertido) <= limite:
             return (
                 convertido,
@@ -93,6 +102,4 @@ def preparar_para_youtube(
 
     # Nem a pior qualidade em 4:4:4 coube: só aqui o croma é sacrificado, porque
     # a alternativa seria não ter capa nenhuma.
-    buffer = io.BytesIO()
-    imagem.save(buffer, "JPEG", quality=50, optimize=True)
-    return buffer.getvalue(), "image/jpeg", "convertido para JPEG q50 4:2:0 (último recurso)"
+    return _codificar(imagem, 50), "image/jpeg", "convertido para JPEG q50 4:2:0 (último recurso)"

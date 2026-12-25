@@ -19,6 +19,7 @@ from app.database import AsyncSessionLocal
 from app.domain.compartilhado.erros import NaoEncontrado, PedidoInvalido
 from app.domain.publicacao.publicacao import (
     ModoPublicacao,
+    Plataforma,
     legenda_unica,
     segurar_sem_capa_vertical,
 )
@@ -224,3 +225,13 @@ async def _marcar_quando_publicar(corte_id: str, marca: str = "") -> None:
         logger.warning("[TikTokStudio] nao consegui marcar %s: %s", corte_id[:8], exc)
     finally:
         _VIGIADOS.discard(corte_id)
+
+
+async def marcar_corte_do_lote(alvo_tipo: str, alvo_id: str, plataforma: Plataforma) -> None:
+    """D-799: o corte que subiu pelo lote ganha a MESMA marca do botão avulso.
+
+    A tela do projeto e a limpeza do MP4 (D-512) leem `Corte.tiktok_publicado_em`,
+    e não o registro do lote; sem isto o corte publicado seguiria "pendente" lá.
+    """
+    if alvo_tipo == "corte" and plataforma is Plataforma.TIKTOK_HORIZONTAL:
+        await marcar_corte_publicado(alvo_id)

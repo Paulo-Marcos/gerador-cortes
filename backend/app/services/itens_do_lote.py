@@ -202,6 +202,18 @@ def agendamento_do_item(
     return agenda.get((alvo_id, plataforma.value))
 
 
+# Frases prontas: o texto do estado é a única coisa que o operador tem para saber o que
+# fazer a seguir.
+NAO_DEU_PARA_CONFIRMAR = (
+    "nao consegui confirmar a publicacao (a aba pode ter sido fechada); "
+    "marque aqui se voce publicou"
+)
+NAO_DEU_PARA_CONFERIR = (
+    "o robo clicou no botao final e nao consegui confirmar; confira no perfil ou, "
+    "se tinha data, na lista de agendados, e marque aqui antes de subir de novo"
+)
+CONFERINDO_O_ANTERIOR = "conferindo a aba do envio anterior — o post pode ter saido"
+JA_PUBLICADO = "ja publicado antes"
 RECADO_DA_ABA = "a aba esta pronta no Chrome — confira e clique em Publicar"
 RECADO_DA_ABA_COM_DATA = "a aba esta pronta no Chrome — confira a data e clique no botao final"
 

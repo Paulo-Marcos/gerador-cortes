@@ -39,7 +39,7 @@ export interface Toast {
   duracaoMs?: number | null;
 }
 
-interface NotifyOptions {
+export interface NotifyOptions {
   title?: string;
   tone?: ToastTone;
   /** D-1088: botões do próprio aviso (o motivo e o Desfazer do corte riscado).
