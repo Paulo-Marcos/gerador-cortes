@@ -11,7 +11,7 @@ import {
 import { createPortal } from 'react-dom';
 import { useFuncaoEstavel } from '@/hooks/useFuncaoEstavel';
 import WaveSurfer from 'wavesurfer.js';
-import RegionsPlugin from 'wavesurfer.js/dist/plugins/regions.esm.js';
+import { criarRegioes } from '@/shared/onda/criarRegioes';
 import type { AlertaConferir, Desvio } from '@/types/models';
 import { drawRegions, type RegionsInstance } from './regioesDaOnda';
 import {
@@ -324,7 +324,7 @@ function Waveform({
     // estado por cima. A agulha (D-1150) é CSS: o `var()` dela acompanha a troca de tema.
     const corDaOnda = root.getPropertyValue('--cc-onda').trim() || 'gray';
 
-    const regions = RegionsPlugin.create();
+    const regions = criarRegioes();
     regionsRef.current = regions;
 
     const ws = WaveSurfer.create({

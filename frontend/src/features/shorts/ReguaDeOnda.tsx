@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import WaveSurfer from 'wavesurfer.js';
-import RegionsPlugin from 'wavesurfer.js/dist/plugins/regions.esm.js';
+import { criarRegioes } from '@/shared/onda/criarRegioes';
 import { Button } from '@/components/ui/button';
 import {
   arrasteDoSegmento,
@@ -115,7 +115,7 @@ interface Props {
   onSelecionar: (shortId: string) => void;
 }
 
-type Plugin = ReturnType<typeof RegionsPlugin.create>;
+type Plugin = ReturnType<typeof criarRegioes>;
 
 // D-604: um short pode ser vários segmentos do bruto, então o id da região
 // deixou de ser o id do short. `s1__2` é o terceiro segmento do short `s1`.
@@ -227,7 +227,7 @@ export function ReguaDeOnda({
 }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
   const onda = useRef<WaveSurfer | null>(null);
-  const regioes = useRef<ReturnType<typeof RegionsPlugin.create> | null>(null);
+  const regioes = useRef<ReturnType<typeof criarRegioes> | null>(null);
   const pronta = useRef(false);
   const [zoom, setZoom] = useState(1);
   // D-548: o plugin de regiões só posiciona um bloco depois que a onda tem
@@ -273,7 +273,7 @@ export function ReguaDeOnda({
     if (!caixa.current || !temPicos) return;
 
     let cancelado = false;
-    const plugin = RegionsPlugin.create();
+    const plugin = criarRegioes();
     regioes.current = plugin;
 
     const ws = WaveSurfer.create({
