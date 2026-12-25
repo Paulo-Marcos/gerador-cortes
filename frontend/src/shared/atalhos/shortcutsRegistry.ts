@@ -17,7 +17,7 @@
  * criar o ShortcutBinding compativel com `useShortcuts`.
  */
 
-import type { ShortcutBinding } from './shortcuts';
+import { formatShortcut, type ShortcutBinding } from './shortcuts';
 import { ATALHOS_DA_POS } from './atalhosDaPos';
 import { ATALHOS_DAS_MARCAS_DO_CORTE } from './atalhosDasMarcasDoCorte';
 import { ATALHOS_DOS_SHORTS } from './atalhosDosShorts';
@@ -66,17 +66,6 @@ export type ShortcutId =
   | 'pos.cenaAnterior'
   | 'pos.proximaCena'
   | 'pos.modoFoco'
-  // ── Shell Workbench (Etapa 7 / ATALHOS-E-CONFIGURACOES §2) ──────────
-  // Desvios do hand-off por conflito/limite do runtime: Ctrl+B é o smart
-  // play do Bruto → rail em Ctrl+Alt+B; Ctrl+Tab é do browser → abas em
-  // Ctrl+Alt+←/→; sem mod ctrl+shift no matches() → fechar aba Ctrl+Alt+X.
-  | 'wb.toggleRail'
-  | 'wb.toggleQueue'
-  | 'wb.toggleLeftPanel'
-  | 'wb.toggleRightPanel'
-  | 'wb.nextTab'
-  | 'wb.prevTab'
-  | 'wb.closeTab'
   // ── Editor Bruto (D-394: formalizados no registro p/ serem editáveis) ─
   | 'bruto.frameAnterior'
   | 'bruto.frameProximo'
@@ -146,7 +135,7 @@ export const SHORTCUTS_REGISTRY: readonly ShortcutSpec[] = [
     id: 'player.seekForward3s',
     screen: 'pos',
     key: 'ArrowRight',
-    description: 'Avancar 3 segundos',
+    description: 'Avançar 3 segundos',
     group: 'player',
   },
   {
@@ -198,14 +187,14 @@ export const SHORTCUTS_REGISTRY: readonly ShortcutSpec[] = [
     id: 'pos.adjustSelectionStart',
     screen: 'pos-timeline',
     key: '[',
-    description: 'Mover INICIO do segmento travado para o tempo atual',
+    description: 'Mover o início do segmento travado para o tempo atual',
     group: 'edicao',
   },
   {
     id: 'pos.adjustSelectionEnd',
     screen: 'pos-timeline',
     key: ']',
-    description: 'Mover FIM do segmento travado para o tempo atual',
+    description: 'Mover o fim do segmento travado para o tempo atual',
     group: 'edicao',
   },
   {
@@ -213,7 +202,7 @@ export const SHORTCUTS_REGISTRY: readonly ShortcutSpec[] = [
     screen: 'pos-timeline',
     key: ',',
     mod: 'ctrl',
-    description: 'Seek para o INICIO do segmento/cena selecionado',
+    description: 'Ir para o início do segmento/cena selecionado',
     group: 'edicao',
   },
   {
@@ -221,7 +210,7 @@ export const SHORTCUTS_REGISTRY: readonly ShortcutSpec[] = [
     screen: 'pos-timeline',
     key: '.',
     mod: 'ctrl',
-    description: 'Seek para o FIM do segmento/cena selecionado',
+    description: 'Ir para o fim do segmento/cena selecionado',
     group: 'edicao',
   },
   {
@@ -229,66 +218,9 @@ export const SHORTCUTS_REGISTRY: readonly ShortcutSpec[] = [
     screen: 'pos-timeline',
     key: 'z',
     mod: 'ctrl',
-    description: 'Desfazer ultima alteracao da timeline (regiao/layout)',
+    description: 'Desfazer a última alteração da linha do tempo (região/layout)',
     group: 'edicao',
     skipInEditable: true,
-  },
-  // ── Shell Workbench (abas + painéis retráteis) ───────────────────────
-  {
-    id: 'wb.toggleRail',
-    screen: 'global',
-    key: 'b',
-    mod: 'ctrl+alt',
-    description: 'Colapsar/expandir rail de projetos',
-    group: 'navegacao',
-  },
-  {
-    id: 'wb.toggleQueue',
-    screen: 'global',
-    key: 'q',
-    mod: 'ctrl+alt',
-    description: 'Colapsar/expandir fila global de renders',
-    group: 'navegacao',
-  },
-  {
-    id: 'wb.toggleLeftPanel',
-    screen: 'global',
-    key: '[',
-    mod: 'ctrl',
-    description: 'Colapsar/expandir painel esquerdo (cortes/cenas)',
-    group: 'navegacao',
-  },
-  {
-    id: 'wb.toggleRightPanel',
-    screen: 'global',
-    key: ']',
-    mod: 'ctrl',
-    description: 'Colapsar/expandir painel direito (trechos/layout)',
-    group: 'navegacao',
-  },
-  {
-    id: 'wb.nextTab',
-    screen: 'global',
-    key: 'ArrowRight',
-    mod: 'ctrl+alt',
-    description: 'Proxima aba de trabalho',
-    group: 'navegacao',
-  },
-  {
-    id: 'wb.prevTab',
-    screen: 'global',
-    key: 'ArrowLeft',
-    mod: 'ctrl+alt',
-    description: 'Aba de trabalho anterior',
-    group: 'navegacao',
-  },
-  {
-    id: 'wb.closeTab',
-    screen: 'global',
-    key: 'x',
-    mod: 'ctrl+alt',
-    description: 'Fechar aba de trabalho atual',
-    group: 'navegacao',
   },
   // ── Editor Bruto (D-394: cada funcionalidade com atalho editável) ────
   {
@@ -427,7 +359,7 @@ export const SHORTCUTS_REGISTRY: readonly ShortcutSpec[] = [
     screen: 'bruto',
     key: 'j',
     mod: 'ctrl+alt',
-    description: 'Juntar com o proximo corte',
+    description: 'Juntar com o próximo corte',
     group: 'edicao',
   },
   {
@@ -630,7 +562,7 @@ export function shortcutFromRegistry(id: ShortcutId, action: () => void): Shortc
 
 /**
  * Chave canonica do atalho (`Ctrl+L`, `Shift+Tab`, ` `, etc.) — usada para
- * detectar conflitos. Mesmo combo apertado dispara o mesmo handler de
+ * detectar conflitos; para a tela, use `formatShortcut`. Mesmo combo apertado dispara o mesmo handler de
  * matches() em shortcuts.ts.
  */
 export function shortcutCombo(spec: { key: string; mod?: ShortcutBinding['mod'] }): string {
@@ -673,7 +605,7 @@ export function assertNoShortcutConflicts(
       const b = registry[j];
       if (shortcutCombo(a) !== shortcutCombo(b)) continue;
       if (!COEXIST[a.screen].includes(b.screen)) continue;
-      conflitos.push(`${shortcutCombo(a)} — ${a.id} (${a.screen}) x ${b.id} (${b.screen})`);
+      conflitos.push(`${formatShortcut(a)} — ${a.id} (${a.screen}) x ${b.id} (${b.screen})`);
     }
   }
   if (conflitos.length > 0) {

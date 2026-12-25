@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import type { IconName } from './Icon';
+import { ouvirTeclasPorUltimo } from './ouvirTeclasPorUltimo';
 
 // ─────────────────────────────────────────────────────────────────
 // D-746 · RODADA 3 · "não tenho como voltar para onde estava".
@@ -173,7 +174,8 @@ export function useAtalhosDeHistorico(
   const { voltar, avancar } = useHistoricoDaCasca();
   useEffect(() => {
     const aoTeclar = (e: KeyboardEvent) => {
-      if (bloqueado?.()) return;
+      // Tratada pela tela: o operador pode ter posto um comando dela em Ctrl+[ (tela de Atalhos).
+      if (e.defaultPrevented || bloqueado?.()) return;
       if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
       let destino: Lugar | undefined;
       if (e.key === '[') destino = voltar();
@@ -184,7 +186,6 @@ export function useAtalhosDeHistorico(
       e.preventDefault();
       navegar(destino.to);
     };
-    window.addEventListener('keydown', aoTeclar);
-    return () => window.removeEventListener('keydown', aoTeclar);
+    return ouvirTeclasPorUltimo(aoTeclar);
   }, [voltar, avancar, navegar, atalhos, bloqueado]);
 }

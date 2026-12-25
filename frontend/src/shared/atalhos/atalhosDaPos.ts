@@ -10,7 +10,7 @@ export const ATALHOS_DA_POS: readonly ShortcutSpec[] = [
     screen: 'pos',
     key: 'r',
     mod: 'ctrl+alt',
-    description: 'Alternar preview Remotion (cenas) e video bruto',
+    description: 'Alternar prévia Remotion (cenas) e vídeo bruto',
     group: 'player',
   },
   // A mesma tecla do Bruto (D-575) e dos shorts (D-581): as telas não coexistem,
