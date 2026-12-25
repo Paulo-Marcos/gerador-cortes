@@ -19,7 +19,7 @@ from app.routers.export_schemas import MarcarPublicadoRequest, YouTubeUploadRequ
 # Via o service de configurações: o router não fala com a infraestrutura (D-696).
 from app.services import agenda_youtube_em_voo
 from app.services.app_settings import FILTROS_CINEMA
-from app.services.bruto_defasado import bruto_ficou_para_tras
+from app.services.bruto_defasado import bruto_ficou_para_tras, sincronia_ficou_para_tras
 from app.services.cancelamento_jobs import (
     CancelamentoNaoSuportado,
     JobNaoEstaEmVoo,
@@ -171,18 +171,20 @@ async def status_corte(corte_id: str, db: AsyncSession = Depends(get_db)):
     )
 
     gerado = bool(clip_resolvido and clip_resolvido.exists())
-    defasado = False
+    defasado = sincronia_mudou = False
     # Regerando, o arquivo no disco é o antigo: comparar com ele diria que os trechos
     # mudaram ao lado de "Gerando bruto…".
     if corte and clip_resolvido and gerado and status != "cortando":
         projeto = await db.get(Projeto, corte.projeto_id)
+        sincronia_mudou = sincronia_ficou_para_tras(corte, clip_resolvido)
         defasado = projeto is not None and bruto_ficou_para_tras(corte, projeto, clip_resolvido)
     return {
         "corte_id": corte_id,
         "status": status,
         "clip_path": clip_path,
         "clip_gerado": gerado,
-        "bruto_defasado": defasado,
+        "bruto_defasado": defasado or sincronia_mudou,
+        "sincronia_mudou": sincronia_mudou,
     }
 
 

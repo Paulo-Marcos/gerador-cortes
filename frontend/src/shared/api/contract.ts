@@ -5444,6 +5444,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sincronia-por-parte/{corte_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Obter Sincronia */
+        get: operations["obter_sincronia_api_sincronia_por_parte__corte_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sincronizacao": {
         parameters: {
             query?: never;
@@ -5999,6 +6016,8 @@ export interface components {
             } | null;
             /** Parte Leitura */
             parte_leitura?: number | null;
+            /** Sincronia Por Parte */
+            sincronia_por_parte?: components["schemas"]["ParteDaSincroniaSchema"][] | null;
             /** Status */
             status?: string | null;
             /** Titulo Proposto */
@@ -6490,6 +6509,11 @@ export interface components {
             x: number;
             /** Y */
             y: number;
+        };
+        /** CaixasDasCamadas */
+        CaixasDasCamadas: {
+            tela: components["schemas"]["RetanguloDaCamada"];
+            webcam: components["schemas"]["RetanguloDaCamada"];
         };
         /** CaminhoDaPastaResponse */
         CaminhoDaPastaResponse: {
@@ -7019,6 +7043,11 @@ export interface components {
              * @default false
              */
             sincronia_falhou: boolean;
+            /**
+             * Sincronia Por Parte
+             * @default []
+             */
+            sincronia_por_parte: components["schemas"]["ParteDaSincroniaSchema"][];
             status: components["schemas"]["StatusCorte"];
             /**
              * Sugestoes Ia
@@ -8053,6 +8082,13 @@ export interface components {
              * @default true
              */
             indicado: boolean;
+        };
+        /** IntervaloDaLive */
+        IntervaloDaLive: {
+            /** Fim Seg */
+            fim_seg: number;
+            /** Inicio Seg */
+            inicio_seg: number;
         };
         /**
          * ItemDaAgendaRequest
@@ -9197,6 +9233,44 @@ export interface components {
             /** Teto Por Dia */
             teto_por_dia: number;
         };
+        /**
+         * ParteAutomatica
+         * @description Um degrau da medida dentro do corte, e os trechos do bruto que ele corrige.
+         */
+        ParteAutomatica: {
+            /** Atraso Ms */
+            atraso_ms: number;
+            /**
+             * Camada
+             * @enum {string}
+             */
+            camada: "webcam" | "tela";
+            /** Fim Seg */
+            fim_seg: number;
+            /** Inicio Seg */
+            inicio_seg: number;
+            /** No Bruto */
+            no_bruto: boolean;
+            /** Trechos */
+            trechos: components["schemas"]["IntervaloDaLive"][];
+        };
+        /**
+         * ParteDaSincroniaSchema
+         * @description RN-64: de onde até onde (tempo da live), quanto e o que está atrasado.
+         */
+        ParteDaSincroniaSchema: {
+            /**
+             * Alvo
+             * @enum {string}
+             */
+            alvo: "webcam" | "tela" | "imagem";
+            /** Atraso Ms */
+            atraso_ms: number;
+            /** Fim Seg */
+            fim_seg: number;
+            /** Inicio Seg */
+            inicio_seg: number;
+        };
         /** ParteDoPrompt */
         ParteDoPrompt: {
             /** Parte */
@@ -10069,6 +10143,20 @@ export interface components {
             /** Y */
             y: number;
         };
+        /**
+         * RetanguloDaCamada
+         * @description Posição no quadro, em frações de 0 a 1.
+         */
+        RetanguloDaCamada: {
+            /** H */
+            h: number;
+            /** W */
+            w: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
         /** RetanguloDoPalco */
         RetanguloDoPalco: {
             /** H */
@@ -10554,6 +10642,17 @@ export interface components {
             /** Offset Ms */
             offset_ms: number;
         };
+        /** SincroniaDoCorteResponse */
+        SincroniaDoCorteResponse: {
+            /** Automaticas */
+            automaticas: components["schemas"]["ParteAutomatica"][];
+            caixas: components["schemas"]["CaixasDasCamadas"];
+            /**
+             * Medida
+             * @enum {string}
+             */
+            medida: "sem_medida" | "sem_sinal" | "medida";
+        };
         /** SincroniaLegendaRequest */
         SincroniaLegendaRequest: {
             /** Offset Segundos */
@@ -10686,6 +10785,11 @@ export interface components {
             clip_path: string | null;
             /** Corte Id */
             corte_id: string;
+            /**
+             * Sincronia Mudou
+             * @default false
+             */
+            sincronia_mudou: boolean;
             /** Status */
             status: string;
         };
@@ -20719,6 +20823,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    obter_sincronia_api_sincronia_por_parte__corte_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                corte_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SincroniaDoCorteResponse"];
+                };
             };
             /** @description Validation Error */
             422: {

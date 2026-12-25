@@ -747,6 +747,20 @@
             ],
             "title": "Parte Leitura"
           },
+          "sincronia_por_parte": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ParteDaSincroniaSchema"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sincronia Por Parte"
+          },
           "status": {
             "anyOf": [
               {
@@ -2388,6 +2402,22 @@
         "title": "CaixaDoCardModel",
         "type": "object"
       },
+      "CaixasDasCamadas": {
+        "properties": {
+          "tela": {
+            "$ref": "#/components/schemas/RetanguloDaCamada"
+          },
+          "webcam": {
+            "$ref": "#/components/schemas/RetanguloDaCamada"
+          }
+        },
+        "required": [
+          "webcam",
+          "tela"
+        ],
+        "title": "CaixasDasCamadas",
+        "type": "object"
+      },
       "CaminhoDaPastaResponse": {
         "properties": {
           "dir_path": {
@@ -3599,6 +3629,14 @@
             "default": false,
             "title": "Sincronia Falhou",
             "type": "boolean"
+          },
+          "sincronia_por_parte": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ParteDaSincroniaSchema"
+            },
+            "title": "Sincronia Por Parte",
+            "type": "array"
           },
           "status": {
             "$ref": "#/components/schemas/StatusCorte"
@@ -6126,6 +6164,24 @@
           }
         },
         "title": "IndicarRequest",
+        "type": "object"
+      },
+      "IntervaloDaLive": {
+        "properties": {
+          "fim_seg": {
+            "title": "Fim Seg",
+            "type": "number"
+          },
+          "inicio_seg": {
+            "title": "Inicio Seg",
+            "type": "number"
+          }
+        },
+        "required": [
+          "inicio_seg",
+          "fim_seg"
+        ],
+        "title": "IntervaloDaLive",
         "type": "object"
       },
       "ItemDaAgendaRequest": {
@@ -9072,6 +9128,86 @@
         "title": "ParametrosDoDestinoModel",
         "type": "object"
       },
+      "ParteAutomatica": {
+        "description": "Um degrau da medida dentro do corte, e os trechos do bruto que ele corrige.",
+        "properties": {
+          "atraso_ms": {
+            "title": "Atraso Ms",
+            "type": "integer"
+          },
+          "camada": {
+            "enum": [
+              "webcam",
+              "tela"
+            ],
+            "title": "Camada",
+            "type": "string"
+          },
+          "fim_seg": {
+            "title": "Fim Seg",
+            "type": "number"
+          },
+          "inicio_seg": {
+            "title": "Inicio Seg",
+            "type": "number"
+          },
+          "no_bruto": {
+            "title": "No Bruto",
+            "type": "boolean"
+          },
+          "trechos": {
+            "items": {
+              "$ref": "#/components/schemas/IntervaloDaLive"
+            },
+            "title": "Trechos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "inicio_seg",
+          "fim_seg",
+          "camada",
+          "atraso_ms",
+          "trechos",
+          "no_bruto"
+        ],
+        "title": "ParteAutomatica",
+        "type": "object"
+      },
+      "ParteDaSincroniaSchema": {
+        "description": "RN-64: de onde até onde (tempo da live), quanto e o que está atrasado.",
+        "properties": {
+          "alvo": {
+            "enum": [
+              "webcam",
+              "tela",
+              "imagem"
+            ],
+            "title": "Alvo",
+            "type": "string"
+          },
+          "atraso_ms": {
+            "title": "Atraso Ms",
+            "type": "integer"
+          },
+          "fim_seg": {
+            "title": "Fim Seg",
+            "type": "number"
+          },
+          "inicio_seg": {
+            "title": "Inicio Seg",
+            "type": "number"
+          }
+        },
+        "required": [
+          "inicio_seg",
+          "fim_seg",
+          "atraso_ms",
+          "alvo"
+        ],
+        "title": "ParteDaSincroniaSchema",
+        "type": "object"
+      },
       "ParteDoPrompt": {
         "properties": {
           "parte": {
@@ -11174,6 +11310,35 @@
         "title": "RetanguloCapa",
         "type": "object"
       },
+      "RetanguloDaCamada": {
+        "description": "Posição no quadro, em frações de 0 a 1.",
+        "properties": {
+          "h": {
+            "title": "H",
+            "type": "number"
+          },
+          "w": {
+            "title": "W",
+            "type": "number"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "w",
+          "h"
+        ],
+        "title": "RetanguloDaCamada",
+        "type": "object"
+      },
       "RetanguloDoPalco": {
         "properties": {
           "h": {
@@ -12349,6 +12514,36 @@
         "title": "SincroniaDaLegendaResponse",
         "type": "object"
       },
+      "SincroniaDoCorteResponse": {
+        "properties": {
+          "automaticas": {
+            "items": {
+              "$ref": "#/components/schemas/ParteAutomatica"
+            },
+            "title": "Automaticas",
+            "type": "array"
+          },
+          "caixas": {
+            "$ref": "#/components/schemas/CaixasDasCamadas"
+          },
+          "medida": {
+            "enum": [
+              "sem_medida",
+              "sem_sinal",
+              "medida"
+            ],
+            "title": "Medida",
+            "type": "string"
+          }
+        },
+        "required": [
+          "medida",
+          "caixas",
+          "automaticas"
+        ],
+        "title": "SincroniaDoCorteResponse",
+        "type": "object"
+      },
       "SincroniaLegendaRequest": {
         "properties": {
           "offset_segundos": {
@@ -12633,6 +12828,11 @@
             "title": "Corte Id",
             "type": "string"
           },
+          "sincronia_mudou": {
+            "default": false,
+            "title": "Sincronia Mudou",
+            "type": "boolean"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -12643,7 +12843,8 @@
           "status",
           "clip_path",
           "clip_gerado",
-          "bruto_defasado"
+          "bruto_defasado",
+          "sincronia_mudou"
         ],
         "title": "StatusCorteBrutoResponse",
         "type": "object"
@@ -28071,6 +28272,48 @@
         "summary": "Obter Video",
         "tags": [
           "Shorts"
+        ]
+      }
+    },
+    "/api/sincronia-por-parte/{corte_id}": {
+      "get": {
+        "operationId": "obter_sincronia_api_sincronia_por_parte__corte_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "corte_id",
+            "required": true,
+            "schema": {
+              "title": "Corte Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SincroniaDoCorteResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Obter Sincronia",
+        "tags": [
+          "Sincronia por parte"
         ]
       }
     },

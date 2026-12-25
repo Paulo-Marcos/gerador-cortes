@@ -14,6 +14,7 @@ porque seus testes fazem monkeypatch em `cortes.projetos_dir`/`_corte_ja_gerou_b
 import json
 import logging
 import subprocess
+from dataclasses import asdict
 from functools import lru_cache
 
 from app.core.channel_paths import projetos_dir, resolver_do_projeto
@@ -24,6 +25,7 @@ from app.domain.corte.desvio_categoria import classificar_desvio
 from app.domain.corte.motivo_apagado import ler_motivos_gravados
 from app.domain.corte.riscados import riscados_gravados, trechos_da_ultima_rodada
 from app.domain.corte.rodada_vazia import provedores_sem_trechos
+from app.domain.corte.sincronia_por_parte import ler_partes
 from app.domain.projeto.entidades_da_legenda import decodificar_entidades_da_legenda
 from app.models import Corte
 from app.services.bruto_do_corte import reservar_cenas_do_operador
@@ -193,6 +195,9 @@ def _corte_to_dict(corte: Corte) -> dict:
     # D-334: log de invocações da skill trechos-expert (telemetria D-303).
     d["trechos_geracoes_log"] = _lista_json(corte, "trechos_geracoes_log")
 
+    d["sincronia_por_parte"] = [
+        asdict(p) for p in ler_partes(getattr(corte, "sincronia_por_parte", None))
+    ]
     d["is_pos_producao"] = getattr(corte, "is_pos_producao", 0)
 
     # Heurística para dados legados ou renderizados antes da flag

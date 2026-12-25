@@ -97,6 +97,8 @@ class StatusCorteBrutoResponse(RespostaApi):
     clip_path: str | None
     clip_gerado: bool
     bruto_defasado: bool = False
+    # RN-64: o que mudou depois do bruto foi a sincronia (a dos trechos fica no de cima).
+    sincronia_mudou: bool = False
 
 
 # ─── Publicação ──────────────────────────────────────────────────────────────

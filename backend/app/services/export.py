@@ -33,7 +33,6 @@ from app.domain.corte.segment_calculator import (
     mesclar_desvios_sobrepostos,
     normalizar_desvio,
 )
-from app.infrastructure import trechos_do_bruto
 from app.infrastructure.espera_do_bruto import esperar_o_bruto
 from app.infrastructure.render.bruto_pipeline import RemendoDaWebcam, build_bruto_pipeline
 from app.infrastructure.worker_queue import em_voo, escrever_json_atomico, esperar_o_anterior_parar
@@ -47,7 +46,7 @@ from app.services.export_bulk_queue import _ExportBulkQueueMixin
 from app.services.export_processamento import _ExportProcessamentoMixin
 from app.services.log_do_bruto import registrar_pipeline, registrar_segmentos
 from app.services.pasta_de_rerender import pasta_de_rerender
-from app.services.sincronia_do_bruto import preparar_remendo_da_webcam
+from app.services.sincronia_do_bruto import preparar_remendo_da_webcam, registrar_o_bruto
 from app.services.tasks import fire_and_forget
 
 # O worker que falha às vezes deixa um arquivo quase vazio no lugar do bruto.
@@ -146,10 +145,7 @@ class ExportService(
 
             desvios = _desvios_do_corte(corte, corte_id)
             inicio_seg, fim_seg = _intervalo_dentro_do_video(corte, projeto)
-            # Mescla desvios sobrepostos em intervalos atômicos.  Semanticamente
-            # equivalente a passar a lista original para calcular_segmentos (que
-            # já trata sobreposições via cursor), mas deixa explícito quantos
-            # blocos de remoção únicos existem.
+            # Mesclados só para contar os blocos de remoção: calcular_segmentos já os trata.
             desvios_mesclados = mesclar_desvios_sobrepostos(desvios)
             segmentos = _segmentos_do_bruto(corte, inicio_seg, fim_seg, desvios_mesclados)
             if not segmentos:
@@ -186,7 +182,7 @@ class ExportService(
             if erro:
                 return erro
 
-            _gravar_bruto_no_corte(corte, out_path, duracao_real, segmentos)
+            _gravar_bruto_no_corte(corte, out_path, duracao_real, segmentos, remendo)
             await db.commit()
             _apagar_brutos_antigos(out_dir, out_path)
             BrutoProgress.marcar(corte_id, "render", "concluido")
@@ -421,10 +417,14 @@ def _recusar_duracao_divergente(duracao_esperada: float, duracao_real: float | N
 
 
 def _gravar_bruto_no_corte(
-    corte: Corte, out_path: Path, duracao_real: float | None, segmentos: list[tuple[float, float]]
+    corte: Corte,
+    out_path: Path,
+    duracao_real: float | None,
+    segmentos: list[tuple[float, float]],
+    remendo: RemendoDaWebcam | None = None,
 ) -> None:
     corte.arquivo_clip_path = para_relativo_ao_projeto(str(out_path), corte.projeto_id)
-    trechos_do_bruto.gravar(out_path, segmentos, int(corte.audio_offset_ms or 0))  # D-1024
+    registrar_o_bruto(corte, out_path, segmentos, remendo)  # D-1024
     # Persiste a duração REAL do arquivo (ffprobe): o frontend mostra o valor
     # exato, não "11:48" para um arquivo de 11:49.343.
     if duracao_real is not None:

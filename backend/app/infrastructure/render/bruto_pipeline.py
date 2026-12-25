@@ -34,6 +34,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.domain.compartilhado.time_convert import seg_to_hms
+from app.infrastructure.render.imagem_adiantada import (
+    FOLGA_MS,
+    RECUO_MS,
+    ImagemAdiantada,
+    montar_corte_com_imagem_adiantada,
+)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Resultado da construção do pipeline
@@ -65,10 +71,14 @@ class RemendoDaWebcam:
     - ``caixa_px``: (x, y, largura, altura) da webcam no quadro da fonte, em pixels pares.
     - ``atrasos_ms``: um por segmento, na mesma ordem. Positivo: imagem atrasada, e a
       webcam vem do quadro de ``t + atraso``. Zero: a part sai como sempre saiu.
+    - ``por_parte``: um por segmento, só no corte com parte ajustada à mão (RN-64). ``None``:
+      a parte não toca o segmento, e vale o ``atrasos_ms``. Senão, é tudo o que muda nele,
+      com a correção automática já composta; vazio é "sai como está na live".
     """
 
     caixa_px: tuple[int, int, int, int]
     atrasos_ms: tuple[int, ...]
+    por_parte: tuple[tuple[ImagemAdiantada, ...] | None, ...] = ()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -136,13 +146,6 @@ def _per_segment_cmd(video_path: Path, seg_i: float, seg_f: float, out_path: Pat
     )
 
 
-# Quanto a segunda leitura começa antes: tem de já haver webcam no primeiro quadro do trecho.
-_RECUO_MS = 100
-# Mais que o arredondamento do MKV (1 ms por entrada) e que a diferença dos 29,97 fps
-# (1,5 ms no maior atraso medido); bem menos que meio quadro a 60 fps (8,3 ms).
-_FOLGA_MS = 5
-
-
 def _per_segment_cmd_com_webcam_corrigida(
     video_path: Path,
     seg_i: float,
@@ -157,8 +160,8 @@ def _per_segment_cmd_com_webcam_corrigida(
     adiantada pelo atraso, sai só o retângulo da webcam, colado no mesmo lugar. Mover a
     voz não serviria: consertaria a webcam e estragaria a tela, que está certa.
 
-    A segunda entrada começa ``_RECUO_MS`` antes e volta ao lugar no ``setpts``, com
-    ``_FOLGA_MS`` de adianto. O MKV guarda o tempo em milissegundos inteiros: 22 quadros
+    A segunda entrada começa ``RECUO_MS`` antes e volta ao lugar no ``setpts``, com
+    ``FOLGA_MS`` de adianto. O MKV guarda o tempo em milissegundos inteiros: 22 quadros
     são 733,33 ms, e com 733 cravados o quadro da webcam chegava 1 ms DEPOIS do quadro que
     o esperava, em um de cada três. O overlay então repetia o anterior, ou, no começo do
     trecho, deixava passar a webcam sem correção.
@@ -167,9 +170,9 @@ def _per_segment_cmd_com_webcam_corrigida(
     """
     x, y, w, h = caixa_px
     alvo_ms = round(seg_i * 1000) + atraso_ms
-    busca_ms = max(0, alvo_ms - _RECUO_MS)
+    busca_ms = max(0, alvo_ms - RECUO_MS)
     filtro = (
-        f"[1:v]setpts=PTS-{(alvo_ms - busca_ms + _FOLGA_MS) / 1000:.3f}/TB,"
+        f"[1:v]setpts=PTS-{(alvo_ms - busca_ms + FOLGA_MS) / 1000:.3f}/TB,"
         f"crop={w}:{h}:{x}:{y}[webcam];"
         f"[0:v][webcam]overlay={x}:{y}:eof_action=pass[v]"
     )
@@ -230,6 +233,11 @@ def _cmd_da_part(
     indice: int,
 ) -> str:
     inicio, fim = segmento
+    pedacos = remendo.por_parte[indice] if remendo and remendo.por_parte else None
+    if pedacos:
+        return montar_corte_com_imagem_adiantada(video_path, segmento, part, pedacos)
+    if pedacos is not None:
+        return _per_segment_cmd(video_path, inicio, fim, part)
     atraso_ms = remendo.atrasos_ms[indice] if remendo else 0
     # Webcam ADIANTADA nos primeiros instantes da live: não há fonte antes do zero.
     if not remendo or atraso_ms == 0 or inicio + atraso_ms / 1000 < 0:
