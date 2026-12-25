@@ -10,7 +10,7 @@ import type { ContagemShorts } from './shortsApi';
 export function avisoDescarteBruto(titulo: string, brutoMb: number): string {
   return (
     `Descartar o bruto de "${titulo}" e liberar ${brutoMb} MB?\n\n` +
-    'Sem o bruto este corte nao gera mais nenhum short, e os candidatos que ja\n' +
+    'Sem o bruto este corte não gera mais nenhum short, e os candidatos que já\n' +
     'existem deixam de poder ser renderizados.\n\n' +
     'Refazer o bruto exige re-extrair o trecho da live inteira.'
   );

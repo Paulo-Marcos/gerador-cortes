@@ -125,7 +125,7 @@ function SemMetadados({ card }: { card: ReturnType<typeof useMetadataCard> }) {
     // D-1232: a aurora da capa fica atrás. `vidro` não segura a luz (§8.1).
     <section className="grid min-h-[190px] place-items-center rounded-bloco border border-dashed border-fio-2 bg-painel p-5">
       <div className="grid w-[min(520px,100%)] gap-3 text-center">
-        <h2 className="text-titulo text-fg">Metadados ainda nao gerados</h2>
+        <h2 className="text-titulo text-fg">Metadados ainda não gerados</h2>
         <p className="text-corpo text-fg-2">Comece pela geração automática ou abra o fluxo manual com IA.</p>
         <div className="flex flex-wrap items-center justify-center gap-2">
           <AcaoDeIa

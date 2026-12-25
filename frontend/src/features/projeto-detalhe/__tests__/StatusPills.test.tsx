@@ -49,7 +49,7 @@ describe('buildStatusPills (F-018)', () => {
 
     const apenasGeradas = findCenas(makeStatus({ cenas_geradas: true, cenas_validadas: false }));
     expect(apenasGeradas.done).toBe(false);
-    expect(apenasGeradas.hint).toMatch(/aguardando validacao/i);
+    expect(apenasGeradas.hint).toMatch(/aguardando validação/i);
 
     const validadas = findCenas(makeStatus({ cenas_geradas: true, cenas_validadas: true }));
     expect(validadas.done).toBe(true);
@@ -90,7 +90,7 @@ describe('buildStatusPills (F-018)', () => {
 
     const naoPublicado = findYt(makeStatus());
     expect(naoPublicado.done).toBe(false);
-    expect(naoPublicado.hint).toMatch(/nao publicado/i);
+    expect(naoPublicado.hint).toMatch(/não publicado/i);
 
     const agendado = findYt(makeStatus({ youtube_scheduled_at: '2026-06-01T15:00:00Z' }));
     expect(agendado.done).toBe(false);

@@ -22,7 +22,7 @@ export function confirmacaoRegerarTrechos(totalDesvios: number): PedidoConfirmac
   if (totalDesvios <= 0) return null;
   return {
     titulo: 'Analisar trechos de novo?',
-    detalhe: pluralizar(totalDesvios, 'trecho ja marcado', 'trechos ja marcados'),
+    detalhe: pluralizar(totalDesvios, 'trecho já marcado', 'trechos já marcados'),
     descricao:
       'Este corte já tem trechos marcados. Uma nova análise ACRESCENTA os trechos que o Claude encontrar — os atuais continuam na lista, inclusive os que você marcou à mão.',
     confirmLabel: 'Analisar de novo',
@@ -46,7 +46,7 @@ export function confirmacaoRegerarCenas(totalCenas: number): PedidoConfirmacao |
 }
 
 const ROTULOS_OPT_IN: [keyof RegerarBrutoOpcoes, string][] = [
-  ['transcricao', 'transcricao'],
+  ['transcricao', 'transcrição'],
   ['cenas', 'cenas'],
   ['metadados', 'metadados'],
   ['desvios', 'trechos a remover'],
