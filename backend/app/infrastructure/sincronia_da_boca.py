@@ -19,6 +19,8 @@ from __future__ import annotations
 import logging
 import subprocess
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -26,6 +28,8 @@ from app.domain.projeto.sincronia_da_live import DURACAO_DA_JANELA_SEG, FPS, LAG
 from app.infrastructure.detector_rosto import criar_cascata_de_rosto
 
 logger = logging.getLogger(__name__)
+
+Caixa = tuple[int, int, int, int]  # (x, y, largura, altura) no quadro do vídeo, em pixels
 
 _TAXA_DA_VOZ = 16000
 _TIMEOUT_S = 180
@@ -46,19 +50,73 @@ def _cascata():
     return _por_thread.cascata
 
 
-def medir_janela(
-    video: Path, inicio_seg: float, caixa_px: tuple[int, int, int, int]
-) -> tuple[float, ...] | None:
+class _Trecho:
+    """Os 20 s de uma janela, decodificados uma vez para todas as camadas.
+
+    Lê sob demanda e guarda: o vídeo sai com todas as `caixas_px` na mesma passada, e a
+    voz, que é a mesma para todas, só é lida se alguma camada tiver rosto.
+
+    São dois ffmpeg, e não um: com vídeo e áudio na mesma entrada, a leitura do áudio às
+    vezes começa um pacote antes, e o AAC e o Opus decodificam amostras diferentes.
+    """
+
+    def __init__(self, video: Path, inicio_seg: float, caixas_px: list[Caixa]) -> None:
+        self._video = video
+        self._inicio_seg = inicio_seg
+        self._caixas_px = caixas_px
+        self._quadros: dict[Caixa, np.ndarray] | None = None
+        self._voz: np.ndarray | None = None
+
+    def cobre(self, video: Path, inicio_seg: float, caixa_px: Caixa) -> bool:
+        mesma_janela = (video, inicio_seg) == (self._video, self._inicio_seg)
+        return mesma_janela and caixa_px in self._caixas_px
+
+    # Sem `cached_property`: no Python 3.11 a trava dele é da classe, e as janelas em
+    # paralelo decodificariam em fila.
+    @property
+    def quadros(self) -> dict[Caixa, np.ndarray]:
+        if self._quadros is None:
+            self._quadros = _quadros_cinza(self._video, self._inicio_seg, self._caixas_px)
+        return self._quadros
+
+    @property
+    def voz(self) -> np.ndarray:
+        if self._voz is None:
+            self._voz = _energia_da_voz(self._video, self._inicio_seg)
+        return self._voz
+
+
+@contextmanager
+def decodificar_uma_vez(video: Path, inicio_seg: float, caixas_px: list[Caixa]) -> Iterator[None]:
+    """Dentro do bloco, `medir_janela` lê todas as `caixas_px` desta janela numa passada só.
+
+    Vale para a thread que abriu o bloco; ao sair, os quadros são soltos da memória.
+    """
+    _por_thread.trecho = _Trecho(video, inicio_seg, caixas_px)
+    try:
+        yield
+    finally:
+        _por_thread.trecho = None
+
+
+def _obter_trecho(video: Path, inicio_seg: float, caixa_px: Caixa) -> _Trecho:
+    aberto: _Trecho | None = getattr(_por_thread, "trecho", None)
+    if aberto and aberto.cobre(video, inicio_seg, caixa_px):
+        return aberto
+    return _Trecho(video, inicio_seg, [caixa_px])
+
+
+def medir_janela(video: Path, inicio_seg: float, caixa_px: Caixa) -> tuple[float, ...] | None:
     """A curva da janela, ou `None` quando não há rosto ou a decodificação falha.
 
-    `caixa_px` = (x, y, largura, altura) no quadro do vídeo, em pixels.
+    Várias caixas da mesma janela: chame dentro de `decodificar_uma_vez`.
     """
+    trecho = _obter_trecho(video, inicio_seg, caixa_px)
     try:
-        quadros = _quadros_cinza(video, inicio_seg, caixa_px)
-        boca = _recorte_da_boca(quadros)
+        boca = _recorte_da_boca(trecho.quadros[caixa_px])
         if boca is None:
             return None
-        voz = _energia_da_voz(video, inicio_seg)
+        voz = trecho.voz
     except (subprocess.SubprocessError, OSError, ValueError) as exc:
         logger.warning("sincronia: janela %.0fs ilegível (%s)", inicio_seg, exc)
         return None
@@ -82,15 +140,47 @@ def _z(v: np.ndarray) -> np.ndarray:
     return (v - v.mean()) / (v.std() + 1e-9)
 
 
-def _quadros_cinza(video: Path, inicio_seg: float, caixa_px) -> np.ndarray:
-    x, y, w, h = caixa_px
+def _quadros_cinza(
+    video: Path, inicio_seg: float, caixas_px: list[Caixa]
+) -> dict[Caixa, np.ndarray]:
+    """Os quadros de cada caixa, em cinza, com o vídeo decodificado uma vez só."""
+    caixas = list(dict.fromkeys(caixas_px))
+    tamanhos = [_metade(caixa) for caixa in caixas]
+    largura = max(lw for lw, _ in tamanhos)
+    altura = sum(lh for _, lh in tamanhos)
+    bruto = _ffmpeg(
+        video, inicio_seg, ["-an", "-vf", _montar_filtro(caixas, largura), "-f", "rawvideo"]
+    )
+    n = len(bruto) // (largura * altura)
+    pilha = np.frombuffer(bruto, dtype=np.uint8, count=n * largura * altura)
+    pilha = pilha.reshape(n, altura, largura)
+    quadros, topo = {}, 0
+    for caixa, (lw, lh) in zip(caixas, tamanhos, strict=True):
+        quadros[caixa] = pilha[:, topo : topo + lh, :lw]
+        topo += lh
+    return quadros
+
+
+def _metade(caixa_px: Caixa) -> tuple[int, int]:
     # metade da resolução nativa: a boca ainda fica com ~100 px (a D-602 mostrou
     # que a resolução não era o gargalo) e o Haar roda 4x mais rápido
-    lw, lh = max(2, w // 2 // 2 * 2), max(2, h // 2 // 2 * 2)
-    vf = f"fps={FPS},crop={w}:{h}:{x}:{y},scale={lw}:{lh},format=gray"
-    bruto = _ffmpeg(video, inicio_seg, ["-an", "-vf", vf, "-f", "rawvideo"])
-    n = len(bruto) // (lw * lh)
-    return np.frombuffer(bruto[: n * lw * lh], dtype=np.uint8).reshape(n, lh, lw)
+    _, _, w, h = caixa_px
+    return max(2, w // 2 // 2 * 2), max(2, h // 2 // 2 * 2)
+
+
+def _montar_filtro(caixas: list[Caixa], largura: int) -> str:
+    """Recorta cada caixa e as empilha num quadro só, que sai por um pipe só."""
+    recortes = []
+    for x, y, w, h in caixas:
+        lw, lh = _metade((x, y, w, h))
+        recortes.append(f"crop={w}:{h}:{x}:{y},scale={lw}:{lh},format=gray,pad={largura}:{lh}")
+    if len(recortes) == 1:  # o vstack não aceita uma entrada só
+        return f"fps={FPS},{recortes[0]}"
+    n = len(recortes)
+    entradas = "".join(f"[e{i}]" for i in range(n))
+    ramos = ";".join(f"[e{i}]{recorte}[r{i}]" for i, recorte in enumerate(recortes))
+    saidas = "".join(f"[r{i}]" for i in range(n))
+    return f"fps={FPS},split={n}{entradas};{ramos};{saidas}vstack=inputs={n}"
 
 
 def _recorte_da_boca(quadros: np.ndarray) -> np.ndarray | None:
