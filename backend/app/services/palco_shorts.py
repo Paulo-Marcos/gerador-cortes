@@ -35,7 +35,7 @@ from app.domain.corte.youtube_layout import _normalizar_fundo as textura_valida
 from app.domain.short import gancho_short
 from app.domain.short.arranjo_short import catalogo as catalogo_de_arranjos
 from app.domain.short.arranjo_short import de_chave as arranjo_de_chave
-from app.domain.short.arranjo_short import fonte_efetiva, montar_modelo
+from app.domain.short.arranjo_short import fonte_efetiva, montar_modelo, padrao_para_o_arranjo
 from app.domain.short.arranjo_short import sugerir as arranjo_sugerido
 from app.domain.short.fundo_short import fundos_disponiveis
 from app.domain.short.fundo_short import resolver as resolver_fundo
@@ -618,7 +618,7 @@ async def resolver_para_render(
                 "legenda_y": campos["legenda_y"],
                 "legenda_largura": campos["legenda_largura"],
             },
-            padrao,
+            padrao_para_o_arranjo(campos["arranjo_palco"], padrao),
         )
         gancho = gancho_short.aparencia_resolvida(
             {

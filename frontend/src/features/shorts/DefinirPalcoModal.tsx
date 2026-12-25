@@ -231,7 +231,7 @@ export function DefinirPalcoModal({
                         arranjo.chave,
                         arranjo.possivel ? [] : faltando,
                         short.recortes_palco ?? {},
-                        fonte,
+                        fonte, arranjoEmUso,
                       ),
                     )
                   }

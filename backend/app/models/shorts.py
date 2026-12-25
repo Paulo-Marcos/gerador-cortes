@@ -152,8 +152,8 @@ class Short(Base):
     # vale para qualquer montagem, e amarra-la a uma exigiria duplicar cada
     # arranjo em duas versoes.
     moldura: Mapped[str] = mapped_column(String(20), default="palco")
-    # D-507: como a tela e montada — "cheia", "dividida_empilhada" ou
-    # "dividida_insert". Vazio deduz das regioes marcadas.
+    # D-507: como a tela e montada — "cheia", "pessoa_em_janela",
+    # "dividida_empilhada" ou "dividida_insert". Vazio deduz das regioes marcadas.
     #
     # Substitui o `modelo_palco`, que oferecia quatro opcoes onde havia duas
     # decisoes: os quatro modelos misturavam "quantas janelas" com "qual regiao
