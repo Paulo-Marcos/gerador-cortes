@@ -10,7 +10,7 @@ Cada caso de uso de IA mora no service do agregado dono dele (a análise, o cort
 
 A interface da ferramenta é `gerar_json` e `gerar_texto` (mais `registrar_skill_usada`, que loga qual skill rodou). As duas recebem `provider: ProviderIA` (`"claude" | "gemini"`), montam um `PedidoIA` e o entregam à porta `GeradorIA` (`backend/app/domain/compartilhado/gerador_ia.py`). A escolha do provider fica num lugar só, `gerador_para` (`backend/app/infrastructure/gerador_ia.py`), que devolve um dos adaptadores:
 - **Claude** (`GeradorClaudeCli`): `backend/app/infrastructure/claude_cli_client.py`. A skill vai como expertise do CLI.
-- **Gemini** (`GeradorAntigravityCli`): `backend/app/infrastructure/antigravity_cli_client.py`, que roda `agy -p` com o prompt pela entrada padrão (`stream-json`). A skill vai como expertise. A skill escolhe só a **faixa** (pesado, médio, rápido); que modelo do Claude e do Gemini atende cada faixa é a configuração do canal em Canais → Aplicação → Modelos de IA (`services/canal/modelos_ia.py`, padrões em `domain/compartilhado/modelos_ia.py`), junto com os modelos de texto e imagem da API do Gemini (D-924). Nenhum outro arquivo escreve nome de modelo: `test_modelos_ia_d924.py` reprova.
+- **Gemini** (`GeradorAntigravityCli`): `backend/app/infrastructure/antigravity_cli_client.py`, que roda `agy -p` com o prompt pela entrada padrão (`stream-json`). A skill vai como expertise. A skill escolhe só a **faixa** (pesado, médio, rápido); que modelo do Claude e do Gemini atende cada faixa é a configuração do canal em Canais → Aplicação → Modelos de IA (`services/canal/modelos_ia.py`, padrões em `domain/compartilhado/modelos_ia.py`), junto com o modelo de imagem da API do Gemini (D-924). Nenhum outro arquivo escreve nome de modelo: `test_modelos_ia_d924.py` reprova.
 
 **Pré-requisito do Gemini:** instalar o Antigravity CLI e rodar `agy` uma vez no terminal para logar com a conta Google. Cada chamada consome ~37 mil tokens fixos da cota (prompt de sistema do agente) além do prompt. A geração de **imagem** da capa continua no `gemini_client.py` (API), porque o `agy` não devolve imagem.
 
@@ -67,38 +67,33 @@ O router (`backend/app/routers/claude_ia.py`, montado em `/api/claude`) valida `
 - **Service**: `shorts.sugerir_shorts` (`services/shorts.py`)
 - **UI**: sem botão hoje — dispara no fim do bruto (Claude). O `sugerirAgora` do `shortsApi` não tem tela.
 
-### 2.8 Cenas do short
-- **Rota**: `POST /api/shorts/{short_id}/cenas/sugerir?provider=`
-- **Service**: `shorts.sugerir_cenas`
-- **UI**: `CenasDoShort.tsx` — componente sem tela que o renderize hoje.
-
-### 2.9 Gancho da abertura do short
+### 2.8 Gancho da abertura do short
 - **Rota**: `POST /api/shorts/{short_id}/ganchos?provider=`
 - **Service**: `shorts.sugerir_ganchos`
 - **UI**: `GanchoModal.tsx`
 
-### 2.10 Post do short (título, descrição, hashtags)
+### 2.9 Post do short (título, descrição, hashtags)
 - **Rota**: `POST /api/shorts/{short_id}/post/gerar?provider=`
 - **Service**: `metadados_short.gerar_post`
 - **UI**: `PostModal.tsx`. O Finalizar escreve sozinho, pelo Claude — ali não há botão.
 
-### 2.11 Prompt da capa do short
+### 2.10 Prompt da capa do short
 - **Rota**: `POST /api/shorts/{short_id}/capa/prompt?provider=`
 - **Service**: `capa_short.gerar_prompt` → `_escrever_prompt_da_capa`
 - **UI**: `CapaModal.tsx`
 
-### 2.12 Etiqueta e arte da capa do TikTok
+### 2.11 Etiqueta e arte da capa do TikTok
 - **Rotas**: `POST /api/shorts/corte/{corte_id}/capa-tiktok?provider=` (etiqueta) e `POST /api/shorts/corte/{corte_id}/capa-tiktok/prompt?provider=` (arte)
 - **Services**: `capa_tiktok.sugerir_etiqueta` e `capa_tiktok.gerar_prompt_da_arte` → `_escrever_prompt_da_arte`
 - **UI**: `CapaTikTokSlot.tsx`
 
-### 2.13 Padrões de thumbnail
+### 2.12 Padrões de thumbnail
 - **Descrição**: lê as capas melhor avaliadas e propõe ajuste na skill do capista. Não tem skill editorial no banco: os modelos saem da faixa do prompt utilitário (`prompts_utilitarios.modelos_do_prompt`).
 - **Rota**: `POST /api/avaliacoes-thumbnail/padroes?provider=`
 - **Service**: `PadroesThumbnailService.analisar` → `_ler_padroes`
 - **UI**: `ThumbnailPadroesPage.tsx`
 
-### 2.14 Trechos de todos os cortes
+### 2.13 Trechos de todos os cortes
 - **Descrição**: roda a geração de trechos a remover em cada corte do projeto, em segundo plano, só acrescentando aos já marcados.
 - **Rota**: `POST /api/cortes/projeto/{projeto_id}/analisar-desvios-todos?provider=`
 - **Service**: `CorteService.analisar_desvios_todos_impl` → `CorteService.gerar_trechos_via_claude` por corte

@@ -4,7 +4,7 @@ import logging
 import time
 from datetime import datetime
 
-from app.core.logging import operational_debug, operational_error, operational_info
+from app.core.logging import operational_debug, operational_info
 from app.database import AsyncSessionLocal
 from app.domain.canal.variacao_prompt import bloco_variacao_de
 from app.domain.compartilhado.erros import NaoEncontrado
@@ -19,10 +19,10 @@ from app.domain.corte.corte_mapper import (
 from app.domain.corte.origem_da_cena import CONTRATO_DA_ORIGEM
 from app.domain.corte.rodada_das_cenas import OrigemDasCenas
 from app.domain.projeto.diarizacao_align import mapa_falantes_para_meta, prefixo_falante
-from app.infrastructure import fila_ia, gemini_client
+from app.infrastructure import fila_ia
 from app.models import Corte, Projeto
 from app.services import abertura_do_corte, origem_das_cenas, retrato_wikipedia
-from app.services.canal import editorial_scaffolds, editorial_skills, modelos_ia, ritmo_das_cenas
+from app.services.canal import editorial_scaffolds, editorial_skills, ritmo_das_cenas
 from app.services.cenas_em_geracao import ReservaDeCenas, reservar_ou_recusar
 from app.services.claude_ia import gerar_json, registrar_skill_usada
 from sqlalchemy import select
@@ -287,7 +287,7 @@ class CenasRemotionService:
             )
 
             # D-910: a abertura (ponte + perguntas do chat) só na 1ª parte e só
-            # no corte longo — o short tem transcrição própria e cenas desligadas.
+            # no corte longo — o short tem transcrição própria e não tem cenas.
             abertura = (
                 ""
                 if transcricao_override is not None
@@ -355,9 +355,9 @@ class CenasRemotionService:
     def _descartar_cenas_fora_do_corte(cenas: list, dur_bruta: float) -> list:
         """Remove cenas com tempo fora do corte e devolve só as aproveitáveis.
 
-        `importar_cenas` e `gerar_cenas` escrevem `cenas_remotion` DIRETO, sem
-        passar pelo `atualizar_corte`. O teto é o span BRUTO (>= a duração
-        líquida), então um trecho removido nunca gera falso positivo.
+        `importar_cenas` escreve `cenas_remotion` DIRETO, sem passar pelo
+        `atualizar_corte`. O teto é o span BRUTO (>= a duração líquida), então um
+        trecho removido nunca gera falso positivo.
 
         DESCARTA em vez de abortar: abortar deixava as cenas ANTIGAS no banco e
         o operador ficava preso — regerava, nada mudava, e o defeito continuava
@@ -421,101 +421,6 @@ class CenasRemotionService:
             return await origem_das_cenas.gravar_cenas_geradas(
                 db, corte_id, resultado, transcricao_lida, origem
             )
-
-    @staticmethod
-    async def gerar_cenas(corte_id: str) -> dict:
-        async with AsyncSessionLocal() as db:
-            corte = await db.get(Corte, corte_id)
-            if not corte:
-                raise ValueError(f"Corte '{corte_id}' não encontrado.")
-
-            transcricao_final = json.loads(corte.transcricao_final or "[]")
-            if not transcricao_final:
-                raise ValueError("Transcrição final vazia.")
-
-            transcricao_granular = CenasRemotionService._get_granular(transcricao_final)
-            CenasRemotionService._exigir_transcricao_dentro_do_corte(
-                transcricao_granular, (corte.fim_seg or 0) - (corte.inicio_seg or 0)
-            )
-            from app.domain.projeto.chunker import fatiar_transcricao
-
-            chunks = fatiar_transcricao(
-                transcricao_granular,
-                chunk_tamanho_seg=PROMPT_CENAS_CHUNK_TAMANHO_SEG,
-                overlap_seg=PROMPT_CENAS_OVERLAP_SEG,
-                min_last_chunk_seg=PROMPT_CENAS_MIN_LAST_SEG,
-            )
-
-            abertura = abertura_do_corte.bloco_do_corte(corte, transcricao_final)
-            prompts = [
-                {
-                    "parte": i + 1,
-                    "total_partes": len(chunks),
-                    "texto": _texto_da_parte(corte, chunk, i, len(chunks), abertura=abertura),
-                }
-                for i, chunk in enumerate(chunks)
-            ]
-
-            todas_cenas = []
-            escolha = None
-            operational_info("CenasRemotion", f"Gerando cenas em {len(prompts)} parte(s)...")
-            for prompt_info in prompts:
-                operational_info(
-                    "CenasRemotion",
-                    f"Chamando Gemini para parte "
-                    f"{prompt_info['parte']}/{prompt_info['total_partes']}...",
-                )
-                try:
-                    resultado_ia = await gemini_client.generate_json(
-                        modelos_ia.ler_modelos().gemini_api_texto,
-                        prompt_info["texto"],
-                        temperature=0.7,
-                        contexto=gemini_client.GeminiCallContext(
-                            etapa="cenas-gemini", corte_id=corte_id
-                        ),
-                    )
-                except Exception as gem_err:
-                    operational_error(
-                        "CenasRemotion",
-                        f"❌ Erro na chamada do Gemini (parte {prompt_info['parte']}): {gem_err}",
-                    )
-                    raise
-
-                if isinstance(resultado_ia, list):
-                    cenas_parte = resultado_ia
-                else:
-                    cenas_parte = resultado_ia.get("cenas", [])
-                    if prompt_info["parte"] == 1:
-                        escolha = resultado_ia.get("pergunta_chat")
-
-                todas_cenas.extend(cenas_parte)
-
-            operational_info("CenasRemotion", "Resposta da IA recebida. Processando cenas...")
-            cenas_convertidas = CenasRemotionService._converter_startleg(
-                todas_cenas, transcricao_granular
-            )
-            cenas_convertidas = CenasRemotionService._descartar_cenas_fora_do_corte(
-                cenas_convertidas, (corte.fim_seg or 0) - (corte.inicio_seg or 0)
-            )
-            cenas_convertidas = await abertura_do_corte.abrir_com_a_pergunta_escolhida(
-                corte, transcricao_final, escolha, cenas_convertidas
-            )
-            retratos = await CenasRemotionService._preencher_retratos_cenas(cenas_convertidas)
-            operational_info(
-                "CenasRemotion", f"{len(cenas_convertidas)} cenas convertidas com sucesso."
-            )
-
-            resultado = {
-                "formato": "cortes",
-                "cenas": cenas_convertidas,
-                "retratos": retratos,
-            }
-
-            gravadas = await origem_das_cenas.gravar_cenas_geradas(
-                db, corte_id, resultado, corte.transcricao_final, "gemini"
-            )
-            operational_info("CenasRemotion", f"✅ Cenas salvas no banco para o corte {corte_id}.")
-            return gravadas
 
     @staticmethod
     async def preencher_retratos(corte_id: str, forcar: bool = False) -> dict:

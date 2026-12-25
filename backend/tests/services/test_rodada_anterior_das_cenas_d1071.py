@@ -18,7 +18,6 @@ import httpx
 import pytest
 import pytest_asyncio
 from app.database import get_db
-from app.infrastructure import gemini_client
 from app.models import Base, Corte, Projeto
 from app.routers import claude_ia, cortes
 from app.routers import origem_das_cenas as rota_das_cenas
@@ -27,7 +26,7 @@ from app.services import cenas_remotion as cenas_module
 from app.services import corte as corte_module
 from app.services import desvios as desvios_module
 from app.services import origem_das_cenas
-from app.services.canal import editorial_scaffolds, editorial_skills, modelos_ia
+from app.services.canal import editorial_scaffolds, editorial_skills
 from app.services.corte import CorteService
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -85,12 +84,8 @@ def ia(monkeypatch):
     async def gerar_json(_provider, prompt, *_a, **_k):
         return await falsa.responder(prompt)
 
-    async def gemini(_modelo, prompt, **_k):
-        return await falsa.responder(prompt)
-
     monkeypatch.setattr(cenas_module, "gerar_json", gerar_json)
     monkeypatch.setattr(cenas_module, "registrar_skill_usada", lambda *_a, **_k: None)
-    monkeypatch.setattr(gemini_client, "generate_json", gemini)
     monkeypatch.setattr(
         editorial_skills, "resolver_skill", lambda *_a, **_k: type("S", (), {"lentes": []})()
     )
@@ -98,9 +93,6 @@ def ia(monkeypatch):
         editorial_scaffolds, "resolver_scaffold", lambda *_a, **_k: "{legendas_numeradas}"
     )
     monkeypatch.setattr(cenas_module, "CONTRATO_DA_ORIGEM", "")
-    monkeypatch.setattr(
-        modelos_ia, "ler_modelos", lambda: type("M", (), {"gemini_api_texto": "falso"})()
-    )
     yield falsa
     falsa.solta.set()
 
@@ -213,18 +205,6 @@ async def test_gerar_de_novo_guarda_a_anterior_com_quem_gerou_e_a_validacao(clie
     assert _textos(rodadas["anterior"]) == ["Colada"]
     assert rodadas["anterior"]["origem"] == "manual"
     assert rodadas["anterior"]["validadas"] and rodadas["anterior"]["validadas_em"]
-
-
-@pytest.mark.asyncio
-async def test_o_gemini_fica_registrado_como_quem_gerou(cliente, ia):
-    await _gerar_pelo_claude(cliente, ia, "Do Claude")
-    ia.texto = "Do Gemini"
-
-    resposta = await _no_limite(cliente.post("/api/cortes/c1/gerar-cenas-remotion"))
-
-    assert resposta.status_code == 200, resposta.text
-    rodadas = await _rodadas(cliente)
-    assert (rodadas["atual"]["origem"], rodadas["anterior"]["origem"]) == ("gemini", "claude")
 
 
 @pytest.mark.asyncio

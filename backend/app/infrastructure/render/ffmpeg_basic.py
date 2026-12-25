@@ -302,55 +302,6 @@ def build_silence_detect_video_cmd(
     ]
 
 
-def build_normalize_cmd(
-    input_path: Path,
-    output_path: Path,
-    *,
-    filtro_vf: str | None = None,
-    preset: str = "veryfast",
-    crf: str = "22",
-) -> list[str]:
-    """Comando FFmpeg para normalização de áudio + filtro visual opcional."""
-    af = "loudnorm=I=-14:TP=-1.0:LRA=11"
-    cmd = [
-        "ffmpeg",
-        "-y",
-        "-nostdin",
-        "-i",
-        str(input_path),
-        "-threads",
-        "0",
-    ]
-    if filtro_vf:
-        cmd += ["-vf", filtro_vf]
-    cmd += [
-        "-af",
-        af,
-        "-c:v",
-        "libx264",
-        "-preset",
-        preset,
-        "-tune",
-        "film",
-        "-crf",
-        crf,
-        "-pix_fmt",
-        "yuv420p",
-        "-c:a",
-        "aac",
-        "-b:a",
-        "192k",
-        "-ar",
-        "48000",
-        "-max_muxing_queue_size",
-        "1024",
-        "-movflags",
-        "+faststart",
-        str(output_path),
-    ]
-    return cmd
-
-
 def build_remux_cmd(
     input_path: Path,
     output_path: Path,

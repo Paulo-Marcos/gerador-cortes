@@ -192,7 +192,7 @@ O `.env` guarda só **segredos**; o resto é configurado pela tela.
 | Chave | Para quê | Obrigatória? |
 |---|---|---|
 | `YOUTUBE_API_KEY` | busca e ranking de lives (YouTube Data API) | para a busca |
-| `GEMINI_API_KEY` | cenas, desvios e imagens de capa pela API do Gemini | não |
+| `GEMINI_API_KEY` | imagens de capa pela API do Gemini | não |
 | `HUGGINGFACE_TOKEN` | diarização de falantes (ver abaixo) | não |
 
 ### Diarização de falantes (opcional)

@@ -2,7 +2,7 @@
 
 Gera texto/JSON delegando a um subprocess assíncrono do binário `claude`,
 no mesmo padrão de I/O usado para ffmpeg/yt-dlp. Espelha a interface de
-`gemini_client` (generate_json / generate_text) para encaixar nas costuras
+`antigravity_cli_client` (generate_json / generate_text) para encaixar nas costuras
 `montar_prompt*` / `importar_*` que já existem nos serviços.
 
 WHY CLI e não API: usa a assinatura local do Claude (sem API key, sem custo
