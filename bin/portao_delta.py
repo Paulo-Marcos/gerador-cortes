@@ -260,9 +260,10 @@ def _base_do_registro(raiz: Path, ambiente: Mapping[str, str], pasta_guia: Path)
 def _base_da_main(raiz: Path, ambiente: Mapping[str, str], entrega: dict) -> str | None:
     """O ponto da main de onde o PR saiu; None se o HEAD não está à frente dela (D-1269).
 
-    A main só recebe PR com o `CI ok` verde e a branch em dia (a proteção exige os dois,
-    e o merge é squash): o tree de cada commit dela já passou pela suíte inteira, e o
-    diff desde ali é o PR inteiro. O estado do CI daquele commit não é lido: o portão
+    A main só recebe PR com o `CI ok` verde e a branch em dia (a proteção exige os dois):
+    o tree da ponta, depois de cada merge, já passou pela suíte inteira, e o diff desde
+    ali é o PR inteiro. Num lote por rebase, só os commits do meio não passaram sozinhos,
+    e não é deles que um PR sai. O estado do CI daquele commit não é lido: o portão
     não depende da rede, e quem decide o merge é o CI do próprio PR.
     """
     ramo = f"origin/{entrega.get('baseBranch') or 'main'}"

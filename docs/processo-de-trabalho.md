@@ -46,12 +46,39 @@ worktree d-NNN-slug ──PR──▶ CI + pr-audit ──squash──▶ main �
    `Auditoria registrada` naquele SHA. Só conta comentário do dono do
    repositório, e o status é do commit: push novo (commit ou rebase) nasce
    sem ele e pede auditoria do head novo.
-   O merge só com o ok do Paulo, por squash, levando a mensagem
+   O merge só com o ok do Paulo, por squash (no lote, por rebase), levando a mensagem
    do commit (o Lock Check confere as marcas `[unlock:]` também no push da
    `main`):
    `gh pr merge <N> --squash --delete-branch --subject "<assunto>" --body-file <msg>`.
 6. **Depois do merge:** `git worktree remove ..\gerador-cortes-dNNN` e
    `git pull --ff-only` na pasta principal.
+
+**Lote: os prontos entram juntos, sem um esperar o outro.** A `main` exige a
+branch em dia, então cada merge desatualiza os outros PRs prontos, e cada um
+volta ao rebase, ao CI e à auditoria inteira. No lote, essa volta é uma para
+todos, e quem chega depois só pede auditoria do que trouxe:
+
+- **Só entra PR pronto:** CI verde e auditoria aprovada no head atual. PR em
+  desenvolvimento nunca entra, nem se espera por ele, e PR pronto sozinho segue
+  por squash.
+- **Entra na hora.** Com A e B prontos, o lote é AB; C chega e vira ABC. O lote
+  seguinte nasce em cima do anterior, antes de ele chegar à `main`, com o PR já
+  aberto: até lá, o PR mostra também os commits do lote da frente.
+- **Um commit por PR.** O assunto é o do PR com o ` (#N)` no fim, escrito por
+  quem monta: no rebase o GitHub não o acrescenta. O corpo repete cada
+  `[unlock:<id>] motivo: ...` do original.
+- **Nada novo se escreve no lote.** Conflito se resolve no commit do PR
+  responsável e se explica no corpo do PR do lote.
+- **A auditoria olha só o que chegou:** se o commit é igual ao head aprovado, o
+  que mudou depois da aprovação e como ele combina com o que já estava lá.
+- **O lote da frente entrou, este fecha com o que tiver:** rebase na `main` com
+  a árvore idêntica (`git diff` vazio), CI no SHA novo e uma auditoria curta de
+  equivalência. O que chegar depois abre outro lote.
+- **O merge é *rebase and merge***, com o ok do Paulo, para cada PR continuar um
+  commit que se desfaz sozinho. Os PRs originais se fecham à mão.
+- **O PR da release nunca entra em lote.** O CI roda só na ponta, e o `-Taguear`
+  exige o CI verde no commit da release. Pelo mesmo motivo, um commit do meio
+  nunca foi testado sozinho: um `git bisect` pode parar num estado quebrado.
 
 **Sessão na nuvem: piloto sem o Guia (D-1268).** O estado do Guia (`.guia/`)
 é ignorado pelo git, então a nuvem não vê o contador das demandas: no #548 ela
@@ -93,7 +120,7 @@ GitHub faz o papel do Guia:
    depois da auditoria, alguém precisa pedir à sessão "atualize e reaudite":
    conte quantas vezes isso acontece nas 5 demandas, que é o custo de não ter
    a fila.
-4. **O merge segue com o ok do Paulo**, por squash. A prova de tela no
+4. **O merge segue com o ok do Paulo**, por squash (ou no lote, por rebase). A prova de tela no
    navegador e o unlock de teste travado continuam no PC, onde estão os dados
    dos canais e o Windows.
 
