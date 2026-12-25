@@ -271,7 +271,7 @@ const comProvedores = (conteudo: ReactElement, url = '/') => {
     <QueryClientProvider client={qc}>
       <ToastProvider>
         <TooltipProvider>
-          <MemoryRouter initialEntries={[url]}>{conteudo}</MemoryRouter>
+          <MemoryRouter initialEntries={[`${url}${url.includes('?') ? '&' : '?'}riscados=visiveis`]}>{conteudo}</MemoryRouter>
         </TooltipProvider>
       </ToastProvider>
     </QueryClientProvider>
