@@ -17,7 +17,8 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 
-_METRICAS = f"{METRICA_COMPARAVEL},views,likes,comments,averageViewPercentage"
+_CONTAGENS = (METRICA_COMPARAVEL, "views", "likes", "comments")
+_METRICAS = ",".join((*_CONTAGENS, "averageViewPercentage"))
 
 # O YouTube leva de 2 a 3 dias para fechar um dia; a folga cobre um atraso maior.
 _DIAS_PROCURADOS = 14
@@ -33,7 +34,7 @@ class NumerosDoVideo:
     views_comparaveis: int
     curtidas: int
     comentarios: int
-    retencao_media_pct: float
+    retencao_media_pct: float | None
 
 
 class ClienteDaMedida:
@@ -50,7 +51,11 @@ class ClienteDaMedida:
         return max((date.fromisoformat(linha["day"]) for linha in linhas), default=None)
 
     def numeros(self, consulta: ConsultaDaMedida) -> dict[str, NumerosDoVideo]:
-        """Os números de cada vídeo na janela. O vídeo sem linha na resposta não entra."""
+        """Os números de cada vídeo na janela.
+
+        O vídeo sem linha na resposta, ou com uma contagem vazia, não entra: vazio não é
+        zero, e a falta de um não pode derrubar os outros.
+        """
         linhas = self._consultar(
             inicio=consulta.inicio,
             fim=consulta.fim,
@@ -64,9 +69,10 @@ class ClienteDaMedida:
                 views_comparaveis=int(linha[METRICA_COMPARAVEL]),
                 curtidas=int(linha["likes"]),
                 comentarios=int(linha["comments"]),
-                retencao_media_pct=float(linha["averageViewPercentage"]),
+                retencao_media_pct=linha["averageViewPercentage"],
             )
             for linha in linhas
+            if all(linha[contagem] is not None for contagem in _CONTAGENS)
         }
 
     def _consultar(self, *, inicio: date, fim: date, **parametros) -> list[dict]:
