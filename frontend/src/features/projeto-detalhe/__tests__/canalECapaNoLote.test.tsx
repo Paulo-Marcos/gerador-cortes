@@ -65,8 +65,9 @@ describe('o canal de destino na janela do lote', () => {
   };
   const rodape = () =>
     (dosTipo(arvore, Modal)[0].props.footer as { props: { erro: string | null; onPublicar: () => Promise<void> } }).props;
+  let cliente: QueryClient;
   const abrir = () => {
-    const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     cliente.setQueryData(agendaKey(['corte:c1'], ['youtube']), { itens: [linha] });
     return desenhar(() => PublicarMassaModal(props), cliente);
   };
@@ -99,6 +100,40 @@ describe('o canal de destino na janela do lote', () => {
 
     await rodape().onPublicar();
     expect(enviar).toHaveBeenCalledTimes(1);
+  });
+
+  it('se o nome mudou sozinho, por uma releitura de fundo, o primeiro clique ainda não envia', async () => {
+    await abrir();
+    ativo = 'b';
+    await cliente.invalidateQueries({ queryKey: ['canais'] });
+    await assentar();
+    expect(cabecalho()).toContain('Canal B (@b)');
+
+    await rodape().onPublicar();
+    await assentar();
+    expect(enviar).not.toHaveBeenCalled();
+    expect(rodape().erro).toContain('O canal ativo agora é Canal B');
+
+    await rodape().onPublicar();
+    expect(enviar).toHaveBeenCalledTimes(1);
+  });
+
+  it('enquanto relê o canal ao abrir, não mostra o que estava guardado', async () => {
+    const listar = vi.mocked(channelsApi.listar);
+    const guardado = await listar();
+    let responder = (_: typeof guardado) => {};
+    ativo = 'b';
+    const novo = await listar();
+    listar.mockImplementation(() => new Promise((resolve) => { responder = resolve; }));
+    cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    cliente.setQueryData(['canais'], guardado);
+    cliente.setQueryData(agendaKey(['corte:c1'], ['youtube']), { itens: [linha] });
+    await desenhar(() => PublicarMassaModal(props), cliente);
+    expect(cabecalho()).toBe('Lendo o canal de destino…');
+
+    responder(novo);
+    await assentar();
+    expect(cabecalho()).toContain('Canal B (@b)');
   });
 
   it('sem conseguir reler o canal, não envia', async () => {
