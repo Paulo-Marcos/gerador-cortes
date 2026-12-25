@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from app.infrastructure.render.bruto_pipeline import build_bruto_pipeline
+from app.infrastructure.render.bruto_pipeline import BrutoPipeline, build_bruto_pipeline
 
 from tests.infrastructure.test_bruto_em_trilhas_no_windows import _iniciar, _montar, fonte
 
@@ -33,31 +33,57 @@ def test_o_job_apaga_as_marcas_antes_de_soltar_as_trilhas():
     assert f'del /q "{marcas}" 2>nul & .\\job_bruto_trilha_0.bat | ' in bat
 
 
-@pytest.fixture
-def interrompido(tmp_path, fonte):  # noqa: F811 — a fixture importada
-    """Um bruto que parou no meio: ficaram as marcas de falha e de trilha pronta."""
-    pipeline = _montar(tmp_path / "Live & ação (1)", fonte, 2)
-    for marca in ("trilha.falhou", "trilha_0.pronta", "trilha_1.pronta"):
-        (pipeline.tmp_dir / marca).touch()
+def _bruto_que_ja_rodou(pasta: Path, video: Path) -> BrutoPipeline:
+    """A pasta como fica depois de uma rodada: partes inteiras e as marcas `.pronta`.
+
+    A live some em seguida, para toda trilha da volta falhar sem tocar nas partes velhas.
+    """
+    live = pasta / "live.mkv"
+    pasta.mkdir()
+    shutil.copy(video, live)
+    pipeline = _montar(pasta, live, 2)
+    primeira = _iniciar(pipeline)
+    _, erro = primeira.communicate(timeout=60)
+    assert primeira.returncode == 0, erro.decode(errors="replace")
+    assert len(list(pipeline.tmp_dir.glob("trilha_*.pronta"))) == 2
+    (pasta / "clip_raw_1.mkv").unlink()
+    live.unlink()
     return pipeline
 
 
-@pytest.mark.usefixtures("interrompido")
 class TestNoWindows:
     pytestmark = no_windows
 
-    def test_o_bruto_interrompido_se_refaz_na_mesma_pasta(self, interrompido):
-        processo = _iniciar(interrompido)
+    def test_o_bruto_interrompido_se_refaz_na_mesma_pasta(self, tmp_path, fonte):  # noqa: F811
+        pipeline = _montar(tmp_path / "Live & ação (1)", fonte, 2)
+        for marca in ("trilha.falhou", "trilha_0.pronta", "trilha_1.pronta"):
+            (pipeline.tmp_dir / marca).touch()
+
+        processo = _iniciar(pipeline)
         _, erro = processo.communicate(timeout=60)
 
         assert processo.returncode == 0, erro.decode(errors="replace")
-        assert (interrompido.tmp_dir.parent / "clip_raw_1.mkv").stat().st_size > 1024
+        assert (pipeline.tmp_dir.parent / "clip_raw_1.mkv").stat().st_size > 1024
 
-    def test_marca_velha_de_pronta_nao_esconde_a_falha_da_volta(self, interrompido):
-        (interrompido.tmp_dir / "part_000.mkv").mkdir()  # o ffmpeg não abre a saída
+    def test_marca_velha_de_pronta_nao_esconde_a_falha_da_volta(self, tmp_path, fonte):  # noqa: F811
+        pipeline = _bruto_que_ja_rodou(tmp_path / "corte", fonte)
 
-        processo = _iniciar(interrompido)
-        processo.communicate(timeout=60)
+        volta = _iniciar(pipeline)
+        volta.communicate(timeout=60)
 
-        assert processo.returncode != 0
-        assert not (interrompido.tmp_dir.parent / "clip_raw_1.mkv").exists()
+        assert volta.returncode != 0
+        assert not (tmp_path / "corte" / "clip_raw_1.mkv").exists()
+
+    def test_sem_a_limpeza_o_mesmo_cenario_entregaria_as_partes_velhas(self, tmp_path, fonte):  # noqa: F811
+        """O controle: prova que o teste acima falha sem a correção."""
+        pipeline = _bruto_que_ja_rodou(tmp_path / "corte", fonte)
+        bat = tmp_path / "corte" / "job_bruto.bat"
+        antes, limpeza, depois = bat.read_text(encoding="utf-8").partition("2>nul & ")
+        assert limpeza
+        bat.write_text(antes[: antes.rindex("del /q")] + depois, encoding="utf-8")
+
+        volta = _iniciar(pipeline)
+        volta.communicate(timeout=60)
+
+        assert volta.returncode == 0
+        assert (tmp_path / "corte" / "clip_raw_1.mkv").exists()
