@@ -13,7 +13,7 @@ import { conferirCanalVisto, type CanalDoEnvio } from '@/features/channels/canal
 import { projetosApi } from '@/features/projetos/api';
 import { useToast } from '@/components/ui/toaster';
 import { mensagemErro } from '@/lib/mensagemErro';
-import { ErroDaApi } from '@/shared/api';
+import { ErroDaApi, naoExisteMais } from '@/shared/api';
 import { esquecerLegendasDosCortes } from '@/features/shorts/legendasDoCorte';
 import type { ProgressoUpdate, StatusProjeto } from '@/types/models';
 import { lerNaRetomada } from '@/shared/analiseRetomada';
@@ -37,7 +37,9 @@ export function useProjeto(id: string | undefined) {
     queryFn: async () => lerNaRetomada(await projetosApi.obterProjeto(id!)),
     enabled: !!id,
     // O canal de progresso não basta: ele não fala da análise e fecha quando nada roda.
+    // Removida em outra aba, ela responde 404 e o último status lido, "analisando", fica para sempre.
     refetchInterval: (query) => {
+      if (naoExisteMais(query.state.error)) return false;
       const status = query.state.data?.status;
       return status && ANDANDO.has(status) ? RELER_ANDANDO_MS : false;
     },

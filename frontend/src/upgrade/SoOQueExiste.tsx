@@ -2,7 +2,7 @@ import { Outlet, useNavigate, useParams } from 'react-router-dom';
 import { EstadoDeErro } from '@/components/ui/estado-de-erro';
 import { useCorte } from '@/features/editor/useCortes';
 import { useProjeto } from '@/features/projeto-detalhe/useProjetoDetalhe';
-import { ErroDaApi } from '@/shared/api';
+import { naoExisteMais } from '@/shared/api';
 import { useDefinirChrome } from './UpgradeChrome';
 
 // O endereço de uma live ou de um Fire que não existe. As listas da API respondem vazio para um
@@ -11,9 +11,12 @@ import { useDefinirChrome } from './UpgradeChrome';
 //
 // Só o 404 responde "não existe". Com a API fora do ar ninguém sabe, e a falha é da tela.
 
-/** `failureReason`, e não `error`: ele chega já na primeira recusa, antes de tentar de novo. */
-const naoExiste = ({ failureReason }: { failureReason: unknown }) =>
-  failureReason instanceof ErroDaApi && failureReason.status === 404;
+/**
+ * `failureReason` chega já na primeira recusa, antes de tentar de novo. Ele zera quando uma
+ * releitura começa; aí vale o `error` da anterior, senão a tela antiga pisca até a resposta.
+ */
+const naoExiste = ({ failureReason, error }: { failureReason: unknown; error: unknown }) =>
+  naoExisteMais(failureReason ?? error);
 
 function NaoEncontrado({ titulo, motivo, acao, destino }: { titulo: string; motivo: string; acao: string; destino: string }) {
   const navigate = useNavigate();

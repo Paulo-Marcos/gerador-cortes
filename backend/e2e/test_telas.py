@@ -575,6 +575,32 @@ def test_endereco_que_nao_existe_diz_que_nao_encontrou_e_da_a_saida(
     expect(pagina).to_have_url(re.compile(f"{chegada}$"))
 
 
+def test_live_removida_em_outra_aba_durante_a_analise_nao_pisca(pagina: Page) -> None:
+    removida = False
+    leituras = 0
+
+    def live(rota: Route) -> None:
+        nonlocal leituras
+        leituras += 1
+        if removida:
+            rota.fulfill(status=404, json={"detail": "Projeto não encontrado"})
+            return
+        resposta = rota.fetch()
+        rota.fulfill(response=resposta, json={**resposta.json(), "status": "analisando"})
+
+    pagina.route(f"**/api/projetos/{LIVE}", live)
+    _abrir(pagina, _LIVE)
+    removida = True
+
+    aviso = pagina.get_by_role("heading", name="Live não encontrada").first
+    expect(aviso).to_be_visible(timeout=10_000)
+    pagina.wait_for_timeout(2_000)  # a segunda tentativa da mesma leitura
+    lidas = leituras
+    pagina.wait_for_timeout(7_000)  # mais de duas voltas do relógio de 3 s
+    assert leituras == lidas
+    expect(aviso).to_be_visible()
+
+
 def test_com_a_api_fora_do_ar_a_live_nao_afirma_que_tem_0_cortes(pagina: Page, api: str) -> None:
     pagina.context.route(f"{api}/**", lambda r: r.abort())
     _abrir(pagina, _LIVE)

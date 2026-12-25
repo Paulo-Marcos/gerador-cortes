@@ -62,3 +62,6 @@ export async function dados<T>(chamada: Promise<{ data?: T }>): Promise<T> {
   const { data } = await chamada;
   return data as T;
 }
+
+/** O backend respondeu que o item não existe. Rede caída ou erro 500 não dizem isso. */
+export const naoExisteMais = (erro: unknown): boolean => erro instanceof ErroDaApi && erro.status === 404;
