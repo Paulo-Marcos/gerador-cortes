@@ -24,7 +24,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import Browser, Page, Response, expect, sync_playwright
+from playwright.sync_api import Browser, BrowserContext, Page, Response, expect, sync_playwright
 
 from e2e.dados import CORTE_PRONTO, FIRE, LIVE, LIVE_VAZIA, TITULO_DA_LIVE
 from e2e.sondas import itens_fora_de_alcance, rolagem_indevida
@@ -148,19 +148,23 @@ def navegador() -> Iterator[Browser]:
         chromium.close()
 
 
-@pytest.fixture(params=JANELAS)
-def pagina(request: pytest.FixtureRequest, navegador: Browser, app: str) -> Iterator[Page]:
-    largura, altura = JANELAS[request.param]
-    contexto = navegador.new_context(
-        base_url=app, viewport={"width": largura, "height": altura}, locale="pt-BR"
-    )
-    # A miniatura vem do YouTube: a suíte não depende da rede nem acusa a falta dela.
+def _sem_rede_do_youtube(contexto: BrowserContext) -> None:
+    """A miniatura vem do YouTube: a suíte não depende da rede nem acusa a falta dela."""
     contexto.route(
         "**/i.ytimg.com/**",
         lambda r: r.fulfill(
             content_type="image/svg+xml", body="<svg xmlns='http://www.w3.org/2000/svg'/>"
         ),
     )
+
+
+@pytest.fixture(params=JANELAS)
+def pagina(request: pytest.FixtureRequest, navegador: Browser, app: str) -> Iterator[Page]:
+    largura, altura = JANELAS[request.param]
+    contexto = navegador.new_context(
+        base_url=app, viewport={"width": largura, "height": altura}, locale="pt-BR"
+    )
+    _sem_rede_do_youtube(contexto)
     yield contexto.new_page()
     contexto.close()
 
@@ -306,6 +310,7 @@ def test_a_trilha_cabe_entre_o_notebook_e_o_monitor(
 ) -> None:
     """As contagens das outras etapas só voltam quando há largura para elas."""
     contexto = navegador.new_context(base_url=app, viewport={"width": largura, "height": 1000})
+    _sem_rede_do_youtube(contexto)
     pagina = contexto.new_page()
     try:
         _abrir(pagina, TELAS[tela])
