@@ -36,6 +36,7 @@ const ROTA_DE: Record<TelaId, string> = {
   fire: '/shorts/7',
   prateleira: '/shorts/7/workspace',
   prontos: '/prontos',
+  temas: '/temas',
   lives: '/buscar-lives',
   ranking: '/ranking-lives',
   thumbs: '/padroes-thumbnail',

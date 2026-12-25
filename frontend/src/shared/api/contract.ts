@@ -5508,6 +5508,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/temas/passagens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar Passagens Guardadas
+         * @description As passagens de todos os temas, a guardada por último primeiro.
+         */
+        get: operations["listar_passagens_guardadas_api_temas_passagens_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/temas/passagens-do-corte/{corte_id}": {
         parameters: {
             query?: never;
@@ -5547,6 +5567,26 @@ export interface paths {
          * @description Tira a passagem do tema.
          */
         delete: operations["desfazer_passagem_api_temas_passagens__passagem_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/temas/passagens/{passagem_id}/anotacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Anotar Passagem
+         * @description Troca a anotação da passagem.
+         */
+        put: operations["anotar_passagem_api_temas_passagens__passagem_id__anotacao_put"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5849,6 +5889,11 @@ export interface components {
         AndamentoDasLivesResponse: {
             /** Lives */
             lives: components["schemas"]["AndamentoDaLive"][];
+        };
+        /** AnotarPassagemRequest */
+        AnotarPassagemRequest: {
+            /** Anotacao */
+            anotacao: string;
         };
         /**
          * ApontamentoResponse
@@ -9220,6 +9265,27 @@ export interface components {
             /** Total Partes */
             total_partes: number;
         };
+        /** PassagemComOrigemResponse */
+        PassagemComOrigemResponse: {
+            /** Anotacao */
+            anotacao: string;
+            /** Data Da Live */
+            data_da_live: string;
+            /** Fala */
+            fala: string;
+            /** Fim Seg */
+            fim_seg: number;
+            /** Id */
+            id: string;
+            /** Inicio Seg */
+            inicio_seg: number;
+            /** Tema */
+            tema: string;
+            /** Tema Id */
+            tema_id: string;
+            /** Url Da Live */
+            url_da_live: string;
+        };
         /** PassagemGuardadaResponse */
         PassagemGuardadaResponse: {
             /** Ja Guardada */
@@ -9245,6 +9311,11 @@ export interface components {
         PassagensDoCorteResponse: {
             /** Passagens */
             passagens: components["schemas"]["PassagemResponse"][];
+        };
+        /** PassagensGuardadasResponse */
+        PassagensGuardadasResponse: {
+            /** Passagens */
+            passagens: components["schemas"]["PassagemComOrigemResponse"][];
         };
         /** PassoDoBruto */
         PassoDoBruto: {
@@ -20817,6 +20888,26 @@ export interface operations {
             };
         };
     };
+    listar_passagens_guardadas_api_temas_passagens_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassagensGuardadasResponse"];
+                };
+            };
+        };
+    };
     listar_passagens_do_corte_api_temas_passagens_do_corte__corte_id__get: {
         parameters: {
             query?: never;
@@ -20893,6 +20984,39 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    anotar_passagem_api_temas_passagens__passagem_id__anotacao_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                passagem_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnotarPassagemRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             204: {

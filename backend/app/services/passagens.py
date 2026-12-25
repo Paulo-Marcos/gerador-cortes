@@ -1,4 +1,4 @@
-"""Guardar passagens da live para um tema, ver as de um corte e desfazer (RN-60)."""
+"""Guardar passagens da live para um tema, vê-las, anotar e desfazer (RN-60, RN-63)."""
 
 from __future__ import annotations
 
@@ -35,6 +35,15 @@ class PassagemNoTema:
 
 
 @dataclass(frozen=True)
+class PassagemComOrigem(PassagemNoTema):
+    """A passagem fora do corte: precisa dizer de qual live veio, para voltar a ela."""
+
+    tema_id: str
+    url_da_live: str
+    data_da_live: str
+
+
+@dataclass(frozen=True)
 class ResultadoDeGuardar:
     passagem: PassagemNoTema
     ja_guardada: bool
@@ -44,6 +53,25 @@ async def listar_temas() -> list[Tema]:
     """Os temas do canal, em ordem alfabética."""
     async with AsyncSessionLocal() as db:
         return list((await db.execute(select(Tema).order_by(Tema.chave))).scalars())
+
+
+async def listar_guardadas() -> list[PassagemComOrigem]:
+    """Tudo o que o canal guardou, em todos os temas: a guardada por último primeiro. RN-63."""
+    async with AsyncSessionLocal() as db:
+        linhas = await db.execute(
+            select(PassagemGuardada, Tema.nome)
+            .join(Tema, Tema.id == PassagemGuardada.tema_id)
+            .order_by(PassagemGuardada.criado_em.desc(), PassagemGuardada.id)
+        )
+        return [
+            PassagemComOrigem(
+                **vars(_para_a_tela(passagem, tema)),
+                tema_id=passagem.tema_id,
+                url_da_live=passagem.url_da_live,
+                data_da_live=passagem.data_da_live,
+            )
+            for passagem, tema in linhas.all()
+        ]
 
 
 async def listar_do_corte(corte_id: str) -> list[PassagemNoTema]:
@@ -123,6 +151,15 @@ async def guardar(
         if ja_guardada and anotacao:
             passagem.anotacao = anotacao
         return ResultadoDeGuardar(_para_a_tela(passagem, do_banco.nome), ja_guardada)
+
+
+async def anotar(passagem_id: str, anotacao: str) -> None:
+    """Troca a anotação da passagem; vazia, apaga a que havia. RN-63."""
+    async with AsyncSessionLocal() as db, db.begin():
+        passagem = await db.get(PassagemGuardada, passagem_id)
+        if passagem is None:
+            raise NaoEncontrado("Esta passagem já não está guardada.")
+        passagem.anotacao = anotacao.strip()
 
 
 async def desfazer(passagem_id: str) -> None:

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { EstadoDeErro } from '@/components/ui/estado-de-erro';
 import { IconButton } from '@/components/ui/icon-button';
 import { Popover, PopoverContent, PopoverFechar, PopoverTrigger } from '@/components/ui/popover';
@@ -15,13 +15,19 @@ interface GuardarParaTemaProps {
   /** O corte como está na tela, com o ajuste de borda ainda não salvo. */
   corte: Corte;
   currentTime: number;
+  /** O caminho para a página dos temas, ao lado do que foi guardado deste corte. */
+  verTemas?: ReactNode;
 }
+
+/** A barra de "Riscar corte" e "Aprovar corte" flutua no pé da janela: o painel para antes
+ *  dela e rola por dentro, porque fica aberto enquanto se decide sobre o corte. */
+const ACIMA_DA_BARRA_DE_ACAO = 80;
 
 /**
  * RN-60: guardar uma passagem da live para um vídeo temático, sem sair do corte. O painel
  * fica aberto enquanto se usa o player: é ouvindo que se acha onde a passagem começa.
  */
-export function GuardarParaTema({ corte, currentTime }: GuardarParaTemaProps) {
+export function GuardarParaTema({ corte, currentTime, verTemas }: GuardarParaTemaProps) {
   const [aberto, setAberto] = useState(false);
   const [rascunho, setRascunho] = useState(RASCUNHO_VAZIO);
   const mudarRascunho = (mudanca: Partial<RascunhoDaPassagem>) => setRascunho((r) => ({ ...r, ...mudanca }));
@@ -35,6 +41,7 @@ export function GuardarParaTema({ corte, currentTime }: GuardarParaTemaProps) {
       </PopoverTrigger>
       <PopoverContent
         align="end"
+        collisionPadding={{ bottom: ACIMA_DA_BARRA_DE_ACAO }}
         aria-label="Guardar para um tema"
         onInteractOutside={(e) => e.preventDefault()}
         className="max-h-[var(--radix-popover-content-available-height)] w-[340px] overflow-y-auto"
@@ -45,6 +52,7 @@ export function GuardarParaTema({ corte, currentTime }: GuardarParaTemaProps) {
           passagens={passagens}
           rascunho={rascunho}
           onRascunho={mudarRascunho}
+          verTemas={verTemas}
         />
       </PopoverContent>
     </Popover>
@@ -63,6 +71,7 @@ function PainelDoTema({
   passagens,
   rascunho,
   onRascunho,
+  verTemas,
 }: PainelDoTemaProps) {
   const temas = useTemas();
   const guardar = useGuardarPassagem(corte.id);
@@ -94,7 +103,10 @@ function PainelDoTema({
         {guardar.data ? avisoDeGuardado(guardar.data, guardar.variables?.anotacao ?? '') : null}
       </p>
       <section className="flex flex-col gap-2 border-t border-fio pt-3">
-        <h4 className="text-pequeno font-semibold text-fg-2">Guardado deste corte</h4>
+        <div className="flex items-center justify-between gap-2">
+          <h4 className="text-pequeno font-semibold text-fg-2">Guardado deste corte</h4>
+          {verTemas}
+        </div>
         {passagens.isError && !passagens.data ? (
           <EstadoDeErro
             className="p-4"
