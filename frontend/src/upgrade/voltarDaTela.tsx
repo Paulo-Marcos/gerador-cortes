@@ -1,7 +1,7 @@
-import type { MouseEvent } from 'react';
+import { useEffect, useRef, type MouseEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from './Icon';
-import { TELAS, type Migalha, type TelaId } from './upgradeRoutes';
+import { projetoDaRota, TELAS, telaDaRota, type Migalha, type TelaId } from './upgradeRoutes';
 
 // A seta "voltar" da linha do topo. Ela seguia sempre a migalha de cima, e nas telas do Fire a
 // migalha de cima é "Corte #N", a linha do corte na live: quem entrava pela lista de Shorts e
@@ -24,6 +24,107 @@ export function veioDaLista(estado: unknown): boolean {
   return Boolean((estado as Partial<typeof VINDO_DA_LISTA> | null)?.vindoDaLista);
 }
 
+// Editor, Pós e Metadados abrem de muitos lugares (a live, a Biblioteca, a trilha, o ⌘K), e a
+// migalha de cima delas é a própria tela: a seta não saía do lugar. Nelas quem diz a origem é
+// o histórico do navegador, e não cada link que leva até lá.
+const VOLTAM_A_ORIGEM: TelaId[] = ['cortes', 'pos', 'metadados'];
+
+export function voltaAOrigem(tela: TelaId): boolean {
+  return VOLTAM_A_ORIGEM.includes(tela);
+}
+
+/** O destino de quem abriu a tela pelo endereço: a live do corte. */
+export function liveDaTela(trilha: Migalha[], pathname: string): { para: string; texto: string } {
+  const para = TELAS.projeto.rota?.(projetoDaRota(pathname)) ?? '/projetos';
+  return { para, texto: trilha.find((m) => m.to === para)?.texto ?? 'Live' };
+}
+
+/** Trocar de corte (J, K, a lista) empilha entradas, mas não é sair da tela. */
+function mesmaTela(a: string, b: string): boolean {
+  const tela = telaDaRota(a);
+  if (tela === 'erro') return a === b;
+  return tela === telaDaRota(b) && projetoDaRota(a) === projetoDaRota(b);
+}
+
+// O TypeScript 5.9 traz `NavigationHistoryEntry`, mas ainda não `window.navigation`.
+declare global {
+  interface Window {
+    navigation?: { currentEntry: NavigationHistoryEntry | null; entries(): NavigationHistoryEntry[] };
+  }
+}
+
+/**
+ * Quantas entradas a pessoa andou dentro desta tela e a que estava aberta antes dela. O
+ * navegador só lista as entradas do app nesta aba: daqui não se sai para outro site, e a
+ * lista sobrevive ao recarregar.
+ */
+function lerCaminho(): { dentro: number; origem?: URL } {
+  const historico = typeof window === 'undefined' ? undefined : window.navigation;
+  const atual = historico?.currentEntry;
+  if (!historico || !atual?.url) return { dentro: 0 };
+  const aqui = new URL(atual.url).pathname;
+  const atras = historico.entries().slice(0, atual.index).reverse();
+  const dentro = atras.findIndex((e) => !e.url || !mesmaTela(new URL(e.url).pathname, aqui));
+  if (dentro < 0) return { dentro: atras.length };
+  const url = atras[dentro].url;
+  return { dentro, origem: url ? new URL(url) : undefined };
+}
+
+/**
+ * Volta à tela de onde a pessoa veio, com o filtro e a aba que o endereço dela guarda. Sem
+ * origem (endereço aberto direto), vai ao `padrao`. Nos dois casos a tela sai do caminho: o
+ * voltar do navegador, depois, não devolve a ela.
+ */
+export function useVoltarAOrigem(padrao: { para: string; texto: string }) {
+  const navegar = useNavigate();
+  const { key } = useLocation();
+  const trocarPor = useRef<string | null>(null);
+  useEffect(() => {
+    if (trocarPor.current === null) return;
+    const para = trocarPor.current;
+    trocarPor.current = null;
+    void navegar(para, { replace: true });
+  }, [key, navegar]);
+
+  const { origem } = lerCaminho();
+  const naOrigem = origem && {
+    para: origem.pathname + origem.search,
+    texto: origem.pathname === padrao.para ? padrao.texto : nomeDaTela(origem.pathname),
+  };
+  const voltar = () => {
+    const { dentro, origem: veioDe } = lerCaminho();
+    if (veioDe) {
+      void navegar(-(dentro + 1));
+    } else if (dentro > 0) {
+      // Recua à primeira entrada da tela e só então a troca: trocar daqui deixaria as outras atrás.
+      trocarPor.current = padrao.para;
+      void navegar(-dentro);
+    } else {
+      void navegar(padrao.para, { replace: true });
+    }
+  };
+  return { ...(naOrigem ?? padrao), voltar };
+}
+
+function nomeDaTela(pathname: string): string {
+  const { menu, titulo } = TELAS[telaDaRota(pathname)];
+  return menu ?? titulo;
+}
+
+/** A seta das telas de `VOLTAM_A_ORIGEM`. */
+export function SetaParaAOrigem({ padrao }: { padrao: { para: string; texto: string } }) {
+  const { para, texto, voltar } = useVoltarAOrigem(padrao);
+  const aoClicar = (evento: MouseEvent) => {
+    if (abreEmOutraAba(evento)) return;
+    evento.preventDefault();
+    voltar();
+  };
+  return desenharSeta(para, texto, aoClicar);
+}
+
+/** Ctrl/⌘/Shift + clique abre outra aba: é do navegador. */
+const abreEmOutraAba = (evento: MouseEvent) => evento.ctrlKey || evento.metaKey || evento.shiftKey;
+
 /**
  * Vindo da lista, a seta VOLTA de verdade: a lista reabre com o filtro e a busca, e o voltar do
  * navegador, depois, não devolve ao corte. Por outro caminho (link colado), é um link comum.
@@ -32,11 +133,14 @@ export function SetaDeVoltar({ para, texto }: { para: string; texto: string }) {
   const navegar = useNavigate();
   const vindoDaLista = veioDaLista(useLocation().state);
   const aoClicar = (evento: MouseEvent) => {
-    // Ctrl/⌘/Shift + clique abre outra aba: é do navegador.
-    if (!vindoDaLista || evento.ctrlKey || evento.metaKey || evento.shiftKey) return;
+    if (!vindoDaLista || abreEmOutraAba(evento)) return;
     evento.preventDefault();
     navegar(-1);
   };
+  return desenharSeta(para, texto, aoClicar);
+}
+
+function desenharSeta(para: string, texto: string, aoClicar: (evento: MouseEvent) => void) {
   return (
     <Link
       to={para}

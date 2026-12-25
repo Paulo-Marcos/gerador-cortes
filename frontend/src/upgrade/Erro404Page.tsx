@@ -2,6 +2,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Icon } from './Icon';
 import { useDefinirChrome } from './UpgradeChrome';
+import { useVoltarAOrigem } from './voltarDaTela';
 
 // ─────────────────────────────────────────────────────────────────
 // D-599 · A página que não existe.
@@ -18,6 +19,7 @@ import { useDefinirChrome } from './UpgradeChrome';
 export default function Erro404Page() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const { texto, voltar } = useVoltarAOrigem({ para: '/projetos', texto: 'Biblioteca' });
 
   useDefinirChrome({ sub: 'a rota pedida não existe mais' }, [pathname]);
 
@@ -30,7 +32,7 @@ export default function Erro404Page() {
           A rota <span className="font-mono text-fg">{pathname}</span> não corresponde a nenhuma tela do app.
         </p>
         <span className="mt-1 flex gap-2">
-          <Button variant="secundario" onClick={() => navigate(-1)}>
+          <Button variant="secundario" onClick={voltar} title={`Voltar para ${texto}`}>
             <Icon name="arrow-left" />
             Voltar
           </Button>
