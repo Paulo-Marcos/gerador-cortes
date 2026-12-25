@@ -74,7 +74,7 @@ export const REGRAS: { conceito: string; rotulo: RegExp; icone: IconName; exempl
     conceito: 'analisar',
     rotulo: /^(re)?analisar\b|^an[aá]lise completa por ia/i,
     icone: 'brain',
-    exemplos: ['Analisar a live', 'Reanalisar', 'Analise completa por IA'],
+    exemplos: ['Analisar a live', 'Reanalisar', 'Análise completa por IA'],
   },
 ];
 

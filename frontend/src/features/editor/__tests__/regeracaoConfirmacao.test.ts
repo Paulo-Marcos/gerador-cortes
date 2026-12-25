@@ -14,12 +14,12 @@ describe('confirmacaoRegerarTrechos', () => {
 
   it('pede confirmacao quando ja ha trechos marcados', () => {
     const pedido = confirmacaoRegerarTrechos(3);
-    expect(pedido?.detalhe).toBe('3 trechos ja marcados');
+    expect(pedido?.detalhe).toBe('3 trechos já marcados');
     expect(pedido?.descricao).toContain('ACRESCENTA');
   });
 
   it('usa singular com um unico trecho', () => {
-    expect(confirmacaoRegerarTrechos(1)?.detalhe).toBe('1 trecho ja marcado');
+    expect(confirmacaoRegerarTrechos(1)?.detalhe).toBe('1 trecho já marcado');
   });
 
   it('nao marca como perigoso — a analise acrescenta, nao substitui', () => {
@@ -69,6 +69,6 @@ describe('rotulosDosOptIns', () => {
   it('preserva a ordem canonica dos opt-ins', () => {
     expect(
       rotulosDosOptIns({ transcricao: true, cenas: false, metadados: true, desvios: true }),
-    ).toEqual(['transcricao', 'metadados', 'trechos a remover']);
+    ).toEqual(['transcrição', 'metadados', 'trechos a remover']);
   });
 });

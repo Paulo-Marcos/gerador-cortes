@@ -11,7 +11,7 @@ describe('proximoPasso', () => {
     ['baixando', projeto({ status: 'baixando' }), 'Acompanhar o download', '/projetos/p1'],
     ['transcrevendo', projeto({ status: 'transcrevendo' }), 'Acompanhar a transcrição', '/projetos/p1'],
     ['analisando', projeto({ status: 'analisando' }), 'Acompanhar a análise', '/projetos/p1'],
-    ['sem cortes', projeto(), 'Propor os cortes', '/projetos/p1/cortes'],
+    ['sem cortes', projeto(), 'Analisar com a IA', '/projetos/p1'],
     ['propostos', projeto({ total_cortes: 6 }), 'Revisar 6 cortes', '/projetos/p1/cortes'],
     [
       'aprovados sem render',

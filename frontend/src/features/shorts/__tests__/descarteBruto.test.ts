@@ -14,7 +14,7 @@ describe('avisoDescarteBruto', () => {
   });
 
   it('avisa que o corte para de gerar shorts — nao so que apaga um arquivo', () => {
-    expect(aviso).toContain('nao gera mais nenhum short');
+    expect(aviso).toContain('não gera mais nenhum short');
   });
 
   it('avisa que refazer custa re-extrair a live', () => {

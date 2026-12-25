@@ -191,7 +191,7 @@ describe('MetadataCard — ícones dos botões Manual', () => {
 
   it('sem metadados ainda: o Manual do estado vazio também leva a varinha', () => {
     const markup = render(metadado({ titulo_youtube: '' }));
-    expect(markup).toContain('Metadados ainda nao gerados');
+    expect(markup).toContain('Metadados ainda não gerados');
     expect(manuais(markup)[0]).toContain('lucide-wand-sparkles');
   });
 

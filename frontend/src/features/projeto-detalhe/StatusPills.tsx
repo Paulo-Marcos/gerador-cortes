@@ -26,7 +26,7 @@ export function buildStatusPills(corte: StatusExportCorte): PillSpec[] {
       hint: corte.cenas_validadas
         ? 'Cenas Remotion validadas pelo editor'
         : corte.cenas_geradas
-          ? 'Cenas geradas, aguardando validacao'
+          ? 'Cenas geradas, aguardando validação'
           : 'Sem cenas Remotion ainda',
     },
     {
@@ -67,7 +67,7 @@ export function buildStatusPills(corte: StatusExportCorte): PillSpec[] {
         ? 'Publicado no YouTube'
         : corte.youtube_scheduled_at
           ? 'Agendado no YouTube'
-          : 'Ainda nao publicado',
+          : 'Ainda não publicado',
     },
   ];
 }
