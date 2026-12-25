@@ -336,6 +336,8 @@ def gravar_midia(projetos: Path) -> None:
             (pasta / "upload_ready").mkdir(exist_ok=True)
             shutil.copy(base / "modelo.mp4", pasta / "upload_ready" / "video.mp4")
             _capa(pasta / "thumbnail.jpg")
+            # O render final leva a capa no pacote, e é essa cópia que sobe ao YouTube.
+            shutil.copy(pasta / "thumbnail.jpg", pasta / "upload_ready" / "thumbnail.jpg")
     for short in _shorts():
         if short.arquivo_short_path:
             destino = base / short.arquivo_short_path

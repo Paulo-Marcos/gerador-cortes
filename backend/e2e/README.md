@@ -12,6 +12,8 @@ geometria e navegação, nunca imagem.
 | "Ver o que falhou" mostra o motivo e só oferece reiniciar | a live com erro |
 | Depois do "Reiniciar", a tela segue a live até o fim sem recarregar | a live com erro, com as leituras dela simuladas |
 | "Publicar 1 corte" abre o lote sem sair da tela, e um clique não envia nada | Revisão |
+| O lote do YouTube diz o canal de destino e mostra a capa que será enviada, ou "Sem capa" | Cortes da live, Metadados e Revisão |
+| Canal trocado com o lote aberto não envia; com 30 cortes, o canal e os botões seguem à vista | Revisão, nos três temas e em 700 px |
 | O endereço que não existe diz isso e dá a saída | a live e as etapas dela; o Fire e a prateleira |
 | Com a API fora do ar, a tela não afirma "0 cortes" | Cortes da live |
 | A Pós sem `?corte=` escolhe um corte sem pedir o de id vazio | Pós |
