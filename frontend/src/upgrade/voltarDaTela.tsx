@@ -31,7 +31,16 @@ export function veioDaLista(estado: unknown): boolean {
 const VOLTAM_A_ORIGEM: TelaId[] = ['cortes', 'pos', 'metadados', 'revisao'];
 
 export function voltaAOrigem(tela: TelaId): boolean {
-  return VOLTAM_A_ORIGEM.includes(tela);
+  return VOLTAM_A_ORIGEM.includes(tela) || (tela === 'projeto' && veioDeUmFire());
+}
+
+/**
+ * A live volta à Biblioteca, menos para quem foi ver nela o corte de um Fire: ali a visita é um
+ * desvio do trabalho no short, e a seta devolve a ele.
+ */
+function veioDeUmFire(): boolean {
+  const { origem } = lerCaminho();
+  return origem !== undefined && TELAS[telaDaRota(origem.pathname)].dentroDe === 'shorts';
 }
 
 /** O destino de quem abriu a tela pelo endereço: a live do corte. */
@@ -113,7 +122,7 @@ function nomeDaTela(pathname: string): string {
   return menu ?? titulo;
 }
 
-/** A seta das telas de `VOLTAM_A_ORIGEM`. */
+/** A seta das telas em que `voltaAOrigem`. */
 export function SetaParaAOrigem({ padrao }: { padrao: { para: string; texto: string } }) {
   const { para, texto, voltar } = useVoltarAOrigem(padrao);
   const aoClicar = (evento: MouseEvent) => {

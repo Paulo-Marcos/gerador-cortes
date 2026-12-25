@@ -268,7 +268,7 @@ export default function WorkspaceDoFirePage() {
     {
       titulo: fire?.titulo || 'Prateleira do Fire',
       sub: resumoDaPrateleira(semResposta, publicaveis.length, aguardando, fire),
-      // R4: idem à tela de curadoria — a live de origem é clicável.
+      // R4: idem à tela de curadoria — quem leva à live é a ação "Ver o corte na live".
       rotulos: rotulosDoFire(fire),
       acoes: [
         ...acaoVerCorteNaLive(fire, navigate),
