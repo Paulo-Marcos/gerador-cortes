@@ -39,9 +39,11 @@ export function useCriarProjeto() {
 
 export function useRemoverProjeto() {
   const qc = useQueryClient();
+  const { notify } = useToast();
   return useMutation({
     mutationFn: (id: string) => projetosApi.removerProjeto(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: PROJETOS_KEY }),
+    onError: (erro) => notify(mensagemErro(erro, 'Não deu para remover o projeto.'), { tone: 'error' }),
   });
 }
 

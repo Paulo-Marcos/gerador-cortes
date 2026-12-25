@@ -42,6 +42,7 @@ class PassagemComOrigem(PassagemNoTema):
     tema_id: str
     url_da_live: str
     data_da_live: str
+    titulo_da_live: str | None
 
 
 @dataclass(frozen=True)
@@ -70,6 +71,7 @@ async def listar_guardadas() -> list[PassagemComOrigem]:
                 tema_id=passagem.tema_id,
                 url_da_live=passagem.url_da_live,
                 data_da_live=passagem.data_da_live,
+                titulo_da_live=passagem.titulo_da_live or None,
             )
             for passagem, tema in linhas.all()
         ]
@@ -145,6 +147,7 @@ async def guardar(
                 tema_id=do_banco.id,
                 url_da_live=url_canonica_do_video(projeto.youtube_url),
                 data_da_live=projeto.data_live,
+                titulo_da_live=projeto.titulo_live or "",
                 fala=fala_do_intervalo(transcricao, intervalo.inicio_seg, intervalo.fim_seg),
                 anotacao=anotacao,
                 **copia,

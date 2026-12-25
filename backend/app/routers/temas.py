@@ -2,6 +2,7 @@
 
 from app.routers.resposta_api import RespostaApi
 from app.services import passagens
+from app.services.projeto import ProjetoService
 from fastapi import APIRouter, Response
 from pydantic import BaseModel, ConfigDict
 
@@ -36,16 +37,29 @@ class PassagensDoCorteResponse(_DoServico):
 
 
 class PassagemComOrigemResponse(PassagemResponse):
+    # O título só vem quando se sabe: ver `response_model_exclude_none` na rota.
+    model_config = ConfigDict(json_schema_serialization_defaults_required=False)
+
     tema_id: str
     url_da_live: str
     # Vazia quando a live foi baixada sem a data.
     data_da_live: str
+    # Não vem na passagem antiga cuja live já tinha saído do app.
+    titulo_da_live: str | None = None
 
 
 class PassagensGuardadasResponse(_DoServico):
     passagens: list[PassagemComOrigemResponse]
     # Os vídeos que ficaram das lives já limpas.
     espaco_dos_videos_mb: float
+
+
+class PrevisaoDasPassagensResponse(_DoServico):
+    com_video: int
+    # O vídeo da live já não está no disco: delas ficam a fala e o link.
+    sem_video: int
+    # Estimado para o que ainda não foi copiado.
+    espaco_mb: float
 
 
 class AnotarPassagemRequest(BaseModel):
@@ -72,13 +86,23 @@ async def listar_temas():
     return {"temas": await passagens.listar_temas()}
 
 
-@router.get("/passagens", response_model=PassagensGuardadasResponse)
+@router.get(
+    "/passagens",
+    response_model=PassagensGuardadasResponse,
+    response_model_exclude_none=True,
+)
 async def listar_passagens_guardadas():
     """As passagens de todos os temas, a guardada por último primeiro."""
     return {
         "passagens": await passagens.listar_guardadas(),
         "espaco_dos_videos_mb": await passagens.espaco_dos_videos_mb(),
     }
+
+
+@router.get("/passagens-da-live/{projeto_id}", response_model=PrevisaoDasPassagensResponse)
+async def prever_passagens_da_live(projeto_id: str):
+    """O que fica guardado para temas se esta live for removida do app."""
+    return await ProjetoService.prever_passagens(projeto_id)
 
 
 @router.put("/passagens/{passagem_id}/anotacao", status_code=204, response_class=Response)
