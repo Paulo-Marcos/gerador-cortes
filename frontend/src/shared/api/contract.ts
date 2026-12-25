@@ -5407,6 +5407,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/temas/passagens-da-live/{projeto_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Prever Passagens Da Live
+         * @description O que fica guardado para temas se esta live for removida do app.
+         */
+        get: operations["prever_passagens_da_live_api_temas_passagens_da_live__projeto_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/temas/passagens-do-corte/{corte_id}": {
         parameters: {
             query?: never;
@@ -9444,6 +9464,15 @@ export interface components {
             alvos: string[];
             /** Plataformas */
             plataformas: string[];
+        };
+        /** PrevisaoDasPassagensResponse */
+        PrevisaoDasPassagensResponse: {
+            /** Com Video */
+            com_video: number;
+            /** Espaco Mb */
+            espaco_mb: number;
+            /** Sem Video */
+            sem_video: number;
         };
         /**
          * ProgressoDoBrutoResponse
@@ -20527,6 +20556,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PassagensGuardadasResponse"];
+                };
+            };
+        };
+    };
+    prever_passagens_da_live_api_temas_passagens_da_live__projeto_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projeto_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrevisaoDasPassagensResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

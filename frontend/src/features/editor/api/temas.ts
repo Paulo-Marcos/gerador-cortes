@@ -4,6 +4,7 @@ import { api, dados, type Schema } from '@/shared/api';
 
 export type PassagemGuardada = Schema<'PassagemResponse'>;
 export type PassagemComOrigem = Schema<'PassagemComOrigemResponse'>;
+export type PrevisaoDasPassagens = Schema<'PrevisaoDasPassagensResponse'>;
 export type GuardarPassagemRequest = Schema<'GuardarPassagemRequest'>;
 
 const doCorte = (corteId: string) => ({ params: { path: { corte_id: corteId } } });
@@ -18,6 +19,10 @@ export const temasApi = {
     dados(api.POST('/api/temas/passagens-do-corte/{corte_id}', { ...doCorte(corteId), body })),
 
   listarGuardadas: () => dados(api.GET('/api/temas/passagens')),
+
+  /** O que fica guardado se esta live for removida do app (RN-15). */
+  preverPassagensDaLive: (projetoId: string) =>
+    dados(api.GET('/api/temas/passagens-da-live/{projeto_id}', { params: { path: { projeto_id: projetoId } } })),
 
   anotarPassagem: (passagemId: string, anotacao: string) =>
     dados(

@@ -6,8 +6,9 @@ import { LinkDeAcao } from '@/components/ui/link-de-acao';
 import { OverflowMenu, type OverflowMenuItem } from '@/components/ui/overflow-menu';
 import { Progresso } from '@/components/ui/progresso';
 import { Selo } from '@/components/ui/selo';
+import { temasApi } from '@/features/editor/api/temas';
 import { CapaDoProjetoCard } from '@/features/projetos/CapaDoProjetoCard';
-import { limpezaDoProjeto } from '@/features/projetos/limpezaDoProjeto';
+import { avisoAoRemover, limpezaDoProjeto } from '@/features/projetos/limpezaDoProjeto';
 import { construirEtapas } from '@/features/projetos/PipelineProgress';
 import { passoEsperaVoce, proximoPasso } from '@/features/projetos/proximoPasso';
 import { RedesDoProjeto } from '@/features/projetos/RedesDoProjeto';
@@ -62,17 +63,19 @@ function useAcoesDeMidia(projeto: Projeto) {
   const rebaixando = Boolean(projeto.rebaixando_video) || rebaixar.isPending;
   const limpeza = limpezaDoProjeto(projeto);
 
-  const pedirRemover = () =>
+  const pedirRemover = async () => {
+    const previsao = await temasApi.preverPassagensDaLive(projeto.id).catch(() => null);
     confirmacao.executarOuPedir(
       {
         titulo: 'Remover projeto',
         detalhe: projeto.titulo_live,
-        descricao: 'Esta ação não pode ser desfeita: o projeto e tudo o que ele carrega saem do app.',
+        descricao: avisoAoRemover(previsao),
         confirmLabel: 'Remover',
         tone: 'danger',
       },
       () => remover.mutate(projeto.id),
     );
+  };
   const pedirRebaixar = () =>
     confirmacao.executarOuPedir(
       {
@@ -116,7 +119,7 @@ function useAcoesDeMidia(projeto: Projeto) {
           disabled: limpar.isPending || !limpeza,
           onClick: pedirLimpar,
         },
-    { icon: 'trash', label: 'Remover projeto', danger: true, disabled: remover.isPending, onClick: pedirRemover },
+    { icon: 'trash', label: 'Remover projeto', danger: true, disabled: remover.isPending, onClick: () => void pedirRemover() },
   ];
   return { itens, confirmacao };
 }

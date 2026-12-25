@@ -2,6 +2,7 @@
 
 from app.routers.resposta_api import RespostaApi
 from app.services import passagens
+from app.services.projeto import ProjetoService
 from fastapi import APIRouter, Response
 from pydantic import BaseModel, ConfigDict
 
@@ -48,6 +49,14 @@ class PassagensGuardadasResponse(_DoServico):
     espaco_dos_videos_mb: float
 
 
+class PrevisaoDasPassagensResponse(_DoServico):
+    com_video: int
+    # O vídeo da live já não está no disco: delas ficam a fala e o link.
+    sem_video: int
+    # Estimado para o que ainda não foi copiado.
+    espaco_mb: float
+
+
 class AnotarPassagemRequest(BaseModel):
     # Vazia apaga a anotação que havia.
     anotacao: str
@@ -79,6 +88,12 @@ async def listar_passagens_guardadas():
         "passagens": await passagens.listar_guardadas(),
         "espaco_dos_videos_mb": await passagens.espaco_dos_videos_mb(),
     }
+
+
+@router.get("/passagens-da-live/{projeto_id}", response_model=PrevisaoDasPassagensResponse)
+async def prever_passagens_da_live(projeto_id: str):
+    """O que fica guardado para temas se esta live for removida do app."""
+    return await ProjetoService.prever_passagens(projeto_id)
 
 
 @router.put("/passagens/{passagem_id}/anotacao", status_code=204, response_class=Response)

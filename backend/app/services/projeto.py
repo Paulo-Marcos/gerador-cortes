@@ -47,6 +47,15 @@ async def _guardar_o_video_das_passagens(
 
 class ProjetoService:
     @staticmethod
+    async def prever_passagens(projeto_id: str) -> videos_das_passagens.PrevisaoDasPassagens:
+        """O que fica desta live se ela for removida, para o operador saber antes. RN-15."""
+        async with AsyncSessionLocal() as db:
+            projeto = await _carregar_projeto(db, projeto_id)
+            pedacos = await videos_das_passagens.pedacos_da_live(projeto, db)
+            original = await ProjetoService.obter_video_proxy_path(projeto_id, db)
+        return await videos_das_passagens.prever(pedacos, original)
+
+    @staticmethod
     async def atualizar_transcricao(projeto_id: str, transcricao: object) -> int:
         """Grava a transcrição da live e, só depois, a copia para os cortes (D-1039).
 
@@ -92,7 +101,18 @@ class ProjetoService:
         return await _ressincronizar_cortes(projeto_id)
 
     @staticmethod
+    async def remover_projeto(projeto_id: str, db: AsyncSession) -> bool:
+        """Remove a live do app; o vídeo do que foi guardado para um tema fica. RN-15."""
+        projeto = await db.get(Projeto, projeto_id)
+        if not projeto:
+            return False
+        # Como no Limpar: levanta se alguma cópia falhar, e aí nada é removido.
+        await _guardar_o_video_das_passagens(projeto, db)
+        return await ProjetoService.deletar_projeto(projeto_id, db)
+
+    @staticmethod
     async def deletar_projeto(projeto_id: str, db: AsyncSession) -> bool:
+        """Só apaga: quem atende o operador é o `remover_projeto`, que copia antes."""
         projeto = await db.get(Projeto, projeto_id)
         if not projeto:
             return False

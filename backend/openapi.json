@@ -9988,6 +9988,29 @@
         "title": "PreverAgendaRequest",
         "type": "object"
       },
+      "PrevisaoDasPassagensResponse": {
+        "properties": {
+          "com_video": {
+            "title": "Com Video",
+            "type": "integer"
+          },
+          "espaco_mb": {
+            "title": "Espaco Mb",
+            "type": "number"
+          },
+          "sem_video": {
+            "title": "Sem Video",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "com_video",
+          "sem_video",
+          "espaco_mb"
+        ],
+        "title": "PrevisaoDasPassagensResponse",
+        "type": "object"
+      },
       "ProgressoDoBrutoResponse": {
         "description": "F-038: os passos do gerar/regerar bruto, para o acompanhamento.",
         "properties": {
@@ -27864,6 +27887,49 @@
           }
         },
         "summary": "Listar Passagens Guardadas",
+        "tags": [
+          "Temas"
+        ]
+      }
+    },
+    "/api/temas/passagens-da-live/{projeto_id}": {
+      "get": {
+        "description": "O que fica guardado para temas se esta live for removida do app.",
+        "operationId": "prever_passagens_da_live_api_temas_passagens_da_live__projeto_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projeto_id",
+            "required": true,
+            "schema": {
+              "title": "Projeto Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrevisaoDasPassagensResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Prever Passagens Da Live",
         "tags": [
           "Temas"
         ]
