@@ -177,6 +177,7 @@ export const TELAS: Record<TelaId, Def> = {
     titulo: 'Temas',
     rota: () => '/temas',
     padroes: [/^\/temas/],
+    grupo: 'producao',
     paleta: true,
     trilha: ['Temas'],
   },
