@@ -69,6 +69,9 @@ ETAPAS_IA: dict[str, tuple[str, str]] = {
     "ajuste-de-cena": ("cenas", "Ajustando uma cena"),
 }
 
+# RN-61: a cadeia da live (Claude, Gemini, trechos), numa tarefa só.
+NOME_DA_CADEIA = "cadeia-da-analise-"
+
 # Nome da background task → (tipo, escopo do sufixo, etapa). A ORDEM importa:
 # vence o primeiro prefixo que casar, então o mais específico vem antes.
 #
@@ -81,6 +84,8 @@ TAREFAS_BACKGROUND: tuple[tuple[str, str, str, str], ...] = (
     ("ingestao-", "ingestao", "projeto", "Baixando e transcrevendo"),
     # D-1286: a live já baixada transcrita no computador (RN-49), sem a ingestão.
     ("transcricao-local-", "ingestao", "projeto", "Transcrevendo no computador"),
+    (NOME_DA_CADEIA, "analise", "projeto", "Analisando a live com o Claude e o Gemini"),
+    ("reinicio-analise-", "analise", "projeto", "Analisando a live com o Claude e o Gemini"),
     ("reanalise-", "analise", "projeto", "Reanalisando transcrição"),
     ("desvios-todos-", "trechos", "projeto", "Gerando trechos de todos os cortes"),
     # D-976: os trechos que a análise da live gera sozinha nos cortes que criou.

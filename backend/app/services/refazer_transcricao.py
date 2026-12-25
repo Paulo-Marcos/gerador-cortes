@@ -14,6 +14,7 @@ from app.services import transcricao_em_segundo_plano
 from app.services.ciclo_de_vida import mudar_projeto
 from app.services.corte import CorteService
 from app.services.ingestao import IngestaoService
+from app.services.registro_da_cadeia import continuar_depois_da_transcricao
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -43,10 +44,15 @@ async def refazer_transcricao_da_live(projeto: Projeto, db: AsyncSession) -> dic
     # RN-02 (D-444): a ingestão para em `erro` quando o YouTube ainda não publicou a
     # legenda. Conseguir a transcrição agora é justamente o que faltava — sem esta
     # virada o projeto ficaria preso no erro para sempre.
-    if projeto.status == StatusProjeto.ERRO:
+    estava_em_erro = projeto.status == StatusProjeto.ERRO
+    if estava_em_erro:
         mudar_projeto(projeto, StatusProjeto.PRONTO, origem="reanalisar/refazer-transcricao")
         projeto.erro_msg = ""
     await db.commit()
 
     total = await CorteService.sincronizar_transcricao_do_projeto(projeto.id, db)
+    if estava_em_erro:
+        # RN-61: a transcrição era o que segurava a cadeia. A live que já tinha passado
+        # dela só troca a transcrição: refazê-la não é pedir outra análise.
+        await continuar_depois_da_transcricao(projeto.id)
     return {"message": "Transcrição atualizada com sucesso.", "total_cortes_sincronizados": total}

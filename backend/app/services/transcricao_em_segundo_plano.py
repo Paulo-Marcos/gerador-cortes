@@ -9,7 +9,7 @@ acompanha pelo canal de progresso.
 O status do projeto não muda (o ciclo não leva `pronto` nem `analisado` de volta a
 `transcrevendo`, D-665). No fim a transcrição é gravada e copiada para os cortes,
 como no "Refazer transcrição"; o projeto em `erro` por falta de legenda volta a
-`pronto` (RN-02).
+`pronto` (RN-02) e segue para as IAs, se pediu a cadeia (RN-61).
 """
 
 import asyncio
@@ -23,6 +23,7 @@ from app.models import Projeto, StatusProjeto
 from app.services import progresso_do_projeto
 from app.services.ciclo_de_vida import mudar_projeto
 from app.services.projeto import ProjetoService
+from app.services.registro_da_cadeia import continuar_depois_da_transcricao
 from app.services.tasks import fire_and_forget
 from app.services.transcricao_interrompida import encerrando_se_cancelada
 from app.services.transcricao_local import pode_transcrever, transcrever_no_lugar_da_legenda
@@ -79,7 +80,8 @@ async def _transcrever_e_gravar(
         async with encerrando_se_cancelada(projeto_id, canal):
             transcricao = await transcrever_no_lugar_da_legenda(video_path, motivo, canal)
         await ProjetoService.atualizar_transcricao(projeto_id, transcricao)
-        await _sair_do_erro(projeto_id)
+        if await _sair_do_erro(projeto_id):
+            await continuar_depois_da_transcricao(projeto_id)
         await canal.put({"status": "pronto", "progresso": 100})
     except Exception as exc:  # noqa: BLE001 — tarefa de fundo: a falha vai para a tela
         operational_error("TRANSCRICAO", f"Transcrição no computador de {projeto_id}: {exc}")
@@ -88,10 +90,12 @@ async def _transcrever_e_gravar(
         progresso_do_projeto.fechar(projeto_id, canal)
 
 
-async def _sair_do_erro(projeto_id: str) -> None:
-    """RN-02: o projeto em `erro` por falta de legenda volta a `pronto`."""
+async def _sair_do_erro(projeto_id: str) -> bool:
+    """RN-02: o projeto em `erro` por falta de legenda volta a `pronto`. Diz se voltou."""
     async with AsyncSessionLocal() as db, db.begin():
         projeto = await db.get(Projeto, projeto_id)
-        if projeto is not None and projeto.status == StatusProjeto.ERRO:
-            mudar_projeto(projeto, StatusProjeto.PRONTO, origem="transcricao-local")
-            projeto.erro_msg = ""
+        if projeto is None or projeto.status != StatusProjeto.ERRO:
+            return False
+        mudar_projeto(projeto, StatusProjeto.PRONTO, origem="transcricao-local")
+        projeto.erro_msg = ""
+        return True

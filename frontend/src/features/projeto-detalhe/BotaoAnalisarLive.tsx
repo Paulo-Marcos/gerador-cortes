@@ -6,6 +6,8 @@ interface Props {
   emVoo: ProviderIA | null;
   asDuasEmVoo: boolean;
   desabilitado: boolean;
+  /** A análise automática está rodando nesta live (RN-61). */
+  travado?: boolean;
   onGerar: (provider: ProviderIA) => void;
   onGerarAsDuas: () => void;
 }
@@ -15,6 +17,7 @@ export function BotaoAnalisarLive({
   emVoo,
   asDuasEmVoo,
   desabilitado,
+  travado = false,
   onGerar,
   onGerarAsDuas,
 }: Props) {
@@ -26,7 +29,7 @@ export function BotaoAnalisarLive({
       tamanho="md"
       destaque
       emVoo={emVoo}
-      desabilitado={desabilitado}
+      desabilitado={desabilitado || travado}
       onGerar={onGerar}
       asDuas={{ onGerar: onGerarAsDuas, emVoo: asDuasEmVoo }}
     />

@@ -22,7 +22,7 @@ from app.infrastructure.disjuntor_ia import como_lote
 from app.models import Corte, Projeto
 from app.services.corte import CorteService
 from app.services.ingestao import IngestaoService
-from app.services.tasks import fire_and_forget
+from app.services.tasks import esperar_as_tarefas, fire_and_forget
 from sqlalchemy import select as sa_select
 
 logger = logging.getLogger(__name__)
@@ -66,10 +66,12 @@ async def refazer_transcricao_dos_cortes(projeto_id: str) -> bool:
         if not projeto or not projeto.youtube_url or not projeto.arquivo_video_path:
             logger.info("[ClaudeIA] Sem vídeo para refazer transcrição; pulei a etapa.")
             return False
+        # O caminho parte do id que o banco devolveu, nunca do que veio na URL.
+        id_do_banco = projeto.id
         url, offset = projeto.youtube_url, projeto.legenda_offset_ms
 
     # A sessão fecha antes do download: são minutos de yt-dlp (ADR-0016).
-    transcricao = await IngestaoService._extrair_legenda(projeto_id, url, legenda_offset_ms=offset)
+    transcricao = await IngestaoService._extrair_legenda(id_do_banco, url, legenda_offset_ms=offset)
 
     async with AsyncSessionLocal() as db, db.begin():
         projeto = await db.get(Projeto, projeto_id)
@@ -136,6 +138,13 @@ def disparar_trechos_dos_cortes_novos(
     # Cancelada antes de começar, a tarefa não passa pelo `finally` que esvazia a
     # fila: sem isto a live ficaria sem trechos até o backend reiniciar.
     tarefa.add_done_callback(lambda _t: _esquecer_fila(projeto_id, novos))
+
+
+async def esperar_os_trechos_pedidos_por_fora(projeto_id: str) -> None:
+    """A fila acima e o lote "todos os cortes" (`trechos_com_legenda`). Quem gera trechos
+    ao lado deles paga duas vezes pelo corte que ainda está na fila, com contagem zero."""
+    live = projeto_id[:8]
+    await esperar_as_tarefas(f"trechos-da-analise-{live}", f"desvios-todos-{live}")
 
 
 def _esquecer_fila(projeto_id: str, fila: list[tuple[str, ProviderIA]]) -> None:

@@ -13,7 +13,13 @@ from app.domain.compartilhado.erros import ErroDeDominio
 from app.domain.compartilhado.provider_ia import provider_do_modelo
 from app.models import Corte, Projeto
 from app.routers.resposta_api import RespostaApi
-from app.services import ajuste_da_cena, telemetria_ia, trechos_com_legenda
+from app.services import (
+    ajuste_da_cena,
+    cadeia_da_analise,
+    registro_da_cadeia,
+    telemetria_ia,
+    trechos_com_legenda,
+)
 from app.services.analise import AnaliseService
 from app.services.bruto_do_corte import recusar_cenas_com_bruto_em_andamento
 from app.services.cenas_em_geracao import esta_gerando
@@ -116,7 +122,8 @@ async def analisar_via_claude(
     Gera os cortes primeiro e só então substitui os existentes (uma falha não
     apaga os cortes atuais), e encadeia o refazer-transcrição. Síncrono para dar
     feedback direto no front (spinner enquanto roda; erro visível). Em lives
-    longas pode levar alguns minutos.
+    longas pode levar alguns minutos. Recusada enquanto a cadeia automática roda na
+    mesma live (RN-61): as duas juntas pagariam a análise em dobro.
 
     D-286: `usar_diarizacao` (default True) injeta o rótulo de falante quando o
     projeto já foi diarizado; passe False para analisar ignorando os falantes.
@@ -133,21 +140,23 @@ async def analisar_via_claude(
             ),
         )
     await _soltar_a_transacao(db)
-    try:
-        resultado = await AnaliseService.analisar_via_claude(
-            projeto_id, usar_diarizacao=usar_diarizacao, provider=provider
-        )
-        return {
-            "message": "Análise via IA concluída",
-            "projeto_id": projeto_id,
-            "provider": provider,
-            **resultado,
-        }
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except Exception as exc:  # noqa: BLE001
-        logger.exception("Erro na análise via Claude/Gemini")
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    with cadeia_da_analise.analise_por_fora(projeto_id):
+        try:
+            resultado = await AnaliseService.analisar_via_claude(
+                projeto_id, usar_diarizacao=usar_diarizacao, provider=provider
+            )
+            await registro_da_cadeia.dar_baixa(db, projeto_id, provider)
+            return {
+                "message": "Análise via IA concluída",
+                "projeto_id": projeto_id,
+                "provider": provider,
+                **resultado,
+            }
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("Erro na análise via Claude/Gemini")
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
 @router.post("/corte/{corte_id}/gerar-trechos", response_model=TrechosGeradosResponse)
