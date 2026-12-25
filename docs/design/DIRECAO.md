@@ -352,7 +352,7 @@ Regras (D-1282, 09/12/2026): a Biblioteca abre direto na grade; a "sala" de entr
 
 Linha do topo → `h1` com o título da live (metade em 300, metade em 800) e o resumo; "Ver no YouTube", "Novo corte" e ⋯ → **mapa da live** num cartão com fio de luz: título, a leitura à direita (anel "42% da live virou corte", "6 cortes · todos prontos", "2 fire · viram shorts"), a pista de 50 px com marcas a cada 30 min, os cortes na posição em que nasceram, e um popover do corte aberto (capa, título, intervalo) → **lista de cortes** (seleção · nº · capa · Corte · Duração · Nota em anel · Etapas · Estado · ação · ⋯) → barra de ação com o resumo, os atalhos, o destino e a primária "Publicar 6 cortes".
 
-Clicar num corte do mapa realça a linha e vice-versa (`aria-current` nos dois). A linha nunca tem botão; a ação é texto. Fire é a chama ao lado do título; shorts do corte, a pilha de capas 9:16.
+Clicar num corte do mapa realça a linha e vice-versa (`aria-current` nos dois). O riscado fica fora da lista e do mapa por padrão; ao lado do título "Cortes", "Mostrar 2 riscados" os traz (`?riscados=visiveis`) e "Ocultar 2 riscados" os leva. Chegar por `?corte=` de um riscado já os mostra. A linha nunca tem botão; a ação é texto. Fire é a chama ao lado do título; shorts do corte, a pilha de capas 9:16.
 
 ### 7.3 Editor do corte — G03
 

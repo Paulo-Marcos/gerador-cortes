@@ -102,7 +102,7 @@ function tela(url: string, duracao = 3600): Texto[] {
     renderToStaticMarkup(
       <QueryClientProvider client={new QueryClient()}>
         <ToastProvider>
-          <MemoryRouter initialEntries={[url]}>
+          <MemoryRouter initialEntries={[`${url}${url.includes('?') ? '&' : '?'}riscados=visiveis`]}>
             <Routes>
               <Route path="/projetos/:id" element={<WorkspaceProjetoPage />} />
             </Routes>
