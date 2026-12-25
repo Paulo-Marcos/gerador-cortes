@@ -47,6 +47,13 @@ def fire_and_forget(
     return task
 
 
+async def esperar_as_tarefas(*nomes: str) -> None:
+    """Volta quando nenhuma tarefa de fundo com um destes nomes estiver rodando. Quem
+    espera pode ser cancelado sem cancelar as esperadas, e o desfecho delas não importa."""
+    while em_voo := [t for t in _background_tasks if t.get_name() in nomes and not t.done()]:
+        await asyncio.wait(em_voo)
+
+
 async def _sob_dono(coro: Coroutine[Any, Any, Any], dono: str) -> Any:
     """Roda `coro` marcando `dono` como responsável pelos jobs do native worker.
 

@@ -140,23 +140,23 @@ async def analisar_via_claude(
             ),
         )
     await _soltar_a_transacao(db)
-    cadeia_da_analise.recusar_se_em_curso(projeto_id)
-    try:
-        resultado = await AnaliseService.analisar_via_claude(
-            projeto_id, usar_diarizacao=usar_diarizacao, provider=provider
-        )
-        await registro_da_cadeia.dar_baixa(db, projeto_id, provider)
-        return {
-            "message": "Análise via IA concluída",
-            "projeto_id": projeto_id,
-            "provider": provider,
-            **resultado,
-        }
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except Exception as exc:  # noqa: BLE001
-        logger.exception("Erro na análise via Claude/Gemini")
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    with cadeia_da_analise.analise_por_fora(projeto_id):
+        try:
+            resultado = await AnaliseService.analisar_via_claude(
+                projeto_id, usar_diarizacao=usar_diarizacao, provider=provider
+            )
+            await registro_da_cadeia.dar_baixa(db, projeto_id, provider)
+            return {
+                "message": "Análise via IA concluída",
+                "projeto_id": projeto_id,
+                "provider": provider,
+                **resultado,
+            }
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("Erro na análise via Claude/Gemini")
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
 @router.post("/corte/{corte_id}/gerar-trechos", response_model=TrechosGeradosResponse)

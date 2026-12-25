@@ -36,10 +36,15 @@ export function cadeiaVisivel(cadeia: SituacaoDaCadeia | undefined): cadeia is S
   return Boolean(cadeia && (cadeia.em_curso || cadeia.pode_repetir));
 }
 
-/** Ainda pode mudar sem gesto nenhum nesta tela? A que falhou espera o operador. */
+/** Ainda pode mudar sem gesto nenhum nesta tela? A IA que falhou espera o operador; os
+ * trechos que falharam podem estar saindo pelo lote de todos os cortes, que não avisa o fim. */
 export function cadeiaPodeAndar(cadeia: SituacaoDaCadeia | undefined): boolean {
   return Boolean(
-    cadeia && (cadeia.em_curso || cadeia.etapas.some((e) => e.situacao === 'pendente')),
+    cadeia &&
+      (cadeia.em_curso ||
+        cadeia.etapas.some(
+          (e) => e.situacao === 'pendente' || (e.etapa === 'trechos' && e.situacao === 'falhou'),
+        )),
   );
 }
 

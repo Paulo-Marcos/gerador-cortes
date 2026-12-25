@@ -103,6 +103,7 @@ describe('acompanhar sem gesto na tela', () => {
     expect(cadeiaPodeAndar(cadeia(['pendente', 'pendente', 'pendente'], parada))).toBe(true);
     expect(cadeiaPodeAndar(cadeia(['feita', 'feita', 'feita'], parada))).toBe(false);
     expect(cadeiaPodeAndar(cadeia(['falhou', 'feita', 'feita'], parada))).toBe(false);
+    expect(cadeiaPodeAndar(cadeia(['feita', 'feita', 'falhou'], parada))).toBe(true);
     expect(cadeiaPodeAndar(undefined)).toBe(false);
   });
 

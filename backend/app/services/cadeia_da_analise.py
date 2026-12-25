@@ -15,6 +15,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections import Counter
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 from app.core.por_loop import PorLoop
@@ -38,7 +41,10 @@ from app.services import encerramento, registro_da_cadeia
 from app.services.analise import AnaliseService
 from app.services.ciclo_de_vida import mudar_projeto
 from app.services.corte import CorteService
-from app.services.depois_da_analise import FOLGA_ENTRE_CORTES_SEG
+from app.services.depois_da_analise import (
+    FOLGA_ENTRE_CORTES_SEG,
+    esperar_os_trechos_pedidos_por_fora,
+)
 from app.services.tasks import fire_and_forget
 from app.services.transcricao_interrompida import concluir_apesar_de_cancelar
 from sqlalchemy import func, select
@@ -65,6 +71,9 @@ class Andamento:
 
 
 _em_curso: dict[str, Andamento] = {}
+
+# Lives com uma análise pedida por botão ainda sem resposta, e quantas.
+_por_fora: Counter[str] = Counter()
 
 # Uma live analisada por vez: várias baixadas juntas fazem fila aqui.
 _vez: PorLoop[asyncio.Lock] = PorLoop(asyncio.Lock)
@@ -111,6 +120,8 @@ async def situacao(projeto_id: str) -> SituacaoDaCadeia:
     tem_transcricao = tem_transcricao_gravada(transcricao)
     parada = status in _PARADA
     passo = andamento(projeto_id)
+    if cadeia is not None and passo is None and TRECHOS in cadeia.falhas:
+        cadeia.conferir_os_trechos(len(await _cortes_sem_trechos(projeto_id, exceto={})))
     etapas = [
         EtapaDaCadeia(
             etapa,
@@ -135,6 +146,21 @@ def recusar_se_em_curso(projeto_id: str) -> None:
     """Para os outros caminhos que analisam ou apagam cortes: um por vez na live."""
     if projeto_id in _em_curso:
         raise PedidoInvalido(_JA_EM_CURSO)
+
+
+@contextmanager
+def analise_por_fora(projeto_id: str) -> Iterator[None]:
+    """Enquanto o botão de uma IA não responde, a cadeia não começa nesta live, nem o
+    contrário. O status não basta: os cortes e o `analisado` são gravados minutos antes do
+    fim, e a baixa da IA só vem depois."""
+    recusar_se_em_curso(projeto_id)
+    _por_fora[projeto_id] += 1
+    try:
+        yield
+    finally:
+        _por_fora[projeto_id] -= 1
+        if not _por_fora[projeto_id]:
+            del _por_fora[projeto_id]
 
 
 async def pedir(projeto_id: str, *, usar_diarizacao: bool = True) -> None:
@@ -173,6 +199,8 @@ async def executar(projeto_id: str) -> None:
 async def _disparar_a_pedido(projeto_id: str, cadeia: Cadeia) -> None:
     # Toma o lugar antes da primeira espera: dois cliques não passam juntos.
     recusar_se_em_curso(projeto_id)
+    if projeto_id in _por_fora:
+        raise PedidoInvalido(_JA_EM_CURSO)
     _em_curso[projeto_id] = Andamento()
     try:
         await _gravar_o_pedido(projeto_id, cadeia)
@@ -273,7 +301,7 @@ async def _gerar_os_trechos(projeto_id: str) -> None:
     passo.etapa = TRECHOS
     falhas: dict[str, str] = {}
     # Relê a cada volta: o operador pode riscar um corte, ou gerar os trechos dele, no meio.
-    while pendentes := await _cortes_sem_trechos(projeto_id, exceto=falhas):
+    while pendentes := await _a_gerar_agora(projeto_id, falhas):
         passo.trechos_total = passo.trechos_feitos + len(falhas) + len(pendentes)
         corte, ia = pendentes[0]
         try:
@@ -287,9 +315,8 @@ async def _gerar_os_trechos(projeto_id: str) -> None:
     def encerrar(cadeia: Cadeia) -> None:
         cadeia.falta_trechos = bool(falhas)
         if falhas:
-            quantos = "1 corte ficou" if len(falhas) == 1 else f"{len(falhas)} cortes ficaram"
-            ultima = list(falhas.values())[-1]
-            cadeia.falhar(TRECHOS, f"{quantos} sem trechos. {ultima}")
+            # Só a causa: quantos cortes ainda faltam se conta ao mostrar.
+            cadeia.falhar(TRECHOS, list(falhas.values())[-1])
 
     await registro_da_cadeia.alterar(projeto_id, encerrar)
 
@@ -301,6 +328,14 @@ async def _gerar_os_trechos_do_corte(projeto_id: str, corte_id: str, ia: Provide
     atual = next((c for c in await _ler_cortes(projeto_id) if c.id == corte_id), None)
     if atual is not None:
         await registro_da_cadeia.alterar(projeto_id, lambda c: c.resolver(atual))
+
+
+async def _a_gerar_agora(
+    projeto_id: str, falhas: dict[str, str]
+) -> list[tuple[CorteDaCadeia, ProviderIA]]:
+    # Primeiro termina quem já está gerando nesta live: o corte atendido sai da conta.
+    await esperar_os_trechos_pedidos_por_fora(projeto_id)
+    return await _cortes_sem_trechos(projeto_id, exceto=falhas)
 
 
 async def _cortes_sem_trechos(
