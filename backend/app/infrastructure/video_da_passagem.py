@@ -10,6 +10,7 @@ instante 01:00:00 da live é o instante 01:00:00 dele, onde quer que ele comece.
 
 from __future__ import annotations
 
+import asyncio
 import math
 import os
 import uuid
@@ -54,7 +55,7 @@ async def copiar(original: Path, destino: Path, inicio_seg: float, fim_seg: floa
     try:
         await run_ffmpeg_simple(_comando(original, parcial, inicio_seg, fim_seg), label="passagem")
         await _conferir(parcial, inicio_seg, fim_exigido)
-        _gravar_no_disco(parcial)
+        await asyncio.to_thread(_gravar_no_disco, parcial)
         os.replace(parcial, destino)
     finally:
         parcial.unlink(missing_ok=True)
@@ -94,5 +95,6 @@ async def _conferir(arquivo: Path, inicio_seg: float, fim_seg: float) -> None:
 
 def _gravar_no_disco(arquivo: Path) -> None:
     # O original sai logo depois: a cópia não pode estar só na memória do sistema.
+    # Numa thread (D-645): descarregar GB no disco pararia todas as telas.
     with arquivo.open("rb+") as aberto:
         os.fsync(aberto.fileno())

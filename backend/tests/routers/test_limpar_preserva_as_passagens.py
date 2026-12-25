@@ -8,6 +8,7 @@ from __future__ import annotations
 import shutil
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -246,6 +247,8 @@ async def test_copia_que_falha_no_meio_nao_deixa_apagar_nada(
     assert resposta.status_code == 400
     assert resposta.json()["detail"].startswith("Nada foi apagado")
     assert "0:30 → 0:45" in resposta.json()["detail"].replace("00:00:", "0:").replace("00:", "0:")
+    falta_disco = "espaço em disco" in resposta.json()["detail"]
+    assert falta_disco == (defeito == "ffmpeg cai no meio")
     assert _nada_saiu(raiz, live_pronta)
     assert not await _limpa(sessoes)
     # Nem resto da cópia que falhou; a que ficou boa espera a próxima tentativa.
@@ -283,6 +286,35 @@ async def test_passagem_guardada_durante_a_copia_tambem_fica(api, sessoes, raiz,
 
     assert (await _limpar(api)).json()["passagens_com_video"] == 2
     assert video_da_passagem.caminho(_VIDEO, 30.0, 35.0).exists()
+
+
+@pytest.mark.asyncio
+async def test_passagem_tirada_do_tema_durante_a_copia_nao_deixa_video_orfao(
+    api, sessoes, raiz, monkeypatch
+):
+    await _semear(sessoes, _passagem("a", 5.0, 9.0), _passagem("b", 30.0, 35.0))
+    de_verdade = video_da_passagem.copiar
+
+    async def copiar(original, destino, inicio, fim):
+        if inicio == 5.0:
+            assert (await api.delete("/api/temas/passagens/b")).status_code == 204
+        await de_verdade(original, destino, inicio, fim)
+
+    monkeypatch.setattr(video_da_passagem, "copiar", copiar)
+
+    assert (await _limpar(api)).json()["passagens_com_video"] == 1
+    assert _copias(raiz) == [video_da_passagem.caminho(_VIDEO, 5.0, 9.0)]
+
+
+@pytest.mark.asyncio
+async def test_a_copia_vai_para_o_disco_fora_do_event_loop(api, sessoes, raiz, monkeypatch):
+    await _semear(sessoes, _passagem("a", 5.0, 9.0))
+    threads = []
+    monkeypatch.setattr(
+        video_da_passagem.os, "fsync", lambda _fd: threads.append(threading.current_thread())
+    )
+    assert (await _limpar(api)).status_code == 200
+    assert threads and threading.main_thread() not in threads
 
 
 @pytest.mark.asyncio

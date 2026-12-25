@@ -34,12 +34,15 @@ async def _guardar_o_video_das_passagens(
     """Antes de a live ser apagada, o que foi guardado para um tema vira arquivo próprio."""
     guardados: set[videos_das_passagens.PedacoDaLive] = set()
     # Relê até não haver novidade: o operador pode guardar mais uma enquanto a cópia corre.
-    while novos := await videos_das_passagens.pedacos_da_live(projeto, db) - guardados:
+    while novos := (atuais := await videos_das_passagens.pedacos_da_live(projeto, db)) - guardados:
         original = await ProjetoService.obter_video_proxy_path(projeto.id, db)
         if original is not None:
             await videos_das_passagens.copiar(novos, original)
         guardados |= novos
-    return guardados
+    # E pode ter tirado uma do tema nesse meio-tempo: a cópia dela não é de ninguém.
+    for tirado in guardados - atuais:
+        await videos_das_passagens.soltar_se_ninguem_usa(tirado, db)
+    return atuais
 
 
 class ProjetoService:

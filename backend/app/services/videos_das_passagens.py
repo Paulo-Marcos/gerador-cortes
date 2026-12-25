@@ -57,9 +57,14 @@ async def copiar(pedacos: Iterable[PedacoDaLive], original: Path) -> None:
         except (video_da_passagem.CopiaIncompleta, RuntimeError, OSError) as erro:
             logger.exception("[Passagens] cópia de %s falhou", p.arquivo.name)
             tempos = f"{seg_to_hms_short(p.inicio_seg)} → {seg_to_hms_short(p.fim_seg)}"
+            causa = (
+                "O vídeo da live no disco não tem esse pedaço inteiro, com imagem e som. "
+                "Para limpar mesmo assim, tire a passagem do tema."
+                if isinstance(erro, video_da_passagem.CopiaIncompleta)
+                else "Confira o espaço em disco e tente de novo, ou tire a passagem do tema."
+            )
             raise PedidoInvalido(
-                f"Nada foi apagado: não deu para guardar o vídeo da passagem {tempos}. "
-                "Confira o espaço em disco e tente de novo, ou tire a passagem do tema."
+                f"Nada foi apagado: não deu para guardar o vídeo da passagem {tempos}. {causa}"
             ) from erro
 
 
