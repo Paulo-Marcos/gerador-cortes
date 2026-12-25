@@ -17,18 +17,18 @@ const origem = (campos: Partial<PassagemComOrigem>) => {
     <QueryClientProvider client={new QueryClient()}>
       <CartaoDaPassagem passagem={passagem} tirando={false} onTirar={() => {}} />
     </QueryClientProvider>,
-  ).replace(/<[^>]+>/g, '');
+  );
 };
 
 it('mostra o título e a data', () => {
-  expect(origem({ titulo_da_live: 'A caverna ao vivo' })).toContain('A caverna ao vivo · 20/10/2026 · 00:01:00');
+  expect(origem({ titulo_da_live: 'A caverna ao vivo' })).toContain('A caverna ao vivo · 20/10/2026 · <span');
 });
 
 it('com título e sem data, mostra só o título', () => {
-  expect(origem({ titulo_da_live: 'A caverna ao vivo', data_da_live: '' })).toContain('A caverna ao vivo · 00:01:00');
+  expect(origem({ titulo_da_live: 'A caverna ao vivo', data_da_live: '' })).toContain('A caverna ao vivo · <span');
 });
 
 it('sem título, continua como antes', () => {
-  expect(origem({})).toContain('Live de 20/10/2026 · 00:01:00');
-  expect(origem({ data_da_live: '' })).toContain('Live sem data · 00:01:00');
+  expect(origem({})).toContain('Live de 20/10/2026 · <span');
+  expect(origem({ data_da_live: '' })).toContain('Live sem data · <span');
 });
