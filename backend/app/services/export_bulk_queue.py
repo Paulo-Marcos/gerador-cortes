@@ -8,7 +8,8 @@ fila de upload com controle de cota. Todos os métodos resolvem irmãos via
 
 import asyncio
 
-from app.core.logging import operational_info
+from app.core.channel_paths import active_channel_root
+from app.core.logging import operational_error, operational_info
 from app.services import agenda_youtube_em_voo
 from app.services.linha_do_tempo import cronometrar_envio_ao_youtube
 from app.services.tasks import fire_and_forget
@@ -99,7 +100,13 @@ class _ExportBulkQueueMixin:
         if cls._bulk_upload_sem is None:
             cls._bulk_upload_sem = asyncio.Semaphore(1)
 
+        # RN-31: o upload lê o login do canal ativo a cada vídeo. Trocado o canal no meio do
+        # lote, o que falta sairia no outro, e a conta conferida seria a dele: para aqui.
+        canal = active_channel_root()
         for idx, (corte_id, scheduled_at) in enumerate(agenda):
+            if active_channel_root() != canal:
+                cls._parar_por_troca_de_canal(projeto_id, [cid for cid, _ in agenda[idx:]])
+                break
             resultado = await cls._upload_youtube_item(projeto_id, corte_id, scheduled_at)
             if resultado.get("cota_excedida"):
                 restantes = [cid for cid, _ in agenda[idx + 1 :]]
@@ -140,6 +147,17 @@ class _ExportBulkQueueMixin:
                 fila[corte_id] = "erro"
             operational_info("ExportService", f"Resultado: {corte_id}: {resultado}")
             return resultado
+
+    @classmethod
+    def _parar_por_troca_de_canal(cls, projeto_id: str, corte_ids: list[str]) -> None:
+        fila = cls._fila_youtube.setdefault(projeto_id, {})
+        for corte_id in corte_ids:
+            fila[corte_id] = "erro"
+            agenda_youtube_em_voo.liberar(corte_id)
+        operational_error(
+            "ExportService",
+            f"O canal ativo mudou no meio do lote: {len(corte_ids)} uploads não saíram.",
+        )
 
     @classmethod
     def _marcar_restantes_cota_excedida(cls, projeto_id: str, corte_ids: list[str]) -> None:

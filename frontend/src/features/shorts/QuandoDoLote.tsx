@@ -5,6 +5,7 @@
 // calculada ANTES do clique, linha a linha, e o operador mexe numa linha sem
 // que as outras se refaçam. Burra: recebe tudo por prop, para o teste renderizar
 // a lista em HTML e provar o que ela diz.
+import type { ReactNode } from 'react';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/upgrade/Icon';
@@ -36,6 +37,8 @@ interface Props {
   onRecalcular: () => void;
   /** O título de cada alvo, para a linha falar de vídeos e não de uuids. */
   rotuloDoAlvo: (alvoId: string) => string;
+  /** A capa de cada alvo, ao lado do título; sem ela, a linha é só texto. */
+  capaDoAlvo?: (alvoId: string) => ReactNode;
   /** Os modos oferecidos; sem a lista, os três (D-934: o YouTube longo não tem "agora"). */
   modos?: ModoDeQuando[];
 }
@@ -129,6 +132,7 @@ function AgendaDistribuida({
   onAjustarLinha,
   onRecalcular,
   rotuloDoAlvo,
+  capaDoAlvo,
   notas,
 }: Props) {
   const resumo = resumoDaAgenda(linhas);
@@ -170,6 +174,7 @@ function AgendaDistribuida({
               key={chaveDaLinha(linha)}
               linha={linha}
               rotulo={rotuloDoAlvo(linha.alvo_id)}
+              capa={capaDoAlvo?.(linha.alvo_id)}
               problema={problemasDasLinhas.get(chaveDaLinha(linha)) ?? null}
               onAjustar={(valor) => onAjustarLinha(chaveDaLinha(linha), valor)}
             />
@@ -184,11 +189,13 @@ function AgendaDistribuida({
 function LinhaDoItem({
   linha,
   rotulo,
+  capa,
   problema,
   onAjustar,
 }: {
   linha: LinhaDaAgenda;
   rotulo: string;
+  capa?: ReactNode;
   problema: string | null;
   onAjustar: (valor: string) => void;
 }) {
@@ -199,10 +206,13 @@ function LinhaDoItem({
         problema && 'ring-1 ring-aviso',
       )}
     >
-      <span className="min-w-0 truncate text-pequeno" title={rotulo}>
-        {rotulo}
-        <span className="ml-1.5 text-micro text-fg-2">
-          → {rotuloCurto(linha.plataforma)}
+      <span className="flex min-w-0 items-center gap-2">
+        {capa}
+        <span className="min-w-0 truncate text-pequeno" title={rotulo}>
+          {rotulo}
+          <span className="ml-1.5 text-micro text-fg-2">
+            → {rotuloCurto(linha.plataforma)}
+          </span>
         </span>
       </span>
       <Input name="agendar_para"

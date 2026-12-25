@@ -24,7 +24,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import Browser, Page, Response, Route, expect, sync_playwright
+from playwright.sync_api import Browser, Locator, Page, Response, Route, expect, sync_playwright
 
 from e2e.dados import CORTE_PRONTO, ERRO_DA_LIVE, FIRE, LIVE, LIVE_VAZIA, TITULO_DA_LIVE
 from e2e.sondas import itens_fora_de_alcance, rolagem_indevida
@@ -353,6 +353,123 @@ def test_publicar_na_revisao_abre_o_lote_e_um_clique_nao_envia_nada(pagina: Page
 
     expect(lote).to_have_count(0)
     expect(pagina).to_have_url(endereco)
+
+
+def _abrir_o_lote(pagina: Page, tela: str) -> Locator:
+    """O lote do YouTube, aberto pelo botão da barra de ação da tela."""
+    _abrir(pagina, TELAS[tela])
+    pagina.get_by_role("button", name=re.compile(r"^Publicar \d+ corte")).click()
+    lote = pagina.get_by_role("dialog", name="Publicar em massa")
+    expect(lote).to_be_visible()
+    return lote
+
+
+def _so_um_corte_por_publicar(pagina: Page) -> None:
+    """A live só libera o lote sem pendência: aqui só o corte pronto ainda falta subir."""
+
+    def status(rota: Route) -> None:
+        resposta = rota.fetch()
+        corpo = resposta.json()
+        corpo["cortes"] = [c for c in corpo["cortes"] if c["corte_id"] == CORTE_PRONTO]
+        rota.fulfill(response=resposta, json=corpo)
+
+    def cortes(rota: Route) -> None:
+        resposta = rota.fetch()
+        so_o_pronto = [c for c in resposta.json() if c["id"] == CORTE_PRONTO]
+        rota.fulfill(response=resposta, json=so_o_pronto)
+
+    pagina.route("**/api/export/projeto/*/status*", status)
+    pagina.route(f"**/api/cortes/projeto/{LIVE}", cortes)
+
+
+@pytest.mark.parametrize("tela", ["cortes-da-live", "metadados", "revisao"])
+def test_o_lote_diz_o_canal_e_mostra_a_capa_que_sera_enviada(pagina: Page, tela: str) -> None:
+    if tela == "cortes-da-live":
+        _so_um_corte_por_publicar(pagina)
+    lote = _abrir_o_lote(pagina, tela)
+
+    expect(lote.get_by_text("Canal de destino:")).to_be_visible()
+    capa = lote.get_by_role("img", name="Capa do corte 4")
+    expect(capa).to_have_attribute("src", re.compile(r"/upload_ready/thumbnail\.jpg"))
+    assert capa.evaluate("async (img) => (await img.decode(), img.naturalWidth)") > 0
+
+
+def test_sem_capa_em_disco_o_lote_diz_isso_em_texto(pagina: Page) -> None:
+    pagina.route("**/videos/**/thumbnail.*", lambda r: r.fulfill(status=404))
+    lote = _abrir_o_lote(pagina, "revisao")
+
+    expect(lote.get_by_text("Sem capa", exact=True)).to_be_visible()
+    expect(lote.get_by_role("img", name="Capa do corte 4")).to_have_count(0)
+
+
+def test_canal_trocado_com_o_lote_aberto_nao_envia(pagina: Page) -> None:
+    ativo = {"id": "canal-a"}
+
+    def canais(rota: Route) -> None:
+        resposta = rota.fetch()
+        modelo = resposta.json()["canais"][0]
+        lista = [
+            {**modelo, "id": id_, "nome": nome, "handle": "", "ativo": id_ == ativo["id"]}
+            for id_, nome in (("canal-a", "Primeiro canal"), ("canal-b", "Segundo canal"))
+        ]
+        rota.fulfill(response=resposta, json={"canais": lista, "ativo": ativo["id"]})
+
+    envios: list[str] = []
+
+    def envio(rota: Route) -> None:
+        envios.append(rota.request.url)
+        rota.fulfill(json={"message": "ok", "agenda": []})
+
+    pagina.route("**/api/channels", canais)
+    pagina.route("**/bulk-youtube", envio)
+    lote = _abrir_o_lote(pagina, "revisao")
+    expect(lote.get_by_text("Primeiro canal")).to_be_visible()
+
+    ativo["id"] = "canal-b"
+    lote.get_by_role("button", name="Publicar 1 corte").click()
+
+    expect(lote.get_by_role("alert")).to_contain_text("O canal ativo agora é Segundo canal")
+    expect(lote.get_by_role("strong").filter(has_text="Segundo canal")).to_be_visible()
+    assert envios == []
+
+    lote.get_by_role("button", name="Publicar 1 corte").click()
+    expect(lote).to_have_count(0)
+    assert len(envios) == 1
+
+
+@pytest.mark.parametrize("tema", ["dark", "light", "cinza"])
+@pytest.mark.parametrize("largura", [None, 700])
+def test_com_muitos_cortes_o_canal_e_os_botoes_seguem_a_vista(
+    pagina: Page, tema: str, largura: int | None
+) -> None:
+    def trinta(rota: Route) -> None:
+        resposta = rota.fetch()
+        corpo = resposta.json()
+        modelo = next(c for c in corpo["cortes"] if c["corte_id"] == CORTE_PRONTO)
+        corpo["cortes"] = [
+            modelo,
+            *({**modelo, "corte_id": f"copia-{n}", "numero": n} for n in range(10, 39)),
+        ]
+        rota.fulfill(response=resposta, json=corpo)
+
+    pagina.route("**/api/export/projeto/*/status*", trinta)
+    pagina.add_init_script(f"localStorage.setItem('upgrade-theme', '{tema}')")
+    lote = _abrir_o_lote(pagina, "revisao")
+    if largura:
+        pagina.set_viewport_size({"width": largura, "height": 700})
+    lote.get_by_role("button", name="Uma data para tudo").click()
+
+    linhas = lote.get_by_role("list", name="Cortes do lote").get_by_role("listitem")
+    expect(linhas).to_have_count(30)
+    linhas.last.scroll_into_view_if_needed()
+
+    expect(pagina.locator("html")).to_have_attribute("data-theme", tema)
+    for peca in (
+        linhas.last,
+        lote.get_by_text("Canal de destino:"),
+        lote.get_by_role("button", name="Publicar 30 cortes"),
+    ):
+        expect(peca).to_be_in_viewport(ratio=1)
 
 
 @pytest.mark.parametrize(
