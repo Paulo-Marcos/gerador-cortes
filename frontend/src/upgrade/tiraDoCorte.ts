@@ -177,11 +177,11 @@ export function textoDaProxima(t: Tira): string {
 /**
  * D-868: o estado da linha em palavras, ao lado da barra de 8 passos —
  * "3 de 8 · próximo: renderizar overlays". Corte no ar não manda fazer nada
- * (a limpeza apaga os intermediários); corte rejeitado não tem próxima.
+ * (a limpeza apaga os intermediários); corte riscado não tem próxima.
  */
 export function resumoDaLinha(t: Tira): string {
   const rejeitado = t.grupos.some((g) => g.pips.some((p) => p.estado === 'rejeitado'));
-  if (rejeitado) return 'corte rejeitado';
+  if (rejeitado) return 'corte riscado';
   // Corte no ar já passou por tudo: a contagem ("1 de 8", com a mídia limpa)
   // o fazia parecer no começo. Diz só o que é.
   const noAr = t.grupos.some((g) => g.pips.some((p) => p.nome === 'YouTube' && p.estado === 'feito'));

@@ -82,14 +82,14 @@ describe('o item Retratos do menu das cenas', () => {
     const item = itemRetratos(false, [FICHA]);
 
     expect(item).not.toContain('aria-disabled="true"');
-    expect(item).toContain('title="Buscar retratos das fichas biograficas"');
+    expect(item).toContain('title="Buscar retratos das fichas biográficas"');
   });
 
   it('a geração se explica antes da falta de ficha', () => {
     expect(itemRetratos(true, [OUTRA])).toContain(
       'title="Espere as cenas terminarem de ser geradas"',
     );
-    expect(itemRetratos(false, [OUTRA])).toContain('title="Nenhuma ficha biografica para buscar"');
+    expect(itemRetratos(false, [OUTRA])).toContain('title="Nenhuma ficha biográfica para buscar"');
   });
 });
 

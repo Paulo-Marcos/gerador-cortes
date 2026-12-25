@@ -1,4 +1,5 @@
-import { effectiveShortcutSpecs, shortcutCombo } from '@/shared/atalhos/shortcutsRegistry';
+import { formatShortcut } from '@/shared/atalhos/shortcuts';
+import { effectiveShortcutSpecs } from '@/shared/atalhos/shortcutsRegistry';
 import { Icon } from '@/upgrade/Icon';
 import { alternarModoFoco } from '@/upgrade/modoFoco';
 import { FERRAMENTA_ICONE } from './salaDoEditor';
@@ -11,7 +12,7 @@ const COM_O_PLAYER: Record<TelaComFoco, string> = { bruto: 'onda', pos: 'linha d
 /** O atalho em uso (com a reatribuição do usuário), para o `title`. */
 function atalhoDoFoco(tela: TelaComFoco): string {
   const spec = effectiveShortcutSpecs().find((s) => s.id === `${tela}.modoFoco`);
-  return spec ? shortcutCombo(spec) : '';
+  return spec ? formatShortcut(spec) : '';
 }
 
 /** D-1085 · Entra/sai do modo foco. `flutuante`: dentro do foco não sobra

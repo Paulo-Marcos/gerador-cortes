@@ -6,12 +6,12 @@ from pathlib import Path
 from app.core.channel_paths import projetos_dir, resolver_do_projeto
 from app.database import AsyncSessionLocal
 from app.domain.compartilhado.erros import NaoEncontrado, PedidoInvalido
-from app.models import Corte, Projeto
+from app.models import Corte, PassagemGuardada, Projeto
 from app.services import videos_das_passagens
 from app.services.corte import CorteService
 from app.services.ingestao import IngestaoService
 from app.services.media_retention import MediaRetentionService
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -31,10 +31,16 @@ async def _ressincronizar_cortes(projeto_id: str) -> int:
 async def _guardar_o_video_das_passagens(
     projeto: Projeto, db: AsyncSession
 ) -> set[videos_das_passagens.PedacoDaLive]:
-    """Antes de a live ser apagada, o que foi guardado para um tema vira arquivo próprio."""
+    """Antes de a live ser apagada, o que foi guardado para um tema vira arquivo próprio.
+
+    Volta com a escrita do banco presa, até o commit de quem chamou: entre a última
+    leitura e a remoção do projeto, ninguém guarda uma passagem que ficaria sem vídeo.
+    """
     guardados: set[videos_das_passagens.PedacoDaLive] = set()
     # Relê até não haver novidade: o operador pode guardar mais uma enquanto a cópia corre.
-    while novos := (atuais := await videos_das_passagens.pedacos_da_live(projeto, db)) - guardados:
+    while novos := (atuais := await _pedacos_com_a_escrita_presa(projeto, db)) - guardados:
+        # Solta durante a cópia, que demora: o resto do app também grava.
+        await db.commit()
         original = await ProjetoService.obter_video_proxy_path(projeto.id, db)
         if original is not None:
             await videos_das_passagens.copiar(novos, original)
@@ -45,7 +51,29 @@ async def _guardar_o_video_das_passagens(
     return atuais
 
 
+async def _pedacos_com_a_escrita_presa(
+    projeto: Projeto, db: AsyncSession
+) -> set[videos_das_passagens.PedacoDaLive]:
+    # O SQLite só tem uma escrita por vez, e um UPDATE que não muda nada já a prende.
+    await db.execute(
+        update(Projeto)
+        .where(Projeto.id == projeto.id)
+        .values(atualizado_em=Projeto.atualizado_em)
+        .execution_options(synchronize_session=False)
+    )
+    return await videos_das_passagens.pedacos_da_live(projeto, db)
+
+
 class ProjetoService:
+    @staticmethod
+    async def prever_passagens(projeto_id: str) -> videos_das_passagens.PrevisaoDasPassagens:
+        """O que fica desta live se ela for removida, para o operador saber antes. RN-15."""
+        async with AsyncSessionLocal() as db:
+            projeto = await _carregar_projeto(db, projeto_id)
+            pedacos = await videos_das_passagens.pedacos_da_live(projeto, db)
+            original = await ProjetoService.obter_video_proxy_path(projeto_id, db)
+        return await videos_das_passagens.prever(pedacos, original)
+
     @staticmethod
     async def atualizar_transcricao(projeto_id: str, transcricao: object) -> int:
         """Grava a transcrição da live e, só depois, a copia para os cortes (D-1039).
@@ -92,7 +120,26 @@ class ProjetoService:
         return await _ressincronizar_cortes(projeto_id)
 
     @staticmethod
+    async def remover_projeto(projeto_id: str, db: AsyncSession) -> bool:
+        """Remove a live do app; o vídeo do que foi guardado para um tema fica. RN-15."""
+        projeto = await db.get(Projeto, projeto_id)
+        if not projeto:
+            return False
+        # Como no Limpar: levanta se alguma cópia falhar, e aí nada é removido.
+        pedacos = await _guardar_o_video_das_passagens(projeto, db)
+        if pedacos:
+            # Na mesma transação que apaga o projeto, o último lugar de onde o título sai.
+            await db.execute(
+                update(PassagemGuardada)
+                .where(PassagemGuardada.video_id.in_({p.video_id for p in pedacos}))
+                .where(PassagemGuardada.titulo_da_live == "")
+                .values(titulo_da_live=projeto.titulo_live or "")
+            )
+        return await ProjetoService.deletar_projeto(projeto_id, db)
+
+    @staticmethod
     async def deletar_projeto(projeto_id: str, db: AsyncSession) -> bool:
+        """Só apaga: quem atende o operador é o `remover_projeto`, que copia antes."""
         projeto = await db.get(Projeto, projeto_id)
         if not projeto:
             return False
@@ -127,7 +174,9 @@ class ProjetoService:
         result = await db.execute(select(Corte).where(Corte.projeto_id == projeto_id))
         cortes = list(result.scalars().all())
         # RN-15: levanta se alguma cópia falhar, e aí nada é apagado.
-        pedacos = await _guardar_o_video_das_passagens(projeto, db)
+        await _guardar_o_video_das_passagens(projeto, db)
+        # Solta a escrita: apagar pode levar segundos, e o resto do app também grava.
+        await db.commit()
         # D-645: varre a árvore do projeto (rglob) e apaga mídia — fora do loop.
         report = await asyncio.to_thread(
             MediaRetentionService.limpar_projeto,
@@ -141,6 +190,8 @@ class ProjetoService:
 
         response = report.to_dict()
         response["message"] = f"{report.liberado_mb} MB liberados."
+        # Relê: a passagem guardada enquanto se apagava ficou só com a fala, e a tela diz.
+        pedacos = await videos_das_passagens.pedacos_da_live(projeto, db)
         com_video, ocupados = await videos_das_passagens.bytes_ocupados(pedacos)
         response["passagens_com_video"] = com_video
         response["passagens_sem_video"] = len(pedacos) - com_video

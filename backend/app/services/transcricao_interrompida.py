@@ -73,12 +73,12 @@ async def encerrando_se_cancelada(projeto_id: str, canal: CanalDeProgresso) -> A
     try:
         yield
     except asyncio.CancelledError:
-        motivo = await _concluir_apesar_de_cancelar(_registrar_cancelamento(projeto_id))
+        motivo = await concluir_apesar_de_cancelar(_registrar_cancelamento(projeto_id))
         canal.put_nowait({"status": "erro", "mensagem": motivo})
         raise
 
 
-async def _concluir_apesar_de_cancelar(trabalho: Coroutine[Any, Any, _T]) -> _T:
+async def concluir_apesar_de_cancelar(trabalho: Coroutine[Any, Any, _T]) -> _T:
     """Roda `trabalho` até o fim mesmo que a tarefa seja cancelada de novo (D-1295).
 
     Um segundo cancelamento, colado no primeiro, cairia dentro da gravação do status e a

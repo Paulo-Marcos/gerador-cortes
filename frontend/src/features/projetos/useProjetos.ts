@@ -17,8 +17,9 @@ const STATUS_ATIVOS: ReadonlySet<StatusProjeto> = new Set([
 const POLL_ATIVO_MS = 3_000;
 const POLL_IDLE_MS = 30_000;
 
-function temProjetoAtivo(projetos: Projeto[] | undefined): boolean {
-  return Boolean(projetos?.some((p) => STATUS_ATIVOS.has(p.status)));
+/** Alguma live anda sozinha? Inclui a que ainda só espera a vez da análise (RN-61). */
+export function temProjetoAtivo(projetos: Projeto[] | undefined): boolean {
+  return Boolean(projetos?.some((p) => STATUS_ATIVOS.has(p.status) || p.analise_pedida));
 }
 
 export function useProjetos() {
@@ -40,9 +41,11 @@ export function useCriarProjeto() {
 
 export function useRemoverProjeto() {
   const qc = useQueryClient();
+  const { notify } = useToast();
   return useMutation({
     mutationFn: (id: string) => projetosApi.removerProjeto(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: PROJETOS_KEY }),
+    onError: (erro) => notify(mensagemErro(erro, 'Não deu para remover o projeto.'), { tone: 'error' }),
   });
 }
 

@@ -13,6 +13,7 @@ export const todasAsRodadasDasCenasKey = (id: string) => ['rodadas-das-cenas', i
 export const cortesProjetoKey = (id: string) => ['cortes', 'projeto', id] as const;
 export const projetoKey = (id: string) => ['projeto', id] as const;
 export const exportStatusKey = (id: string) => ['projeto', id, 'export-status'] as const;
+export const cadeiaKey = (id: string) => ['projeto', id, 'cadeia'] as const;
 
 /** Os pedidos que podem começar trabalho com barra de progresso (RN-49, D-1286): o "Refazer
  *  transcrição", os trechos de todos os cortes, quando a legenda não serve, e o "Reiniciar". */

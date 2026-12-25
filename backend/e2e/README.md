@@ -15,7 +15,8 @@ geometria e navegação, nunca imagem.
 | O endereço que não existe diz isso e dá a saída | a live e as etapas dela; o Fire e a prateleira |
 | Com a API fora do ar, a tela não afirma "0 cortes" | Cortes da live |
 | A Pós sem `?corte=` escolhe um corte sem pedir o de id vazio | Pós |
-| As sete etapas da trilha cabem na linha | telas de dentro da live |
+| As sete etapas da trilha cabem na linha | telas de dentro da live, a 1366 e 1920; Cortes da live e Pós também de 1600 a 1919 |
+| O cartão da live sem cortes abre a tela que tem o botão "Analisar com a IA" | Biblioteca → live, a 1366 e 1920 |
 | A dica da busca, os pesos do ranking e o tamanho do vídeo aparecem à vista | Biblioteca, Ranking e Revisão |
 
 ## Rodar
@@ -35,7 +36,8 @@ Uma execução por vez em cada checkout: o Vite recusa dois builds da mesma past
 
 Ela sobe e derruba os próprios servidores, em portas livres, com banco e build em pasta
 temporária: não toca no `instance/` nem no `frontend/dist` do checkout. IA, YouTube e
-Instagram ficam sem credencial. O `pytest` comum não a roda (o `testpaths` é `tests`).
+Instagram ficam sem credencial. O `pytest` comum não a roda (o `testpaths` é `tests`);
+no CI, quem roda é o job "Ponta a ponta", em todo PR.
 
 Para olhar o canal inventado à mão, com o frontend que você quiser apontado para ele:
 

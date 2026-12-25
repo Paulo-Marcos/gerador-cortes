@@ -6,7 +6,7 @@
 // com validação de conflito via assertNoShortcutConflicts. A nova
 // combinação vale para todas as telas ao recarregar a página.
 import { useEffect, useMemo, useState } from 'react';
-import type { ShortcutBinding } from '@/shared/atalhos/shortcuts';
+import { formatShortcut, type ShortcutBinding } from '@/shared/atalhos/shortcuts';
 import {
   assertNoShortcutConflicts,
   clearKeybindingsOverlay,
@@ -132,7 +132,7 @@ function useEdicaoDeAtalhos() {
     return specs.filter((spec) => {
       if (tela !== 'todas' && spec.screen !== tela) return false;
       if (!query) return true;
-      return `${spec.description} ${spec.id} ${shortcutCombo(spec)}`.toLowerCase().includes(query);
+      return `${spec.description} ${spec.id} ${shortcutCombo(spec)} ${formatShortcut(spec)}`.toLowerCase().includes(query);
     });
   }, [busca, tela, specs]);
 
@@ -205,7 +205,7 @@ function LinhaDoAtalho({ e, spec }: { e: Edicao; spec: Edicao['specs'][number] }
         {emCaptura ? (
           <Selo tom="convite">pressione a combinação…</Selo>
         ) : (
-          <Combo combo={shortcutCombo(spec)} />
+          <Combo combo={formatShortcut(spec)} />
         )}
       </TabelaCelula>
       <TabelaCelula className="text-fg-3">{TELA_LABEL[spec.screen]}</TabelaCelula>

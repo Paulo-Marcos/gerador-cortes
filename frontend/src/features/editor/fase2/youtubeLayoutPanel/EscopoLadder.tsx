@@ -268,7 +268,7 @@ function DefinirScopeRow({
             <button
               type="button"
               onClick={onReset}
-              aria-label="Remover padrao"
+              aria-label="Remover padrão"
               className={cn(FERRAMENTA_ICONE, 'hover:bg-erro/[.13] hover:text-erro')}
             >
               <Icon name="trash-2" />

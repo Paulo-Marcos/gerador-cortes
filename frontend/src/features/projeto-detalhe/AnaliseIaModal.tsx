@@ -285,7 +285,7 @@ function AnaliseIaModalDaLive({
           <>
             <div className="rounded-campo border border-iris/40 bg-iris-suave p-3 text-xs text-fg-2">
               <p className="flex items-center gap-1.5 font-semibold text-fg">
-                <Icon name="brain" className="text-iris" /> Analise completa por IA
+                <Icon name="brain" className="text-iris" /> Análise completa por IA
               </p>
               <p className="mt-1 text-fg-3">
                 Usa a skill <code>cortador-expert</code> para gerar os cortes e os trechos a remover
@@ -296,8 +296,8 @@ function AnaliseIaModalDaLive({
                 ponto de um atual é pulado. Nada é apagado.
               </p>
               <p className="mt-1 text-fg-3">
-                <strong>As duas</strong> roda o Claude e depois o Gemini: os cortes das duas somam,
-                e na avaliação você remove o que não servir.
+                <strong>As duas</strong> roda o Claude, o Gemini e os trechos, e a tela pode fechar.
+                Os cortes das duas somam, e na avaliação você remove o que não servir.
               </p>
             </div>
             <DiarizacaoPanel

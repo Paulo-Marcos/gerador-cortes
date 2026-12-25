@@ -24,7 +24,15 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import Browser, Page, Response, Route, expect, sync_playwright
+from playwright.sync_api import (
+    Browser,
+    BrowserContext,
+    Page,
+    Response,
+    Route,
+    expect,
+    sync_playwright,
+)
 
 from e2e.dados import CORTE_PRONTO, ERRO_DA_LIVE, FIRE, LIVE, LIVE_VAZIA, TITULO_DA_LIVE
 from e2e.sondas import itens_fora_de_alcance, rolagem_indevida
@@ -70,6 +78,8 @@ JANELAS = {"notebook": (1366, 768), "monitor": (1920, 1080)}
 _PRECISA_DA_INTERNET = ("/api/youtube/lives", "/api/ranking-lives", "/api/novidades/traduzir")
 # O navegador repete no console, sem a URL, a resposta que `_vigiar` já conferiu com ela.
 _ECO_DA_RESPOSTA = "Failed to load resource"
+# A 404 mantém o endereço, tem título e não dá erro no console: sem procurá-la, passa por tela boa.
+_TITULO_DA_404 = "Esta página não existe"
 
 
 def _porta_livre() -> int:
@@ -148,19 +158,23 @@ def navegador() -> Iterator[Browser]:
         chromium.close()
 
 
-@pytest.fixture(params=JANELAS)
-def pagina(request: pytest.FixtureRequest, navegador: Browser, app: str) -> Iterator[Page]:
-    largura, altura = JANELAS[request.param]
-    contexto = navegador.new_context(
-        base_url=app, viewport={"width": largura, "height": altura}, locale="pt-BR"
-    )
-    # A miniatura vem do YouTube: a suíte não depende da rede nem acusa a falta dela.
+def _sem_rede_do_youtube(contexto: BrowserContext) -> None:
+    """A miniatura vem do YouTube: a suíte não depende da rede nem acusa a falta dela."""
     contexto.route(
         "**/i.ytimg.com/**",
         lambda r: r.fulfill(
             content_type="image/svg+xml", body="<svg xmlns='http://www.w3.org/2000/svg'/>"
         ),
     )
+
+
+@pytest.fixture(params=JANELAS)
+def pagina(request: pytest.FixtureRequest, navegador: Browser, app: str) -> Iterator[Page]:
+    largura, altura = JANELAS[request.param]
+    contexto = navegador.new_context(
+        base_url=app, viewport={"width": largura, "height": altura}, locale="pt-BR"
+    )
+    _sem_rede_do_youtube(contexto)
     yield contexto.new_page()
     contexto.close()
 
@@ -202,6 +216,7 @@ def test_tela_abre_e_recarrega_no_mesmo_lugar_sem_erro_nem_rolagem_aninhada(
 ) -> None:
     erros = _vigiar(pagina)
     _abrir(pagina, TELAS[tela])
+    expect(pagina.get_by_role("heading", name=_TITULO_DA_404)).to_have_count(0)
     endereco, titulo = pagina.url, pagina.locator("h1").first.inner_text()
     assert endereco.endswith(TELAS[tela])
     assert rolagem_indevida(pagina) == []
@@ -212,6 +227,21 @@ def test_tela_abre_e_recarrega_no_mesmo_lugar_sem_erro_nem_rolagem_aninhada(
     assert pagina.url == endereco
     expect(pagina.locator("h1").first).to_have_text(titulo)
     assert erros == []
+
+
+def test_endereco_que_nao_existe_mostra_a_404(pagina: Page) -> None:
+    _abrir(pagina, "/tela-que-nao-existe")
+
+    expect(pagina.get_by_role("heading", name=_TITULO_DA_404)).to_be_visible()
+
+
+def test_corte_riscado_so_aparece_com_os_riscados_a_vista(pagina: Page) -> None:
+    menu_do_riscado = pagina.get_by_role("button", name="Mais ações do corte 7")
+    _abrir(pagina, TELAS["cortes-da-live"])
+    expect(menu_do_riscado).to_have_count(0)
+
+    _abrir(pagina, TELAS["riscados-a-vista"])
+    expect(menu_do_riscado).to_be_visible()
 
 
 @pytest.mark.parametrize(
@@ -411,6 +441,32 @@ def test_a_trilha_da_live_aparece_inteira(pagina: Page, tela: str) -> None:
 
     expect(trilha.get_by_role("link")).to_have_count(7)
     assert trilha.evaluate("(e) => e.scrollWidth - e.clientWidth") <= 0
+
+
+@pytest.mark.parametrize("largura", [1600, 1680, 1760, 1919])
+@pytest.mark.parametrize("tela", ["cortes-da-live", "pos"])
+def test_a_trilha_cabe_entre_o_notebook_e_o_monitor(
+    navegador: Browser, app: str, tela: str, largura: int
+) -> None:
+    """As contagens das outras etapas só voltam quando há largura para elas."""
+    contexto = navegador.new_context(base_url=app, viewport={"width": largura, "height": 1000})
+    _sem_rede_do_youtube(contexto)
+    pagina = contexto.new_page()
+    try:
+        _abrir(pagina, TELAS[tela])
+        trilha = pagina.get_by_role("navigation", name="Etapas da live")
+        assert trilha.evaluate("(e) => e.scrollWidth - e.clientWidth") <= 0
+    finally:
+        contexto.close()
+
+
+def test_o_cartao_da_live_sem_cortes_abre_a_tela_que_analisa(pagina: Page) -> None:
+    _abrir(pagina, TELAS["biblioteca"])
+    cartao = pagina.get_by_role("article", name="Analisada, e a IA não propôs nada")
+    cartao.get_by_text("Analisar com a IA").click(timeout=5000)
+
+    expect(pagina).to_have_url(re.compile(f"/projetos/{LIVE_VAZIA}$"))
+    expect(pagina.get_by_role("button", name="Analisar com a IA").first).to_be_visible()
 
 
 def test_a_dica_da_busca_aparece_inteira(pagina: Page) -> None:

@@ -74,14 +74,14 @@ describe('a faixa do editor', () => {
 
   it('fora do foco mostra os tempos e o botão de entrar', () => {
     const html = faixa();
-    expect(html).toContain('Liquido');
+    expect(html).toContain('Líquido');
     expect(html).toContain('aria-pressed="false"');
   });
 
   it('no foco os tempos somem e fica só o botão de sair', () => {
     storeDoFoco.aplicar(entrarNoFoco);
     const html = faixa();
-    expect(html).not.toContain('Liquido');
+    expect(html).not.toContain('Líquido');
     expect(html).toBe(renderToStaticMarkup(<BotaoModoFoco ativo flutuante />));
   });
 });

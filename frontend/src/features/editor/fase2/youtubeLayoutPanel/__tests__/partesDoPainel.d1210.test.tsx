@@ -280,12 +280,12 @@ describe('escada de posicionamento', () => {
 
   it('limpar só existe no segmento padrão, e só quando ele está definido', async () => {
     const semNada = await escada();
-    expect(semNada.tela.achar((n) => n.props['aria-label'] === 'Remover padrao')).toHaveLength(0);
+    expect(semNada.tela.achar((n) => n.props['aria-label'] === 'Remover padrão')).toHaveLength(0);
     await limpar();
 
     const { tela, onResetSegmentoPadrao } = await escada({ segmentoPadraoDefinido: true });
-    expect(tela.achar((n) => n.props['aria-label'] === 'Remover padrao')).toHaveLength(1);
-    await tela.disparar(rotulado(tela, 'Remover padrao'), 'onClick');
+    expect(tela.achar((n) => n.props['aria-label'] === 'Remover padrão')).toHaveLength(1);
+    await tela.disparar(rotulado(tela, 'Remover padrão'), 'onClick');
     expect(onResetSegmentoPadrao).toHaveBeenCalledTimes(1);
   });
 });

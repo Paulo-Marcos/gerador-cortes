@@ -19,7 +19,7 @@ import { CamposDoIntervalo } from './CamposDoIntervalo';
 //   2. Bloco No corte / No original / Dur (3 cells com divisores) + botao "Intervalo"
 //   3. (condicional) Card accent-soft com 2 inputs + Aplicar
 //   4. spacer
-//   5. "Liquido (sem trechos)" + timecode --wb-ok
+//   5. "Líquido (sem trechos)" + timecode --wb-ok
 //   6. Card "INICIO PROX #N" + timecode
 // ─────────────────────────────────────────────────────────────
 
@@ -115,7 +115,7 @@ export function BrutoContextStrip({
 
       {/* Liquido — v2_bruto.jsx:169-177 */}
       <div className="flex flex-col items-end leading-tight">
-        <span className="text-micro text-fg-3">Liquido (sem trechos)</span>
+        <span className="text-micro text-fg-3">Líquido (sem trechos)</span>
         <span className="font-mono text-pequeno tabular-nums text-fg">
           {segParaMmSs(Math.max(0, liquidoSeg), true)}
         </span>

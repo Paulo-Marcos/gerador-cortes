@@ -38,14 +38,16 @@ function montarHook(qc: QueryClient): Acao {
 }
 
 describe('useAcaoDeAnalisar ligado ao cache', () => {
-  it('"As duas" dispara a análise em dupla: começa pelo Claude e marca a vez', async () => {
+  it('"As duas" pede a análise ao backend, sem chamar nenhuma IA pelo navegador (RN-61)', async () => {
     analisarViaClaude.mockClear();
+    const { cadeiaApi } = await import('@/features/cadeia-da-analise/api');
+    const pedir = vi.spyOn(cadeiaApi, 'pedir').mockResolvedValue({ message: 'Comecei.' });
     const qc = new QueryClient();
 
     montarHook(qc).onGerarAsDuas();
 
-    await vi.waitFor(() => expect(analisarViaClaude).toHaveBeenCalledWith('live-a', true, 'claude'));
-    expect(qc.getQueryData(analiseVezKey('live-a'))).toBe('claude');
+    await vi.waitFor(() => expect(pedir).toHaveBeenCalledWith('live-a', true));
+    expect(analisarViaClaude).not.toHaveBeenCalled();
     const [mutacao] = qc.getMutationCache().getAll();
     expect(mutacao.state.variables).toEqual({ usarDiarizacao: true, asDuas: true });
   });

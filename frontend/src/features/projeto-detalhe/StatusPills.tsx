@@ -11,7 +11,7 @@ interface PillSpec {
 
 function hintDoYoutube(corte: StatusExportCorte): string {
   if (corte.youtube_url_publicado && !estaAgendado(corte)) return 'Publicado no YouTube';
-  return corte.youtube_scheduled_at ? 'Agendado no YouTube' : 'Ainda nao publicado';
+  return corte.youtube_scheduled_at ? 'Agendado no YouTube' : 'Ainda não publicado';
 }
 
 // D-746: a ordem é a do fluxo — Thumb e Meta são pré-requisitos do YouTube.
@@ -32,7 +32,7 @@ export function buildStatusPills(corte: StatusExportCorte): PillSpec[] {
       hint: corte.cenas_validadas
         ? 'Cenas Remotion validadas pelo editor'
         : corte.cenas_geradas
-          ? 'Cenas geradas, aguardando validacao'
+          ? 'Cenas geradas, aguardando validação'
           : 'Sem cenas Remotion ainda',
     },
     {

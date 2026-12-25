@@ -129,8 +129,9 @@ export function mudancaDoArranjo(
   const pedidas =
     chave === PESSOA_EM_JANELA ? faltando.filter((regiao) => regiao === 'pessoa') : faltando;
   // O tamanho à mão foi feito para as janelas do arranjo anterior. Mantido, ele
-  // deixaria a pessoa na mesma janela grande, e o clique pareceria sem efeito.
-  const largaOAjuste = chave === PESSOA_EM_JANELA && arranjoAtual !== chave;
+  // deixaria a pessoa na mesma janela, e o clique pareceria sem efeito: grande ao
+  // entrar em "Pessoa em janela", pequena ao sair.
+  const largaOAjuste = arranjoAtual !== chave && [chave, arranjoAtual].includes(PESSOA_EM_JANELA);
   const arranjo: AtualizarShortBody = {
     arranjo_palco: chave,
     ...(largaOAjuste ? { ajustes_palco: {} } : {}),
