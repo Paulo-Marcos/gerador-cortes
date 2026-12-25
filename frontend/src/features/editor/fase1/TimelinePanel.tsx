@@ -9,6 +9,7 @@ import {
   type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { useEscFecha } from '@/hooks/useEscFecha';
 import { useFuncaoEstavel } from '@/hooks/useFuncaoEstavel';
 import WaveSurfer from 'wavesurfer.js';
 import { criarRegioes } from '@/shared/onda/criarRegioes';
@@ -44,7 +45,6 @@ import { FERRAMENTA_ICONE, FERRAMENTA_TEXTO, FOCO, ITEM_DE_MENU, LIGADO, ROTULO_
 //
 // O cabecalho e o do upgrade de layout (D-599/D-610): tempo, transporte,
 // In/Out, cadeado, velocidade e o menu ⚙ com dividir/juntar/trecho/onda.
-// As variantes do legado e do Workbench sairam com as cascas (D-728).
 // ─────────────────────────────────────────────────────────────
 
 interface Props {
@@ -783,14 +783,14 @@ function AdvancedMenu({
     if (!open) return;
     const onClick = (e: MouseEvent) => {
       const t = e.target as Node;
-      if (buttonRef.current?.contains(t)) return;
-      if (menuRef.current?.contains(t)) return;
+      if (buttonRef.current?.contains(t) || menuRef.current?.contains(t)) return;
       setOpen(false);
     };
     document.addEventListener('mousedown', onClick);
     return () => document.removeEventListener('mousedown', onClick);
   }, [open]);
 
+  useEscFecha(open, close, buttonRef);
   // v2_bruto.jsx:257-326
   const item = ITEM_DE_MENU;
   const kbd = 'font-mono text-micro text-fg-3';
