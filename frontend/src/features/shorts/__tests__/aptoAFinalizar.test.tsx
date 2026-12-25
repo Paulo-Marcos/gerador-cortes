@@ -3,12 +3,17 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { OverflowMenu, type OverflowMenuItem } from '@/components/ui/overflow-menu';
 import type { FireComBruto } from '../shortsApi';
 
 // Com todos os shorts aprovados no YouTube, TikTok e Instagram, o selo "Tem pronto" vira
 // "Apto a finalizar" e o clique finaliza. Continua sendo o operador quem declara (RN-17).
 
-const h = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
+const h = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false, navegar: vi.fn() }));
+vi.mock('react-router-dom', async (original) => ({
+  ...(await original<typeof import('react-router-dom')>()),
+  useNavigate: () => h.navegar,
+}));
 vi.mock('../useShortsDoCorte', async (original) => ({
   ...(await original<typeof import('../useShortsDoCorte')>()),
   useMarcarFinalizado: () => h,
@@ -29,6 +34,7 @@ const fire = (extra: Partial<FireComBruto> = {}) =>
 
 beforeEach(() => {
   h.mutate.mockClear();
+  h.navegar.mockClear();
   h.isPending = false;
 });
 
@@ -83,6 +89,14 @@ describe('o clique no selo', () => {
     expect(h.mutate).toHaveBeenCalledExactlyOnceWith({ corteId: 'c1', finalizado: true });
   });
 
+  it('parado, parece botão: contorno do destaque, ícone de finalizar, foco e nome com o corte', () => {
+    const botao = /<button[^>]*aria-label="Apto a finalizar: finalizar O corte um"[^>]*>.*?<\/button>/s.exec(linha(fire()).html)?.[0] ?? '';
+    expect(botao).toContain('shadow-feixe');
+    expect(botao).toContain('lucide-check-check');
+    expect(botao).toContain('focus-visible:outline-foco');
+    expect(linha(fire({ redes: redes(1) })).html).not.toMatch(/shadow-feixe|lucide-check-check/);
+  });
+
   it('com a gravação em voo, não clica de novo', () => {
     h.isPending = true;
     expect(linha(fire()).html).toMatch(/<button[^>]*disabled=""[^>]*><span[^>]*data-tom="convite"/);
@@ -100,5 +114,11 @@ describe('a linha marca de onde se saiu', () => {
       ['/shorts/c1', { vindoDaLista: true }],
       ['/shorts/c1/workspace', { vindoDaLista: true }],
     ]);
+  });
+
+  it('o "Editar a curadoria" do ⋯ também', () => {
+    const menu = linha(fire()).elementos.find((e) => e.type === OverflowMenu)!;
+    (menu.props.items as OverflowMenuItem[]).find((i) => i.label === 'Editar a curadoria')!.onClick!();
+    expect(h.navegar).toHaveBeenCalledExactlyOnceWith('/shorts/c1', { state: { vindoDaLista: true } });
   });
 });

@@ -24,7 +24,7 @@ import type { FireComBruto } from './shortsApi';
 import { useMarcarFinalizado } from './useShortsDoCorte';
 
 /** As colunas da lista, na ordem da linha. Uma só definição: o cabeçalho e a linha alinham. */
-export const COLUNAS_DOS_FIRES = '20px 40px minmax(0,1fr) 124px 156px 112px 140px 32px';
+export const COLUNAS_DOS_FIRES = '20px 40px minmax(0,1fr) 124px 196px 112px 140px 32px';
 
 /** D-1170: a capa em 64 px. A caixa tem 40 px e a lista, dezenas de linhas: a arte
  *  inteira (1080×1920) seria peso à toa. Sem capa, `undefined` = desenho vazio. */
@@ -34,8 +34,20 @@ function capaDaLinha(fire: FireComBruto): string | undefined {
   return urlDaMiniatura(arte) ?? arte;
 }
 
-/** O selo da linha. "Apto a finalizar" é o único que se aperta: faz o "Finalizar" do ⋯. */
-export function SeloDaLinha({ selo, ocupado, aoFinalizar }: { selo: SeloDoFire; ocupado: boolean; aoFinalizar: () => void }) {
+interface SeloDaLinhaProps {
+  selo: SeloDoFire;
+  /** O nome do corte, para o leitor de tela saber qual linha ele finaliza. */
+  corte: string;
+  ocupado: boolean;
+  aoFinalizar: () => void;
+}
+
+/**
+ * O selo da linha. "Apto a finalizar" é o único que se aperta: faz o "Finalizar" do ⋯. A fita
+ * sozinha não parece apertável (D-1289); o que diz "botão", parado, é o contorno do destaque,
+ * o ícone do "Finalizar" e a fita reta.
+ */
+export function SeloDaLinha({ selo, corte, ocupado, aoFinalizar }: SeloDaLinhaProps) {
   if (!selo.finaliza) {
     return (
       <Selo tom={selo.tom} dica={selo.dica}>
@@ -47,11 +59,15 @@ export function SeloDaLinha({ selo, ocupado, aoFinalizar }: { selo: SeloDoFire; 
     <button
       type="button"
       title={selo.dica}
+      aria-label={`${selo.rotulo}: finalizar ${corte}`}
       disabled={ocupado}
       onClick={aoFinalizar}
-      className="inline-flex cursor-pointer rounded-etiqueta transition-[filter] duration-150 hover:brightness-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco disabled:cursor-wait disabled:opacity-60 motion-reduce:transition-none"
+      className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-pilula bg-vidro-2 shadow-feixe pl-1 pr-2 text-aviso transition-colors duration-150 hover:bg-vidro-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco disabled:cursor-wait disabled:opacity-60 motion-reduce:transition-none"
     >
-      <Selo tom={selo.tom}>{selo.rotulo}</Selo>
+      <Selo tom={selo.tom} className="![transform:none]">
+        {selo.rotulo}
+      </Selo>
+      <Icon name="check-check" />
     </button>
   );
 }
@@ -106,7 +122,7 @@ export function LinhaDoFire({ fire, liveRodando }: { fire: FireComBruto; liveRod
         <span className={fire.tem_bruto ? 'text-fg-3' : 'text-aviso'}>{fire.tem_bruto ? `${fire.bruto_mb} MB de bruto` : 'sem bruto'}</span>
       </p>
       <div>
-        <SeloDaLinha selo={selo} ocupado={marcar.isPending} aoFinalizar={alternarFinalizado} />
+        <SeloDaLinha selo={selo} corte={fire.titulo || `Corte ${fire.numero}`} ocupado={marcar.isPending} aoFinalizar={alternarFinalizado} />
       </div>
       <ContagemChips shorts={fire.shorts} />
       <LinkDeAcao asChild>
