@@ -87,6 +87,7 @@ _BAT_HEADER = ["@echo off", "chcp 65001 >nul", "setlocal"]
 _BAT_CHECK = "if %errorlevel% neq 0 exit /b %errorlevel%"
 _BAT_FOOTER = "exit /b %errorlevel%"
 _NOME_DA_TRILHA = "job_bruto_trilha_{}.bat"
+_MARCAS_DAS_TRILHAS = "trilha*"
 
 
 def _bat_for(commands: list[str]) -> str:
@@ -286,10 +287,14 @@ def _bat_com_trilhas(prontas: list[Path], concat: str) -> str:
     porque assim são filhas dele: o ``taskkill /T`` do cancelamento alcança todas, o que
     um ``start`` não garante. O código de saída de um pipe é só o do último lado; quem diz
     se cada trilha chegou ao fim é o arquivo que ela deixa.
+
+    As marcas saem antes: o worker que reinicia refaz o job interrompido nesta mesma
+    pasta, e as da vez anterior parariam as trilhas ou dariam por pronta uma que falhou.
     """
+    limpeza = f'del /q "{prontas[0].parent / _MARCAS_DAS_TRILHAS}" 2>nul'
     trilhas = " | ".join(f".\\{_NOME_DA_TRILHA.format(n)}" for n in range(len(prontas)))
     conferencias = [f'if not exist "{pronta}" exit /b 1' for pronta in prontas]
-    return "\n".join([*_BAT_HEADER, trilhas, *conferencias, concat, _BAT_FOOTER])
+    return "\n".join([*_BAT_HEADER, f"{limpeza} & {trilhas}", *conferencias, concat, _BAT_FOOTER])
 
 
 # ─────────────────────────────────────────────────────────────────────────────
