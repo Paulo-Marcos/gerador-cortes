@@ -16,7 +16,7 @@ export interface DescricaoDoBruto {
   bruto: string;
   /** "sai 2:28 em 3 trechos (1 dentro de outro)" ou "nada sai". */
   sai: string;
-  /** "sincronia do áudio +40 ms" */
+  /** "sincronia do áudio +40 ms e 2 partes ajustadas" */
   sincronia: string;
 }
 
@@ -33,8 +33,14 @@ export function formatarComSinal(ms: number): string {
   return ms > 0 ? `+${ms}` : String(ms);
 }
 
+/** RN-64: a faixa só fala de partes quando há alguma. */
+function contarPartes(partes?: unknown[] | null): string {
+  if (!partes?.length) return '';
+  return partes.length === 1 ? ' e 1 parte ajustada' : ` e ${partes.length} partes ajustadas`;
+}
+
 export function descreverOBruto(
-  corte: { inicio_seg: number; fim_seg: number; desvios?: Desvio[] | null },
+  corte: { inicio_seg: number; fim_seg: number; desvios?: Desvio[] | null; sincronia_por_parte?: unknown[] | null },
   audioOffsetMs: number,
 ): DescricaoDoBruto {
   const desvios = corte.desvios ?? [];
@@ -43,6 +49,6 @@ export function descreverOBruto(
     fica: formatarDuracao(ficaSeg),
     bruto: formatarDuracao(brutoSeg),
     sai: saiSeg > 0 ? `sai ${formatarDuracao(saiSeg)} em ${contarTrechos(desvios)}` : 'nada sai',
-    sincronia: `sincronia do áudio ${formatarComSinal(audioOffsetMs)} ms`,
+    sincronia: `sincronia do áudio ${formatarComSinal(audioOffsetMs)} ms${contarPartes(corte.sincronia_por_parte)}`,
   };
 }

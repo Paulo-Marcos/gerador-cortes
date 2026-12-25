@@ -4,6 +4,7 @@ import { useVelocidadeNoVideo } from '@/hooks/useVelocidadeNoVideo';
 import { useLipSyncPreview, type EstadoLipSync } from '@/hooks/useLipSyncPreview';
 import { avisoDoTrechoEm } from './avisoDoTrecho';
 import { findDesvioAtTime } from './desvioUtils';
+import { ImagemDaParte, type PreviaDaParte } from './ImagemDaParte';
 import { OuvirEmenda } from './OuvirEmenda';
 import type { Desvio } from '@/types/models';
 import { Icon } from '@/upgrade/Icon';
@@ -108,6 +109,8 @@ interface Props {
   ouvirSincronia?: boolean;
   /** Em que pé o preview está, para a pergunta do som mostrar. */
   onEstadoDaSincronia?: (estado: EstadoLipSync) => void;
+  /** RN-64: a imagem das partes com sincronia própria, vista com o fone ligado. */
+  partesDaPrevia?: PreviaDaParte;
   /** Proporção do palco ('16/9' no bruto, '9/16' no short). */
   proporcao?: string;
   /** Selo do canto superior esquerdo: "BRUTO · 1080p", "FINAL · grade". */
@@ -131,6 +134,7 @@ export const PlayerPanel = forwardRef<PlayerHandle, Props>(function PlayerPanel(
     audioOffsetMs = 0,
     ouvirSincronia = false,
     onEstadoDaSincronia,
+    partesDaPrevia,
     proporcao = '16/9',
     selo,
     posicaoKey,
@@ -246,10 +250,9 @@ export const PlayerPanel = forwardRef<PlayerHandle, Props>(function PlayerPanel(
             crossOrigin="anonymous"
             className="block h-full w-full"
           />
+          <ImagemDaParte videoRef={videoRef} src={src} ligada={estadoPreview === 'pronto'} previa={partesDaPrevia} />
 
-          {selo ? (
-            <span className={`${SELO_DO_PALCO} left-2`}>{selo}</span>
-          ) : null}
+          {selo ? <span className={`${SELO_DO_PALCO} left-2`}>{selo}</span> : null}
 
           {smartPlay ? (
             <span className={`${SELO_DO_PALCO} right-2`}>

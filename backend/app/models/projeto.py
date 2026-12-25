@@ -150,6 +150,9 @@ class Corte(Base):
     # milissegundos. Positivo atrasa o áudio; negativo adianta. Aplicado na
     # geração do bruto e propaga para grade/overlay/render final. 0 = sem ajuste.
     audio_offset_ms: Mapped[int] = mapped_column(Integer, default=0)
+    # RN-64: as partes do corte com sincronia própria, em tempo de LIVE: lista JSON de
+    # {inicio_seg, fim_seg, atraso_ms, alvo}. Vencem o ajuste acima e a correção automática.
+    sincronia_por_parte: Mapped[str] = mapped_column(Text, default="[]")
     youtube_video_id: Mapped[str] = mapped_column(String(50), default="")
     youtube_url_publicado: Mapped[str] = mapped_column(String(200), default="")
     youtube_scheduled_at: Mapped[str] = mapped_column(String(30), default="")
