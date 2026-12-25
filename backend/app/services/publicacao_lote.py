@@ -34,6 +34,7 @@ from collections.abc import Sequence
 from datetime import datetime
 
 from app.database import AsyncSessionLocal
+from app.domain.publicacao.conta_do_destino import CANAL_TROCADO
 from app.domain.publicacao.publicacao import ModoPublicacao, Plataforma
 from app.domain.publicacao.ritmo_publicacao import (
     ESTADOS_DO_OPERADOR,
@@ -217,6 +218,9 @@ async def _rodar_raia(lote: Lote, plataforma: Plataforma) -> None:
             continue
         if lote.cancelado:
             await _mudar(item, EstadoItem.CANCELADO, detalhe="lote cancelado")
+            continue
+        if lote.trocou_de_canal:
+            await _mudar(item, EstadoItem.ERRO, detalhe=CANAL_TROCADO)
             continue
 
         parada = motivo_para_parar(publicados_hoje=saldo, cadencia=ritmo)

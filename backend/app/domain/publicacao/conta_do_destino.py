@@ -38,6 +38,12 @@ ROTULOS: dict[str, str] = {
 }
 DESTINOS: tuple[str, ...] = tuple(ROTULOS)
 
+# O motivo, na fila, do envio que não saiu porque o canal ativo mudou no meio do lote.
+CANAL_TROCADO = (
+    "O canal ativo mudou no meio do lote, e este vídeo não foi enviado. "
+    "Confira o canal e publique de novo."
+)
+
 
 @dataclass(frozen=True)
 class Conta:
