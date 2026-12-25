@@ -3,6 +3,7 @@
 from datetime import datetime
 from typing import TYPE_CHECKING
 
+from app.domain.projeto import cadeia_da_analise as dominio_da_cadeia
 from app.models.base import Base, StatusCorte, StatusProjeto
 from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -76,6 +77,10 @@ class Projeto(Base):
     # JSON com os degraus de `domain/projeto/sincronia_da_live`. Nulo = nunca medida
     # (anulável para que a live gravada antes da coluna continue válida).
     sincronia_da_live: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
+    # RN-61: o que a cadeia automática (Claude, Gemini, trechos) ainda deve a esta live:
+    # JSON de `domain/projeto/cadeia_da_analise`. Nulo = a live não a pediu, como toda live
+    # anterior à regra: é o que impede a atualização do app de analisar as antigas sozinha.
+    cadeia_da_analise: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
     criado_em: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     atualizado_em: Mapped[datetime] = mapped_column(
         DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
@@ -84,6 +89,14 @@ class Projeto(Base):
     cortes: Mapped[list["Corte"]] = relationship(
         "Corte", back_populates="projeto", cascade="all, delete-orphan"
     )
+
+    @property
+    def analise_pedida(self) -> bool:
+        """RN-61: a análise automática ainda vai rodar, ou está rodando, sem ninguém clicar.
+
+        É o que separa, entre as lives em `pronto`, a que espera a vez da que espera você."""
+        cadeia = dominio_da_cadeia.ler(self.cadeia_da_analise)
+        return cadeia is not None and cadeia.aberta
 
 
 class Corte(Base):

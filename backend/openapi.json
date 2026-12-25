@@ -5100,6 +5100,47 @@
         "title": "EstiloEfetivoDaCapaTiktok",
         "type": "object"
       },
+      "EtapaDaCadeiaResponse": {
+        "properties": {
+          "etapa": {
+            "anyOf": [
+              {
+                "enum": [
+                  "claude",
+                  "gemini"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "trechos",
+                "type": "string"
+              }
+            ],
+            "title": "Etapa"
+          },
+          "motivo": {
+            "title": "Motivo",
+            "type": "string"
+          },
+          "situacao": {
+            "enum": [
+              "pendente",
+              "rodando",
+              "feita",
+              "falhou"
+            ],
+            "title": "Situacao",
+            "type": "string"
+          }
+        },
+        "required": [
+          "etapa",
+          "situacao",
+          "motivo"
+        ],
+        "title": "EtapaDaCadeiaResponse",
+        "type": "object"
+      },
       "FabricaDaLiveResponse": {
         "description": "O que o clique disparou: quantos cortes entram e se a live será baixada.",
         "properties": {
@@ -10258,6 +10299,11 @@
       },
       "ProjetoResponse": {
         "properties": {
+          "analise_pedida": {
+            "default": false,
+            "title": "Analise Pedida",
+            "type": "boolean"
+          },
           "arquivo_video_path": {
             "title": "Arquivo Video Path",
             "type": "string"
@@ -10457,6 +10503,7 @@
           "rebaixando_video",
           "criado_em",
           "ultima_analise_em",
+          "analise_pedida",
           "versao_renderer",
           "sombra_nivel_padrao",
           "layout_card_padrao",
@@ -12665,6 +12712,47 @@
           "mensagem"
         ],
         "title": "SincroniaPosProducaoResponse",
+        "type": "object"
+      },
+      "SituacaoDaCadeiaResponse": {
+        "properties": {
+          "aguardando_a_vez": {
+            "title": "Aguardando A Vez",
+            "type": "boolean"
+          },
+          "em_curso": {
+            "title": "Em Curso",
+            "type": "boolean"
+          },
+          "etapas": {
+            "items": {
+              "$ref": "#/components/schemas/EtapaDaCadeiaResponse"
+            },
+            "title": "Etapas",
+            "type": "array"
+          },
+          "pode_repetir": {
+            "title": "Pode Repetir",
+            "type": "boolean"
+          },
+          "trechos_feitos": {
+            "title": "Trechos Feitos",
+            "type": "integer"
+          },
+          "trechos_total": {
+            "title": "Trechos Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "em_curso",
+          "aguardando_a_vez",
+          "etapas",
+          "trechos_feitos",
+          "trechos_total",
+          "pode_repetir"
+        ],
+        "title": "SituacaoDaCadeiaResponse",
         "type": "object"
       },
       "SituacaoDaPendencia": {
@@ -17877,7 +17965,7 @@
     },
     "/api/claude/projeto/{projeto_id}/analisar": {
       "post": {
-        "description": "Analisa a transcrição via Claude (SÍNCRONO).\n\nGera os cortes primeiro e só então substitui os existentes (uma falha não\napaga os cortes atuais), e encadeia o refazer-transcrição. Síncrono para dar\nfeedback direto no front (spinner enquanto roda; erro visível). Em lives\nlongas pode levar alguns minutos.\n\nD-286: `usar_diarizacao` (default True) injeta o rótulo de falante quando o\nprojeto já foi diarizado; passe False para analisar ignorando os falantes.",
+        "description": "Analisa a transcrição via Claude (SÍNCRONO).\n\nGera os cortes primeiro e só então substitui os existentes (uma falha não\napaga os cortes atuais), e encadeia o refazer-transcrição. Síncrono para dar\nfeedback direto no front (spinner enquanto roda; erro visível). Em lives\nlongas pode levar alguns minutos. Recusada enquanto a cadeia automática roda na\nmesma live (RN-61): as duas juntas pagariam a análise em dobro.\n\nD-286: `usar_diarizacao` (default True) injeta o rótulo de falante quando o\nprojeto já foi diarizado; passe False para analisar ignorando os falantes.",
         "operationId": "analisar_via_claude_api_claude_projeto__projeto_id__analisar_post",
         "parameters": [
           {
@@ -23844,7 +23932,7 @@
     },
     "/api/projetos/{projeto_id}/analisar-intervalo": {
       "post": {
-        "description": "Gera novos cortes para um intervalo de tempo específico da transcrição\ne os adiciona ao projeto sem remover os cortes existentes.",
+        "description": "Gera cortes para um intervalo da transcrição, somando aos que existem.\n\nRecusada enquanto a cadeia automática roda na live (RN-61).",
         "operationId": "analisar_intervalo_api_projetos__projeto_id__analisar_intervalo_post",
         "parameters": [
           {
@@ -24111,6 +24199,143 @@
         ]
       }
     },
+    "/api/projetos/{projeto_id}/cadeia": {
+      "get": {
+        "description": "Em que passo a análise automática da live está, e o que falhou.",
+        "operationId": "situacao_da_cadeia_api_projetos__projeto_id__cadeia_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projeto_id",
+            "required": true,
+            "schema": {
+              "title": "Projeto Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SituacaoDaCadeiaResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Situacao Da Cadeia",
+        "tags": [
+          "Projetos"
+        ]
+      },
+      "post": {
+        "description": "Analisa a live com as duas IAs e gera os trechos, em segundo plano. Aditiva (D-298).",
+        "operationId": "pedir_cadeia_api_projetos__projeto_id__cadeia_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projeto_id",
+            "required": true,
+            "schema": {
+              "title": "Projeto Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "usar_diarizacao",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Usar Diarizacao",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MensagemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pedir Cadeia",
+        "tags": [
+          "Projetos"
+        ]
+      }
+    },
+    "/api/projetos/{projeto_id}/cadeia/repetir": {
+      "post": {
+        "description": "Roda de novo só o que faltou: a IA que já respondeu não é chamada.",
+        "operationId": "repetir_cadeia_api_projetos__projeto_id__cadeia_repetir_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projeto_id",
+            "required": true,
+            "schema": {
+              "title": "Projeto Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MensagemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Repetir Cadeia",
+        "tags": [
+          "Projetos"
+        ]
+      }
+    },
     "/api/projetos/{projeto_id}/limpar-arquivos": {
       "post": {
         "operationId": "limpar_arquivos_projeto_api_projetos__projeto_id__limpar_arquivos_post",
@@ -24172,7 +24397,7 @@
     },
     "/api/projetos/{projeto_id}/reanalisar": {
       "post": {
-        "description": "Apaga todos os cortes existentes e reinicia a análise da transcrição do zero.\n\nÚtil quando se quer gerar novos cortes com o guia atualizado.",
+        "description": "Apaga todos os cortes e refaz a análise do zero, para quando o guia mudou.\n\nRecusada enquanto a cadeia automática roda na live (RN-61).",
         "operationId": "reanalisar_projeto_api_projetos__projeto_id__reanalisar_post",
         "parameters": [
           {

@@ -4,8 +4,10 @@ O "Reiniciar" do card pede uma; o "Reiniciar falhados" da Biblioteca pede todas.
 
 A etapa vem da regra do domínio (`retomada_da_live`). Cada uma reusa o caminho que
 o app já tem para ela: o download da ingestão, o "Refazer transcrição" (D-444) e a
-análise em segundo plano do "Reanalisar", aditiva, que não apaga corte nenhum
-(D-298).
+cadeia da análise, aditiva, que não apaga corte nenhum (D-298).
+
+De qualquer etapa a live segue sozinha até os trechos (RN-61), mesmo a que é anterior à
+regra: reiniciar é o gesto do operador que a pede. A IA que já respondeu não roda de novo.
 
 Uma retomada por live (D-1318): ela continua em `erro` enquanto a legenda baixa, e
 sem a marca o card, outra aba ou o botão global a retomariam de novo.
@@ -25,11 +27,11 @@ from app.domain.projeto.retomada_da_live import (
 )
 from app.domain.projeto.transcricao_utils import TranscricaoIndisponivelError
 from app.models import Projeto, StatusProjeto
-from app.services import transcricao_em_segundo_plano
-from app.services.analise import AnaliseService
+from app.services import cadeia_da_analise, transcricao_em_segundo_plano
 from app.services.ciclo_de_vida import mudar_projeto
 from app.services.ingestao import IngestaoService
 from app.services.refazer_transcricao import refazer_transcricao_da_live
+from app.services.registro_da_cadeia import retomar_a_cadeia
 from app.services.tasks import fire_and_forget
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -176,7 +178,10 @@ def _tem_video_no_disco(projeto: Projeto) -> bool:
 
 async def _transcrever(projeto: Projeto, db: AsyncSession) -> str:
     # Com a legenda, a live vai a `pronto`; sem ela, a transcrição no computador
-    # segue em segundo plano e a tira de `erro` quando termina (RN-02, RN-49).
+    # segue em segundo plano e a tira de `erro` quando termina (RN-02, RN-49). O pedido
+    # da cadeia é gravado antes: quem termina a transcrição, aqui ou lá, já o encontra.
+    retomar_a_cadeia(projeto)
+    await db.commit()
     try:
         resposta = await refazer_transcricao_da_live(projeto, db)
     except TranscricaoIndisponivelError as motivo:
@@ -188,9 +193,10 @@ async def _analisar(projeto: Projeto, db: AsyncSession) -> str:
     # Sai do erro antes de disparar: um segundo clique não começa outra análise.
     mudar_projeto(projeto, StatusProjeto.PRONTO, origem="reiniciar-live")
     projeto.erro_msg = ""
+    retomar_a_cadeia(projeto)
     await db.commit()
     fire_and_forget(
-        AnaliseService.analisar_transcricao(projeto.id),
+        cadeia_da_analise.executar(projeto.id),
         name=f"reinicio-analise-{projeto.id[:8]}",
     )
     return "Recomecei pela análise: a transcrição já estava gravada."
@@ -204,6 +210,7 @@ async def _baixar(projeto: Projeto, db: AsyncSession) -> str:
     projeto.arquivo_video_path = ""
     projeto.transcricao_raw = ""
     projeto.progresso_download = 0
+    retomar_a_cadeia(projeto)
     await db.commit()
     fire_and_forget(
         IngestaoService.processar_projeto(projeto.id, projeto.youtube_url),

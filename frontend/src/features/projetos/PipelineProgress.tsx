@@ -1,4 +1,5 @@
 import type { Projeto } from '@/types/models';
+import { emAnalise } from '@/features/projetos/statusMaps';
 import { estaProntoPraYoutube } from '@/features/projetos/useProjetos';
 
 // ─────────────────────────────────────────────────────────────
@@ -56,11 +57,7 @@ export function construirEtapas(projeto: Projeto): Etapa[] {
     {
       label: 'Analisado',
       hint: 'IA propôs os cortes a partir da transcrição',
-      estado: analisado
-        ? 'feito'
-        : projeto.status === 'analisando'
-          ? 'em-curso'
-          : 'pendente',
+      estado: emAnalise(projeto) ? 'em-curso' : analisado ? 'feito' : 'pendente',
     },
     {
       label: 'Bruto',

@@ -1,5 +1,5 @@
 import { aindaPedeAlgo } from '@/features/projetos/limpezaDoProjeto';
-import { esperaAnalise } from '@/features/projetos/statusMaps';
+import { emAnalise, esperaAnalise } from '@/features/projetos/statusMaps';
 import type { Projeto } from '@/types/models';
 
 // ─────────────────────────────────────────────────────────────
@@ -45,13 +45,14 @@ export const FILTERS: Array<{
   {
     key: 'analise',
     label: 'Em análise',
-    matches: (projeto) => projeto.status === 'analisando',
+    matches: emAnalise,
   },
   {
     key: 'edicao',
     label: 'Editando',
     matches: (projeto) =>
       ['pronto', 'analisado'].includes(projeto.status) &&
+      !emAnalise(projeto) &&
       projeto.total_cortes > 0 &&
       projeto.total_publicados < projeto.total_cortes,
   },

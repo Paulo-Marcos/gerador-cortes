@@ -14,7 +14,7 @@ import {
 import { diarizacaoApi, type FalantesMap } from './api';
 import { geracaoIaApi } from '@/features/ia';
 import { useToast } from '@/components/ui/toaster';
-import { corteKey, cortesProjetoKey, exportStatusKey } from '@/shared/chavesDeCache';
+import { cadeiaKey, corteKey, cortesProjetoKey, exportStatusKey } from '@/shared/chavesDeCache';
 import {
   atualizarLegendasDoCorte,
   esquecerLegendasDosCortes,
@@ -159,6 +159,8 @@ export function useAnalisarComDiarizacao(projetoId: string) {
 function aoConcluirAnalise(qc: QueryClient, projetoId: string) {
   qc.invalidateQueries({ queryKey: exportStatusKey(projetoId) });
   qc.invalidateQueries({ queryKey: cortesProjetoKey(projetoId) });
+  // RN-61: a IA que faltava na análise automática pode ter acabado de responder.
+  qc.invalidateQueries({ queryKey: cadeiaKey(projetoId) });
   qc.invalidateQueries({ queryKey: ['projetos'] });
   // D-973: a análise encadeia o refazer-transcrição de todos os cortes.
   void esquecerLegendasDosCortes(qc);
@@ -200,14 +202,6 @@ export function opcoesDaAnaliseComAsDuas(
     },
     onSettled: () => qc.setQueryData(analiseVezKey(projetoId), null),
   };
-}
-
-export function useAnalisarComAsDuas(projetoId: string) {
-  const qc = useQueryClient();
-  const { notify } = useToast();
-  return useMutation(
-    opcoesDaAnaliseComAsDuas(qc, projetoId, (texto, tone) => notify(texto, { tone })),
-  );
 }
 
 /** Quem analisa esta live agora, lido do cache (sobrevive a fechar o modal). */
