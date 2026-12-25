@@ -1,4 +1,5 @@
 import type { StatusExportCorte } from '@/types/models';
+import { estaAgendado } from '@/lib/statusDoCorte';
 import type { IconName } from '@/upgrade/Icon';
 
 interface PillSpec {
@@ -6,6 +7,11 @@ interface PillSpec {
   label: string;
   done: boolean;
   hint: string;
+}
+
+function hintDoYoutube(corte: StatusExportCorte): string {
+  if (corte.youtube_url_publicado && !estaAgendado(corte)) return 'Publicado no YouTube';
+  return corte.youtube_scheduled_at ? 'Agendado no YouTube' : 'Ainda não publicado';
 }
 
 // D-746: a ordem é a do fluxo — Thumb e Meta são pré-requisitos do YouTube.
@@ -63,11 +69,7 @@ export function buildStatusPills(corte: StatusExportCorte): PillSpec[] {
       label: 'YouTube',
       icone: 'youtube',
       done: Boolean(corte.youtube_url_publicado),
-      hint: corte.youtube_url_publicado
-        ? 'Publicado no YouTube'
-        : corte.youtube_scheduled_at
-          ? 'Agendado no YouTube'
-          : 'Ainda não publicado',
+      hint: hintDoYoutube(corte),
     },
   ];
 }

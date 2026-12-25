@@ -2,6 +2,7 @@ import { PalcoDoCortePelaRota } from '@/features/channels/palcoDoEscopo';
 import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import App from '@/App';
+import { SoFireQueExiste, SoLiveQueExiste } from '@/upgrade/SoOQueExiste';
 import { UmaTelaPorCorte } from '@/upgrade/UmaTelaPorCorte';
 
 const EditorPage = lazy(() =>
@@ -84,22 +85,28 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <Navigate to="/projetos" replace /> },
       { path: 'projetos', element: <BibliotecaPage /> },
+      // Rota sem caminho: só pergunta se a live existe antes de abrir a tela dela.
       {
-        path: 'projetos/:id',
-        element: <WorkspaceProjetoPage />,
-      },
-      { path: 'projetos/:id/cortes', element: <EditorPage /> },
-      { path: 'projetos/:id/cortes/:corteId', element: <UmaTelaPorCorte><EditorPage /></UmaTelaPorCorte> },
-      { path: 'projetos/:id/metadados', element: <MetadataPage /> },
-      { path: 'projetos/:id/post-production', element: <UmaTelaPorCorte><PalcoDoCortePelaRota tipo="horizontal"><ScenesPostProductionPage /></PalcoDoCortePelaRota></UmaTelaPorCorte> },
-      { path: 'projetos/:id/final-review', element: <UmaTelaPorCorte><FinalReviewPage /></UmaTelaPorCorte> },
-      // /export foi aposentada (A6d): redireciona para a tela viva de pos-producao,
-      // preservando favoritos antigos em vez de devolver 404. O relative="path" e
-      // obrigatorio: sem ele o `..` sobe um nivel de ROTA (as rotas aqui sao filhas
-      // planas de `/`) e o destino vira /post-production, sem o id do projeto.
-      {
-        path: 'projetos/:id/export',
-        element: <Navigate to="../post-production" replace relative="path" />,
+        element: <SoLiveQueExiste />,
+        children: [
+          {
+            path: 'projetos/:id',
+            element: <WorkspaceProjetoPage />,
+          },
+          { path: 'projetos/:id/cortes', element: <EditorPage /> },
+          { path: 'projetos/:id/cortes/:corteId', element: <UmaTelaPorCorte><EditorPage /></UmaTelaPorCorte> },
+          { path: 'projetos/:id/metadados', element: <MetadataPage /> },
+          { path: 'projetos/:id/post-production', element: <UmaTelaPorCorte><PalcoDoCortePelaRota tipo="horizontal"><ScenesPostProductionPage /></PalcoDoCortePelaRota></UmaTelaPorCorte> },
+          { path: 'projetos/:id/final-review', element: <UmaTelaPorCorte><FinalReviewPage /></UmaTelaPorCorte> },
+          // /export foi aposentada (A6d): redireciona para a tela viva de pos-producao,
+          // preservando favoritos antigos em vez de devolver 404. O relative="path" e
+          // obrigatorio: sem ele o `..` sobe um nivel de ROTA (as rotas aqui sao filhas
+          // planas de `/`) e o destino vira /post-production, sem o id do projeto.
+          {
+            path: 'projetos/:id/export',
+            element: <Navigate to="../post-production" replace relative="path" />,
+          },
+        ],
       },
       { path: 'buscar-lives', element: <LiveSearchPage /> },
       { path: 'ranking-lives', element: <RankingLivesPage /> },
@@ -108,8 +115,13 @@ export const router = createBrowserRouter([
       { path: 'analises', element: <AnalisesPage /> },
       { path: 'shorts', element: <ShortsPage /> },
       { path: 'prontos', element: <ShortsProntosPage /> },
-      { path: 'shorts/:corteId', element: <PalcoDoCortePelaRota tipo="short"><FireDetalhePage /></PalcoDoCortePelaRota> },
-      { path: 'shorts/:corteId/workspace', element: <PalcoDoCortePelaRota tipo="short"><WorkspaceDoFirePage /></PalcoDoCortePelaRota> },
+      {
+        element: <SoFireQueExiste />,
+        children: [
+          { path: 'shorts/:corteId', element: <PalcoDoCortePelaRota tipo="short"><FireDetalhePage /></PalcoDoCortePelaRota> },
+          { path: 'shorts/:corteId/workspace', element: <PalcoDoCortePelaRota tipo="short"><WorkspaceDoFirePage /></PalcoDoCortePelaRota> },
+        ],
+      },
       { path: 'temas', element: <TemasPage /> },
       { path: 'atalhos', element: <AtalhosPage /> },
       // D-1178: Novidades é a segunda aba de Atalhos (DIRECAO §7.13); /novidades abre nela.

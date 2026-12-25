@@ -5,7 +5,7 @@ import type { ReadingPatch } from '@/lib/readingMetadata';
 import { SeloDaOrigem } from '@/features/projeto-detalhe/SeloDaOrigem';
 import { useProjeto } from '@/features/projeto-detalhe/useProjetoDetalhe';
 import { resolveThumbUrl } from '@/lib/api';
-import { estaAprovado } from '@/lib/statusDoCorte';
+import { estaAprovado, passouPelaRevisao } from '@/lib/statusDoCorte';
 import { thumbnailUrl } from '@/lib/utils';
 import type { Corte, StatusExportCorte } from '@/types/models';
 import { COR_DO_SELO, TOM_DO_CORTE } from '@/upgrade/SeloDeEstado';
@@ -162,12 +162,12 @@ export function BancadaChrome({
   const irPara = (delta: -1 | 1) =>
     navigate(caminhoDoCorte(acharCorteVizinho(cortes, corte.id, delta) ?? corte));
 
-  const prontos = exportStatus.filter((s) => s.pronto_publicar).length;
-
   // Miniaturas reais por padrão, sem cada tela repetir a conta: a da live vem
   // do projeto (mesma query que as telas já fizeram, em cache) e a do corte é
   // a capa do export, quando já existe. Sem capa, a caixa não é desenhada.
   const projeto = useProjeto(projetoId);
+  const prontos = exportStatus.filter((s) => passouPelaRevisao(s, Boolean(projeto.data?.arquivos_limpos))).length;
+
   const capaDaLive =
     thumbLive ?? thumbnailUrl(projeto.data?.youtube_url ?? '', 'mq') ?? undefined;
   const capaDoCorte = (c: Corte) =>

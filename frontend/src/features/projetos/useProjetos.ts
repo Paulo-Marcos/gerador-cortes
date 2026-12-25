@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/components/ui/toaster';
 import { projetosApi, type CriarProjetoRequest } from '@/features/projetos/api';
+import { marcarAnaliseRetomada } from '@/shared/analiseRetomada';
+import { pedidosQueTranscrevemKey, projetoKey } from '@/shared/chavesDeCache';
 import { mensagemDaLimpeza } from '@/features/projetos/limpezaDoProjeto';
 import { mensagemErro } from '@/lib/mensagemErro';
 import type { Projeto, StatusProjeto } from '@/types/models';
@@ -73,12 +75,18 @@ export function useRebaixarVideo() {
   });
 }
 
-export function useReiniciarLive() {
+export function useReiniciarLive(projetoId: string) {
   const qc = useQueryClient();
   return useMutation({
+    mutationKey: pedidosQueTranscrevemKey(projetoId),
     // D-1308: o backend decide de onde recomeçar; o card segue pelo polling da lista.
     mutationFn: (id: string) => projetosApi.reiniciarLive(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: PROJETOS_KEY }),
+    // A tela da live lê o projeto por outra chave: sem ela, a falha seguiria na tela.
+    onSuccess: (resposta, id) => {
+      if (resposta.etapa === 'analisar') marcarAnaliseRetomada(id);
+      void qc.invalidateQueries({ queryKey: projetoKey(id) });
+      return qc.invalidateQueries({ queryKey: PROJETOS_KEY });
+    },
   });
 }
 

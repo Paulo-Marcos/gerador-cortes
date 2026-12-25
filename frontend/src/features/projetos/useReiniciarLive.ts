@@ -30,20 +30,29 @@ export function useReiniciarFalhadosComAviso(): () => void {
   };
 }
 
-/** O item "Reiniciar" do card, só para a live em erro; `null` nas outras. */
-export function useItemReiniciar(projeto: Projeto): OverflowMenuItem | null {
-  const reiniciar = useReiniciarLive();
+/** Reinicia uma live e diz, com a frase do backend, de onde ela recomeçou ou por que não deu. */
+export function useReiniciarComAviso(projetoId: string) {
+  const reiniciar = useReiniciarLive(projetoId);
   const { notify } = useToast();
-  if (projeto.status !== 'erro') return null;
   return {
-    icon: 'rotate-ccw',
-    label: reiniciar.isPending ? 'Reiniciando…' : 'Reiniciar',
-    title: projeto.erro_msg ? `Falhou: ${projeto.erro_msg}` : 'Recomeça da etapa que falhou.',
-    disabled: reiniciar.isPending,
-    onClick: () =>
-      reiniciar.mutate(projeto.id, {
+    reiniciando: reiniciar.isPending,
+    reiniciar: () =>
+      reiniciar.mutate(projetoId, {
         onSuccess: (r) => notify(r.message, { tone: 'success' }),
         onError: (err) => notify(mensagemErro(err, 'Não deu para reiniciar a live.'), { tone: 'error' }),
       }),
+  };
+}
+
+/** O item "Reiniciar" do card, só para a live em erro; `null` nas outras. */
+export function useItemReiniciar(projeto: Projeto): OverflowMenuItem | null {
+  const { reiniciando, reiniciar } = useReiniciarComAviso(projeto.id);
+  if (projeto.status !== 'erro') return null;
+  return {
+    icon: 'rotate-ccw',
+    label: reiniciando ? 'Reiniciando…' : 'Reiniciar',
+    title: projeto.erro_msg ? `Falhou: ${projeto.erro_msg}` : 'Recomeça da etapa que falhou.',
+    disabled: reiniciando,
+    onClick: reiniciar,
   };
 }

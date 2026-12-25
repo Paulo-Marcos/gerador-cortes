@@ -9,6 +9,11 @@ geometria e navegação, nunca imagem.
 | O menu aberto fica inteiro ao alcance do ponteiro, fecha com Esc e devolve o foco | Biblioteca, Cortes da live (com e sem os riscados à vista), Editor, Pós, Shorts e Fire |
 | O voltar do app leva à tela de origem | Biblioteca → live, live → Editor, Pós, Metadados e Revisão, e Shorts → Fire |
 | O voltar do navegador leva à tela de origem | da live para Cortes, Pós, Metadados e Revisão |
+| "Ver o que falhou" mostra o motivo e só oferece reiniciar | a live com erro |
+| Depois do "Reiniciar", a tela segue a live até o fim sem recarregar | a live com erro, com as leituras dela simuladas |
+| "Publicar 1 corte" abre o lote sem sair da tela, e um clique não envia nada | Revisão |
+| O endereço que não existe diz isso e dá a saída | a live e as etapas dela; o Fire e a prateleira |
+| Com a API fora do ar, a tela não afirma "0 cortes" | Cortes da live |
 | A Pós sem `?corte=` escolhe um corte sem pedir o de id vazio | Pós |
 | A página Temas mostra as passagens guardadas e filtra por tema | Temas |
 | As sete etapas da trilha cabem na linha | telas de dentro da live, a 1366 e 1920; Cortes da live e Pós também de 1600 a 1919 |

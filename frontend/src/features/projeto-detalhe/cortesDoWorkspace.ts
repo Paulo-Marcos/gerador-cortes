@@ -1,10 +1,11 @@
 import { mensagemErro } from '@/lib/mensagemErro';
 import type { Corte, StatusCorte, StatusExportCorte } from '@/types/models';
 import { statusExportPendente } from '@/features/publicacao/statusExport';
-import { estaAprovado } from '@/lib/statusDoCorte';
+import { estaAprovado, estaNoAr } from '@/lib/statusDoCorte';
 import { moverCorte } from '@/features/editor/useCortes';
 import { estadoDaLinha } from './acoesDaLinha';
 import type { LinhaDoCorte } from './leituraDoMapa';
+import type { ProximaAcao } from './rodapeDoWorkspace';
 
 // ─────────────────────────────────────────────────────────────
 // A lista de cortes do Workspace.
@@ -88,25 +89,38 @@ export function subDoWorkspace(n: {
   publicados: number;
   agendados: number;
   arquivosLimpos: boolean;
+  /** O vídeo da live ainda não chegou (esperando, baixando ou o download falhou). */
+  semVideo?: boolean;
 }): string {
   return [
     `${n.duracao} de live`,
     `${n.cortes} cortes`,
     `${n.fires} fire`,
     n.publicados > 0 ? `${n.publicados} no ar` : 'nenhum no ar',
-    ...(n.agendados > 0 ? [`+${n.agendados} agendados`] : []),
-    n.arquivosLimpos ? 'mídia pesada apagada' : 'bruto guardado em disco',
+    ...(n.agendados > 0 ? [`+${n.agendados} ${n.agendados === 1 ? 'agendado' : 'agendados'}`] : []),
+    discoDaLive(n.arquivosLimpos, n.semVideo),
   ].join(' · ');
 }
 
+function discoDaLive(arquivosLimpos: boolean, semVideo = false): string {
+  if (arquivosLimpos) return 'mídia pesada apagada';
+  return semVideo ? 'vídeo ainda não baixado' : 'bruto guardado em disco';
+}
+
+/** O subtítulo sem a live ou sem a lista: "0 cortes" afirmaria o que ninguém sabe. */
+export function subSemDados(temLive: boolean, falhou: boolean): string {
+  if (!falhou) return 'carregando a live…';
+  return temLive ? 'sem a lista de cortes' : 'sem os dados da live';
+}
+
 /** A linha entra na lista? Busca por título ou número e, com o filtro "No ar"
- *  (aonde a etapa Publicado da trilha leva, D-866), só o que já subiu. */
+ *  (aonde a etapa Publicado da trilha leva, D-866), só o que está no ar. */
 export function linhaPassaNoFiltro(
   status: StatusExportCorte,
   termo: string,
   soNoAr: boolean,
 ): boolean {
-  if (soNoAr && !status.youtube_url_publicado) return false;
+  if (soNoAr && !estaNoAr(status)) return false;
   return (
     !termo ||
     (status.titulo ?? '').toLowerCase().includes(termo) ||
@@ -152,15 +166,32 @@ export function falhaDaConsulta(q: {
   };
 }
 
+/** A live sem cortes que ainda não pode ser analisada: o que a lista diz no lugar do convite. */
+const VAZIA_SEM_ANALISE: Partial<Record<ProximaAcao['tipo'], string>> = {
+  carregando: 'Esta live ainda não tem cortes',
+  preparando: 'Os cortes vêm depois do download e da transcrição',
+  analisando: 'Os cortes aparecem aqui quando a análise terminar',
+  erro: 'Esta live parou antes de ter cortes',
+};
+
 /** Lista vazia: diz por quê, e só oferece analisar quando a live não tem
- *  corte nenhum — não quando a busca, o filtro "No ar" ou o riscado esconderam todos. */
-export function listaVaziaDoWorkspace(busca: string, soNoAr: boolean, carregados = true, riscadosOcultos = 0) {
+ *  corte nenhum — não quando a busca, o filtro "No ar" ou o riscado esconderam todos — e
+ *  o rodapé também oferece: antes da transcrição não há o que analisar. */
+export function listaVaziaDoWorkspace(
+  busca: string,
+  soNoAr: boolean,
+  carregados = true,
+  riscadosOcultos = 0,
+  passo: ProximaAcao['tipo'] = 'analisar',
+) {
   // D-1038: sem lista e sem falha é a espera (primeira carga, ou "Tentar de novo"
   // em voo: o TanStack volta a `pending` sem erro), nunca "sem cortes".
   if (!carregados) return { texto: 'Carregando os cortes…', ofereceAnalise: false };
   if (soNoAr) return { texto: 'Nenhum corte no ar ainda', ofereceAnalise: false };
   if (busca) return { texto: 'Nenhum corte com esse termo', ofereceAnalise: false };
   if (riscadosOcultos > 0) return { texto: 'Todos os cortes desta live estão riscados', ofereceAnalise: false };
+  const espera = VAZIA_SEM_ANALISE[passo];
+  if (espera) return { texto: espera, ofereceAnalise: false };
   return { texto: 'Esta live ainda não tem cortes', ofereceAnalise: true };
 }
 

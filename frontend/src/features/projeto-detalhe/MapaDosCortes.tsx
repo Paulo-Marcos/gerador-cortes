@@ -15,11 +15,17 @@ type MapaDosCortesProps = {
   cortes: CorteDoMapa[];
   abertoId: string | undefined;
   onAbrir: (corteId: string) => void;
-  prontos: number;
+  /** `null` enquanto a lista de cortes não chega. */
+  prontos: number | null;
   fires: number;
   /** Quantos riscados a lista esconde: sem outro corte, a leitura diz isso, e não "nenhum corte". */
   riscadosOcultos?: number;
 };
+
+function fraseDoMapa(total: number, prontos: number | null, riscadosOcultos: number): string {
+  if (prontos === null) return 'Carregando os cortes…';
+  return total === 0 && riscadosOcultos > 0 ? 'Só cortes riscados' : fraseDosCortes(total, prontos);
+}
 
 export function MapaDosCortes({ duracaoSeg, cortes, abertoId, onAbrir, prontos, fires, riscadosOcultos = 0 }: MapaDosCortesProps) {
   const pct = percentualCortado(cortes, duracaoSeg);
@@ -43,7 +49,7 @@ export function MapaDosCortes({ duracaoSeg, cortes, abertoId, onAbrir, prontos, 
           </span>
         )}
         <span className="text-pequeno text-fg-2">
-          {cortes.length === 0 && riscadosOcultos > 0 ? 'Só cortes riscados' : fraseDosCortes(cortes.length, prontos)}
+          {fraseDoMapa(cortes.length, prontos, riscadosOcultos)}
         </span>
         {fire ? (
           <span className="inline-flex items-center gap-1.5 text-pequeno text-fg-2">

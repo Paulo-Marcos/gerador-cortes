@@ -6,7 +6,7 @@ import { Miniatura } from '@/components/ui/miniatura';
 import { Selo } from '@/components/ui/selo';
 import { COR_DO_ANEL_DA_NOTA, lerNotaDoCorte, NOTA_MAXIMA } from '@/features/porque-do-corte/notaDoCorte';
 import { cn } from '@/lib/utils';
-import type { SELO_DO_CORTE } from './leituraDoMapa';
+import type { SeloDoCorte } from './leituraDoMapa';
 
 // D-1149 (E-069 H-16) · As células da linha do corte que não decidem nada: o número com a
 // ordem, a capa, a nota e o selo. A linha (`CorteLinhaAp`) junta e liga.
@@ -33,7 +33,7 @@ export function tintaDoTitulo(realcada: boolean, riscado: boolean) {
  * De quem é a vez. O selo tingido vai sobre painel sólido: na linha marcada, sobre `painel`,
  * o verde dá 4,4. O tom inerte (`fg-3`) não passa nem assim.
  */
-export function SeloDaLinha({ selo }: { selo: (typeof SELO_DO_CORTE)[keyof typeof SELO_DO_CORTE] }) {
+export function SeloDaLinha({ selo }: { selo: SeloDoCorte }) {
   return (
     <span>
       <span className="inline-flex rounded-pilula bg-painel-solido">

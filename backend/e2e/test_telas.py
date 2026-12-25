@@ -24,9 +24,17 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import Browser, BrowserContext, Page, Response, expect, sync_playwright
+from playwright.sync_api import (
+    Browser,
+    BrowserContext,
+    Page,
+    Response,
+    Route,
+    expect,
+    sync_playwright,
+)
 
-from e2e.dados import CORTE_PRONTO, FIRE, LIVE, LIVE_VAZIA, TITULO_DA_LIVE
+from e2e.dados import CORTE_PRONTO, ERRO_DA_LIVE, FIRE, LIVE, LIVE_VAZIA, TITULO_DA_LIVE
 from e2e.sondas import itens_fora_de_alcance, rolagem_indevida
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -301,6 +309,120 @@ def test_o_voltar_do_navegador_leva_a_tela_de_origem(
     pagina.go_back()
 
     expect(pagina).to_have_url(endereco)
+
+
+def test_ver_o_que_falhou_mostra_o_motivo_e_so_oferece_reiniciar(pagina: Page) -> None:
+    """A live com erro abria vazia, dizia "bruto guardado em disco" e oferecia analisar."""
+    _abrir(pagina, TELAS["biblioteca"])
+    pagina.get_by_text("Ver o que falhou").first.click()
+    expect(pagina).to_have_url(re.compile(TELAS["live-com-erro"]))
+
+    expect(pagina.get_by_text(ERRO_DA_LIVE)).to_be_visible()
+    expect(pagina.get_by_role("button", name="Reiniciar a live")).to_be_visible()
+    expect(pagina.get_by_text("bruto guardado em disco")).to_have_count(0)
+    expect(pagina.get_by_role("button", name="Analisar com a IA")).to_have_count(0)
+
+
+@pytest.mark.parametrize(
+    ("etapa", "leituras", "fim"),
+    [
+        ("baixar", ["pendente", "baixando", "transcrevendo", "pronto"], "Analisar com a IA"),
+        ("analisar", ["pronto", "analisando", "pronto", "erro"], "A IA falhou de novo"),
+    ],
+)
+def test_depois_do_reiniciar_a_tela_segue_a_live_ate_o_fim_sem_recarregar(
+    pagina: Page, api: str, etapa: str, leituras: list[str], fim: str
+) -> None:
+    """O download e a IA estão desligados aqui: as leituras da live é que contam a retomada."""
+    live = f"{api}/projetos/live-com-erro"
+    restantes: list[str] = []
+
+    def ler(rota: Route) -> None:
+        resposta = rota.fetch()
+        dados = resposta.json()
+        if restantes:
+            dados["status"] = restantes.pop(0) if len(restantes) > 1 else restantes[0]
+            dados["erro_msg"] = "A IA falhou de novo" if dados["status"] == "erro" else ""
+        rota.fulfill(response=resposta, json=dados)
+
+    def reiniciar(rota: Route) -> None:
+        restantes.extend(leituras)
+        rota.fulfill(json={"projeto_id": "live-com-erro", "etapa": etapa, "message": "Recomecei."})
+
+    pagina.route(live, ler)
+    pagina.route(f"{live}/reiniciar", reiniciar)
+    _abrir(pagina, TELAS["live-com-erro"])
+    pagina.get_by_role("button", name="Reiniciar a live").click()
+
+    expect(pagina.get_by_text(ERRO_DA_LIVE)).to_have_count(0)
+    expect(pagina.get_by_text(fim).first).to_be_visible(timeout=20_000)
+    # A tela ainda relê a live: sem esperar, o fechamento cortaria uma leitura no meio.
+    pagina.unroute_all(behavior="wait")
+
+
+def test_publicar_na_revisao_abre_o_lote_e_um_clique_nao_envia_nada(pagina: Page) -> None:
+    escritas: list[str] = []
+    pagina.on("request", lambda r: escritas.append(r.url) if "youtube" in r.url.lower() else None)
+    _abrir(pagina, TELAS["revisao"])
+    endereco = pagina.url
+    escritas.clear()
+
+    pagina.get_by_role("button", name="Publicar 1 corte").click()
+
+    lote = pagina.get_by_role("dialog", name="Publicar em massa")
+    expect(lote).to_be_visible()
+    expect(lote.get_by_role("button", name="Publicar 1 corte")).to_be_visible()
+    expect(pagina).to_have_url(endereco)
+    assert escritas == []
+
+    lote.get_by_role("button", name="Fechar").last.click()
+
+    expect(lote).to_have_count(0)
+    expect(pagina).to_have_url(endereco)
+
+
+@pytest.mark.parametrize(
+    ("endereco", "aviso", "saida", "chegada"),
+    [
+        *(
+            (f"/projetos/nada{etapa}", "Live não encontrada", "Ir para a Biblioteca", "/projetos")
+            for etapa in (
+                "",
+                "/cortes",
+                "/cortes/nada",
+                "/post-production",
+                "/metadados",
+                "/final-review",
+            )
+        ),
+        ("/shorts/nada", "Fire não encontrado", "Ir para Shorts", "/shorts"),
+        ("/shorts/nada/workspace", "Fire não encontrado", "Ir para Shorts", "/shorts"),
+    ],
+)
+def test_endereco_que_nao_existe_diz_que_nao_encontrou_e_da_a_saida(
+    pagina: Page, endereco: str, aviso: str, saida: str, chegada: str
+) -> None:
+    erros = _vigiar(pagina)
+    _abrir(pagina, endereco)
+
+    expect(pagina.get_by_role("heading", name=aviso).first).to_be_visible()
+    expect(pagina.get_by_text("0 cortes")).to_have_count(0)
+    assert rolagem_indevida(pagina) == []
+    # A recusa é a resposta certa aqui; qualquer outra coisa no console segue sendo defeito.
+    assert [e for e in erros if not e.startswith("404 GET ")] == []
+
+    pagina.get_by_role("button", name=saida).click()
+
+    expect(pagina).to_have_url(re.compile(f"{chegada}$"))
+
+
+def test_com_a_api_fora_do_ar_a_live_nao_afirma_que_tem_0_cortes(pagina: Page, api: str) -> None:
+    pagina.context.route(f"{api}/**", lambda r: r.abort())
+    _abrir(pagina, _LIVE)
+
+    expect(pagina.get_by_text("sem os dados da live").first).to_be_visible()
+    expect(pagina.get_by_text("0 cortes")).to_have_count(0)
+    expect(pagina.get_by_text("Live não encontrada")).to_have_count(0)
 
 
 def test_a_pos_sem_corte_na_url_escolhe_um_sem_pedir_corte_vazio(pagina: Page) -> None:
