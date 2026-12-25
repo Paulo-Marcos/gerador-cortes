@@ -372,7 +372,7 @@ Três colunas: cortes aprovados (276 px; capa, título, "tudo preenchido" ou o q
 
 ### 7.6 Shorts — G06
 
-Trilho aberto. `h1` "**Shorts** · 184 fire com bruto" e busca; chips de filtro (o vazio fica desabilitado, com o zero à vista); **lista agrupada por live** dentro de um painel: uma faixa por live (título, "N cortes na fábrica", "Gerar shorts com IA" secundária pequena) e, embaixo, uma linha por fire (chama · capa 9:16 · título e live · duração e tamanho do bruto em mono · **um** selo · contagem de shorts · "Abrir workspace" · ⋯). Sem primária: a tela é de escolha.
+Trilho aberto. `h1` "**Shorts** · 184 fire com bruto" e busca; chips de filtro (o vazio fica desabilitado, com o zero à vista); **lista agrupada por live** dentro de um painel: uma faixa por live (título, "N cortes na fábrica", "Gerar shorts com IA" secundária pequena) e, embaixo, uma linha por fire (chama · capa 9:16 · título e live · duração e tamanho do bruto em mono · **um** selo · contagem de shorts · "Abrir workspace" · ⋯). Sem primária: a tela é de escolha. O selo só se aperta em um caso: com todos os shorts aprovados já nas três redes, "Apto a finalizar" é um botão que finaliza o corte; o contorno do destaque, o ícone de finalizar e a fita reta o separam do "Tem pronto", que só informa.
 
 ### 7.7 Configurações do canal — G07
 
