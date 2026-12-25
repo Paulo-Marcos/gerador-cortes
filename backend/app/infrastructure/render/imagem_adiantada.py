@@ -48,6 +48,10 @@ def montar_corte_com_imagem_adiantada(
     ``enable`` do overlay não serve: ela olha o quadro seguinte da base, e o último quadro
     do pedaço saía sem correção.
 
+    A fonte entra uma vez por pedaço, e o caminho dela repetido estourava os 8191 caracteres
+    que o `cmd` aceita por linha do `.bat`. Por isso o comando entra na pasta da fonte e a
+    chama só pelo nome.
+
     ``eof_action=pass``: onde falta fonte (antes do zero ou depois do fim da live) vale o
     quadro original.
     """
@@ -58,7 +62,9 @@ def montar_corte_com_imagem_adiantada(
         busca = max(0.0, inicio + comeco + (atraso_ms - RECUO_MS) / 1000)
         # Negativo quando nem o fim do pedaço tem fonte (parte adiantada no zero da live).
         duracao = max(0.1, inicio + termino + atraso_ms / 1000 - busca + _SOBRA_SEG)
-        entradas.append(f'-fflags +genpts -ss {seg_to_hms(busca)} -t {duracao:.3f} -i "{video}"')
+        entradas.append(
+            f'-fflags +genpts -ss {seg_to_hms(busca)} -t {duracao:.3f} -i "{video.name}"'
+        )
         # O quadro lido em `busca` pertence ao instante `busca - atraso` da live.
         desloca = busca - atraso_ms / 1000 - inicio - FOLGA_MS / 1000
         recorte, x, y = "", 0, 0
@@ -70,13 +76,13 @@ def montar_corte_com_imagem_adiantada(
         filtros.append(f"[{base}][a{n}]overlay='if({quando},{x},W)':{y}:eof_action=pass[v{n}]")
         base = f"v{n}"
     return (
-        f"ffmpeg -y -nostdin "
-        f'-fflags +genpts -ss {seg_to_hms(inicio)} -i "{video}" {" ".join(entradas)} '
+        f'pushd "{video.parent}" && ffmpeg -y -nostdin '
+        f'-fflags +genpts -ss {seg_to_hms(inicio)} -i "{video.name}" {" ".join(entradas)} '
         f"-t {seg_to_hms(fim - inicio)} "
         f'-filter_complex "{";".join(filtros)}" -map "[{base}]" -map 0:a:0 '
         f"-c:v libx264 -preset ultrafast -fps_mode cfr -c:a pcm_s16le "
         f"-avoid_negative_ts make_zero "
-        f'"{saida}"'
+        f'"{saida}" && popd'
     )
 
 

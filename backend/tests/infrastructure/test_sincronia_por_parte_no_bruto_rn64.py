@@ -84,9 +84,10 @@ def _gerar(fonte: Path, pasta: Path, trechos, remendo=None) -> Path:
         caminho.write_text(conteudo, encoding="utf-8")
     script = next(c for p, c in pipeline.files.items() if p.suffix == ".bat")
     for linha in script.splitlines():
-        if linha.startswith("ffmpeg "):
-            comando = linha.split(" && move ")[0]
-            subprocess.run(comando, shell=True, check=True, capture_output=True, timeout=120)
+        if "ffmpeg " in linha:
+            # O `bash` tem o `pushd` do `cmd`; o `sh` não.
+            comando = ["bash", "-c", linha.split(" && move ")[0]]
+            subprocess.run(comando, check=True, capture_output=True, timeout=120)
     return pasta / "bruto_montado.mkv"
 
 
@@ -265,9 +266,11 @@ def test_corte_sem_parte_gera_a_mesma_linha_de_antes(tmp_path):
     )
 
 
-def test_o_maximo_de_partes_cabe_na_linha_do_cmd(tmp_path):
-    # O `cmd` corta a linha em 8191 caracteres.
-    video = Path("C:/PRD/gerador-cortes/projetos") / ("x" * 80) / "video_original.mkv"
+@pytest.mark.parametrize("tamanho_da_pasta", [80, 220])
+def test_o_maximo_de_partes_cabe_na_linha_do_cmd(tmp_path, tamanho_da_pasta):
+    # O ffmpeg roda dentro do `.bat`, e o `cmd` corta a linha em 8191 caracteres.
+    pasta = Path("C:/PRD") / ("x" * tamanho_da_pasta)
+    video = pasta / "video_original.mkv"
     caixa = (1276, 1080, 1024, 1024)
     pedacos = []
     for n in range(PARTES_MAXIMAS):
