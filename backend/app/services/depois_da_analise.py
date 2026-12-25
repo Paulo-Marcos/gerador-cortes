@@ -66,10 +66,12 @@ async def refazer_transcricao_dos_cortes(projeto_id: str) -> bool:
         if not projeto or not projeto.youtube_url or not projeto.arquivo_video_path:
             logger.info("[ClaudeIA] Sem vídeo para refazer transcrição; pulei a etapa.")
             return False
+        # O caminho parte do id que o banco devolveu, nunca do que veio na URL.
+        id_do_banco = projeto.id
         url, offset = projeto.youtube_url, projeto.legenda_offset_ms
 
     # A sessão fecha antes do download: são minutos de yt-dlp (ADR-0016).
-    transcricao = await IngestaoService._extrair_legenda(projeto_id, url, legenda_offset_ms=offset)
+    transcricao = await IngestaoService._extrair_legenda(id_do_banco, url, legenda_offset_ms=offset)
 
     async with AsyncSessionLocal() as db, db.begin():
         projeto = await db.get(Projeto, projeto_id)

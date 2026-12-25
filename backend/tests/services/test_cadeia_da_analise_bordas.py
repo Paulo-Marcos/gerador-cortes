@@ -6,7 +6,7 @@ from datetime import datetime
 import pytest
 import pytest_asyncio
 from app import database
-from app.core.channel_paths import resolver_do_projeto
+from app.core.channel_paths import projetos_dir, resolver_do_projeto
 from app.infrastructure import causa_da_falha, disjuntor_ia
 from app.models import Corte, Projeto, StatusCorte, StatusProjeto
 from app.services import cadeia_da_analise, corte, encerramento, tasks
@@ -331,3 +331,18 @@ async def test_corte_que_falha_nos_trechos_aparece_e_repetir_faz_so_ele(banco, i
         assert (await http.post(f"/api/projetos/{projeto_id}/cadeia/repetir")).status_code == 202
         await esperar_o_fundo()
     assert ias.chamadas == [("claude", "CORTE-B")]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("rota", ["cadeia", "cadeia/repetir"])
+async def test_id_que_nao_e_de_uma_live_e_recusado_antes_do_disco(banco, ias, rota):
+    """As rotas da cadeia chegam ao download da legenda, que cria pasta com o id da live."""
+    antes = set(projetos_dir().glob("*"))
+
+    async with cliente() as http:
+        resposta = await http.post(f"/api/projetos/..%5Cfora/{rota}")
+
+    await esperar_o_fundo()
+    assert resposta.status_code in (400, 404)
+    assert set(projetos_dir().glob("*")) == antes
+    assert cadeia_da_analise.andamento("..\\fora") is None
