@@ -8380,6 +8380,12 @@ export interface components {
             liberado_mb: number;
             /** Message */
             message: string;
+            /** Passagens Com Video */
+            passagens_com_video?: number | null;
+            /** Passagens Mb */
+            passagens_mb?: number | null;
+            /** Passagens Sem Video */
+            passagens_sem_video?: number | null;
             /** Preservados */
             preservados?: string[] | null;
             /** Pulados */
@@ -9314,6 +9320,8 @@ export interface components {
         };
         /** PassagensGuardadasResponse */
         PassagensGuardadasResponse: {
+            /** Espaco Dos Videos Mb */
+            espaco_dos_videos_mb: number;
             /** Passagens */
             passagens: components["schemas"]["PassagemComOrigemResponse"][];
         };

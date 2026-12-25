@@ -1,4 +1,5 @@
 import type { PassagemComOrigem } from '@/features/editor/api/temas';
+import { formatarMb } from '@/features/editor/riscarCorte';
 import { normalizar } from '@/upgrade/fontesDaPaleta';
 
 // RN-63: o que a página dos temas mostra, em que ordem, e como se volta ao ponto da live.
@@ -66,8 +67,10 @@ export function linkNoPontoDaLive({ url_da_live, inicio_seg }: PassagemComOrigem
 
 const contar = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
-export function resumoDaPagina(passagens: readonly PassagemComOrigem[]): string {
+export function resumoDaPagina(passagens: readonly PassagemComOrigem[], espacoMb = 0): string {
   if (passagens.length === 0) return 'as passagens das lives que você guarda para vídeos futuros';
   const temas = temasDasPassagens(passagens).length;
-  return `${contar(passagens.length, 'passagem guardada', 'passagens guardadas')} em ${contar(temas, 'tema', 'temas')}`;
+  // RN-15: só as lives já limpas têm vídeo à parte; antes disso o vídeo é o da própria live.
+  const disco = espacoMb > 0 ? ` · ${formatarMb(espacoMb)} de vídeo no disco` : '';
+  return `${contar(passagens.length, 'passagem guardada', 'passagens guardadas')} em ${contar(temas, 'tema', 'temas')}${disco}`;
 }

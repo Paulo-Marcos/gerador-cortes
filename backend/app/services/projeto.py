@@ -7,6 +7,7 @@ from app.core.channel_paths import projetos_dir, resolver_do_projeto
 from app.database import AsyncSessionLocal
 from app.domain.compartilhado.erros import NaoEncontrado, PedidoInvalido
 from app.models import Corte, Projeto
+from app.services import videos_das_passagens
 from app.services.corte import CorteService
 from app.services.ingestao import IngestaoService
 from app.services.media_retention import MediaRetentionService
@@ -25,6 +26,20 @@ async def _ressincronizar_cortes(projeto_id: str) -> int:
     # Sessão sem `begin`: o lote faz um commit por corte, para um não derrubar os outros.
     async with AsyncSessionLocal() as db:
         return await CorteService.sincronizar_transcricao_do_projeto(projeto_id, db)
+
+
+async def _guardar_o_video_das_passagens(
+    projeto: Projeto, db: AsyncSession
+) -> set[videos_das_passagens.PedacoDaLive]:
+    """Antes de a live ser apagada, o que foi guardado para um tema vira arquivo próprio."""
+    guardados: set[videos_das_passagens.PedacoDaLive] = set()
+    # Relê até não haver novidade: o operador pode guardar mais uma enquanto a cópia corre.
+    while novos := await videos_das_passagens.pedacos_da_live(projeto, db) - guardados:
+        original = await ProjetoService.obter_video_proxy_path(projeto.id, db)
+        if original is not None:
+            await videos_das_passagens.copiar(novos, original)
+        guardados |= novos
+    return guardados
 
 
 class ProjetoService:
@@ -108,6 +123,8 @@ class ProjetoService:
 
         result = await db.execute(select(Corte).where(Corte.projeto_id == projeto_id))
         cortes = list(result.scalars().all())
+        # RN-15: levanta se alguma cópia falhar, e aí nada é apagado.
+        pedacos = await _guardar_o_video_das_passagens(projeto, db)
         # D-645: varre a árvore do projeto (rglob) e apaga mídia — fora do loop.
         report = await asyncio.to_thread(
             MediaRetentionService.limpar_projeto,
@@ -121,6 +138,10 @@ class ProjetoService:
 
         response = report.to_dict()
         response["message"] = f"{report.liberado_mb} MB liberados."
+        com_video, ocupados = await videos_das_passagens.bytes_ocupados(pedacos)
+        response["passagens_com_video"] = com_video
+        response["passagens_sem_video"] = len(pedacos) - com_video
+        response["passagens_mb"] = round(ocupados / 1_000_000, 1)
         return response
 
     @staticmethod

@@ -1,3 +1,5 @@
+import { formatarMb } from '@/features/editor/riscarCorte';
+import type { LimparArquivosResponse } from '@/features/projetos/api';
 import type { Projeto } from '@/types/models';
 
 // D-610: o que a live permite fazer com a mídia pesada, numa palavra.
@@ -55,4 +57,19 @@ export function limpezaDoProjeto(
     texto: 'pronto para limpar',
     dica: 'Nenhum Fire aguardando shorts. É seguro limpar a mídia pesada.',
   };
+}
+
+/** RN-15: o que o Limpar soltou e o que ele deixou ocupando o disco por causa dos temas. */
+export function mensagemDaLimpeza(resultado: LimparArquivosResponse): string {
+  const { liberado_mb, passagens_com_video: com = 0, passagens_sem_video: sem = 0, passagens_mb } = resultado;
+  const frases = [`${formatarMb(liberado_mb)} liberados.`];
+  if (com) {
+    const ficou = com === 1 ? '1 passagem guardada ficou com o vídeo e ocupa' : `${com} passagens guardadas ficaram com o vídeo e ocupam`;
+    frases.push(`${ficou} ${formatarMb(passagens_mb ?? 0)}.`);
+  }
+  if (sem) {
+    const ficou = sem === 1 ? '1 passagem guardada ficou' : `${sem} passagens guardadas ficaram`;
+    frases.push(`${ficou} só com a fala: o vídeo da live já não estava no disco.`);
+  }
+  return frases.join(' ');
 }

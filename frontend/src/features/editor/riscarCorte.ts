@@ -68,7 +68,7 @@ export function mensagemDoRiscado(
   return `#${corte.numero} · ${corte.titulo_proposto}${disco}${ficou}`;
 }
 
-function formatarMb(mb: number): string {
+export function formatarMb(mb: number): string {
   if (mb >= 1000) return `${(mb / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} GB`;
   return `${mb.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`;
 }
