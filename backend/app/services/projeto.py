@@ -31,10 +31,16 @@ async def _ressincronizar_cortes(projeto_id: str) -> int:
 async def _guardar_o_video_das_passagens(
     projeto: Projeto, db: AsyncSession
 ) -> set[videos_das_passagens.PedacoDaLive]:
-    """Antes de a live ser apagada, o que foi guardado para um tema vira arquivo próprio."""
+    """Antes de a live ser apagada, o que foi guardado para um tema vira arquivo próprio.
+
+    Volta com a escrita do banco presa, até o commit de quem chamou: entre a última
+    leitura e a remoção, ninguém guarda uma passagem que ficaria sem vídeo.
+    """
     guardados: set[videos_das_passagens.PedacoDaLive] = set()
     # Relê até não haver novidade: o operador pode guardar mais uma enquanto a cópia corre.
-    while novos := (atuais := await videos_das_passagens.pedacos_da_live(projeto, db)) - guardados:
+    while novos := (atuais := await _pedacos_com_a_escrita_presa(projeto, db)) - guardados:
+        # Solta durante a cópia, que demora: o resto do app também grava.
+        await db.commit()
         original = await ProjetoService.obter_video_proxy_path(projeto.id, db)
         if original is not None:
             await videos_das_passagens.copiar(novos, original)
@@ -43,6 +49,19 @@ async def _guardar_o_video_das_passagens(
     for tirado in guardados - atuais:
         await videos_das_passagens.soltar_se_ninguem_usa(tirado, db)
     return atuais
+
+
+async def _pedacos_com_a_escrita_presa(
+    projeto: Projeto, db: AsyncSession
+) -> set[videos_das_passagens.PedacoDaLive]:
+    # O SQLite só tem uma escrita por vez, e um UPDATE que não muda nada já a prende.
+    await db.execute(
+        update(Projeto)
+        .where(Projeto.id == projeto.id)
+        .values(atualizado_em=Projeto.atualizado_em)
+        .execution_options(synchronize_session=False)
+    )
+    return await videos_das_passagens.pedacos_da_live(projeto, db)
 
 
 class ProjetoService:
