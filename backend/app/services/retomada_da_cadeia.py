@@ -12,7 +12,8 @@ from app.domain.projeto import cadeia_da_analise as dominio
 from app.models import Projeto, StatusProjeto
 from app.services import cadeia_da_analise
 from app.services.ciclo_de_vida import mudar_projeto
-from sqlalchemy import or_, select
+from sqlalchemy import Select, or_, select
+from sqlalchemy.orm import defer
 
 ANALISE_INTERROMPIDA = (
     "A análise foi interrompida pelo reinício do app. Use 'Reiniciar' para analisar de novo."
@@ -29,14 +30,7 @@ async def retomar_interrompidas() -> list[str]:
     """Destrava as lives que o reinício pegou no meio e devolve as que continuam."""
     a_continuar: list[str] = []
     async with AsyncSessionLocal() as db, db.begin():
-        projetos = await db.execute(
-            select(Projeto).where(
-                or_(
-                    Projeto.status == StatusProjeto.ANALISANDO,
-                    Projeto.cadeia_da_analise.is_not(None),
-                )
-            )
-        )
+        projetos = await db.execute(_interrompidas())
         for projeto in projetos.scalars():
             _destravar(projeto)
             cadeia = dominio.ler(projeto.cadeia_da_analise)
@@ -45,6 +39,20 @@ async def retomar_interrompidas() -> list[str]:
     return [
         projeto_id for projeto_id in a_continuar if await cadeia_da_analise.continuar(projeto_id)
     ]
+
+
+def _interrompidas() -> Select[tuple[Projeto]]:
+    # Passa por toda live que já teve a cadeia: sem a transcrição, que são megabytes em cada.
+    return (
+        select(Projeto)
+        .options(defer(Projeto.transcricao_raw, raiseload=True))
+        .where(
+            or_(
+                Projeto.status == StatusProjeto.ANALISANDO,
+                Projeto.cadeia_da_analise.is_not(None),
+            )
+        )
+    )
 
 
 def _destravar(projeto: Projeto) -> None:
