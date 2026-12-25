@@ -1,6 +1,6 @@
 import { createElement, type MouseEvent, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom';
+import { createMemoryRouter, MemoryRouter, RouterProvider, useBlocker, type Blocker } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { assentar, montar } from '@/features/editor/__tests__/domMinimo';
 import Erro404Page from '../Erro404Page';
@@ -9,8 +9,9 @@ import { telaDaRota, trilhaDaTela } from '../upgradeRoutes';
 import { SetaParaAOrigem, useVoltarAOrigem } from '../voltarDaTela';
 
 // No Editor, na Pós e em Metadados a seta do topo apontava para a própria tela ("Voltar para
-// Cortes" → `/cortes`, que reabre num corte): não se saía dela. Quem veio da live com filtro, da
-// Biblioteca ou de outra etapa volta para lá. Na Revisão ela ia sempre à live. O 404 aberto pelo endereço saía do app.
+// Cortes" → `/cortes`, que reabre num corte): não se saía dela. Na Revisão ela ia sempre à
+// live. Quem veio da live com filtro, da Biblioteca ou de outra etapa volta para lá. O 404
+// aberto pelo endereço saía do app.
 
 /** O que o navegador guarda desta aba: as entradas do app e em qual delas se está. */
 const aba = { urls: [] as string[], indice: 0 };
@@ -136,6 +137,10 @@ describe('o clique', () => {
       await assentar();
     }
     return {
+      irPara: async (url: string) => {
+        await roteador.navigate(url);
+        await assentar();
+      },
       url: () => roteador.state.location.pathname + roteador.state.location.search,
       voltarDoNavegador: async () => {
         await roteador.navigate(-1);
@@ -175,6 +180,26 @@ describe('o clique', () => {
     await depoisDeTrocarDeCorte.clicar();
     expect(depoisDeTrocarDeCorte.url()).toBe('/projetos/p1');
     expect(aba.indice).toBe(0);
+  });
+
+  // O Editor e a Pós seguram a saída com ajuste por gravar; se a gravação falha, a tela fica.
+  it('saída barrada e desistida não desvia a navegação seguinte', async () => {
+    let barrar = false;
+    let bloqueio!: Blocker;
+    let voltar!: () => void;
+    const app = await andarPor([EDITOR, '/projetos/p1/cortes/c10'], () => {
+      bloqueio = useBlocker(() => barrar);
+      ({ voltar } = useVoltarAOrigem({ para: '/projetos/p1', texto: 'LIVE 267' }));
+    });
+    barrar = true;
+    voltar();
+    await assentar();
+    expect(bloqueio.state).toBe('blocked');
+    bloqueio.reset?.();
+    barrar = false;
+    await assentar();
+    await app.irPara('/projetos/p1/cortes/c11');
+    expect(app.url()).toBe('/projetos/p1/cortes/c11');
   });
 
   it('abrir em outra aba é do navegador', async () => {

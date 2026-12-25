@@ -59,16 +59,16 @@ declare global {
  * navegador só lista as entradas do app nesta aba: daqui não se sai para outro site, e a
  * lista sobrevive ao recarregar.
  */
-function lerCaminho(): { dentro: number; origem?: URL } {
+function lerCaminho(): { indice: number; dentro: number; origem?: URL } {
   const historico = typeof window === 'undefined' ? undefined : window.navigation;
   const atual = historico?.currentEntry;
-  if (!historico || !atual?.url) return { dentro: 0 };
+  if (!historico || !atual?.url) return { indice: 0, dentro: 0 };
   const aqui = new URL(atual.url).pathname;
   const atras = historico.entries().slice(0, atual.index).reverse();
   const dentro = atras.findIndex((e) => !e.url || !mesmaTela(new URL(e.url).pathname, aqui));
-  if (dentro < 0) return { dentro: atras.length };
+  if (dentro < 0) return { indice: atual.index, dentro: atras.length };
   const url = atras[dentro].url;
-  return { dentro, origem: url ? new URL(url) : undefined };
+  return { indice: atual.index, dentro, origem: url ? new URL(url) : undefined };
 }
 
 /**
@@ -79,12 +79,13 @@ function lerCaminho(): { dentro: number; origem?: URL } {
 export function useVoltarAOrigem(padrao: { para: string; texto: string }) {
   const navegar = useNavigate();
   const { key } = useLocation();
-  const trocarPor = useRef<string | null>(null);
+  const troca = useRef<{ para: string; indice: number } | null>(null);
   useEffect(() => {
-    if (trocarPor.current === null) return;
-    const para = trocarPor.current;
-    trocarPor.current = null;
-    void navegar(para, { replace: true });
+    if (!troca.current) return;
+    const { para, indice } = troca.current;
+    troca.current = null;
+    // O ajuste por gravar pode barrar o recuo: ir depois a outro lugar não é a chegada dele.
+    if (window.navigation?.currentEntry?.index === indice) void navegar(para, { replace: true });
   }, [key, navegar]);
 
   const { origem } = lerCaminho();
@@ -93,12 +94,12 @@ export function useVoltarAOrigem(padrao: { para: string; texto: string }) {
     texto: origem.pathname === padrao.para ? padrao.texto : nomeDaTela(origem.pathname),
   };
   const voltar = () => {
-    const { dentro, origem: veioDe } = lerCaminho();
+    const { indice, dentro, origem: veioDe } = lerCaminho();
     if (veioDe) {
       void navegar(-(dentro + 1));
     } else if (dentro > 0) {
       // Recua à primeira entrada da tela e só então a troca: trocar daqui deixaria as outras atrás.
-      trocarPor.current = padrao.para;
+      troca.current = { para: padrao.para, indice: indice - dentro };
       void navegar(-dentro);
     } else {
       void navegar(padrao.para, { replace: true });
