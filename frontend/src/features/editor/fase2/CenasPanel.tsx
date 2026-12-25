@@ -134,8 +134,8 @@ export const CenasPanel = forwardRef<CenasPanelHandle, Props>(function CenasPane
     : dirty
       ? 'Salve as cenas antes de buscar retratos'
       : totalFichas === 0
-        ? 'Nenhuma ficha biografica para buscar'
-        : 'Buscar retratos das fichas biograficas';
+        ? 'Nenhuma ficha biográfica para buscar'
+        : 'Buscar retratos das fichas biográficas';
 
   const ajuste = useAjusteDaCena(corteId, projetoId);
 

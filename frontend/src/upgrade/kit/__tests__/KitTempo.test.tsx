@@ -24,7 +24,7 @@ describe('KitTempo (D-1121)', () => {
   it('mostra os medidores sem nenhuma sigla e com a frase de cada um', () => {
     expect(html.match(/aria-label="Etapas do corte:/g)).toHaveLength(5);
     expect(html.replace(/<[^>]*>/g, ' ')).not.toMatch(/\b(BRU|GRD|OVL|THU|MET)\b/);
-    expect(html).toContain('corte rejeitado');
+    expect(html).toContain('>corte riscado<');
     expect(html).toContain('no ar');
   });
 

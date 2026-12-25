@@ -171,6 +171,6 @@ describe('resumoDaLinha', () => {
   });
 
   it('rejeitado: diz isso, sem próxima etapa', () => {
-    expect(resumoDaLinha(montarTira(status(), 'rejeitado'))).toBe('corte rejeitado');
+    expect(resumoDaLinha(montarTira(status(), 'rejeitado'))).toBe('corte riscado');
   });
 });

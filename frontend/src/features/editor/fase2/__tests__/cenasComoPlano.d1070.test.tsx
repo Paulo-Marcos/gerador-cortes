@@ -316,9 +316,9 @@ describe('a mesma cor na linha do tempo', () => {
 
   it('a origem não depende só da cor: o bloco traz o ícone e diz a origem ao leitor de tela', () => {
     const [conferida, conferir, manual, riscada] = blocos(timeline('c1'));
-    expect(conferida).toContain('aria-label="Cena Enfase, da IA · conferida"');
+    expect(conferida).toContain('aria-label="Cena Ênfase, da IA · conferida"');
     expect(conferir).toContain(', conferir"');
-    expect(manual).toContain('title="Enfase · manual · ');
+    expect(manual).toContain('title="Ênfase · manual · ');
     expect(riscada).toContain(', riscada"');
     const html = timeline('c1');
     // O último ícone antes do texto do bloco (o primeiro é o do tipo da cena).
