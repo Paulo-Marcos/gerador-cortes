@@ -89,7 +89,7 @@ function useAcoesDeMidia(projeto: Projeto) {
         titulo: 'Apagar os vídeos e áudios',
         detalhe: projeto.titulo_live,
         descricao:
-          'Textos e metadados ficam.' +
+          'Textos e metadados ficam. O que você guardou para um tema fica com uma cópia do vídeo.' +
           (projeto.fires_pendentes > 0
             ? ` Os ${projeto.fires_pendentes} Fire(s) pendente(s) guardam o bruto, os shorts e o vídeo ainda não publicado.`
             : ''),
