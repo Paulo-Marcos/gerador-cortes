@@ -731,3 +731,17 @@ def test_fechar_o_aviso_de_erro_nao_fecha_o_dialogo_que_falhou(pagina: Page) -> 
     expect(pagina.get_by_label("Fechar aviso")).to_have_count(0)
     expect(pagina.get_by_role("dialog")).to_have_count(1)
     expect(dialogo).to_be_visible()
+
+
+@pytest.mark.parametrize("tela", ["editor", "pos"])
+def test_a_falha_do_bruto_diz_de_qual_corte_e(pagina: Page, tela: str) -> None:
+    """O aviso fica na tela e segue o operador para o corte seguinte."""
+    pagina.route(
+        f"**/api/export/corte/{FIRE}/cortar/status",
+        lambda r: r.fulfill(json={**r.fetch().json(), "status": "erro: sem espaço"}),
+    )
+    _abrir(pagina, TELAS[tela])
+
+    expect(pagina.get_by_role("alert").filter(has_text="Geração de bruto falhou")).to_contain_text(
+        re.compile(r"Corte #\d+\.")
+    )
