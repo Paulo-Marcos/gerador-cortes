@@ -9,6 +9,9 @@ geometria e navegação, nunca imagem.
 | O menu aberto fica inteiro ao alcance do ponteiro, fecha com Esc e devolve o foco | Biblioteca, Cortes da live, Editor, Pós, Shorts e Fire |
 | O voltar do app leva à tela de origem | Biblioteca → live, live → Revisão e Shorts → Fire |
 | O voltar do navegador leva à tela de origem | da live para Cortes, Pós, Metadados e Revisão |
+| "Ver o que falhou" mostra o motivo e só oferece reiniciar | a live com erro |
+| O endereço que não existe diz isso e dá a saída | a live e as etapas dela; o Fire e a prateleira |
+| Com a API fora do ar, a tela não afirma "0 cortes" | Cortes da live |
 
 ## O que ficou de fora
 

@@ -38,6 +38,7 @@ FIRE_PUBLICADO = "corte-no-ar"
 _DURACAO_DO_BRUTO = 40
 _DURACAO_DA_LIVE = 3600
 _AGORA = datetime(2026, 12, 1, 15, 0)
+ERRO_DA_LIVE = "O YouTube recusou o download (HTTP 403). Tente de novo."
 _TITULO_LONGO = (
     "Um título de corte comprido de propósito, com vírgulas, números como 1.234 e uma "
     "PalavraEnormeSemNenhumEspaçoParaQuebrarNoMeioDaLinha, para ver o que a tela faz"
@@ -101,7 +102,7 @@ def _lives() -> list[Projeto]:
             _TITULO_LONGO,
             StatusProjeto.ERRO,
             23,
-            erro_msg="O YouTube recusou o download (HTTP 403). Tente de novo.",
+            erro_msg=ERRO_DA_LIVE,
         ),
     ]
 
