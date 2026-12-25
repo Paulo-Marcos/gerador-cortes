@@ -285,6 +285,45 @@ def test_o_voltar_do_navegador_leva_a_tela_de_origem(
     expect(pagina).to_have_url(endereco)
 
 
+def test_a_pos_sem_corte_na_url_escolhe_um_sem_pedir_corte_vazio(pagina: Page) -> None:
+    erros = _vigiar(pagina)
+    _abrir(pagina, f"{_LIVE}/post-production")
+
+    expect(pagina).to_have_url(re.compile(r"/post-production\?corte=.+"))
+    _assentar(pagina)
+    assert erros == []
+
+
+@pytest.mark.parametrize("tela", ["cortes-da-live", "editor", "pos", "metadados", "revisao"])
+def test_a_trilha_da_live_aparece_inteira(pagina: Page, tela: str) -> None:
+    _abrir(pagina, TELAS[tela])
+    trilha = pagina.get_by_role("navigation", name="Etapas da live")
+
+    expect(trilha.get_by_role("link")).to_have_count(7)
+    assert trilha.evaluate("(e) => e.scrollWidth - e.clientWidth") <= 0
+
+
+def test_a_dica_da_busca_aparece_inteira(pagina: Page) -> None:
+    _abrir(pagina, TELAS["biblioteca"])
+    dica = pagina.get_by_role("button", name="Buscar live, tela ou ação").locator("span")
+
+    assert dica.evaluate("(e) => e.scrollWidth - e.clientWidth") <= 0
+
+
+def test_os_pesos_do_ranking_abrem_a_vista(pagina: Page) -> None:
+    _abrir(pagina, TELAS["ranking"])
+    pagina.get_by_role("button", name="Pesos do ranking").click()
+
+    expect(pagina.get_by_role("heading", name="Pesos do ranking")).to_be_in_viewport()
+
+
+def test_a_revisao_mostra_o_tamanho_do_arquivo(pagina: Page) -> None:
+    """O vídeo inventado é 640x360 (`dados.py`)."""
+    _abrir(pagina, TELAS["revisao"])
+
+    expect(pagina.get_by_text("640×360", exact=True)).to_be_visible()
+
+
 def test_as_sondas_enxergam_o_defeito(pagina: Page) -> None:
     """Sonda que não acusa nada passaria em qualquer tela: aqui o defeito é montado à mão."""
     pagina.set_content(

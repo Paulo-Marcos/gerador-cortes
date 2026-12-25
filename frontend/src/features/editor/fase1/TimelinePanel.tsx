@@ -120,7 +120,7 @@ function criarMarcaProximoCorte(numero?: number): HTMLElement {
   const marca = document.createElement('div');
   marca.setAttribute(ATRIBUTO_MARCA_PROXIMO, '1');
   marca.title =
-    numero === undefined ? 'Inicio do proximo corte' : `Inicio do proximo corte (#${numero})`;
+    numero === undefined ? 'Início do próximo corte' : `Início do próximo corte (#${numero})`;
   marca.style.cssText = [
     'position:absolute',
     'top:0',
@@ -886,7 +886,7 @@ function AdvancedMenu({
               aria-pressed={!!smartPlay}
             >
               <Icon name="scissors" className={smartPlay ? 'text-iris' : 'text-fg-2'} />
-              <span className="flex-1">Reproducao sem trechos{smartPlay ? ' · ativo' : ''}</span>
+              <span className="flex-1">Reprodução sem trechos{smartPlay ? ' · ativo' : ''}</span>
               <span className={kbd}>Ctrl + B</span>
             </button>
             <button
@@ -964,7 +964,7 @@ function AdvancedMenu({
                     className={item}
                   >
                     <Icon name="merge" className="text-fg-2" />
-                    <span className="flex-1">Juntar com o proximo corte</span>
+                    <span className="flex-1">Juntar com o próximo corte</span>
                     <span className={kbd}>^⌥J</span>
                   </button>
                 )}

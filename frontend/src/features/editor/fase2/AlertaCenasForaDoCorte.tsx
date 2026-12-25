@@ -32,9 +32,9 @@ export function AlertaCenasForaDoCorte({ fora, duracaoCorte }: Props) {
       <b className="font-bold text-erro">
         {fora.length} cena(s) com tempo fora do corte
       </b>{' '}
-      — o corte termina em {hms(duracaoCorte)} e a cena {pior.indice + 1} comeca em{' '}
-      {hms(pior.inicio)}, depois do fim. Ela nao aparece na timeline nem no video.
-      Regere as cenas para reancora-las na transcricao do corte.
+      — o corte termina em {hms(duracaoCorte)} e a cena {pior.indice + 1} começa em{' '}
+      {hms(pior.inicio)}, depois do fim. Ela não aparece na timeline nem no vídeo.
+      Regere as cenas para reancorá-las na transcrição do corte.
     </div>
   );
 }

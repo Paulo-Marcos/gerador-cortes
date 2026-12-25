@@ -45,7 +45,7 @@ export function ReadingModal({
       open={open} pendente={draftAuthor !== author || draftPart !== String(part || 1)}
       onClose={fechar}
       title="Leitura"
-      description="Preencha os dados que entram no prefixo do titulo."
+      description="Preencha os dados que entram no prefixo do título."
       size="sm"
       footer={
         <>

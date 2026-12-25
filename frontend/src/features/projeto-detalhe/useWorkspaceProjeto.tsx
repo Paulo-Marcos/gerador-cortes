@@ -290,13 +290,13 @@ export function useWorkspaceProjeto() {
       { corteId: informarUrlDe.corte_id, body: { youtube_url: url } },
       {
         onSuccess: (data) => {
-          notify(data.mensagem || 'Video confirmado no YouTube.', { tone: 'success' });
+          notify(data.mensagem || 'Vídeo confirmado no YouTube.', { tone: 'success' });
           setInformarUrlDe(null);
           setUrlManual('');
           atualizarTudo();
         },
         onError: (error) =>
-          notify(mensagemErro(error, 'Falha ao confirmar video no YouTube.'), {
+          notify(mensagemErro(error, 'Falha ao confirmar vídeo no YouTube.'), {
             tone: 'error',
           }),
       },
@@ -314,7 +314,7 @@ export function useWorkspaceProjeto() {
           atualizarTudo();
         },
         onError: (error) =>
-          notify(mensagemErro(error, 'Falha ao liberar a publicacao.'), {
+          notify(mensagemErro(error, 'Falha ao liberar a publicação.'), {
             tone: 'error',
           }),
       },
@@ -343,7 +343,7 @@ export function useWorkspaceProjeto() {
           { tone: 'success' },
         ),
       onError: (error) =>
-        notify(mensagemErro(error, 'Falha ao refazer transcricao.'), {
+        notify(mensagemErro(error, 'Falha ao refazer transcrição.'), {
           tone: 'error',
         }),
     });

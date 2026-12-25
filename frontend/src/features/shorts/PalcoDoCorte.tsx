@@ -37,7 +37,7 @@ export function PalcoDoCorte({ corteId }: { corteId: string }) {
   if (palco.isError) {
     return (
       <p className="text-micro text-fg-3">
-        Nao consegui ler o palco: {mensagemErro(palco.error, 'erro desconhecido')}
+        Não consegui ler o palco: {mensagemErro(palco.error, 'erro desconhecido')}
       </p>
     );
   }
@@ -94,7 +94,7 @@ export function PalcoDoCorte({ corteId }: { corteId: string }) {
 
       {escolher.isError && (
         <span className="text-micro text-aviso">
-          {mensagemErro(escolher.error, 'nao consegui trocar')}
+          {mensagemErro(escolher.error, 'não consegui trocar')}
         </span>
       )}
     </div>
