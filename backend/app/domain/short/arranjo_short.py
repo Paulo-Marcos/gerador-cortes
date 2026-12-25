@@ -204,9 +204,10 @@ def fonte_efetiva(escolhida: str, regioes: dict) -> str:
 def padrao_para_o_arranjo(chave: str, padrao: dict | None) -> dict | None:
     """O palco padrão do corte como o trecho com este arranjo o herda.
 
-    O ajuste do padrão é o tamanho das janelas de OUTRO arranjo. Herdado por quem
+    O ajuste do padrão é o tamanho das janelas do arranjo DELE. Herdado por quem
     escolheu a pessoa em janela, ele devolveria a janela grande que a escolha veio
-    diminuir. Só para este arranjo: nos outros, short pronto mudaria de tamanho.
+    diminuir; herdado por quem saiu dela, prenderia a tela cheia na janela pequena.
+    Só quando um dos dois é este arranjo: nos outros, short pronto mudaria de tamanho.
 
     Exemplos:
         >>> retrato = {"arranjo": "cheia", "ajustes": {"pessoa": {}}, "fundo": "linho"}
@@ -214,9 +215,12 @@ def padrao_para_o_arranjo(chave: str, padrao: dict | None) -> dict | None:
         {'arranjo': 'cheia', 'fundo': 'linho'}
         >>> padrao_para_o_arranjo("dividida_insert", retrato) == retrato
         True
+        >>> padrao_para_o_arranjo("cheia", {"arranjo": "pessoa_em_janela", "ajustes": {"pessoa": {}}})
+        {'arranjo': 'pessoa_em_janela'}
     """
-    janela = ModoPalco.PESSOA_EM_JANELA.value
-    if not padrao or chave != janela or padrao.get("arranjo") == janela:
+    if not padrao or not chave or chave == padrao.get("arranjo"):
+        return padrao
+    if ModoPalco.PESSOA_EM_JANELA.value not in (chave, padrao.get("arranjo")):
         return padrao
     return {campo: valor for campo, valor in padrao.items() if campo != "ajustes"}
 
