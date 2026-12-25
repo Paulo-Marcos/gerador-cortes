@@ -963,7 +963,8 @@ export interface paths {
          *     Gera os cortes primeiro e só então substitui os existentes (uma falha não
          *     apaga os cortes atuais), e encadeia o refazer-transcrição. Síncrono para dar
          *     feedback direto no front (spinner enquanto roda; erro visível). Em lives
-         *     longas pode levar alguns minutos.
+         *     longas pode levar alguns minutos. Recusada enquanto a cadeia automática roda na
+         *     mesma live (RN-61): as duas juntas pagariam a análise em dobro.
          *
          *     D-286: `usar_diarizacao` (default True) injeta o rótulo de falante quando o
          *     projeto já foi diarizado; passe False para analisar ignorando os falantes.
@@ -3667,6 +3668,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projetos/{projeto_id}/cadeia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Situacao Da Cadeia
+         * @description Em que passo a análise automática da live está, e o que falhou.
+         */
+        get: operations["situacao_da_cadeia_api_projetos__projeto_id__cadeia_get"];
+        put?: never;
+        /**
+         * Pedir Cadeia
+         * @description Analisa a live com as duas IAs e gera os trechos, em segundo plano. Aditiva (D-298).
+         */
+        post: operations["pedir_cadeia_api_projetos__projeto_id__cadeia_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projetos/{projeto_id}/cadeia/repetir": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Repetir Cadeia
+         * @description Roda de novo só o que faltou: a IA que já respondeu não é chamada.
+         */
+        post: operations["repetir_cadeia_api_projetos__projeto_id__cadeia_repetir_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projetos/{projeto_id}/limpar-arquivos": {
         parameters: {
             query?: never;
@@ -3695,9 +3740,9 @@ export interface paths {
         put?: never;
         /**
          * Reanalisar Projeto
-         * @description Apaga todos os cortes existentes e reinicia a análise da transcrição do zero.
+         * @description Apaga todos os cortes e refaz a análise do zero, para quando o guia mudou.
          *
-         *     Útil quando se quer gerar novos cortes com o guia atualizado.
+         *     Recusada enquanto a cadeia automática roda na live (RN-61).
          */
         post: operations["reanalisar_projeto_api_projetos__projeto_id__reanalisar_post"];
         delete?: never;
@@ -7625,6 +7670,18 @@ export interface components {
                 [key: string]: boolean;
             };
         };
+        /** EtapaDaCadeiaResponse */
+        EtapaDaCadeiaResponse: {
+            /** Etapa */
+            etapa: ("claude" | "gemini") | "trechos";
+            /** Motivo */
+            motivo: string;
+            /**
+             * Situacao
+             * @enum {string}
+             */
+            situacao: "pendente" | "rodando" | "feita" | "falhou";
+        };
         /**
          * FabricaDaLiveResponse
          * @description O que o clique disparou: quantos cortes entram e se a live será baixada.
@@ -10594,6 +10651,21 @@ export interface components {
              * @enum {string}
              */
             status: "ok" | "nada_a_fazer";
+        };
+        /** SituacaoDaCadeiaResponse */
+        SituacaoDaCadeiaResponse: {
+            /** Aguardando A Vez */
+            aguardando_a_vez: boolean;
+            /** Em Curso */
+            em_curso: boolean;
+            /** Etapas */
+            etapas: components["schemas"]["EtapaDaCadeiaResponse"][];
+            /** Pode Repetir */
+            pode_repetir: boolean;
+            /** Trechos Feitos */
+            trechos_feitos: number;
+            /** Trechos Total */
+            trechos_total: number;
         };
         /**
          * SituacaoDaPendencia
@@ -17960,6 +18032,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditoriaAnaliseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    situacao_da_cadeia_api_projetos__projeto_id__cadeia_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projeto_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SituacaoDaCadeiaResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pedir_cadeia_api_projetos__projeto_id__cadeia_post: {
+        parameters: {
+            query?: {
+                usar_diarizacao?: boolean;
+            };
+            header?: never;
+            path: {
+                projeto_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MensagemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    repetir_cadeia_api_projetos__projeto_id__cadeia_repetir_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projeto_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MensagemResponse"];
                 };
             };
             /** @description Validation Error */

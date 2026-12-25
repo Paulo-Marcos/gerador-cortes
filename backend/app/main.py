@@ -21,6 +21,7 @@ from app.routers import (
     avaliacao_bruto,
     avaliacoes_thumbnail,
     boletim_tecnico,
+    cadeia_da_analise,
     capa_no_chatgpt,
     capa_tiktok_estilo,
     channels,
@@ -61,6 +62,7 @@ from app.services import (
     cache_dos_perfis,
     encerramento,
     pasta_de_rerender,
+    retomada_da_cadeia,
     transcricao_interrompida,
     youtube_stats,
 )
@@ -112,6 +114,13 @@ async def lifespan(app: FastAPI):
         await transcricao_interrompida.destravar_transcricoes_interrompidas()
     except Exception as e:  # noqa: BLE001 — destravar status não impede o app de subir
         logger.warning("[Main] Erro ao destravar transcrições interrompidas: %s", e)
+
+    # RN-61: a análise que o reinício cortou continua de onde parou. Depois da de cima,
+    # que manda para `erro` a live que nem chegou a ser transcrita.
+    try:
+        await retomada_da_cadeia.retomar_interrompidas()
+    except Exception as e:  # noqa: BLE001 — retomar a análise não impede o app de subir
+        logger.warning("[Main] Erro ao retomar as análises interrompidas: %s", e)
 
     try:
         await RemotionRenderService.sincronizar_tarefas_concluidas()
@@ -171,6 +180,7 @@ app.add_middleware(GuardaDeOrigemLocal)
 
 app.include_router(projetos.router, prefix="/api/projetos", tags=["Projetos"])
 app.include_router(reinicio_da_live.router, prefix="/api/projetos", tags=["Projetos"])
+app.include_router(cadeia_da_analise.router, prefix="/api/projetos", tags=["Projetos"])
 app.include_router(cortes.router, prefix="/api/cortes", tags=["Cortes"])
 app.include_router(origem_das_cenas.router, prefix="/api/cortes", tags=["Cortes"])
 app.include_router(riscados.router, prefix="/api/cortes", tags=["Cortes"])

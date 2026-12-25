@@ -15,7 +15,7 @@ from app.routers.projetos_schemas import (
     ProjetoResponse,
 )
 from app.routers.resposta_api import MensagemResponse, PromptEmPartesResponse
-from app.services import abrir_no_sistema, listagem_de_projetos
+from app.services import abrir_no_sistema, cadeia_da_analise, listagem_de_projetos
 from app.services.analise import AnaliseService
 from app.services.app_settings import AppSettingsService
 from app.services.ingestao import IngestaoService
@@ -502,10 +502,10 @@ async def importar_analise(
 
 @router.post("/{projeto_id}/reanalisar", response_model=projetos_schemas.ReanaliseResponse)
 async def reanalisar_projeto(projeto_id: str):
-    """Apaga todos os cortes existentes e reinicia a análise da transcrição do zero.
+    """Apaga todos os cortes e refaz a análise do zero, para quando o guia mudou.
 
-    Útil quando se quer gerar novos cortes com o guia atualizado.
-    """
+    Recusada enquanto a cadeia automática roda na live (RN-61)."""
+    cadeia_da_analise.recusar_se_em_curso(projeto_id)
     cortes_removidos = await AnaliseService.reanalisar(projeto_id)
     return {
         "message": "Reanálise iniciada",

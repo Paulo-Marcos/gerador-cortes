@@ -30,9 +30,9 @@ from app.services import progresso_do_projeto
 from app.services.ciclo_de_vida import mudar_projeto
 from app.services.legenda_do_youtube import baixar_legenda, esperar_o_yt_dlp
 
-# O canal mora em `progresso_do_projeto` (D-1286). O nome antigo tipa o
-# `_baixar_video` e segue importável daqui, como o teste da D-656 o lê.
+# O canal mora em `progresso_do_projeto` (D-1286); o teste da D-656 lê o nome antigo daqui.
 from app.services.progresso_do_projeto import CanalDeProgresso as _CanalDeProgresso
+from app.services.registro_da_cadeia import continuar_depois_da_transcricao, pedir_a_cadeia
 from app.services.sincronia_da_live import agendar_medicao_da_sincronia
 from app.services.tasks import fire_and_forget
 from app.services.transcricao_interrompida import encerrando_se_cancelada
@@ -210,8 +210,9 @@ class IngestaoService:
 
         É a regra única de nascimento de Projeto (D-703): a URL colada, o ranking e o
         navegador de lives passam por aqui. O projeto nasce sem cópia do layout
-        global — a cascata herda na leitura (RN-10). `canal_origem` ausente vale o
-        canal ativo. A ingestão só parte depois do commit, com o projeto gravado.
+        global — a cascata herda na leitura (RN-10). `canal_origem` é o canal DA LIVE:
+        ausente, vem do download (D-714). Nasce pedindo a cadeia da análise (RN-61). A
+        ingestão só parte depois do commit, com o projeto gravado.
 
         O que não é endereço de vídeo do YouTube é recusado aqui, antes de virar
         projeto (D-807): `PedidoInvalido` chega à tela com a mensagem.
@@ -224,13 +225,12 @@ class IngestaoService:
             projeto = Projeto(
                 id=str(uuid.uuid4()),
                 youtube_url=youtube_url,
-                # D-714: o canal DA LIVE, e nao o nosso. Sem ele informado, fica
-                # vazio ate o download dizer de onde a live veio (_salvar_transcricao).
                 canal_origem=canal_origem or "",
                 titulo_live=titulo_live,
                 data_live=data_live,
                 status=StatusProjeto.PENDENTE,
                 pontuacao_ranking=pontuacao_ranking,
+                cadeia_da_analise=pedir_a_cadeia(),
             )
             db.add(projeto)
 
@@ -242,7 +242,7 @@ class IngestaoService:
 
     @staticmethod
     async def processar_projeto(projeto_id: str, youtube_url: str):
-        """Pipeline completo: download + transcrição."""
+        """Download e transcrição; no fim, a live segue para a cadeia da análise (RN-61)."""
         operational_info("INGESTAO", f">>> INICIANDO processar_projeto para {projeto_id}")
         queue = progresso_do_projeto.abrir(projeto_id)
 
@@ -269,7 +269,7 @@ class IngestaoService:
                 # deixaria a live em `transcrevendo`.
                 await IngestaoService._salvar_transcricao(projeto_id, transcricao, video_path)
                 await IngestaoService._atualizar_status(projeto_id, StatusProjeto.PRONTO)
-            # Pipeline para aqui: análise, desvios e brutos são disparados pela UI.
+            await continuar_depois_da_transcricao(projeto_id)  # RN-61: IAs e trechos, sem clique
             await queue.put({"status": "pronto", "progresso": 100})
 
         except Exception as e:  # noqa: BLE001 — tarefa de fundo: a falha vai para o status do projeto

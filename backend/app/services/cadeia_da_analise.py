@@ -1,0 +1,357 @@
+"""RN-61: roda a cadeia da live no backend: Claude, Gemini e os trechos dos cortes novos.
+
+Morava em três lugares: a ingestão parava em `pronto` à espera de um clique, o "As duas"
+era um laço no navegador (fechar a aba perdia a segunda IA) e os trechos dependiam de
+baixar a legenda do YouTube de novo, o que nunca dava certo na live transcrita no
+computador (RN-49). Aqui é uma tarefa de fundo só, que lê da live o que falta e anota
+cada passo: reiniciar o backend no meio a retoma de onde parou.
+
+Os trechos esperam as duas análises: a junção (RN-53) pode alargar um corte da primeira,
+e gerar antes seria pagar duas vezes. Cada corte é sincronizado com a transcrição já
+gravada, sem baixar nada.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from dataclasses import dataclass
+
+from app.core.por_loop import PorLoop
+from app.core.tarefas_ativas import NOME_DA_CADEIA
+from app.database import AsyncSessionLocal
+from app.domain.compartilhado.erros import NaoEncontrado, PedidoInvalido
+from app.domain.compartilhado.provider_ia import ProviderIA
+from app.domain.corte.juncao_das_analises import SEPARADOR_DE_MODELOS
+from app.domain.projeto import cadeia_da_analise as dominio
+from app.domain.projeto.cadeia_da_analise import (
+    IAS_DA_CADEIA,
+    TRECHOS,
+    Cadeia,
+    CorteDaCadeia,
+    Situacao,
+)
+from app.domain.projeto.retomada_da_live import tem_transcricao_gravada
+from app.infrastructure.disjuntor_ia import como_lote
+from app.models import Corte, CorteSnapshot, Projeto, StatusCorte, StatusProjeto
+from app.services import encerramento, registro_da_cadeia
+from app.services.analise import AnaliseService
+from app.services.ciclo_de_vida import mudar_projeto
+from app.services.corte import CorteService
+from app.services.depois_da_analise import FOLGA_ENTRE_CORTES_SEG
+from app.services.tasks import fire_and_forget
+from app.services.transcricao_interrompida import concluir_apesar_de_cancelar
+from sqlalchemy import select
+
+logger = logging.getLogger(__name__)
+
+COMECANDO = "comecando"
+AGUARDANDO = "aguardando"
+INTERROMPIDA = "Interrompida antes do fim, pela Fila."
+
+# Os status em que nenhum trabalho está mexendo na live.
+_PARADA = (StatusProjeto.PRONTO, StatusProjeto.ANALISADO, StatusProjeto.ERRO)
+
+_JA_EM_CURSO = "A análise desta live já está em andamento. Aguarde terminar."
+
+
+@dataclass
+class Andamento:
+    """Em que passo a cadeia está agora. Só memória: o que falta está gravado na live."""
+
+    etapa: str = COMECANDO
+    trechos_feitos: int = 0
+    trechos_total: int = 0
+
+
+_em_curso: dict[str, Andamento] = {}
+
+# Uma live analisada por vez: várias baixadas juntas fazem fila aqui.
+_vez: PorLoop[asyncio.Lock] = PorLoop(asyncio.Lock)
+
+
+def andamento(projeto_id: str) -> Andamento | None:
+    return _em_curso.get(projeto_id)
+
+
+@dataclass(frozen=True)
+class EtapaDaCadeia:
+    etapa: str
+    situacao: Situacao
+    motivo: str
+
+
+@dataclass(frozen=True)
+class SituacaoDaCadeia:
+    """O que a tela mostra, aberta a qualquer momento: nada aqui depende de quem disparou."""
+
+    em_curso: bool
+    aguardando_a_vez: bool
+    etapas: list[EtapaDaCadeia]
+    trechos_feitos: int
+    trechos_total: int
+    pode_repetir: bool
+
+
+async def situacao(projeto_id: str) -> SituacaoDaCadeia:
+    async with AsyncSessionLocal() as db:
+        projeto = await db.get(Projeto, projeto_id)
+        if projeto is None:
+            raise NaoEncontrado("Projeto não encontrado")
+        cadeia = dominio.ler(projeto.cadeia_da_analise)
+        tem_transcricao = tem_transcricao_gravada(projeto.transcricao_raw)
+        parada = projeto.status in _PARADA
+    passo = andamento(projeto_id)
+    etapas = [
+        EtapaDaCadeia(
+            etapa,
+            cadeia.situacao(etapa, rodando=passo is not None and passo.etapa == etapa),
+            cadeia.falhas.get(etapa, ""),
+        )
+        for etapa in (*IAS_DA_CADEIA, TRECHOS)
+        if cadeia is not None
+    ]
+    falta_algo = cadeia is not None and bool(cadeia.falhas or cadeia.aberta)
+    return SituacaoDaCadeia(
+        em_curso=passo is not None,
+        aguardando_a_vez=passo is not None and passo.etapa == AGUARDANDO,
+        etapas=etapas,
+        trechos_feitos=passo.trechos_feitos if passo else 0,
+        trechos_total=passo.trechos_total if passo else 0,
+        pode_repetir=falta_algo and passo is None and parada and tem_transcricao,
+    )
+
+
+def recusar_se_em_curso(projeto_id: str) -> None:
+    """Para os outros caminhos que analisam ou apagam cortes: um por vez na live."""
+    if projeto_id in _em_curso:
+        raise PedidoInvalido(_JA_EM_CURSO)
+
+
+async def pedir(projeto_id: str, *, usar_diarizacao: bool = True) -> None:
+    """O clique em "As duas": a cadeia inteira de novo, somando aos cortes que existem (D-298)."""
+    anterior = await registro_da_cadeia.ler_da_live(projeto_id)
+    nova = dominio.pedir_de_novo(anterior, usar_diarizacao=usar_diarizacao)
+    await _disparar_a_pedido(projeto_id, nova)
+
+
+async def repetir(projeto_id: str) -> None:
+    """Roda de novo só o que faltou; a IA que já respondeu não é chamada."""
+    cadeia = await registro_da_cadeia.ler_da_live(projeto_id)
+    if cadeia is None or not (cadeia.falhas or cadeia.aberta):
+        raise PedidoInvalido("Não há nada da análise desta live para repetir.")
+    cadeia.repetir()
+    await _disparar_a_pedido(projeto_id, cadeia)
+
+
+async def continuar(projeto_id: str) -> bool:
+    """Segue a cadeia que a live pediu, se houver; a live que não pediu fica como está."""
+    cadeia = await registro_da_cadeia.ler_da_live(projeto_id)
+    return cadeia is not None and cadeia.aberta and _disparar(projeto_id)
+
+
+async def executar(projeto_id: str) -> None:
+    """A cadeia, para quem já tem a própria tarefa de fundo (o "Reiniciar" da live)."""
+    if projeto_id in _em_curso:
+        return
+    _em_curso[projeto_id] = Andamento()
+    try:
+        await _rodar(projeto_id)
+    finally:
+        _em_curso.pop(projeto_id, None)
+
+
+async def _disparar_a_pedido(projeto_id: str, cadeia: Cadeia) -> None:
+    # Toma o lugar antes da primeira espera: dois cliques não passam juntos.
+    recusar_se_em_curso(projeto_id)
+    _em_curso[projeto_id] = Andamento()
+    try:
+        await _gravar_o_pedido(projeto_id, cadeia)
+    except BaseException:
+        _em_curso.pop(projeto_id, None)
+        raise
+    _agendar(projeto_id)
+
+
+async def _gravar_o_pedido(projeto_id: str, cadeia: Cadeia) -> None:
+    async with AsyncSessionLocal() as db, db.begin():
+        projeto = await db.get(Projeto, projeto_id)
+        if projeto is None:
+            raise NaoEncontrado("Projeto não encontrado")
+        if projeto.status == StatusProjeto.ANALISANDO:
+            raise PedidoInvalido(_JA_EM_CURSO)
+        if projeto.status not in _PARADA or not tem_transcricao_gravada(projeto.transcricao_raw):
+            raise PedidoInvalido(
+                "Esta live ainda não tem transcrição gravada. Use 'Refazer transcrição' "
+                "e então rode a análise."
+            )
+        projeto.cadeia_da_analise = dominio.gravar(cadeia)
+        projeto.erro_msg = ""
+        if projeto.status == StatusProjeto.ERRO:
+            mudar_projeto(projeto, StatusProjeto.PRONTO, origem="cadeia")
+
+
+def _disparar(projeto_id: str) -> bool:
+    if projeto_id in _em_curso:
+        return False
+    _em_curso[projeto_id] = Andamento()
+    _agendar(projeto_id)
+    return True
+
+
+def _agendar(projeto_id: str) -> None:
+    tarefa = fire_and_forget(_rodar(projeto_id), name=f"{NOME_DA_CADEIA}{projeto_id[:8]}")
+    # No callback, e não num `finally`: cancelada antes de começar, a tarefa não passa por ele.
+    tarefa.add_done_callback(lambda _t: _em_curso.pop(projeto_id, None))
+
+
+async def _rodar(projeto_id: str) -> None:
+    vez = _vez.obter()
+    if vez.locked():
+        _em_curso[projeto_id].etapa = AGUARDANDO
+    try:
+        async with vez:
+            await _analisar(projeto_id)
+        # Fora da vez: com uma IA suspensa os trechos esperam o "Retomar" (RN-52), e a
+        # próxima live não pode ficar presa atrás deles.
+        await como_lote(_gerar_os_trechos(projeto_id))
+    except asyncio.CancelledError:
+        # Fechar o app também cancela, e aí a cadeia fica aberta para o próximo boot.
+        if not encerramento.em_andamento():
+            await concluir_apesar_de_cancelar(_registrar_cancelamento(projeto_id))
+        raise
+
+
+async def _analisar(projeto_id: str) -> None:
+    cortes = await _ler_cortes(projeto_id, com_riscados=True)
+    cadeia = await registro_da_cadeia.alterar(projeto_id, lambda c: c.comecar(cortes))
+    if cadeia is None:
+        return
+    for ia in cadeia.a_analisar:
+        _em_curso[projeto_id].etapa = ia
+        await _analisar_com(projeto_id, ia, cadeia.usar_diarizacao)
+    await _marcar_erro_se_ninguem_analisou(projeto_id)
+
+
+async def _analisar_com(projeto_id: str, ia: ProviderIA, usar_diarizacao: bool) -> None:
+    try:
+        await AnaliseService.analisar_via_claude(
+            projeto_id, encadear_transcricao=False, usar_diarizacao=usar_diarizacao, provider=ia
+        )
+    except Exception as erro:  # noqa: BLE001 — uma IA que falha não impede a outra
+        logger.warning("[Cadeia] %s falhou na live %s: %s", ia, projeto_id[:8], erro)
+        motivo = str(erro) or type(erro).__name__
+        await registro_da_cadeia.alterar(projeto_id, lambda c: c.falhar(ia, motivo))
+        return
+    await registro_da_cadeia.alterar(projeto_id, lambda c: c.concluir(ia))
+
+
+async def _marcar_erro_se_ninguem_analisou(projeto_id: str) -> None:
+    """Nenhuma IA respondeu e a live nunca foi analisada: vai para `erro`, onde a
+    Biblioteca mostra o motivo e oferece o "Reiniciar". A já analisada fica como está."""
+    async with AsyncSessionLocal() as db, db.begin():
+        projeto = await db.get(Projeto, projeto_id)
+        cadeia = dominio.ler(projeto.cadeia_da_analise) if projeto else None
+        if projeto is None or cadeia is None or projeto.status != StatusProjeto.PRONTO:
+            return
+        if motivo := cadeia.motivo_das_falhas():
+            mudar_projeto(projeto, StatusProjeto.ERRO, origem="cadeia")
+            projeto.erro_msg = motivo
+
+
+async def _gerar_os_trechos(projeto_id: str) -> None:
+    passo = _em_curso[projeto_id]
+    passo.etapa = TRECHOS
+    falhas: dict[str, str] = {}
+    # Relê a cada volta: o operador pode riscar um corte, ou gerar os trechos dele, no meio.
+    while pendentes := await _cortes_sem_trechos(projeto_id, exceto=falhas):
+        passo.trechos_total = passo.trechos_feitos + len(falhas) + len(pendentes)
+        corte, ia = pendentes[0]
+        try:
+            await _gerar_os_trechos_do_corte(projeto_id, corte.id, ia)
+            passo.trechos_feitos += 1
+        except Exception as erro:  # noqa: BLE001 — um corte que falha não para os outros
+            logger.warning("[Cadeia] trechos do corte %s falharam: %s", corte.id[:8], erro)
+            falhas[corte.id] = str(erro) or type(erro).__name__
+        await asyncio.sleep(FOLGA_ENTRE_CORTES_SEG)
+
+    def encerrar(cadeia: Cadeia) -> None:
+        cadeia.falta_trechos = bool(falhas)
+        if falhas:
+            quantos = "1 corte ficou" if len(falhas) == 1 else f"{len(falhas)} cortes ficaram"
+            ultima = list(falhas.values())[-1]
+            cadeia.falhar(TRECHOS, f"{quantos} sem trechos. {ultima}")
+
+    await registro_da_cadeia.alterar(projeto_id, encerrar)
+
+
+async def _gerar_os_trechos_do_corte(projeto_id: str, corte_id: str, ia: ProviderIA) -> None:
+    # A `trechos-expert` lê a transcrição do corte, que o corte recém-criado ainda não tem.
+    await CorteService.sincronizar_transcricao_corte(corte_id)
+    await CorteService.gerar_trechos_via_claude(corte_id, ia)
+    atual = next((c for c in await _ler_cortes(projeto_id) if c.id == corte_id), None)
+    if atual is not None:
+        await registro_da_cadeia.alterar(projeto_id, lambda c: c.resolver(atual))
+
+
+async def _cortes_sem_trechos(
+    projeto_id: str, *, exceto: dict[str, str]
+) -> list[tuple[CorteDaCadeia, ProviderIA]]:
+    cadeia = await registro_da_cadeia.ler_da_live(projeto_id)
+    if cadeia is None:
+        return []
+    return [
+        (corte, cadeia.ia_dos_trechos(corte))
+        for corte in await _ler_cortes(projeto_id)
+        if corte.id not in exceto and cadeia.pede_trechos(corte)
+    ]
+
+
+async def _ler_cortes(projeto_id: str, *, com_riscados: bool = False) -> list[CorteDaCadeia]:
+    """Os cortes propostos por IA, na ordem da live. O riscado não ganha trechos (RN-05),
+    mas entra na foto do começo: trazido de volta no meio, não é um corte novo."""
+    fora = [] if com_riscados else [Corte.status != StatusCorte.REJEITADO]
+    async with AsyncSessionLocal() as db:
+        linhas = await db.execute(
+            select(
+                Corte.id,
+                CorteSnapshot.origem_analise,
+                CorteSnapshot.inicio_seg,
+                CorteSnapshot.fim_seg,
+                Corte.trechos_geracoes,
+            )
+            .join(CorteSnapshot, CorteSnapshot.corte_id == Corte.id)
+            .where(Corte.projeto_id == projeto_id, *fora)
+            .order_by(Corte.numero)
+        )
+        return [
+            CorteDaCadeia(
+                corte_id, tuple(origem.split(SEPARADOR_DE_MODELOS)), inicio, fim, geracoes or 0
+            )
+            for corte_id, origem, inicio, fim, geracoes in linhas.all()
+        ]
+
+
+async def _registrar_cancelamento(projeto_id: str) -> None:
+    """O operador mandou parar: nada volta sozinho, e o "Repetir" retoma o que faltou."""
+
+    def parar(cadeia: Cadeia) -> None:
+        for etapa in [*cadeia.a_analisar, *([TRECHOS] if cadeia.falta_trechos else [])]:
+            cadeia.falhar(etapa, INTERROMPIDA)
+
+    await registro_da_cadeia.alterar(projeto_id, parar)
+    async with AsyncSessionLocal() as db, db.begin():
+        projeto = await db.get(Projeto, projeto_id)
+        if projeto is not None:
+            soltar_de_analisando(projeto)
+
+
+def soltar_de_analisando(projeto: Projeto) -> None:
+    """A análise morreu no meio: a live volta ao status que os cortes dela dizem."""
+    if projeto.status == StatusProjeto.ANALISANDO:
+        ja_analisada = projeto.ultima_analise_em is not None
+        volta = StatusProjeto.ANALISADO if ja_analisada else StatusProjeto.PRONTO
+        mudar_projeto(projeto, volta, origem="cadeia: analise interrompida")
+
+
+registro_da_cadeia.ligar_executor(continuar)
