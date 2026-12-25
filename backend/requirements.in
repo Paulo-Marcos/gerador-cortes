@@ -20,7 +20,7 @@ websockets==16.1.1
 #   `watchfiles` e o `awatch` que espera o `res_{job_id}.json` do worker de
 #                render (infrastructure/worker_queue.py) — sem ele nenhum
 #                render termina.
-PyYAML==6.0.3
+PyYAML==6.0.5
 watchfiles==1.3.0
 google-genai>=2.29.0
 # D-720: o Claude pela chave de API (BYOK). A 1.x roda sobre httpx2, sem

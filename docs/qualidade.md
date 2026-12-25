@@ -163,7 +163,7 @@ commit, e a melhoria fica travada.
   (grupo `react-e-scheduler`); num lote à mão, ponha o `scheduler` na faixa que o
   `react-dom` novo pede. Uma cópia aninhada reprova em `schedulerUnico.d1256.test.ts`.
 - **Tetos que esperam o ok do dono**, porque a versão seguinte só passa mudando arquivo
-  travado: `PyYAML` 6.0.3 (o `lock-check.yml` fixa a mesma), Remotion 4.0.539 (a 4.0.540
+  travado: Remotion 4.0.539 (a 4.0.540
   registra um ouvinte no `window` ao ser importada, e o `buscaNoHistorico.d1239.test.tsx`
   não o tem) e a família `@radix-ui` (o `react-dismissable-layer` 1.2.2 escreve
   `pointer-events` já no HTML do servidor, e o `pecasDaCasca.d1144.test.tsx` só desconta um).
