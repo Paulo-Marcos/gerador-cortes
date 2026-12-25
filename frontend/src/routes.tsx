@@ -61,6 +61,10 @@ const ShortsProntosPage = lazy(() =>
 const TemasPage = lazy(() =>
   import('@/features/temas/TemasPage').then((m) => ({ default: m.TemasPage })),
 );
+// RN-66: escolher e ordenar as passagens de um tema para um vídeo.
+const MontagemPage = lazy(() =>
+  import('@/features/temas/montagem/MontagemPage').then((m) => ({ default: m.MontagemPage })),
+);
 const AtalhosPage = lazy(() =>
   import('@/features/atalhos/AtalhosPage').then((m) => ({ default: m.AtalhosPage })),
 );
@@ -123,6 +127,7 @@ export const router = createBrowserRouter([
         ],
       },
       { path: 'temas', element: <TemasPage /> },
+      { path: 'temas/:temaId/montagem', element: <MontagemPage /> },
       { path: 'atalhos', element: <AtalhosPage /> },
       // D-1178: Novidades é a segunda aba de Atalhos (DIRECAO §7.13); /novidades abre nela.
       { path: 'novidades', element: <AtalhosPage /> },
