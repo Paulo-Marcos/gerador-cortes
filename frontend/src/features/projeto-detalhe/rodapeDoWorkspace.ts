@@ -1,4 +1,4 @@
-import { estaAprovado } from '@/lib/statusDoCorte';
+import { estaAgendado, estaAprovado, estaNoAr } from '@/lib/statusDoCorte';
 import type { StatusCorte, StatusExportCorte, StatusProjeto } from '@/types/models';
 import { ICONE_DO_CONCEITO } from '@/upgrade/Icon';
 import type { ChromeBarra, ChromeEstado } from '@/upgrade/UpgradeChrome';
@@ -21,11 +21,14 @@ export type ProximaAcao =
   | { tipo: 'preparando' }
   | { tipo: 'analisando' }
   | { tipo: 'analisar' }
+  | { tipo: 'erro' }
   | { tipo: 'aprovar'; quantos: number }
   | { tipo: 'renderizar'; corteId: string; numero: number }
   | { tipo: 'publicar'; total: number; liberado: boolean; motivo: string }
   | { tipo: 'encerrada' }
-  | { tipo: 'no-ar' };
+  | { tipo: 'no-ar' }
+  /** Nada mais a enviar, mas há corte com a data no futuro. */
+  | { tipo: 'agendado'; algumNoAr: boolean };
 
 export type DadosDoRodape = {
   cortes: Array<{ id: string; numero: number; status: StatusCorte }>;
@@ -50,8 +53,11 @@ export function proximaAcaoDaLive(d: DadosDoRodape): ProximaAcao {
   // ou já estava sendo analisada — convite a pagar uma segunda análise.
   if (d.carregando) return { tipo: 'carregando' };
   if (d.analisando) return { tipo: 'analisando' };
-  if (d.cortes.length === 0)
+  if (d.cortes.length === 0) {
+    // A live que falhou se retoma pelo Reiniciar, que sabe a etapa em que ela parou.
+    if (d.statusDoProjeto === 'erro') return { tipo: 'erro' };
     return PREPARANDO.has(d.statusDoProjeto) ? { tipo: 'preparando' } : { tipo: 'analisar' };
+  }
 
   const propostos = d.cortes.filter((c) => c.status === 'proposto').length;
   if (propostos > 0) return { tipo: 'aprovar', quantos: propostos };
@@ -78,6 +84,8 @@ export function proximaAcaoDaLive(d: DadosDoRodape): ProximaAcao {
       liberado: d.prontidao.liberado,
       motivo: d.prontidao.detalhe,
     };
+  if (d.statusList.some((s) => estaAgendado(s)))
+    return { tipo: 'agendado', algumNoAr: d.statusList.some((s) => estaNoAr(s)) };
   return { tipo: 'no-ar' };
 }
 
@@ -103,6 +111,16 @@ export function barraDoWorkspace(
       return { primario: { texto: 'Analisando a live…', icone: 'loader', desabilitado: true } };
     case 'analisar':
       return { primario: { texto: 'Analisar com a IA', icone: 'brain', onClick: h.analisar } };
+    // A ação mora no quadro da falha, junto da mensagem: um "Reiniciar" só na tela.
+    case 'erro':
+      return {
+        primario: {
+          texto: 'Live com erro',
+          icone: 'triangle-alert',
+          desabilitado: true,
+          motivo: 'Reinicie pelo quadro da falha, no alto da tela',
+        },
+      };
     case 'aprovar':
       return {
         primario: {
@@ -133,6 +151,14 @@ export function barraDoWorkspace(
     // (amarelo, ícone de proibido), e a live fechada não é pendência.
     case 'encerrada':
       return { primario: { texto: 'Live encerrada', icone: 'circle-check', desabilitado: true } };
+    case 'agendado':
+      return {
+        primario: {
+          texto: acao.algumNoAr ? 'Tudo no ar ou agendado' : 'Tudo agendado',
+          icone: 'circle-check',
+          desabilitado: true,
+        },
+      };
     case 'no-ar':
       return { primario: { texto: 'Tudo no ar', icone: 'circle-check', desabilitado: true } };
   }

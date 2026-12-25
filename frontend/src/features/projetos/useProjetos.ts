@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { projetosApi, type CriarProjetoRequest } from '@/features/projetos/api';
+import { projetoKey } from '@/shared/chavesDeCache';
 import type { Projeto, StatusProjeto } from '@/types/models';
 
 const PROJETOS_KEY = ['projetos'] as const;
@@ -66,7 +67,11 @@ export function useReiniciarLive() {
   return useMutation({
     // D-1308: o backend decide de onde recomeçar; o card segue pelo polling da lista.
     mutationFn: (id: string) => projetosApi.reiniciarLive(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: PROJETOS_KEY }),
+    // A tela da live lê o projeto por outra chave: sem ela, a falha seguiria na tela.
+    onSuccess: (_, id) => {
+      void qc.invalidateQueries({ queryKey: projetoKey(id) });
+      return qc.invalidateQueries({ queryKey: PROJETOS_KEY });
+    },
   });
 }
 

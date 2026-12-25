@@ -1,6 +1,7 @@
 import type { OverflowMenuItem } from '@/components/ui/overflow-menu';
 import type { Corte, StatusExportCorte } from '@/types/models';
 import { finalReviewPath, nuncaGerouBruto, postProductionPath } from '@/features/post-production/postProductionNavigation';
+import { estaAgendado } from '@/lib/statusDoCorte';
 import { ICONE_DO_CONCEITO, type IconName } from '@/upgrade/Icon';
 import type { Tira } from '@/upgrade/tiraDoCorte';
 
@@ -13,7 +14,7 @@ import type { Tira } from '@/upgrade/tiraDoCorte';
 // linha. Nenhuma ação some — mudam de lugar.
 // ─────────────────────────────────────────────────────────────────
 
-export type EstadoLinha = 'proposto' | 'aprovado' | 'pronto' | 'publicado' | 'rejeitado';
+export type EstadoLinha = 'proposto' | 'aprovado' | 'pronto' | 'agendado' | 'publicado' | 'rejeitado';
 
 /**
  * O estado que a linha mostra. Não é o enum do banco: `StatusCorte` não
@@ -21,7 +22,7 @@ export type EstadoLinha = 'proposto' | 'aprovado' | 'pronto' | 'publicado' | 're
  * coisas que decidem o que o botão principal deve oferecer.
  */
 export function estadoDaLinha(corte: Corte | undefined, status: StatusExportCorte): EstadoLinha {
-  if (status.youtube_url_publicado) return 'publicado';
+  if (status.youtube_url_publicado) return estaAgendado(status) ? 'agendado' : 'publicado';
   if (corte?.status === 'rejeitado') return 'rejeitado';
   if (status.pronto_publicar) return 'pronto';
   if (corte && corte.status !== 'proposto') return 'aprovado';
@@ -47,6 +48,7 @@ export function primarioDaLinha(
 ): Primario {
   return {
     publicado: { texto: 'No ar', icone: 'external-link', forte: false, acao: h.abrirNoYoutube },
+    agendado: { texto: 'Ver no YouTube', icone: 'external-link', forte: false, acao: h.abrirNoYoutube },
     rejeitado: { texto: 'Trazer de volta', icone: 'undo-2', forte: false, acao: h.voltar },
     // D-746: o verbo do resultado; o clique abre a conferência, não envia.
     pronto: {

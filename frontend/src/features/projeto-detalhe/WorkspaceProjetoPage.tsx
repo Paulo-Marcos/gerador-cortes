@@ -19,6 +19,7 @@ import { colunasDaLinha, titulosDasColunas } from './colunasDaLista';
 import { faltaSoACapa } from './envioSemCapa';
 import { EnviarAoYoutubeDialog, InformarLinkDialog, LiberarPublicacaoDialog } from './DialogosDaLinha';
 import { BotaoDosRiscados } from './BotaoDosRiscados';
+import { FalhaDaLive } from './FalhaDaLive';
 import { FalhaDosCortes, ListaVazia } from './FalhaDosCortes';
 import { listaVaziaDoWorkspace, podeReordenar } from './cortesDoWorkspace';
 import { abertoNaLista, cortesDoMapa } from './leituraDoMapa';
@@ -64,8 +65,8 @@ function Utilitario({
 }
 
 export default function WorkspaceProjetoPage() {
-  const { agendarEm, alternarSelecao, analisando, analisarDesviosTodos, analiseAberta, aplicarEmLote, atualizarTudo, auditoriaAberta, busca, canalAtivo, capaParaPublicar, confirmacao, confirmarLiberar, confirmarUrlManual, cortes, cortesCarregados, dados, destinoALiberar, dispararTrechosTodos, emLote, enviandoId, enviarYoutube, falhaDosCortes, fires, id, informarUrlDe, liberarDe, linhas, mover, novoCorteAberto, progresso, prontidao, publicarAberto, publicarDe, reordenar, resumo, riscados, selecionados, setAgendarEm, setAnaliseAberta, setAuditoriaAberta, setBusca, setDestinoALiberar, setInformarUrlDe, setLiberarDe, setNovoCorteAberto, setPublicarAberto, setPublicarDe, setSelecionados, setTiktokAberto, setUrlManual, soNoAr, statusList, tiktokAberto, tirarFiltroNoAr, urlManual } = useWorkspaceProjeto();
-  const listaVazia = { ...listaVaziaDoWorkspace(busca, soNoAr, cortesCarregados, riscados.total), riscados };
+  const { agendarEm, alternarSelecao, analisando, analisarDesviosTodos, analiseAberta, aplicarEmLote, atualizarTudo, auditoriaAberta, busca, canalAtivo, capaParaPublicar, confirmacao, confirmarLiberar, confirmarUrlManual, cortes, cortesCarregados, dados, destinoALiberar, dispararTrechosTodos, emLote, enviandoId, enviarYoutube, falhaDosCortes, fires, id, informarUrlDe, liberarDe, linhas, mover, novoCorteAberto, passo, progresso, prontosNoMapa, publicarAberto, publicarDe, reordenar, resumo, riscados, selecionados, setAgendarEm, setAnaliseAberta, setAuditoriaAberta, setBusca, setDestinoALiberar, setInformarUrlDe, setLiberarDe, setNovoCorteAberto, setPublicarAberto, setPublicarDe, setSelecionados, setTiktokAberto, setUrlManual, soNoAr, statusList, tiktokAberto, tirarFiltroNoAr, urlManual } = useWorkspaceProjeto();
+  const listaVazia = { ...listaVaziaDoWorkspace(busca, soNoAr, cortesCarregados, riscados.total, passo), riscados };
   const { abertoId, abrirPeloMapa, abrirPelaLinha } = useCorteAberto();
   const aberto = abertoNaLista(abertoId, linhas);
   const etapasEmColuna = useJanelaMin(BARRA_EM_COLUNA_MIN_PX);
@@ -91,14 +92,14 @@ export default function WorkspaceProjetoPage() {
         />
       ) : null}
 
-      <MapaDosCortes
-        duracaoSeg={dados?.duracao_segundos ?? 0}
-        cortes={cortesDoMapa(linhas)}
-        abertoId={aberto}
-        onAbrir={abrirPeloMapa}
-        prontos={prontidao.prontos}
-        fires={fires} riscadosOcultos={riscados.aVista ? 0 : riscados.total}
-      />
+      {dados?.status === 'erro' ? <FalhaDaLive projeto={dados} /> : null}
+      {falhaDosCortes ? null : (
+        <MapaDosCortes
+          duracaoSeg={dados?.duracao_segundos ?? 0} cortes={cortesDoMapa(linhas)}
+          abertoId={aberto} onAbrir={abrirPeloMapa}
+          prontos={prontosNoMapa} fires={fires} riscadosOcultos={riscados.aVista ? 0 : riscados.total}
+        />
+      )}
 
       <section aria-labelledby="lista-dos-cortes" className="flex flex-col gap-3 rounded-cartao border border-fio bg-painel p-3 shadow-topo">
         <div className="flex flex-wrap items-center gap-3">

@@ -36,6 +36,14 @@ São cinco ideias diferentes que o código e a tela às vezes chamam pelo mesmo 
 | **Região (de layout)** | Um intervalo de **tempo** do corte com um modo de exibição: `full` ou `compartilhada`. | `layout_youtube.regioes`; `domain/corte/youtube_layout.py` | região do quadro |
 | **Região (do quadro)** | Uma **área** do vídeo de origem com nome (a facecam, a tela compartilhada), recortada e recolocada num slot. | presets de palco; `domain/short/palco_short.py` (`Recorte.regiao`) | região de layout |
 
+### Pronto, agendado, no ar
+
+| Termo | O que é | Onde mora |
+|---|---|---|
+| **Pronto** (contagem de cortes) | Passou pela Revisão: tem vídeo, título e capa, ou já subiu. É o mesmo número no mapa, na coluna dos cortes e na etapa Revisão. O selo do topo responde outra coisa, quanto **falta para o lote**. | `lib/statusDoCorte.ts` (`passouPelaRevisao`); `prontidaoPublicacao.ts` |
+| **Agendado** | Está no YouTube com data que ainda não chegou: tem link, mas ninguém o vê. O envio grava o link e a data juntos, então o link sozinho não prova que está no ar. | `lib/statusDoCorte.ts` (`estaAgendado`) |
+| **No ar** | Está no YouTube e a data passou, ou nunca houve. Data ilegível conta como no ar. | `lib/statusDoCorte.ts` (`estaNoAr`); `domain/publicacao/agendamento.py` (`ja_esta_no_ar`) |
+
 ### Os três ganchos
 
 | Termo | O que é | Onde mora |

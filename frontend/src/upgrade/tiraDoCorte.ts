@@ -1,4 +1,5 @@
 import { buildStatusPills } from '@/features/projeto-detalhe/StatusPills';
+import { estaAgendado } from '@/lib/statusDoCorte';
 import type { StatusExportCorte } from '@/types/models';
 
 // ─────────────────────────────────────────────────────────────────
@@ -69,6 +70,8 @@ export type Tira = {
   contagem: string;
   /** A etapa pendente mais antiga. É o "e agora?" — undefined = 8/8. */
   proxima?: Pip;
+  /** Subiu ao YouTube com data que ainda não chegou: a etapa está feita, mas não está no ar. */
+  agendado?: true;
 };
 
 /**
@@ -151,6 +154,7 @@ export function montarTira(status: StatusExportCorte, statusCorte?: string): Tir
     total: pips.length,
     contagem: `${feitas}/${pips.length}`,
     proxima: iProxima >= 0 ? pips[iProxima] : undefined,
+    ...(estaAgendado(status) ? { agendado: true as const } : {}),
   };
 }
 
@@ -165,6 +169,7 @@ export function vezDaEtapa(verbo: string | undefined): 'sua' | 'do app' | undefi
  *  coisa ("overlays", "Overlays", "renderizar overlays"). */
 export function textoDaProxima(t: Tira): string {
   if (t.proxima) return `próximo: ${t.proxima.verbo}`;
+  if (t.agendado) return 'agendado';
   const noAr = t.grupos.some((g) => g.pips.some((p) => p.nome === 'YouTube' && p.estado === 'feito'));
   return noAr ? 'no ar' : 'nada pendente';
 }
@@ -180,7 +185,7 @@ export function resumoDaLinha(t: Tira): string {
   // Corte no ar já passou por tudo: a contagem ("1 de 8", com a mídia limpa)
   // o fazia parecer no começo. Diz só o que é.
   const noAr = t.grupos.some((g) => g.pips.some((p) => p.nome === 'YouTube' && p.estado === 'feito'));
-  if (noAr) return 'no ar';
+  if (noAr) return t.agendado ? 'agendado' : 'no ar';
   const conta = `${t.feitas} de ${t.total}`;
   return t.proxima ? `${conta} · ${textoDaProxima(t)}` : `${conta} · nada pendente`;
 }

@@ -19,7 +19,7 @@ import { MetadadosDoCorteModal } from '@/features/metadata/MetadadosDoCorteModal
 import { BARRA_EM_COLUNA_MIN_PX, useJanelaMin } from '@/upgrade/medidas';
 import { estadoDaLinha, maisDaLinha, ondeJaSubiu, primarioDaLinha, montarProximoDaLinha } from './acoesDaLinha';
 import { acaoDaTeclaNaLinha } from './cortesDoWorkspace';
-import { esperaVoce, idDaLinha, SELO_DO_CORTE } from './leituraDoMapa';
+import { esperaVoce, idDaLinha, seloDoCorte } from './leituraDoMapa';
 import { acentoDaLinha, CapaDaLinha, classeDaAcao, miudoDaLinha, NotaDaLinha, OrdemDaLinha, SeloDaLinha, tintaDoTitulo } from './PartesDaLinha';
 import { SeloDaOrigem } from './SeloDaOrigem';
 import { PorQueDoCorteModal } from '@/features/porque-do-corte/PorQueDoCorteModal';
@@ -192,7 +192,7 @@ export function CorteLinhaAp({
   const fecharMeta = useCallback(() => setMetaAberto(false), []);
   const tira = montarTira(status, corte?.status);
   const durSeg = corte?.duracao_clip_seg || (corte ? corte.fim_seg - corte.inicio_seg : 0);
-  const selo = SELO_DO_CORTE[estado];
+  const selo = seloDoCorte(estado);
 
   const irEditor = () => navigate(`/projetos/${projetoId}/cortes/${status.corte_id}`);
   // D-1149: o diálogo devolve o foco a quem o abriu, e o item do ⋯ some junto com o menu
