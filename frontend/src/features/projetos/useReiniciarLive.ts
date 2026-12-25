@@ -32,7 +32,7 @@ export function useReiniciarFalhadosComAviso(): () => void {
 
 /** Reinicia uma live e diz, com a frase do backend, de onde ela recomeçou ou por que não deu. */
 export function useReiniciarComAviso(projetoId: string) {
-  const reiniciar = useReiniciarLive();
+  const reiniciar = useReiniciarLive(projetoId);
   const { notify } = useToast();
   return {
     reiniciando: reiniciar.isPending,

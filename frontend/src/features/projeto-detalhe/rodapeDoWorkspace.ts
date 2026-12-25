@@ -1,5 +1,5 @@
 import { estaAgendado, estaAprovado, estaNoAr } from '@/lib/statusDoCorte';
-import type { StatusCorte, StatusExportCorte, StatusProjeto } from '@/types/models';
+import type { ProgressoUpdate, StatusCorte, StatusExportCorte, StatusProjeto } from '@/types/models';
 import { ICONE_DO_CONCEITO } from '@/upgrade/Icon';
 import type { ChromeBarra, ChromeEstado } from '@/upgrade/UpgradeChrome';
 
@@ -46,6 +46,18 @@ export type DadosDoRodape = {
 
 /** Antes da transcrição pronta, a análise não tem o que ler. */
 const PREPARANDO = new Set<StatusProjeto | undefined>(['pendente', 'baixando', 'transcrevendo']);
+
+/**
+ * A live retomada pela transcrição no computador segue em `erro` no banco até ela terminar
+ * (RN-02, RN-49). Com a barra andando, dizer que falhou e oferecer o Reiniciar seria falso.
+ */
+export function statusComProgresso(
+  status: StatusProjeto | undefined,
+  progresso: Pick<ProgressoUpdate, 'status'> | null,
+): StatusProjeto | undefined {
+  const andando = progresso?.status === 'baixando' || progresso?.status === 'transcrevendo';
+  return status === 'erro' && andando ? 'transcrevendo' : status;
+}
 
 export function proximaAcaoDaLive(d: DadosDoRodape): ProximaAcao {
   // Achado da pr-audit: só com "0 cortes" o rodapé oferecia "Analisar com a

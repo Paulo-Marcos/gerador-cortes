@@ -22,6 +22,7 @@ import {
   chipDaProntidao,
   pedidoAprovarPropostos,
   proximaAcaoDaLive,
+  statusComProgresso,
 } from '@/features/projeto-detalhe/rodapeDoWorkspace';
 import { avaliarProntidaoPublicacao } from '@/features/projeto-detalhe/prontidaoPublicacao';
 import { useCortesProjeto, useReordenarCortes } from '@/features/editor/useCortes';
@@ -387,7 +388,7 @@ export function useWorkspaceProjeto() {
     arquivosLimpos: Boolean(dados?.arquivos_limpos),
     carregando: !dados || dados.id !== id || !cortesQuery.data,
     analisando,
-    statusDoProjeto: dados?.status,
+    statusDoProjeto: statusComProgresso(dados?.status, progresso),
   });
   useDefinirChrome(
     {

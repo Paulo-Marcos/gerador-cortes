@@ -18,6 +18,7 @@ const h = vi.hoisted(() => ({
   falhou: false,
   chrome: undefined as unknown,
   reiniciar: vi.fn(),
+  progresso: null as unknown,
 }));
 
 vi.mock('@/upgrade/UpgradeChrome', async (original) => ({
@@ -35,7 +36,7 @@ const mutacao = () => ({ mutate: vi.fn(), isPending: false });
 vi.mock('@/features/projeto-detalhe/useProjetoDetalhe', () => ({
   useProjeto: () => ({ data: h.projeto, isError: h.falhou, refetch: vi.fn() }),
   useExportStatus: () => ({ data: { cortes: h.exportados }, refetch: vi.fn() }),
-  useProjetoProgressoWS: () => ({}),
+  useProjetoProgressoWS: () => h.progresso,
   useAbrirPastaProjeto: mutacao,
   useAbrirPasta: mutacao,
   useRefazerTranscricao: mutacao,
@@ -84,6 +85,7 @@ beforeEach(() => {
   h.exportados = [];
   h.falhou = false;
   h.chrome = undefined;
+  h.progresso = null;
   h.reiniciar.mockReset();
 });
 
@@ -150,6 +152,19 @@ describe('a live que falhou', () => {
   it('se ela já tinha o vídeo, o resumo diz que ele está em disco', () => {
     h.projeto = live({ status: 'erro', erro_msg: 'x' });
     expect(tela().pagina).toContain('bruto guardado em disco');
+  });
+
+  it('retomada pela transcrição no computador, o quadro sai enquanto a barra anda', () => {
+    // O backend só tira a live de `erro` quando ela termina.
+    h.progresso = { status: 'transcrevendo', progresso: 30 };
+    const { pagina, rodape } = tela();
+    expect(pagina).toContain('Transcrevendo');
+    expect(pagina).not.toContain('O preparo desta live falhou');
+    expect(pagina).not.toContain('Reiniciar a live');
+    expect(rodape).toContain('Preparando a live…');
+
+    h.progresso = { status: 'erro', mensagem: 'x' };
+    expect(tela().pagina).toContain('O preparo desta live falhou');
   });
 
   it('a live sem erro não mostra o quadro', () => {

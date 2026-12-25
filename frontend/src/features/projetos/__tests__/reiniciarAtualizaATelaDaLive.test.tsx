@@ -21,7 +21,7 @@ it('reiniciar faz a tela da live e a Biblioteca lerem de novo', async () => {
   cliente.setQueryData(['projetos'], []);
   let reiniciar: ReturnType<typeof useReiniciarLive>;
   function Sonda() {
-    reiniciar = useReiniciarLive();
+    reiniciar = useReiniciarLive('p1');
     return null;
   }
   ({ limpar } = montar(<QueryClientProvider client={cliente}><Sonda /></QueryClientProvider>));

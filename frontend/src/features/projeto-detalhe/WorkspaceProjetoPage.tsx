@@ -21,6 +21,7 @@ import { EnviarAoYoutubeDialog, InformarLinkDialog, LiberarPublicacaoDialog } fr
 import { BotaoDosRiscados } from './BotaoDosRiscados';
 import { FalhaDaLive } from './FalhaDaLive';
 import { FalhaDosCortes, ListaVazia } from './FalhaDosCortes';
+import { statusComProgresso } from './rodapeDoWorkspace';
 import { listaVaziaDoWorkspace, podeReordenar } from './cortesDoWorkspace';
 import { abertoNaLista, cortesDoMapa } from './leituraDoMapa';
 import { MapaDosCortes } from './MapaDosCortes';
@@ -92,7 +93,7 @@ export default function WorkspaceProjetoPage() {
         />
       ) : null}
 
-      {dados?.status === 'erro' ? <FalhaDaLive projeto={dados} /> : null}
+      {dados && statusComProgresso(dados.status, progresso) === 'erro' ? <FalhaDaLive projeto={dados} /> : null}
       {falhaDosCortes ? null : (
         <MapaDosCortes
           duracaoSeg={dados?.duracao_segundos ?? 0} cortes={cortesDoMapa(linhas)}

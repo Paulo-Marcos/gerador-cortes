@@ -40,7 +40,7 @@ São cinco ideias diferentes que o código e a tela às vezes chamam pelo mesmo 
 
 | Termo | O que é | Onde mora |
 |---|---|---|
-| **Pronto** (contagem de cortes) | Passou pela Revisão: tem vídeo, título e capa, ou já subiu. É o mesmo número no mapa, na coluna dos cortes e na etapa Revisão. O selo do topo responde outra coisa, quanto **falta para o lote**. | `lib/statusDoCorte.ts` (`passouPelaRevisao`); `prontidaoPublicacao.ts` |
+| **Pronto** (contagem de cortes) | Passou pela Revisão: tem vídeo, título e capa, ou já subiu. É a mesma regra no mapa, na coluna dos cortes e na etapa Revisão. Muda só de quem se conta: o mapa conta os cortes à vista (a busca e o filtro "No ar" o reduzem), e a etapa Revisão, os aprovados. O selo do topo responde outra coisa, quanto **falta para o lote**. | `lib/statusDoCorte.ts` (`passouPelaRevisao`); `prontidaoPublicacao.ts` |
 | **Agendado** | Está no YouTube com data que ainda não chegou: tem link, mas ninguém o vê. O envio grava o link e a data juntos, então o link sozinho não prova que está no ar. | `lib/statusDoCorte.ts` (`estaAgendado`) |
 | **No ar** | Está no YouTube e a data passou, ou nunca houve. Data ilegível conta como no ar. | `lib/statusDoCorte.ts` (`estaNoAr`); `domain/publicacao/agendamento.py` (`ja_esta_no_ar`) |
 

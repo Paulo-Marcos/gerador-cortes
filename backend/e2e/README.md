@@ -10,6 +10,7 @@ geometria e navegação, nunca imagem.
 | O voltar do app leva à tela de origem | Biblioteca → live, live → Revisão e Shorts → Fire |
 | O voltar do navegador leva à tela de origem | da live para Cortes, Pós, Metadados e Revisão |
 | "Ver o que falhou" mostra o motivo e só oferece reiniciar | a live com erro |
+| Depois do "Reiniciar", a tela segue a live até o fim sem recarregar | a live com erro, com as leituras dela simuladas |
 | O endereço que não existe diz isso e dá a saída | a live e as etapas dela; o Fire e a prateleira |
 | Com a API fora do ar, a tela não afirma "0 cortes" | Cortes da live |
 

@@ -24,7 +24,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import Browser, Page, Response, expect, sync_playwright
+from playwright.sync_api import Browser, Page, Response, Route, expect, sync_playwright
 
 from e2e.dados import CORTE_PRONTO, ERRO_DA_LIVE, FIRE, LIVE, LIVE_VAZIA, TITULO_DA_LIVE
 from e2e.sondas import itens_fora_de_alcance, rolagem_indevida
@@ -295,6 +295,41 @@ def test_ver_o_que_falhou_mostra_o_motivo_e_so_oferece_reiniciar(pagina: Page) -
     expect(pagina.get_by_role("button", name="Reiniciar a live")).to_be_visible()
     expect(pagina.get_by_text("bruto guardado em disco")).to_have_count(0)
     expect(pagina.get_by_role("button", name="Analisar com a IA")).to_have_count(0)
+
+
+@pytest.mark.parametrize(
+    ("etapa", "leituras", "fim"),
+    [
+        ("baixar", ["pendente", "baixando", "transcrevendo", "pronto"], "Analisar com a IA"),
+        ("analisar", ["pronto", "analisando", "pronto", "erro"], "A IA falhou de novo"),
+    ],
+)
+def test_depois_do_reiniciar_a_tela_segue_a_live_ate_o_fim_sem_recarregar(
+    pagina: Page, api: str, etapa: str, leituras: list[str], fim: str
+) -> None:
+    """O download e a IA estão desligados aqui: as leituras da live é que contam a retomada."""
+    live = f"{api}/projetos/live-com-erro"
+    restantes: list[str] = []
+
+    def ler(rota: Route) -> None:
+        resposta = rota.fetch()
+        dados = resposta.json()
+        if restantes:
+            dados["status"] = restantes.pop(0) if len(restantes) > 1 else restantes[0]
+            dados["erro_msg"] = "A IA falhou de novo" if dados["status"] == "erro" else ""
+        rota.fulfill(response=resposta, json=dados)
+
+    def reiniciar(rota: Route) -> None:
+        restantes.extend(leituras)
+        rota.fulfill(json={"projeto_id": "live-com-erro", "etapa": etapa, "message": "Recomecei."})
+
+    pagina.route(live, ler)
+    pagina.route(f"{live}/reiniciar", reiniciar)
+    _abrir(pagina, TELAS["live-com-erro"])
+    pagina.get_by_role("button", name="Reiniciar a live").click()
+
+    expect(pagina.get_by_text(ERRO_DA_LIVE)).to_have_count(0)
+    expect(pagina.get_by_text(fim).first).to_be_visible(timeout=20_000)
 
 
 @pytest.mark.parametrize(
