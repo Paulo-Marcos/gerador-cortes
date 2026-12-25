@@ -37,14 +37,22 @@ _MAXIMO_DE_LEITURAS = 256
 _leituras: dict[tuple, LeituraDaCamera] = {}
 _uma_por_vez = asyncio.Lock()
 
+# Não vai para a memória: a próxima consulta tenta de novo.
+_SEM_LEITURA = LeituraDaCamera(None, "não consegui olhar o vídeo para achar o rosto")
+_VERDE_INCERTO = (
+    "há verde nas bordas da câmera, e não dá para saber se é o fundo atrás da pessoa "
+    "ou a faixa da live"
+)
+
 
 async def acompanhar_rosto(
     short: Short, corte: Corte, plano: PlanoPalco
 ) -> tuple[PlanoPalco, dict[str, str]]:
     """O plano com a janela da câmera no rosto, e o estado para a tela explicar.
 
-    Nunca levanta: sem vídeo, sem OpenCV ou sem rosto, o plano volta como veio, que é
-    o centro de sempre.
+    Falha ao olhar o vídeo não sobe: a prévia e o render passam por aqui, e nenhum dos
+    dois pode cair por causa do enquadramento. O plano volta como veio, que é o centro
+    de sempre.
     """
     impedimento = explicar_impedimento(plano)
     if impedimento:
@@ -55,7 +63,16 @@ async def acompanhar_rosto(
         )
     indice = achar_camera(plano)
     assert indice is not None  # `explicar_impedimento` já recusou o plano sem câmera
-    novo, rosto = posicionar(plano, await _ler_camera(short, corte, plano.recortes[indice].crop))
+    try:
+        leitura = await _ler_camera(short, corte, plano.recortes[indice].crop)
+    except DeteccaoIndisponivel as exc:
+        logger.warning("[Rosto] short=%s sem deteccao: %s", short.id[:8], exc)
+        leitura = _SEM_LEITURA
+    except Exception:
+        # O OpenCV levanta o que quiser, e o bruto pode sumir no meio da leitura.
+        logger.exception("[Rosto] short=%s falhou ao olhar o video", short.id[:8])
+        leitura = _SEM_LEITURA
+    novo, rosto = posicionar(plano, leitura)
     return novo, _descrever(rosto)
 
 
@@ -70,21 +87,19 @@ async def _ler_camera(short: Short, corte: Corte, regiao: dict) -> LeituraDaCame
 
     async with _uma_por_vez:
         if chave not in _leituras:
-            try:
-                leitura = await ler_regiao(bruto, regiao, momentos)
-            except DeteccaoIndisponivel as exc:
-                # Não fica na memória: a próxima consulta tenta de novo.
-                logger.warning("[Rosto] short=%s sem deteccao: %s", short.id[:8], exc)
-                return LeituraDaCamera(None, "não consegui olhar o vídeo para achar o rosto")
+            leitura = await ler_regiao(bruto, regiao, momentos)
             veredito = decidir_ponto_fixo(leitura.quadros)
+            camera = LeituraDaCamera(veredito.foco_x, veredito.motivo, leitura.livre)
+            if leitura.verde_incerto and veredito.foco_x is not None:
+                camera = LeituraDaCamera(None, _VERDE_INCERTO)
             while len(_leituras) >= _MAXIMO_DE_LEITURAS:
                 _leituras.pop(next(iter(_leituras)))
-            _leituras[chave] = LeituraDaCamera(veredito.foco_x, veredito.motivo, leitura.livre)
+            _leituras[chave] = camera
             logger.info(
                 "[Rosto] short=%s na camera=%s (%s)",
                 short.id[:8],
-                veredito.foco_x,
-                veredito.motivo,
+                camera.centro_x,
+                camera.motivo,
             )
         return _leituras[chave]
 
