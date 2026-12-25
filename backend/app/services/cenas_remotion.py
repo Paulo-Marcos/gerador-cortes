@@ -287,7 +287,7 @@ class CenasRemotionService:
             )
 
             # D-910: a abertura (ponte + perguntas do chat) só na 1ª parte e só
-            # no corte longo — o short tem transcrição própria e cenas desligadas.
+            # no corte longo — o short tem transcrição própria e não tem cenas.
             abertura = (
                 ""
                 if transcricao_override is not None
