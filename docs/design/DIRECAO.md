@@ -36,7 +36,7 @@
 | O app é claro por padrão | o `:root` do `index.css` é o tema claro; as quatro referências do dono são escuras |
 | `backdrop-filter` já existe | 9 ocorrências em `index.css` e `upgrade.css`, e 9 arquivos `.tsx` com `backdrop-blur`: o custo já é conhecido, falta a regra |
 
-Já existem e **ficam**: as catracas `corLiteral.test.ts`, `pisoDeFonte.test.ts` (piso de 11 px, D-859), `tamanhoDeFuncao.test.ts`, `emojiForaDaInterface.test.ts`, `iconeDoTema.test.ts` e `umConceitoUmDesenho.test.ts` em `src/shared/qualidade/__tests__/`; o `comAlfa()` do `tailwind.config.ts` (D-841); `lucide-react` 0.469; `@radix-ui/react-slot` e `react-tooltip`.
+Já existem e **ficam**: as catracas `corLiteral.test.ts`, `pisoDeFonte.test.ts` (piso de 11 px, D-859), `tamanhoDeFuncao.test.ts`, `emojiForaDaInterface.test.ts`, `iconeDoTema.test.ts` e `umConceitoUmDesenho.test.ts` em `src/shared/qualidade/__tests__/`; o `comAlfa()` do `tailwind.config.ts` (D-841); `lucide-react` 1 (o ícone do YouTube é do projeto, no `Icon.tsx`); `@radix-ui/react-slot` e `react-tooltip`.
 
 ---
 
