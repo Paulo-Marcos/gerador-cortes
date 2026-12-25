@@ -70,7 +70,7 @@ export function mensagemDaLimpeza(resultado: LimparArquivosResponse): string {
   }
   if (sem) {
     const ficou = sem === 1 ? '1 passagem guardada ficou' : `${sem} passagens guardadas ficaram`;
-    frases.push(`${ficou} só com a fala: o vídeo da live já não estava no disco.`);
+    frases.push(`${ficou} só com a fala: não havia mais vídeo da live para copiar.`);
   }
   return frases.join(' ');
 }

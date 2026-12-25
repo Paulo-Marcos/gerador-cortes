@@ -29,7 +29,7 @@ it('diz quantas passagens ficaram com o vídeo e quanto elas ocupam', () => {
 
 it('não esconde a passagem que ficou sem vídeo', () => {
   expect(mensagemDaLimpeza({ ...guardou, passagens_com_video: 0, passagens_sem_video: 1 })).toBe(
-    '4,2 GB liberados. 1 passagem guardada ficou só com a fala: o vídeo da live já não estava no disco.',
+    '4,2 GB liberados. 1 passagem guardada ficou só com a fala: não havia mais vídeo da live para copiar.',
   );
 });
 

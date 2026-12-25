@@ -36,7 +36,7 @@ export interface Toast {
   message: string;
   tone: ToastTone;
   conteudo?: ReactNode;
-  duracaoMs?: number;
+  duracaoMs?: number | null;
 }
 
 interface NotifyOptions {
@@ -45,8 +45,9 @@ interface NotifyOptions {
   /** D-1088: botões do próprio aviso (o motivo e o Desfazer do corte riscado).
    *  O aviso mora acima do QueryClient: o conteúdo recebe as ações prontas. */
   conteudo?: ReactNode;
-  /** Quanto tempo o aviso fica; o padrão é curto, para quem só lê. */
-  duracaoMs?: number;
+  /** Quanto tempo o aviso fica. O padrão é curto, para quem só lê; o do erro, e `null`, é até o
+   *  operador fechar. */
+  duracaoMs?: number | null;
 }
 
 interface ToastContextValue {
@@ -82,7 +83,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         duracaoMs: options.duracaoMs,
       };
 
-      setToasts((current) => [...semOsErrosQueSobram(current, toast), toast]);
+      setToasts((current) => [...semOsQueSobram(current, toast), toast]);
       return id;
     },
     [],
@@ -128,23 +129,22 @@ export function ToastViewport({
 }
 
 const DURACAO_PADRAO_MS = 3200;
-/** Acima disto não se lê na duração padrão, e o erro costuma dizer o que fazer. */
-const ERRO_LONGO = 120;
 
-/** Quantos erros longos cabem na tela sem tomá-la. */
-const MAX_ERROS_LONGOS = 3;
+/** Quantos avisos sem relógio cabem na tela sem tomá-la. */
+const MAX_QUE_FICAM = 3;
 
-/** Abre lugar para o aviso novo: sai o erro longo repetido e, no limite, o mais antigo. */
-function semOsErrosQueSobram(atuais: readonly Toast[], novo: Toast): readonly Toast[] {
+/** Abre lugar para o aviso novo: sai o que fica repetido e, no limite, o mais antigo. */
+function semOsQueSobram(atuais: readonly Toast[], novo: Toast): readonly Toast[] {
   if (!ficaAteFechar(novo)) return atuais;
-  const longos = atuais.filter((t) => ficaAteFechar(t) && t.message !== novo.message);
-  const ficam = new Set(longos.slice(-(MAX_ERROS_LONGOS - 1)));
+  const repetido = (t: Toast) => t.message === novo.message && t.title === novo.title;
+  const semRelogios = atuais.filter((t) => ficaAteFechar(t) && !repetido(t));
+  const ficam = new Set(semRelogios.slice(-(MAX_QUE_FICAM - 1)));
   return atuais.filter((t) => !ficaAteFechar(t) || ficam.has(t));
 }
 
-/** O erro longo espera o operador fechar, a menos que a tela tenha pedido uma duração. */
-function ficaAteFechar({ tone, message, duracaoMs }: Toast): boolean {
-  return tone === 'error' && duracaoMs === undefined && message.length > ERRO_LONGO;
+/** O erro espera o operador fechar, a menos que a tela tenha pedido uma duração. */
+function ficaAteFechar({ tone, duracaoMs }: Toast): boolean {
+  return duracaoMs === null || (tone === 'error' && duracaoMs === undefined);
 }
 
 /**
@@ -190,6 +190,7 @@ function Aviso({ toast, onDismiss }: { toast: Toast; onDismiss: (id: string) => 
   return (
     <div
       {...relogio}
+      data-aviso=""
       role={toast.tone === 'error' ? 'alert' : 'status'}
       data-tone={toast.tone}
       className={cn(

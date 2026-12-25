@@ -208,6 +208,11 @@ export function Dialog({ open, onClose, title, description, children, footer, ta
             evento.preventDefault();
             (caixa.current?.querySelector<HTMLElement>('[data-autofocus]') ?? caixa.current)?.focus();
           }}
+          onInteractOutside={(evento) => {
+            // O aviso mora fora da caixa, por cima do véu: fechá-lo não é sair do diálogo. A marca é
+            // do aviso, e não da região: o Radix só decide depois do clique, com ele já removido.
+            if ((evento.target as Element | null)?.closest('[data-aviso]')) evento.preventDefault();
+          }}
           onCloseAutoFocus={(evento) => {
             evento.preventDefault();
             devolverFoco(origem.current);
