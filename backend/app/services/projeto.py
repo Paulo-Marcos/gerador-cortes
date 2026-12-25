@@ -6,12 +6,12 @@ from pathlib import Path
 from app.core.channel_paths import projetos_dir, resolver_do_projeto
 from app.database import AsyncSessionLocal
 from app.domain.compartilhado.erros import NaoEncontrado, PedidoInvalido
-from app.models import Corte, Projeto
+from app.models import Corte, PassagemGuardada, Projeto
 from app.services import videos_das_passagens
 from app.services.corte import CorteService
 from app.services.ingestao import IngestaoService
 from app.services.media_retention import MediaRetentionService
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -107,7 +107,15 @@ class ProjetoService:
         if not projeto:
             return False
         # Como no Limpar: levanta se alguma cópia falhar, e aí nada é removido.
-        await _guardar_o_video_das_passagens(projeto, db)
+        pedacos = await _guardar_o_video_das_passagens(projeto, db)
+        if pedacos:
+            # Na mesma transação que apaga o projeto, o último lugar de onde o título sai.
+            await db.execute(
+                update(PassagemGuardada)
+                .where(PassagemGuardada.video_id.in_({p.video_id for p in pedacos}))
+                .where(PassagemGuardada.titulo_da_live == "")
+                .values(titulo_da_live=projeto.titulo_live or "")
+            )
         return await ProjetoService.deletar_projeto(projeto_id, db)
 
     @staticmethod

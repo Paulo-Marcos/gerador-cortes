@@ -9138,6 +9138,17 @@
             "title": "Tema Id",
             "type": "string"
           },
+          "titulo_da_live": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Titulo Da Live"
+          },
           "url_da_live": {
             "title": "Url Da Live",
             "type": "string"

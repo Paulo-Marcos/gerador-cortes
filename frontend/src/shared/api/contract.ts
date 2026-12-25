@@ -9162,6 +9162,8 @@ export interface components {
             tema: string;
             /** Tema Id */
             tema_id: string;
+            /** Titulo Da Live */
+            titulo_da_live?: string | null;
             /** Url Da Live */
             url_da_live: string;
         };

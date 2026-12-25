@@ -37,10 +37,15 @@ class PassagensDoCorteResponse(_DoServico):
 
 
 class PassagemComOrigemResponse(PassagemResponse):
+    # O título só vem quando se sabe: ver `response_model_exclude_none` na rota.
+    model_config = ConfigDict(json_schema_serialization_defaults_required=False)
+
     tema_id: str
     url_da_live: str
     # Vazia quando a live foi baixada sem a data.
     data_da_live: str
+    # Não vem na passagem antiga cuja live já tinha saído do app.
+    titulo_da_live: str | None = None
 
 
 class PassagensGuardadasResponse(_DoServico):
@@ -81,7 +86,11 @@ async def listar_temas():
     return {"temas": await passagens.listar_temas()}
 
 
-@router.get("/passagens", response_model=PassagensGuardadasResponse)
+@router.get(
+    "/passagens",
+    response_model=PassagensGuardadasResponse,
+    response_model_exclude_none=True,
+)
 async def listar_passagens_guardadas():
     """As passagens de todos os temas, a guardada por último primeiro."""
     return {
