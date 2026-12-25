@@ -4,6 +4,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { IconButton } from '@/components/ui/icon-button';
 import { CabecalhoDaLista, LinhaDaLista, Lista } from '@/components/ui/lista';
+import { PainelDaCadeia } from '@/features/cadeia-da-analise/PainelDaCadeia';
 import { AdicionarCorteModal } from '@/features/editor/AdicionarCorteModal';
 import { AnaliseIaModal } from '@/features/projeto-detalhe/AnaliseIaModal';
 import { AuditoriaAnaliseModal } from '@/features/projeto-detalhe/AuditoriaAnaliseModal';
@@ -74,15 +75,15 @@ export default function WorkspaceProjetoPage() {
     <div data-parte="cortes-da-live" className="flex flex-col gap-4">
       <TituloDaLive titulo={dados?.titulo_live ?? ''} resumo={resumo} />
 
-      {/* D-746: a análise da live só aparecia dentro do modal — fechado, não
-          havia sinal de que a IA estava trabalhando. */}
-      {analisando ? (
-        <AvisoDaLive
-          icone="brain"
-          titulo="Analisando a live com a IA"
-          detalhe="os cortes propostos aparecem aqui quando terminar — pode seguir usando o app"
-        />
-      ) : null}
+      {/* RN-61: a análise automática; sem ela, a de uma IA só, a pedido (D-746). */}
+      <PainelDaCadeia projetoId={id}>
+        {analisando ? (
+          <AvisoDaLive
+            icone="brain" titulo="Analisando a live com a IA"
+            detalhe="os cortes propostos aparecem aqui quando terminar — pode seguir usando o app"
+          />
+        ) : null}
+      </PainelDaCadeia>
       {progresso && (progresso.status === 'baixando' || progresso.status === 'transcrevendo') ? (
         <AvisoDaLive
           icone={progresso.status === 'baixando' ? 'download' : 'captions'}

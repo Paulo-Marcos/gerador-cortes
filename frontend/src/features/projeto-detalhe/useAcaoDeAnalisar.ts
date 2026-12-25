@@ -1,4 +1,5 @@
 import type { ProviderIA } from '@/lib/providerIa';
+import { useCadeiaEmCurso } from '@/features/cadeia-da-analise/useCadeiaDaAnalise';
 import {
   useAnalisarComAsDuas,
   useAnalisarComDiarizacao,
@@ -53,11 +54,15 @@ export function useAcaoDeAnalisar(
 ) {
   const analisar = useAnalisarComDiarizacao(projetoId);
   const asDuas = useAnalisarComAsDuas(projetoId);
-  return montarAcaoDeAnalisar({
-    quem: useQuemAnalisa(projetoId),
+  const quem = useQuemAnalisa(projetoId);
+  // RN-61: com a análise automática rodando, o backend recusaria outra na mesma live.
+  const travado = useCadeiaEmCurso(projetoId);
+  const acao = montarAcaoDeAnalisar({
+    quem,
     usarDiarizacao,
     aoConcluir,
     analisar: analisar.mutate,
     analisarAsDuas: asDuas.mutate,
   });
+  return { ...acao, travado };
 }
