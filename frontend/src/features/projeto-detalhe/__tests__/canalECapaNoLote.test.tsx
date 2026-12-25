@@ -1,9 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { assentar, montar } from '@/features/editor/__tests__/domMinimo';
-import { dosTipo, elementos, type Props } from '@/features/editor/__tests__/telaSemDom';
+import { dosTipo, elementos, textoDe, type Props } from '@/features/editor/__tests__/telaSemDom';
 import { Miniatura } from '@/components/ui/miniatura';
 import { Modal } from '@/components/ui/modal';
 import { channelsApi } from '@/features/channels/api/canais';
@@ -62,7 +61,7 @@ describe('o canal de destino na janela do lote', () => {
   const cabecalho = () => {
     const modal = dosTipo(arvore, Modal)[0].props as unknown as Parameters<typeof Modal>[0];
     const destino = dosTipo(modal.description, DestinoDoLote)[0].props as unknown as Parameters<typeof DestinoDoLote>[0];
-    return renderToStaticMarkup(<DestinoDoLote {...destino} />).replace(/<[^>]+>/g, '');
+    return textoDe(DestinoDoLote(destino));
   };
   const rodape = () =>
     (dosTipo(arvore, Modal)[0].props.footer as { props: { erro: string | null; onPublicar: () => Promise<void> } }).props;
