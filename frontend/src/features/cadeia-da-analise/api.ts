@@ -11,6 +11,12 @@ const daLive = (projetoId: string) => ({ params: { path: { projeto_id: projetoId
 export const cadeiaApi = {
   situacao: (projetoId: string) =>
     dados(api.GET('/api/projetos/{projeto_id}/cadeia', daLive(projetoId))),
+  pedir: (projetoId: string, usarDiarizacao: boolean) =>
+    dados(
+      api.POST('/api/projetos/{projeto_id}/cadeia', {
+        params: { path: { projeto_id: projetoId }, query: { usar_diarizacao: usarDiarizacao } },
+      }),
+    ),
   repetir: (projetoId: string) =>
     dados(api.POST('/api/projetos/{projeto_id}/cadeia/repetir', daLive(projetoId))),
 };

@@ -204,14 +204,6 @@ export function opcoesDaAnaliseComAsDuas(
   };
 }
 
-export function useAnalisarComAsDuas(projetoId: string) {
-  const qc = useQueryClient();
-  const { notify } = useToast();
-  return useMutation(
-    opcoesDaAnaliseComAsDuas(qc, projetoId, (texto, tone) => notify(texto, { tone })),
-  );
-}
-
 /** Quem analisa esta live agora, lido do cache (sobrevive a fechar o modal). */
 export function useQuemAnalisa(projetoId: string) {
   const pedidos = useMutationState({

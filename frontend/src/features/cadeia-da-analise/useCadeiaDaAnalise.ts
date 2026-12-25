@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { PedidoDeAnalise } from '@/features/diarizacao/analiseComAsDuas';
+import { analiseClaudeKey } from '@/features/diarizacao/useDiarizacao';
 import { useToast } from '@/components/ui/toaster';
 import { mensagemErro } from '@/lib/mensagemErro';
 import { cadeiaKey, cortesProjetoKey, exportStatusKey, projetoKey } from '@/shared/chavesDeCache';
@@ -42,6 +44,35 @@ export function useRelerACadaEtapa(projetoId: string) {
     anterior.current = { projetoId, marco };
     if (live === projetoId && antes && marco !== antes) relerALive(qc, projetoId);
   }, [qc, projetoId, marco]);
+}
+
+/** "As duas": o backend roda o Claude, o Gemini e os trechos, e a aba pode fechar. Leva a
+ *  chave da análise da live para os três botões travarem juntos enquanto o pedido sai. */
+export function mutacaoDePedir(
+  qc: QueryClient,
+  projetoId: string,
+  avisar: (texto: string, tom: 'success' | 'error') => void,
+) {
+  return {
+    mutationKey: analiseClaudeKey(projetoId),
+    mutationFn: async ({ usarDiarizacao }: PedidoDeAnalise): Promise<void> => {
+      const { message } = await cadeiaApi.pedir(projetoId, usarDiarizacao);
+      avisar(message, 'success');
+    },
+    onError: (erro: unknown) =>
+      avisar(mensagemErro(erro, 'Não consegui começar a análise.'), 'error'),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: cadeiaKey(projetoId) });
+      relerALive(qc, projetoId);
+    },
+  };
+}
+
+export function usePedirACadeia(projetoId: string) {
+  const { notify } = useToast();
+  return useMutation(
+    mutacaoDePedir(useQueryClient(), projetoId, (texto, tone) => notify(texto, { tone })),
+  );
 }
 
 export function mutacaoDeRepetir(

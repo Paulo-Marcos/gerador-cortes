@@ -8,11 +8,12 @@ import type { EtapaDaCadeia, SituacaoDaCadeia } from '../api';
 
 vi.hoisted(() => vi.stubEnv('VITE_API_URL', 'http://api.test/api'));
 const repetir = vi.hoisted(() => vi.fn());
-vi.mock('../api', () => ({ cadeiaApi: { situacao: vi.fn(), repetir } }));
+const pedir = vi.hoisted(() => vi.fn());
+vi.mock('../api', () => ({ cadeiaApi: { situacao: vi.fn(), pedir, repetir } }));
 
 const { ToastProvider } = await import('@/components/ui/toaster');
 const { PainelDaCadeia } = await import('../PainelDaCadeia');
-const { mutacaoDeRepetir, relerALive } = await import('../useCadeiaDaAnalise');
+const { mutacaoDePedir, mutacaoDeRepetir, relerALive } = await import('../useCadeiaDaAnalise');
 const { cadeiaKey } = await import('@/shared/chavesDeCache');
 const { opcoesDaAnaliseComAsDuas } = await import('@/features/diarizacao/useDiarizacao');
 const { cadeiaPodeAndar, marcoDaCadeia } = await import('../leituraDaCadeia');
@@ -139,6 +140,24 @@ describe('os botões', () => {
     qc.setQueryData(cadeiaKey('live'), cadeia(['feita', 'falhou', 'feita']));
     opcoesDaAnaliseComAsDuas(qc, 'live', vi.fn()).onSuccess([]);
     expect(qc.getQueryState(cadeiaKey('live'))?.isInvalidated).toBe(true);
+  });
+
+  it('"As duas" confirma que começou e mostra o quadro da análise', async () => {
+    pedir.mockResolvedValue({ message: 'Comecei a análise.' });
+    const qc = new QueryClient();
+    const avisar = vi.fn();
+    qc.setQueryData(cadeiaKey('live'), cadeia(['feita', 'feita', 'feita'], { em_curso: false }));
+    const pedido = new MutationObserver(qc, mutacaoDePedir(qc, 'live', avisar));
+    await pedido.mutate({ usarDiarizacao: false, asDuas: true });
+    expect(pedir).toHaveBeenCalledWith('live', false);
+    expect(avisar).toHaveBeenCalledWith('Comecei a análise.', 'success');
+    expect(qc.getQueryState(cadeiaKey('live'))?.isInvalidated).toBe(true);
+  });
+
+  it('"As duas" recusada diz o motivo', () => {
+    const avisar = vi.fn();
+    mutacaoDePedir(new QueryClient(), 'live', avisar).onError(new Error('sem transcrição'));
+    expect(avisar).toHaveBeenCalledWith('sem transcrição', 'error');
   });
 
   it('a recusa do backend vira aviso, com o motivo dele', () => {
