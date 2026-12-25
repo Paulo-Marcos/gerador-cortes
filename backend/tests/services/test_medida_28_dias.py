@@ -172,7 +172,8 @@ async def test_apagado_e_agendado_nao_gastam_consulta(banco, youtube):
 
 
 @pytest.mark.asyncio
-async def test_o_agendado_do_app_conta_da_data_marcada(banco, youtube):
+async def test_o_corte_agendado_conta_da_data_do_youtube_e_nao_da_marcada(banco, youtube):
+    # Marcado para o dia 11, mas foi ao ar no dia 1: é o `publishedAt` que diz.
     await _video(banco, "v", datetime(2026, 9, 1, 15))
     async with banco() as db, db.begin():
         db.add(Projeto(id="p", youtube_url="https://youtu.be/x", canal_origem="@teste"))
@@ -187,8 +188,8 @@ async def test_o_agendado_do_app_conta_da_data_marcada(banco, youtube):
         )
     await svc.medir_o_que_fechou(AGORA)
     assert (youtube.consultas[0].inicio, youtube.consultas[0].fim) == (
-        date(2026, 9, 11),
-        date(2026, 10, 8),
+        date(2026, 9, 1),
+        date(2026, 9, 28),
     )
 
 

@@ -101,12 +101,12 @@ async def test_a_sincronizacao_diz_a_medida_quais_videos_sao_publicos(banco, you
 
 
 @pytest.mark.asyncio
-async def test_o_short_agendado_conta_da_data_marcada(banco, youtube):
+async def test_o_short_agendado_conta_da_data_do_youtube_e_nao_da_marcada(banco, youtube):
     marcado = datetime(2026, 9, 11, 18)
     await _gravar(banco, _video(SHORT), _publicacao("youtube_shorts", marcado))
     await svc.medir_o_que_fechou(AGORA)
     [consulta] = youtube.consultas
-    assert (consulta.inicio, consulta.fim) == (date(2026, 9, 11), date(2026, 10, 8))
+    assert (consulta.inicio, consulta.fim) == (date(2026, 9, 1), date(2026, 9, 28))
 
 
 @pytest.mark.asyncio

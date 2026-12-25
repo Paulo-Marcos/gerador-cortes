@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime, timedelta
 
 import pytest
 from app.domain.publicacao.janela_da_medida import (
@@ -11,7 +11,6 @@ from app.domain.publicacao.janela_da_medida import (
     consultas_da_medida,
     dia_do_relatorio,
     proxima_tentativa,
-    quando_foi_ao_ar,
 )
 
 
@@ -42,18 +41,6 @@ def test_dia_com_mais_de_200_videos_se_divide():
     videos = [VideoPorMedir(f"v{i}", datetime(2026, 9, 1, 15)) for i in range(201)]
     consultas = consultas_da_medida(videos, date(2026, 12, 1))
     assert [len(c.video_ids) for c in consultas] == [200, 1]
-
-
-def test_o_agendado_conta_de_quando_vai_ao_ar_e_nao_do_envio():
-    enviado = datetime(2026, 9, 1, 12)
-    assert quando_foi_ao_ar(enviado, datetime(2026, 9, 11, 18, tzinfo=UTC)) == datetime(
-        2026, 9, 11, 18
-    )
-    # `publishedAt` que já traz a hora em que foi ao ar não anda para trás.
-    assert quando_foi_ao_ar(datetime(2026, 9, 12), datetime(2026, 9, 11, tzinfo=UTC)) == datetime(
-        2026, 9, 12
-    )
-    assert quando_foi_ao_ar(enviado, None) == enviado
 
 
 @pytest.mark.parametrize(
