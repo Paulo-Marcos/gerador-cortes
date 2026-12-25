@@ -27,8 +27,8 @@ import { ocupacaoDoPalco, recorteInicial, redimensionarPalco } from './arrastarS
 import { PalcoPrevia } from './PalcoPrevia';
 import { CabecalhoArrastavelNoShort, numerarSecoes, TexturaDoAtual } from './SecoesDoEstilo';
 import { mudancaDoArranjo, mudancaDoPalco, palcoDoShort } from './aplicarPalco';
-import { usePalcoDoCorte } from './useShortsDoCorte';
-import { useArranjosDePalco } from './useShortsDoCorte';
+import { AvisoDoRosto } from './RostoNoTrecho';
+import { useArranjosDePalco, usePalcoDoCorte } from './useShortsDoCorte';
 import type { AtualizarShortBody, PlanoDesenhavel, Retangulo, ShortSugerido } from './shortsApi';
 import { Icon } from '@/upgrade/Icon';
 
@@ -646,9 +646,9 @@ export function DefinirPalcoModal({
             `self-start` antes do `sticky`: item de grid estica por padrão, e um
             item da altura da linha inteira não tem para onde grudar. */}
         <div className="flex flex-col items-center gap-1 lg:sticky lg:top-0 lg:self-start">
-          <span className="font-code text-[10px] text-fg-2">
-            como vai sair
-          </span>
+          <span className="font-code text-[10px] text-fg-2">como vai sair</span>
+          {/* RN-62: por que a janela não ficou no rosto, quando não ficou. */}
+          <AvisoDoRosto plano={planoNaTela} />
           {planoNaTela ? (
             // Ao mover, a prévia cresce: as alças de canto ficam sobre a borda
             // do bloco, e num quadro de 220px de largura elas se sobrepõem umas

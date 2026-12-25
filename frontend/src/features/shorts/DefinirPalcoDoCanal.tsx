@@ -69,6 +69,7 @@ export function planoDeExemplo(): PlanoDesenhavel {
     })),
     slots: janelas,
     ajustados: [],
+    rosto: null,
     moldura: 'palco',
     faixas: [],
   };

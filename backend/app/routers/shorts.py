@@ -342,6 +342,7 @@ class AtualizarShortRequest(BaseModel):
     inicio_seg: float | None = None
     fim_seg: float | None = None
     foco_x: float | None = None
+    acompanhar_rosto: bool | None = None  # RN-62
     arranjo_palco: str | None = None
     janela_cheia: str | None = None
     ajustes_palco: dict | None = None
@@ -351,8 +352,7 @@ class AtualizarShortRequest(BaseModel):
     fundo_palco: str | None = None
     # D-552: a TEXTURA do palco (id de fundo), e qual preset a trouxe.
     fundo_editorial: str | None = None
-    # D-604: as fatias do bruto que o short toca, na ORDEM EM QUE TOCAM.
-    # `[]` desfaz a colagem e devolve o short a janela unica.
+    # D-604: as fatias do bruto, na ORDEM EM QUE TOCAM. `[]` volta a janela unica.
     segmentos: list[SegmentoRequest] | None = None
     legenda_cor: str | None = None
     legenda_fonte: str | None = None

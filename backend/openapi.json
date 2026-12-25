@@ -1037,6 +1037,17 @@
       "AtualizarShortRequest": {
         "description": "A decisão da curadoria. Todo campo é opcional — só o que veio é aplicado.",
         "properties": {
+          "acompanhar_rosto": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acompanhar Rosto"
+          },
           "ajustes_palco": {
             "anyOf": [
               {
@@ -4842,6 +4853,18 @@
         ],
         "title": "EstadoDoPalcoResponse",
         "type": "object"
+      },
+      "EstadoDoRosto": {
+        "description": "O que o \"acompanhar o rosto\" fez neste trecho.\n\nNO_ROSTO     — a janela se centrou no rosto.\nNO_LIMITE    — centrar passaria da câmera ou traria a faixa: parou antes.\nNO_CENTRO    — ligado, mas sem rosto certo: vale o centro de sempre.\nDESLIGADO    — o operador não quer, ou o short é de antes da regra.\nINDISPONIVEL — neste arranjo a janela não tem para onde andar.",
+        "enum": [
+          "no_rosto",
+          "no_limite",
+          "no_centro",
+          "desligado",
+          "indisponivel"
+        ],
+        "title": "EstadoDoRosto",
+        "type": "string"
       },
       "EstadoItem": {
         "description": "Onde um item do lote está.\n\n`SUA_VEZ` é o estado que só existe por causa do TikTok e do Instagram: o\ntrabalho da máquina acabou e o do humano começou. Sem ele a tela teria de\nescolher entre mentir (\"publicado\") e assustar (\"erro\") — e nenhum dos dois\ndescreve uma aba aberta esperando um clique.\n\n`CONFERIR` é o primo dele, do lado de lá do clique (D-894): o robô apertou\nPublicar e a página não confirmou. O post pode ter saído — e por isso não é\n`ERRO`, que convida a subir de novo e duplicaria o vídeo no perfil.",
@@ -9709,6 +9732,16 @@
             "title": "Regioes",
             "type": "object"
           },
+          "rosto": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RostoDoPalco"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "slots": {
             "additionalProperties": {
               "$ref": "#/components/schemas/RetanguloEmPixels"
@@ -9742,6 +9775,7 @@
           "recortes",
           "slots",
           "ajustados",
+          "rosto",
           "moldura",
           "faixas"
         ],
@@ -11655,6 +11689,24 @@
         "title": "RodadasDasCenasResponse",
         "type": "object"
       },
+      "RostoDoPalco": {
+        "description": "O que o \"acompanhar o rosto\" fez neste trecho, e a frase que explica (RN-62).",
+        "properties": {
+          "estado": {
+            "$ref": "#/components/schemas/EstadoDoRosto"
+          },
+          "motivo": {
+            "title": "Motivo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "estado",
+          "motivo"
+        ],
+        "title": "RostoDoPalco",
+        "type": "object"
+      },
       "RoteiroDeCenasDoCorte": {
         "additionalProperties": true,
         "description": "O roteiro visual no formato com envelope; o antigo é a lista pura.",
@@ -12023,6 +12075,10 @@
       },
       "ShortResponse": {
         "properties": {
+          "acompanhar_rosto": {
+            "title": "Acompanhar Rosto",
+            "type": "boolean"
+          },
           "ajustes_palco": {
             "additionalProperties": {
               "$ref": "#/components/schemas/RetanguloDoPalco"
@@ -12234,6 +12290,7 @@
           "status",
           "foco_x",
           "foco_efetivo",
+          "acompanhar_rosto",
           "arquivo_short_path",
           "arquivo_previa_path",
           "arranjo_palco",

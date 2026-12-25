@@ -6078,6 +6078,8 @@ export interface components {
          * @description A decisão da curadoria. Todo campo é opcional — só o que veio é aplicado.
          */
         AtualizarShortRequest: {
+            /** Acompanhar Rosto */
+            acompanhar_rosto?: boolean | null;
             /** Ajustes Palco */
             ajustes_palco?: {
                 [key: string]: unknown;
@@ -7517,6 +7519,18 @@ export interface components {
                 [key: string]: components["schemas"]["RetanguloEmPixels"];
             };
         };
+        /**
+         * EstadoDoRosto
+         * @description O que o "acompanhar o rosto" fez neste trecho.
+         *
+         *     NO_ROSTO     — a janela se centrou no rosto.
+         *     NO_LIMITE    — centrar passaria da câmera ou traria a faixa: parou antes.
+         *     NO_CENTRO    — ligado, mas sem rosto certo: vale o centro de sempre.
+         *     DESLIGADO    — o operador não quer, ou o short é de antes da regra.
+         *     INDISPONIVEL — neste arranjo a janela não tem para onde andar.
+         * @enum {string}
+         */
+        EstadoDoRosto: "no_rosto" | "no_limite" | "no_centro" | "desligado" | "indisponivel";
         /**
          * EstadoItem
          * @description Onde um item do lote está.
@@ -9438,6 +9452,7 @@ export interface components {
             regioes: {
                 [key: string]: components["schemas"]["RetanguloEmPixels"];
             };
+            rosto: components["schemas"]["RostoDoPalco"] | null;
             /** Slots */
             slots: {
                 [key: string]: components["schemas"]["RetanguloEmPixels"];
@@ -10253,6 +10268,15 @@ export interface components {
             versao: string;
         };
         /**
+         * RostoDoPalco
+         * @description O que o "acompanhar o rosto" fez neste trecho, e a frase que explica (RN-62).
+         */
+        RostoDoPalco: {
+            estado: components["schemas"]["EstadoDoRosto"];
+            /** Motivo */
+            motivo: string;
+        };
+        /**
          * RoteiroDeCenasDoCorte
          * @description O roteiro visual no formato com envelope; o antigo é a lista pura.
          */
@@ -10426,6 +10450,8 @@ export interface components {
         };
         /** ShortResponse */
         ShortResponse: {
+            /** Acompanhar Rosto */
+            acompanhar_rosto: boolean;
             /** Ajustes Palco */
             ajustes_palco: {
                 [key: string]: components["schemas"]["RetanguloDoPalco"];
