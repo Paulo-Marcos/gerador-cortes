@@ -299,6 +299,22 @@ def test_a_trilha_da_live_aparece_inteira(pagina: Page, tela: str) -> None:
     assert trilha.evaluate("(e) => e.scrollWidth - e.clientWidth") <= 0
 
 
+@pytest.mark.parametrize("largura", [1600, 1680, 1760, 1919])
+@pytest.mark.parametrize("tela", ["cortes-da-live", "pos"])
+def test_a_trilha_cabe_entre_o_notebook_e_o_monitor(
+    navegador: Browser, app: str, tela: str, largura: int
+) -> None:
+    """As contagens das outras etapas só voltam quando há largura para elas."""
+    contexto = navegador.new_context(base_url=app, viewport={"width": largura, "height": 1000})
+    pagina = contexto.new_page()
+    try:
+        _abrir(pagina, TELAS[tela])
+        trilha = pagina.get_by_role("navigation", name="Etapas da live")
+        assert trilha.evaluate("(e) => e.scrollWidth - e.clientWidth") <= 0
+    finally:
+        contexto.close()
+
+
 def test_a_dica_da_busca_aparece_inteira(pagina: Page) -> None:
     _abrir(pagina, TELAS["biblioteca"])
     dica = pagina.get_by_role("button", name="Buscar live, tela ou ação").locator("span")
