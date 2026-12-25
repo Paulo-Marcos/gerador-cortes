@@ -306,6 +306,52 @@ jobs:
         working-directory: backend
         run: .venv\Scripts\python.exe -m pytest -n auto
 
+  e2e:
+    name: Ponta a ponta (app no Chromium)
+    runs-on: ubuntu-latest
+    # A suíte abre o app inteiro num canal inventado; fica fora do `testpaths`, por isso tem job.
+    # 3 min 35 s na primeira execução (25/12/2026), 2 min 6 s deles nos testes.
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            video-renderer/package-lock.json
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt -r requirements-dev.txt
+          npm ci --prefix ../frontend
+          npm ci --prefix ../video-renderer
+
+      - name: Install ffmpeg e Chromium
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          playwright install --with-deps chromium
+
+      - name: Run pytest e2e
+        run: pytest e2e
+
   ci-ok:
     # D-820: o único check que a proteção da main exige. Ela exigia cada job
     # pelo nome, e quando o Node 20 saiu da matriz (D-781) dois nomes sumiram e
@@ -315,7 +361,7 @@ jobs:
     # conta como aprovado na proteção. O passo abaixo precisa do mesmo cuidado.
     name: CI ok
     if: always()
-    needs: [secret-scan, backend, frontend, video-renderer, windows]
+    needs: [secret-scan, backend, frontend, video-renderer, windows, e2e]
     runs-on: ubuntu-latest
     # D-1218: mediana 3 s, máximo 5 s. O prazo não conta a espera: o `needs`
     # segura o job antes de ele começar, e o relógio só anda com ele rodando.
