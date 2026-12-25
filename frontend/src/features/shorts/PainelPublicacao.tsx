@@ -82,7 +82,7 @@ export function PainelPublicacao({ short, corteId, onEscreverPost, onEscolherCap
               ? 'a IA está escrevendo o post…'
               : post.data?.gerado
                 ? `${post.data.hashtags.length} hashtags`
-                : `sem texto proprio — vai publicar como "${short.titulo}"`}
+                : `sem texto próprio — vai publicar como "${short.titulo}"`}
           </span>
         </span>
       </button>
@@ -113,7 +113,7 @@ export function PainelPublicacao({ short, corteId, onEscreverPost, onEscolherCap
       {previa.isLoading && <p className="text-pequeno text-fg-2">Montando os pacotes…</p>}
       {previa.isError && (
         <p className="text-pequeno text-fg-3">
-          {mensagemErro(previa.error, 'nao consegui montar os pacotes')}
+          {mensagemErro(previa.error, 'não consegui montar os pacotes')}
         </p>
       )}
 

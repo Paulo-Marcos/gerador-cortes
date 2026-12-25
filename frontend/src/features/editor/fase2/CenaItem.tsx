@@ -22,7 +22,7 @@ import { mensagemErro } from '@/lib/mensagemErro';
 //   - Grid 2: Subtexto / Contexto
 //   - Comparativo: RotuloA / RotuloB
 //   - Ficha: Nome curto
-//   - Caption "Visual da cena (sobrescreve padrao do projeto)"
+//   - Caption "Visual da cena (sobrescreve o padrão do projeto)"
 //   - Grid 3 ConfigSelect: Sombra / Layout / Modelo (todos com Auto)
 //   - Se ficha_biografica: bloco retrato (avatar/status + Trocar/URL)
 //   - Acoes: Ir (fantasma) · spacer · Aplicar (secundário) → fecha
@@ -98,12 +98,12 @@ export function CenaItem({ cena, ativa, sobreposta, onChange, onRiscar, onSeek, 
                 {cena.texto || meta.label}
               </span>
               {semRetrato && (
-                <Tooltip label="Ficha biografica sem retrato" side="top">
+                <Tooltip label="Ficha biográfica sem retrato" side="top">
                   <Icon name="triangle-alert" className="flex-shrink-0 text-aviso" />
                 </Tooltip>
               )}
               {sobreposta && (
-                <Tooltip label="Sobreposicao com outra cena" side="top">
+                <Tooltip label="Sobreposição com outra cena" side="top">
                   <Icon name="triangle-alert" className="flex-shrink-0 text-erro" />
                 </Tooltip>
               )}
@@ -182,16 +182,16 @@ export function CenaItem({ cena, ativa, sobreposta, onChange, onRiscar, onSeek, 
           {isComparativo && (
             <div className="mt-1.5 grid grid-cols-2 gap-1.5">
               <FieldText campo="rotuloA"
-                label="Rotulo A"
+                label="Rótulo A"
                 value={cena.rotuloA ?? ''}
                 onChange={(v) => set({ rotuloA: v })}
                 placeholder="TESE / ANTES"
               />
               <FieldText campo="rotuloB"
-                label="Rotulo B"
+                label="Rótulo B"
                 value={cena.rotuloB ?? ''}
                 onChange={(v) => set({ rotuloB: v })}
-                placeholder="ANTITESE / DEPOIS"
+                placeholder="ANTÍTESE / DEPOIS"
               />
             </div>
           )}
@@ -210,7 +210,7 @@ export function CenaItem({ cena, ativa, sobreposta, onChange, onRiscar, onSeek, 
 
           {/* Caption Visual */}
           <div className="mb-1 mt-3 text-micro text-fg-2">
-            Visual da cena (sobrescreve padrao do projeto)
+            Visual da cena (sobrescreve o padrão do projeto)
           </div>
 
           {/* Grid 3 ConfigSelect: Sombra / Layout / Modelo */}
@@ -220,21 +220,21 @@ export function CenaItem({ cena, ativa, sobreposta, onChange, onRiscar, onSeek, 
               value={cena.sombra_nivel ?? 'auto'}
               options={SOMBRA_OPTS.map((o) => ({ value: o, label: o }))}
               onChange={(v) => set({ sombra_nivel: v as SombraOpt })}
-              title="Auto usa o padrao do projeto"
+              title="Auto usa o padrão do projeto"
             />
             <FieldSelect campo="layout_card"
               label="Layout"
               value={cena.layout_card ?? 'auto'}
               options={LAYOUT_OPTS.map((o) => ({ value: o, label: o }))}
               onChange={(v) => set({ layout_card: v as LayoutOpt })}
-              title="Auto usa o padrao do projeto"
+              title="Auto usa o padrão do projeto"
             />
             <FieldSelect campo="modelo_cena"
               label="Modelo"
               value={cena.modelo_cena ?? 'auto'}
               options={MODELO_OPTS.map((o) => ({ value: o, label: o }))}
               onChange={(v) => set({ modelo_cena: v as ModeloOpt })}
-              title="Auto usa o padrao do projeto"
+              title="Auto usa o padrão do projeto"
             />
           </div>
 
@@ -402,8 +402,8 @@ function RetratoBlock({
       onChange(trimmed);
       notify(
         error instanceof Error
-          ? `Nao deu pra salvar no banco (${mensagemErro(error, 'erro desconhecido')}). URL guardada so na cena.`
-          : 'Nao deu pra salvar no banco. URL guardada so na cena.',
+          ? `Não deu pra salvar no banco (${mensagemErro(error, 'erro desconhecido')}). URL guardada só na cena.`
+          : 'Não deu pra salvar no banco. URL guardada só na cena.',
         { tone: 'warning' },
       );
     } finally {

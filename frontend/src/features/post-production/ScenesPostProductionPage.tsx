@@ -261,7 +261,7 @@ export function ScenesPostProductionPage() {
   if (!corteId && !cortesQuery.isLoading && cortes.length === 0) {
     return (
       <div className="flex min-h-[calc(100vh-3.5rem)] flex-col items-center justify-center gap-3 p-8 text-center text-fg-2">
-        <h1 className="text-titulo text-fg">Este projeto ainda nao tem cortes</h1>
+        <h1 className="text-titulo text-fg">Este projeto ainda não tem cortes</h1>
         <p className="max-w-md text-corpo">Gere ou importe cortes antes de abrir a fase de cenas.</p>
       </div>
     );
@@ -345,9 +345,9 @@ export function ScenesPostProductionPage() {
   function regerarBruto() {
     confirmacao.executarOuPedir(
       {
-        titulo: 'Regerar video bruto',
+        titulo: 'Regerar vídeo bruto',
         descricao:
-          'O trecho e re-extraido da live. Cenas, layout e metadados ja editados sao mantidos.',
+          'O trecho é reextraído da live. Cenas, layout e metadados já editados são mantidos.',
         detalhe: `Corte ${corte?.numero ?? '?'} · ${corte?.titulo_proposto ?? ''}`,
         confirmLabel: 'Regerar bruto',
       },

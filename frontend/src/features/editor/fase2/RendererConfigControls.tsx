@@ -29,7 +29,7 @@ type RenderConfigPatch = {
 const SOMBRA_LABELS: Record<Sombra, string> = {
   nenhuma: 'Sem sombra',
   leve: 'Leve',
-  media: 'Media',
+  media: 'Média',
   forte: 'Forte',
 };
 
@@ -153,7 +153,7 @@ function CardSelect({ projetoId }: Props) {
       optionLabels={LAYOUT_LABELS}
       onChange={handleLayout}
       disabled={pending}
-      title="Layout padrao dos cards · cenas com auto usam este modelo"
+      title="Layout padrão dos cards · cenas com auto usam este modelo"
     />
   );
 }
@@ -171,7 +171,7 @@ function AvancadoSelects({ projetoId }: Props) {
       optionLabels={SOMBRA_LABELS}
       onChange={handleSombra}
       disabled={pending}
-      title="Sombra padrao do projeto · cenas com auto usam este nivel"
+      title="Sombra padrão do projeto · cenas com auto usam este nível"
     />
   );
 }

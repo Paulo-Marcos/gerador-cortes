@@ -24,7 +24,7 @@ export function confirmacaoRegerarTrechos(totalDesvios: number): PedidoConfirmac
     titulo: 'Analisar trechos de novo?',
     detalhe: pluralizar(totalDesvios, 'trecho ja marcado', 'trechos ja marcados'),
     descricao:
-      'Este corte ja tem trechos marcados. Uma nova analise ACRESCENTA os trechos que o Claude encontrar — os atuais continuam na lista, inclusive os que voce marcou a mao.',
+      'Este corte já tem trechos marcados. Uma nova análise ACRESCENTA os trechos que o Claude encontrar — os atuais continuam na lista, inclusive os que você marcou à mão.',
     confirmLabel: 'Analisar de novo',
   };
 }
@@ -39,7 +39,7 @@ export function confirmacaoRegerarCenas(totalCenas: number): PedidoConfirmacao |
     titulo: 'Gerar cenas de novo?',
     detalhe: pluralizar(totalCenas, 'cena atual', 'cenas atuais'),
     descricao:
-      'Gerar de novo SUBSTITUI as cenas da IA deste corte; as manuais ficam. Os retratos das cenas da IA e a marca de validadas serao perdidos.',
+      'Gerar de novo SUBSTITUI as cenas da IA deste corte; as manuais ficam. Os retratos das cenas da IA e a marca de validadas serão perdidos.',
     confirmLabel: 'Substituir cenas',
     tone: 'danger',
   };
@@ -68,11 +68,11 @@ export function confirmacaoRegerarBruto(
   if (!brutoPronto) return null;
   const refazendo = rotulosDosOptIns(opts);
   const extras =
-    refazendo.length > 0 ? ` Junto com o bruto, sera(ao) refeito(s): ${refazendo.join(', ')}.` : '';
+    refazendo.length > 0 ? ` Junto com o bruto, será(ão) refeito(s): ${refazendo.join(', ')}.` : '';
   return {
     titulo: 'Regerar o bruto?',
-    detalhe: 'o video bruto ja existe',
-    descricao: `O video bruto deste corte sera renderizado de novo, substituindo o atual.${extras}`,
+    detalhe: 'o vídeo bruto já existe',
+    descricao: `O vídeo bruto deste corte será renderizado de novo, substituindo o atual.${extras}`,
     confirmLabel: 'Regerar bruto',
     tone: 'danger',
   };
