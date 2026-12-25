@@ -20,6 +20,7 @@ from app.models.canal import (
 from app.models.capas import UltimoPedidoDeCapa
 from app.models.conferencia_da_legenda import ConferenciaDaLegenda
 from app.models.linha_do_tempo import MarcoDaEsteira
+from app.models.medidas import MedidaDos28Dias
 from app.models.passagens import PassagemGuardada, Tema
 from app.models.projeto import Corte, MetadadoCorte, Projeto
 from app.models.shorts import (
@@ -42,6 +43,7 @@ __all__ = [
     "LayoutPreset",
     "LiveCandidata",
     "MarcoDaEsteira",
+    "MedidaDos28Dias",
     "MetadadoCorte",
     "MetadadoShort",
     "PassagemGuardada",
