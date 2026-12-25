@@ -48,6 +48,7 @@ from app.domain.corte.segment_calculator import (
     normalizar_desvio,
 )
 from app.domain.corte.silencios import silencios_a_gravar
+from app.domain.corte.sincronia_por_parte import gravar_partes, validar_partes
 from app.domain.corte.snap_desvios import palavras_do_corte, snap_desvio_a_palavras
 from app.domain.corte.youtube_layout import mesclar_no_layout_do_corte, normalizar_layout_youtube
 from app.domain.projeto.diarizacao_align import anotar_falantes_do_projeto, mapa_falantes_para_meta
@@ -65,6 +66,7 @@ from app.services.claude_ia import (
 )
 from app.services.juncao_recusada import recusar_juncao_invalida
 from app.services.marca_do_riscado import marcar_riscado, soltar_midia_do_riscado
+from app.services.partes_do_corte import dividir_a_sincronia, juntar_a_sincronia
 from app.services.riscados_do_corte import (
     dividir_riscados,
     juntar_riscados,
@@ -300,6 +302,7 @@ class AtualizarCorteDTO:
     layout_youtube: dict | None = None
     hints_thumbnail: str | None = None
     audio_offset_ms: int | None = None
+    sincronia_por_parte: list[dict] | None = None
 
 
 # ─── Os passos do PATCH do corte (D-716: saíram de `CorteService.atualizar`) ──
@@ -366,8 +369,9 @@ def _aplicar_transcricao_e_ajustes(corte: Corte, dados: AtualizarCorteDTO) -> No
     if dados.hints_thumbnail is not None:
         corte.hints_thumbnail = dados.hints_thumbnail.strip()
     if dados.audio_offset_ms is not None:
-        # Lip-sync: limite generoso de ±10s evita valores absurdos vindos da UI.
         corte.audio_offset_ms = max(-10_000, min(10_000, int(dados.audio_offset_ms)))
+    if dados.sincronia_por_parte is not None:
+        corte.sincronia_por_parte = gravar_partes(validar_partes(dados.sincronia_por_parte))
 
 
 def _recusar_cenas_que_nao_cabem(corte: Corte, cenas_recebidas: list) -> None:
@@ -823,19 +827,13 @@ class CorteService:
             try:
                 desvios = json.loads(corte.desvios or "[]")
             except json.JSONDecodeError:
-                logger.warning(
-                    "[dividir] desvios do corte %s corrompidos (JSON inválido); "
-                    "assumindo lista vazia.",
-                    corte.id,
-                )
+                logger.warning("[dividir] desvios do corte %s: JSON inválido, sem eles.", corte.id)
                 desvios = []
             desvios_esq, desvios_dir = dividir_desvios_no_ponto(desvios, ponto)
             riscados_dir = dividir_riscados(corte, ponto)
 
-            # D-576: o arranjo é uma permutação do intervalo, então partir o
-            # intervalo parte o arranjo. Cada metade fica com os blocos que lhe
-            # cabem, esticados para ladrilhar a própria borda nova e NA ORDEM que
-            # o editor tinha escolhido. Corte sem arranjo continua sem arranjo.
+            # D-576: partir o intervalo parte o arranjo. Cada metade fica com os blocos que
+            # lhe cabem, esticados até a borda nova e NA ORDEM que o editor escolheu.
             from app.domain.corte.arranjo_blocos import parse as parse_arranjo
             from app.domain.corte.arranjo_blocos import reconciliar, serializar
 
@@ -860,6 +858,7 @@ class CorteService:
                 desvios=json.dumps(desvios_dir, ensure_ascii=False),
                 desvios_riscados=riscados_dir,
                 alertas_conferir=alertas_dir,
+                sincronia_por_parte=dividir_a_sincronia(corte, ponto),  # RN-64
                 arranjo_blocos=json.dumps(arranjo_dir, ensure_ascii=False),
                 status=StatusCorte.PROPOSTO,
                 is_leitura=corte.is_leitura,
@@ -1005,6 +1004,7 @@ class CorteService:
             )
             primeiro.arranjo_blocos = json.dumps(serializar(arranjo_mesclado), ensure_ascii=False)
 
+            juntar_a_sincronia(primeiro, segundo)  # RN-64
             primeiro.fim_seg = float(segundo.fim_seg or 0.0)
             primeiro.fim_hms = segundo.fim_hms
 

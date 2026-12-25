@@ -91,6 +91,7 @@ export function useGerarBruto(corteId: string, projetoId?: string) {
         status: 'cortando',
         clip_gerado: false,
         bruto_defasado: false,
+        sincronia_mudou: false,
         clip_path: previous?.clip_path ?? '',
       });
       return { previous };

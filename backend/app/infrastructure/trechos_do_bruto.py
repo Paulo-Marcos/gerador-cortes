@@ -14,23 +14,47 @@ vídeo final, porque somar durações erra a posição em até 2 s.
 from __future__ import annotations
 
 import json
+from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Any
 
 from app.infrastructure.worker_queue import escrever_json_atomico
+
+
+@dataclass(frozen=True)
+class SincroniaAplicada:
+    """O que o bruto corrigiu na imagem (RN-56 e RN-64), em tempo da live.
+
+    - ``partes``: as ajustadas à mão, recortadas nos trechos do bruto.
+    - ``webcam``: os trechos em que a correção automática da webcam entrou.
+    """
+
+    partes: list[dict[str, Any]]
+    webcam: list[list[float]]
 
 
 def arquivo_do_registro(bruto: Path) -> Path:
     return bruto.with_name(f"{bruto.name}.trechos.json")
 
 
-def gravar(bruto: Path, trechos: list[tuple[float, float]], audio_offset_ms: int = 0) -> None:
-    """Guarda a duração de cada trecho, na ordem em que entraram no bruto, e o ajuste
-    de áudio aplicado: o do corte pode mudar depois, e o arquivo segue com o de antes."""
+def gravar(
+    bruto: Path,
+    trechos: list[tuple[float, float]],
+    audio_offset_ms: int = 0,
+    sincronia: SincroniaAplicada | None = None,
+) -> None:
+    """Guarda a duração de cada trecho, na ordem em que entraram no bruto, e a sincronia
+    aplicada: a do corte pode mudar depois, e o arquivo segue com a de antes."""
     duracoes = [round(fim - inicio, 3) for inicio, fim in trechos]
     pares = [[round(inicio, 3), round(fim, 3)] for inicio, fim in trechos]
     escrever_json_atomico(
         arquivo_do_registro(bruto),
-        {"duracoes": duracoes, "trechos": pares, "audio_offset_ms": audio_offset_ms},
+        {
+            "duracoes": duracoes,
+            "trechos": pares,
+            "audio_offset_ms": audio_offset_ms,
+            **({"sincronia": asdict(sincronia)} if sincronia else {}),
+        },
     )
 
 
@@ -57,5 +81,15 @@ def ler_audio_offset_ms(bruto: Path) -> int | None:
     try:
         dados = json.loads(arquivo_do_registro(bruto).read_text(encoding="utf-8"))
         return int(dados["audio_offset_ms"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def ler_sincronia(bruto: Path) -> SincroniaAplicada | None:
+    """O que foi corrigido na imagem, ou `None` (registro anterior à RN-64 ou ilegível)."""
+    try:
+        dados = json.loads(arquivo_do_registro(bruto).read_text(encoding="utf-8"))
+        aplicada = dados["sincronia"]
+        return SincroniaAplicada(list(aplicada["partes"]), list(aplicada["webcam"]))
     except (OSError, ValueError, KeyError, TypeError):
         return None
