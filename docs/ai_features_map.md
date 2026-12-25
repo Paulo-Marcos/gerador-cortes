@@ -22,7 +22,8 @@ O router (`backend/app/routers/claude_ia.py`, montado em `/api/claude`) valida `
 
 ### 2.1 Análise da live (cortes)
 - **Descrição**: analisa a transcrição da live inteira e propõe os cortes (início/fim, título, tema), encadeando o refazer-transcrição e, em segundo plano, a geração de trechos a remover dos cortes novos com o mesmo provedor (D-976, `services/depois_da_analise.py`).
-- **Rota**: `POST /api/claude/projeto/{projeto_id}/analisar?usar_diarizacao=&provider=`
+- **Dispara sozinha** no fim da transcrição, com o Claude, o Gemini e os trechos em seguida (RN-61): `services/cadeia_da_analise.py`; na tela, `features/cadeia-da-analise/`. Acompanhar e repetir: `/api/projetos/{projeto_id}/cadeia`
+- **Rota** (uma IA, a pedido): `POST /api/claude/projeto/{projeto_id}/analisar?usar_diarizacao=&provider=`
 - **Service**: `AnaliseService.analisar_via_claude` → `ClaudeIaService.gerar_cortes` / `_gerar_cortes_em_lote`
 - **Hook**: `useAnalisarComDiarizacao` (`frontend/src/hooks/useDiarizacao.ts`)
 - **UI**: `AnaliseIaModal.tsx`
