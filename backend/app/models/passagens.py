@@ -52,3 +52,22 @@ class PassagemGuardada(Base):
     # O porquê, escrito pelo operador; opcional.
     anotacao: Mapped[str] = mapped_column(Text, default="")
     criado_em: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class Montagem(Base):
+    """O vídeo que o operador está montando com as passagens de um tema (RN-66).
+
+    Mora à parte do tema porque guarda cópias: ver `domain/passagem/montagem`. A tela usa
+    uma por tema, a mais recente; o banco não prende isso, porque tirar uma restrição do
+    SQLite pede refazer a tabela.
+    """
+
+    __tablename__ = "montagens"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tema_id: Mapped[str] = mapped_column(String(36), ForeignKey("temas.id"), index=True)
+    # Lista JSON de `ItemDaMontagem`, na ordem do vídeo: a ordem É a lista.
+    itens: Mapped[str] = mapped_column(Text)
+    atualizado_em: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
+    )

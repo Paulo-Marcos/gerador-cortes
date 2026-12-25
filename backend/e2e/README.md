@@ -21,6 +21,7 @@ geometria e navegação, nunca imagem.
 | As sete etapas da trilha cabem na linha | telas de dentro da live, a 1366 e 1920; Cortes da live e Pós também de 1600 a 1919 |
 | O cartão da live sem cortes abre a tela que tem o botão "Analisar com a IA" | Biblioteca → live, a 1366 e 1920 |
 | A dica da busca, os pesos do ranking e o tamanho do vídeo aparecem à vista | Biblioteca, Ranking e Revisão |
+| O roteiro do vídeo se ordena arrastando e pelo teclado, e reabre igual | Montar vídeo |
 
 ## Rodar
 
@@ -52,7 +53,7 @@ python -m e2e.servidor --porta 8297 --pasta <pasta vazia> [--sem-dados]
 
 | Arquivo | O que tem |
 |---|---|
-| `dados.py` | o canal: uma live em cada status, um corte em cada passo, shorts com e sem publicação |
+| `dados.py` | o canal: uma live em cada status, um corte em cada passo, shorts com e sem publicação, um tema com vídeo em montagem |
 | `servidor.py` | o backend isolado, semeado com esses dados |
 | `sondas.py` | as medidas feitas na tela |
 | `test_telas.py` | a tabela de telas e as regras |

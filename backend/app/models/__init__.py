@@ -21,7 +21,7 @@ from app.models.capas import UltimoPedidoDeCapa
 from app.models.conferencia_da_legenda import ConferenciaDaLegenda
 from app.models.linha_do_tempo import MarcoDaEsteira
 from app.models.medidas import MedidaDos28Dias
-from app.models.passagens import PassagemGuardada, Tema
+from app.models.passagens import Montagem, PassagemGuardada, Tema
 from app.models.projeto import Corte, MetadadoCorte, Projeto
 from app.models.shorts import (
     ErroDoRobo,
@@ -46,6 +46,7 @@ __all__ = [
     "MedidaDos28Dias",
     "MetadadoCorte",
     "MetadadoShort",
+    "Montagem",
     "PassagemGuardada",
     "Projeto",
     "PublicacaoSemCapa",

@@ -14,11 +14,13 @@ import subprocess
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from app.domain.passagem.montagem import ItemDaMontagem, PapelDaPassagem, itens_para_json
 from app.models import (
     Corte,
     LiveCandidata,
     MetadadoCorte,
     MetadadoShort,
+    Montagem,
     PassagemGuardada,
     Projeto,
     PublicacaoShort,
@@ -36,6 +38,7 @@ LIVE_VAZIA = "live-sem-cortes"
 CORTE_PRONTO = "corte-pronto"
 FIRE = "corte-com-bruto"
 FIRE_PUBLICADO = "corte-no-ar"
+TEMA = "tema-longo"
 
 _DURACAO_DO_BRUTO = 40
 _DURACAO_DA_LIVE = 3600
@@ -299,6 +302,46 @@ def _passagens() -> list[PassagemGuardada]:
     ]
 
 
+def _montagem() -> Montagem:
+    """Só cópias que já saíram do tema: a página Temas continua com as passagens dela."""
+
+    def item(id_: str, live: str, inicio: int, **mais) -> ItemDaMontagem:
+        video_id = f"{live[-11:]:_<11}"
+        return ItemDaMontagem(
+            passagem_id=id_,
+            video_id=video_id,
+            url_da_live=f"https://www.youtube.com/watch?v={video_id}",
+            data_da_live="20261128",
+            inicio_seg=inicio,
+            fim_seg=inicio + 95,
+            **mais,
+        )
+
+    fala = "fala inventada sobre o assunto do tema, "
+    itens = [
+        item(
+            "montada-abre",
+            LIVE,
+            300,
+            titulo_da_live=TITULO_DA_LIVE,
+            fala=fala * 12,
+            pergunta="Por que isso importa?",
+            papel=PapelDaPassagem.ABERTURA,
+        ),
+        item("montada-sem-video", "live-que-saiu", 60, titulo_da_live=_TITULO_LONGO, fala=fala * 3),
+        item(
+            "montada-sem-titulo",
+            LIVE_VAZIA,
+            1200,
+            titulo_da_live="",
+            fala=fala,
+            pergunta="E o que se faz com isso?",
+            papel=PapelDaPassagem.CONCLUSAO,
+        ),
+    ]
+    return Montagem(id="montagem", tema_id=TEMA, itens=itens_para_json(itens))
+
+
 def _video(destino: Path, segundos: int, tamanho: str) -> None:
     """Imagem de teste do ffmpeg, com som. A taxa fixa passa de 1 MB, que é o piso do app."""
     destino.parent.mkdir(parents=True, exist_ok=True)
@@ -368,9 +411,9 @@ async def gravar_banco(db: AsyncSession) -> None:
     db.add_all(
         [
             Tema(id="tema-curto", nome="Platão", chave="platao"),
-            Tema(id="tema-longo", nome=_TITULO_LONGO[:80], chave="tema-longo"),
+            Tema(id=TEMA, nome=_TITULO_LONGO[:80], chave="tema-longo"),
         ]
     )
     await db.flush()
-    db.add_all(_passagens())
+    db.add_all([*_passagens(), _montagem()])
     await db.commit()
