@@ -322,12 +322,13 @@ describe('a mesma cor na linha do tempo', () => {
     expect(riscada).toContain(', riscada"');
     const html = timeline('c1');
     // O último ícone antes do texto do bloco (o primeiro é o do tipo da cena).
+    // O lucide 1 põe também os apelidos na classe do svg: vale o ícone estar entre elas.
     const iconeAntes = (texto: string) =>
-      [...html.slice(0, html.indexOf(`</svg>${texto}`)).matchAll(/lucide-([a-z-]+)/g)].at(-1)?.[1];
-    expect(iconeAntes('Conferida')).toBe('check');
-    expect(iconeAntes('Com aviso')).toBe('triangle-alert');
-    expect(iconeAntes('Escrita à mão')).toBe('pen');
-    expect(iconeAntes('Riscada<')).toBe('eye-off');
+      [...html.slice(0, html.indexOf(`</svg>${texto}`)).matchAll(/<svg[^>]* class="([^"]*)"/g)].at(-1)?.[1].split(' ');
+    expect(iconeAntes('Conferida')).toContain('lucide-check');
+    expect(iconeAntes('Com aviso')).toContain('lucide-triangle-alert');
+    expect(iconeAntes('Escrita à mão')).toContain('lucide-pen');
+    expect(iconeAntes('Riscada<')).toContain('lucide-eye-off');
   });
 
   it('a legenda leva o mesmo ícone do bloco', () => {

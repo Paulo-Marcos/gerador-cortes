@@ -68,7 +68,7 @@ describe('OverflowMenu', () => {
     expect(finalizar).toContain('lucide-check-check');
     expect(finalizar).toContain('width="14"');
     expect(finalizar).toContain('>F<');
-    expect(apagar).toContain('lucide-trash2');
+    expect(apagar).toContain('lucide-trash-2');
   });
 
   it('item perigoso pinta o ícone de erro; o comum fica no tom apagado', () => {
