@@ -2,6 +2,7 @@
 Serviço de Análise — gera cortes via Claude e os salva no projeto
 """
 
+import asyncio
 import json
 import logging
 import uuid
@@ -25,6 +26,7 @@ from app.services import depois_da_analise, juncao_das_analises, registro_da_cad
 from app.services.canal import editorial_skills
 from app.services.ciclo_de_vida import mudar_projeto
 from app.services.claude_ia import SKILL_CORTES, ClaudeIaService, _carregar_transcricao_raw
+from app.services.pedidos_por_fora import como_analise
 from app.services.tasks import fire_and_forget
 from sqlalchemy import delete as sa_delete
 from sqlalchemy import select as sa_select
@@ -148,12 +150,10 @@ def _ler_proposta(corte_data: dict, palavras: list[dict], origem: str) -> tuple[
 
 class AnaliseService:
     @staticmethod
+    @como_analise
     async def reanalisar(projeto_id: str) -> int:
-        """Apaga os cortes do projeto e refaz a análise do zero; devolve quantos saíram.
-
-        Útil quando o guia editorial mudou e se quer outra safra de cortes. O projeto
-        volta a `pronto` antes de a análise partir (D-703).
-        """
+        """Apaga os cortes e refaz a análise do zero, para quando o guia mudou; devolve quantos
+        saíram. O projeto volta a `pronto` antes de a análise partir (D-703)."""
         async with AsyncSessionLocal() as db, db.begin():
             projeto = await db.get(Projeto, projeto_id)
             if not projeto:
@@ -165,13 +165,11 @@ class AnaliseService:
             ).rowcount
             mudar_projeto(projeto, StatusProjeto.PRONTO, origem="reanalisar/refazer-transcricao")
 
-        logger.info(
-            f"[Reanálise] Projeto {projeto_id[:8]}: {removidos} cortes removidos. "
-            f"Disparando nova análise..."
-        )
+        logger.info(f"[Reanálise] {projeto_id[:8]}: {removidos} cortes removidos; reanalisando.")
         fire_and_forget(
             AnaliseService.analisar_transcricao(projeto_id), name=f"reanalise-{projeto_id[:8]}"
         )
+        await asyncio.sleep(0)  # A tarefa começa, e se marca, antes de esta marca sair.
         return removidos
 
     @staticmethod
@@ -531,6 +529,7 @@ class AnaliseService:
         return criados
 
     @staticmethod
+    @como_analise
     async def analisar_transcricao(projeto_id: str):
         """Análise em segundo plano: a falha e o aviso da legenda sem fala (RN-47, D-1284)
         vão para o status da live, ERRO com o motivo, que é o que a tela lê."""
@@ -552,6 +551,7 @@ class AnaliseService:
                     await db.commit()
 
     @staticmethod
+    @como_analise
     async def analisar_intervalo(projeto_id: str, inicio_seg: float, fim_seg: float):
         """
         Analisa apenas um intervalo de tempo da transcrição e adiciona os cortes
