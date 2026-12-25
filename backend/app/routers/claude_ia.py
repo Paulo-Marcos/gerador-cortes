@@ -9,7 +9,7 @@ import logging
 from typing import Any
 
 from app.database import get_db
-from app.domain.compartilhado.erros import ErroDeDominio
+from app.domain.compartilhado.erros import ErroDeDominio, NaoEncontrado
 from app.domain.compartilhado.provider_ia import provider_do_modelo
 from app.models import Corte, Projeto
 from app.routers.resposta_api import RespostaApi
@@ -154,6 +154,8 @@ async def analisar_via_claude(
                 "provider": provider,
                 **resultado,
             }
+        except NaoEncontrado:  # O tratador global responde 404.
+            raise
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except Exception as exc:  # noqa: BLE001

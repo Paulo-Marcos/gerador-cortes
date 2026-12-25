@@ -142,6 +142,13 @@ def recusar_se_em_curso(projeto_id: str) -> None:
         raise PedidoInvalido(_JA_EM_CURSO)
 
 
+def recusar_se_ha_analise(projeto_id: str) -> None:
+    """Para quem recomeça a análise: a resposta que ainda vem se misturaria à nova."""
+    recusar_se_em_curso(projeto_id)
+    if pedidos_por_fora.ha_analise(projeto_id):
+        raise PedidoInvalido(_JA_EM_CURSO)
+
+
 async def pedir(projeto_id: str, *, usar_diarizacao: bool = True) -> None:
     """O clique em "As duas": a cadeia inteira de novo, somando aos cortes que existem (D-298)."""
     anterior = await registro_da_cadeia.ler_da_live(projeto_id)
@@ -177,9 +184,7 @@ async def executar(projeto_id: str) -> None:
 
 async def _disparar_a_pedido(projeto_id: str, cadeia: Cadeia) -> None:
     # Toma o lugar antes da primeira espera: dois cliques não passam juntos.
-    recusar_se_em_curso(projeto_id)
-    if pedidos_por_fora.ha_analise(projeto_id):
-        raise PedidoInvalido(_JA_EM_CURSO)
+    recusar_se_ha_analise(projeto_id)
     _em_curso[projeto_id] = Andamento()
     try:
         await _gravar_o_pedido(projeto_id, cadeia)

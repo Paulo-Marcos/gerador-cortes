@@ -4,6 +4,7 @@ from app.core.channel_paths import projetos_dir, resolver_do_projeto
 from app.core.logging import operational_error
 from app.database import get_db
 from app.domain.compartilhado.erros import NaoEncontrado
+from app.domain.compartilhado.time_convert import hms_to_seg
 from app.domain.projeto.analise_aditiva import normalizar_descartados
 from app.domain.projeto.transcricao_utils import TranscricaoIndisponivelError
 from app.models import Corte, Projeto
@@ -504,8 +505,8 @@ async def importar_analise(
 async def reanalisar_projeto(projeto_id: str):
     """Apaga todos os cortes e refaz a análise do zero, para quando o guia mudou.
 
-    Recusada enquanto a cadeia automática roda na live (RN-61)."""
-    cadeia_da_analise.recusar_se_em_curso(projeto_id)
+    Recusada enquanto outra análise roda na live, da cadeia (RN-61) ou de um botão."""
+    cadeia_da_analise.recusar_se_ha_analise(projeto_id)
     cortes_removidos = await AnaliseService.reanalisar(projeto_id)
     return {
         "message": "Reanálise iniciada",
@@ -537,8 +538,6 @@ async def analisar_intervalo(
     if not projeto.transcricao_raw:
         raise HTTPException(status_code=400, detail="Projeto ainda sem transcrição")
 
-    from app.domain.compartilhado.time_convert import hms_to_seg
-
     try:
         inicio_seg = hms_to_seg(body.inicio_hms)
         fim_seg = hms_to_seg(body.fim_hms)
@@ -554,6 +553,9 @@ async def analisar_intervalo(
             "message": f"{resultado['novos_cortes']} novos cortes adicionados a partir do #{resultado['primeiro_numero']}",
             **resultado,
         }
+    # O tratador global responde 404.
+    except NaoEncontrado:
+        raise
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
     except Exception as e:
@@ -570,8 +572,6 @@ async def exportar_prompt_analise_intervalo(
     """
     Retorna o prompt particionado para análise de um intervalo específico.
     """
-    from app.domain.compartilhado.time_convert import hms_to_seg
-
     try:
         inicio_seg = hms_to_seg(inicio_hms)
         fim_seg = hms_to_seg(fim_hms)

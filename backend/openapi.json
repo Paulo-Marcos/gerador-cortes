@@ -24431,7 +24431,7 @@
     },
     "/api/projetos/{projeto_id}/reanalisar": {
       "post": {
-        "description": "Apaga todos os cortes e refaz a análise do zero, para quando o guia mudou.\n\nRecusada enquanto a cadeia automática roda na live (RN-61).",
+        "description": "Apaga todos os cortes e refaz a análise do zero, para quando o guia mudou.\n\nRecusada enquanto outra análise roda na live, da cadeia (RN-61) ou de um botão.",
         "operationId": "reanalisar_projeto_api_projetos__projeto_id__reanalisar_post",
         "parameters": [
           {
