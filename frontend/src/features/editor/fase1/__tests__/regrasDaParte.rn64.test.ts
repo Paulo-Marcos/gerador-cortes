@@ -91,6 +91,10 @@ describe('RN-64: o que o bruto faz com o que a medida achou', () => {
     expect(situacao(automatica({ no_bruto: true }))).toEqual({ texto: 'O bruto já corrige.', gestos: ['mudar', 'desligar'] });
     expect(situacao(automatica()).texto).toBe('O próximo bruto corrige.');
   });
+  it('não promete corrigir quando faltaria imagem de antes do começo da live', () => {
+    const s = situacao(automatica({ inicio_seg: 0.3, fim_seg: 50, atraso_ms: -733, trechos: [] }));
+    expect(s.texto).toBe('O bruto não corrige: não há imagem de antes do começo da live.');
+  });
   it('não corrige a tela, nem com ajuste do corte inteiro, nem sem trecho: dá para aceitar', () => {
     for (const s of [situacao(automatica({ camada: 'tela' })), situacao(automatica(), [], 40), situacao(automatica({ trechos: [] }))]) {
       expect(s.texto).toContain('não corrige');

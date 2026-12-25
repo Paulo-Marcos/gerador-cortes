@@ -145,7 +145,13 @@ def listar_atrasos_da_webcam(
     webcam = medida["camadas"]["webcam"]
     degraus = ler_degraus(webcam["degraus"]) if webcam["conclusiva"] else []
     # O meio do trecho decide: a part inteira anda junto.
-    return tuple(obter_atraso_no_instante(degraus, (ini + fim) / 2) for ini, fim in segmentos)
+    atrasos = (obter_atraso_no_instante(degraus, (ini + fim) / 2) for ini, fim in segmentos)
+    # Webcam adiantada no zero da live: não há imagem de antes, e o trecho sai como está.
+    # Decidido aqui para o registro do bruto e a tela não o contarem como corrigido.
+    return tuple(
+        atraso if ini + atraso / 1000 >= 0 else 0
+        for (ini, _), atraso in zip(segmentos, atrasos, strict=True)
+    )
 
 
 def obter_recortes_das_camadas(corte: Corte, projeto: Projeto) -> dict[str, dict[str, Any]]:

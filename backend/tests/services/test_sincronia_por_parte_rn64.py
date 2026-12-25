@@ -302,6 +302,31 @@ async def test_a_tela_sabe_quando_o_bruto_no_disco_ja_corrige(banco, tmp_path):
 
 
 @pytest.mark.asyncio
+async def test_webcam_adiantada_no_zero_da_live_nao_se_diz_corrigida(live, banco, tmp_path):
+    """Antes do zero não há imagem: o bruto sai como na live, e a tela tem de dizer isso."""
+    medida = _medida(atraso_ms=-733)
+    medida["camadas"]["webcam"]["degraus"][0]["inicio_seg"] = 0.0
+    trechos = ((0.3, 50.0), (60.0, 100.0))
+    caso = live([_parte(70.0, 80.0, 0)], medida=medida)
+    remendo = await caso.preparar(*trechos)
+    assert remendo.atrasos_ms == (0, -733)
+
+    corte = _corte([_parte(70.0, 80.0, 0)], inicio=0.3, fim=100.0)
+    bruto = tmp_path / "clip_raw.mkv"
+    bruto.write_bytes(b"x")
+    registrar_o_bruto(corte, bruto, list(trechos), remendo)
+    assert trechos_do_bruto.ler_sincronia(bruto).webcam == [[60.0, 70.0], [80.0, 100.0]]
+
+    async with banco() as db:
+        (await db.get(Projeto, "p1")).sincronia_da_live = json.dumps(medida)
+        corte = await db.get(Corte, "c1")
+        corte.inicio_seg, corte.fim_seg = 0.3, 50.0
+        await db.commit()
+    lido = await da_tela.obter_sincronia_do_corte("c1")
+    assert [a["trechos"] for a in lido["automaticas"] if a["camada"] == "webcam"] == [[]]
+
+
+@pytest.mark.asyncio
 async def test_live_sem_medida_nao_mede_ao_abrir_a_tela(banco):
     async with banco() as db:
         (await db.get(Projeto, "p1")).sincronia_da_live = None

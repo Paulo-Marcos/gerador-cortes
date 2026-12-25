@@ -128,6 +128,9 @@ export function situacaoDaAutomatica(
     return semCorrecao('O bruto não corrige: na tela, o atraso pode ser do próprio vídeo exibido.');
   }
   if (ajusteInteiroMs) return semCorrecao('O bruto não corrige: o corte inteiro já tem ajuste à mão.');
+  if (automatica.inicio_seg + automatica.atraso_ms / 1000 < 0) {
+    return semCorrecao('O bruto não corrige: não há imagem de antes do começo da live.');
+  }
   if (!automatica.trechos.length) {
     return semCorrecao('O bruto não corrige: o trecho cai quase todo fora dela.');
   }
