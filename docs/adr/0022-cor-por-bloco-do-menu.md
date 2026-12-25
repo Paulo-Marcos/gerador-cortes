@@ -1,7 +1,7 @@
 # ADR-0022: O menu lateral tem uma cor por bloco
 
-- **Status:** Proposto (o pedido é do dono; vira Aceito com o ok dele no merge, vendo o antes e o depois)
-- **Data:** 2026-12-24
+- **Status:** Aceito
+- **Data:** 2026-12-24 (decisão do dono em 2026-12-24, vendo o antes e o depois nos três temas)
 - **Decisores:** Paulo Marcos
 - **Relacionado:** [ADR-0019](0019-identidade-em-tres-temas.md) (complementado, não substituído),
   [ADR-0020](0020-vozes-distintas.md) (o critério de distância), [docs/design/IDENTIDADE.md](../design/IDENTIDADE.md) §2 e §6
