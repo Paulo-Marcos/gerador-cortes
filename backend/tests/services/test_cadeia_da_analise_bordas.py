@@ -161,6 +161,19 @@ async def test_reinicio_no_meio_dos_trechos_so_faz_os_que_faltam(banco, ias):
 
 
 @pytest.mark.asyncio
+async def test_corte_riscado_antes_da_vez_dele_nao_ganha_trechos(banco, ias):
+    ias.segurar = ("claude", "CORTE-B")
+    async with cliente() as http:
+        projeto_id = await criar_live(http)
+        await esperar(lambda: ias.chamadas[-1:] == [("claude", "CORTE-B")])
+        await _riscar(projeto_id, "CORTE-C")
+        ias.soltar.set()
+        await esperar_o_fundo()
+    assert ("gemini", "CORTE-C") not in ias.chamadas
+    assert [c["geracoes"] for c in (await banco.cortes(projeto_id)).values()] == [1, 1, 0]
+
+
+@pytest.mark.asyncio
 async def test_live_antiga_em_erro_sem_legenda_reiniciada_vai_ate_os_trechos(
     banco, ias, monkeypatch
 ):
