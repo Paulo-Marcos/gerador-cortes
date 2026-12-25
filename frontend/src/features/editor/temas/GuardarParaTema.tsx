@@ -19,6 +19,10 @@ interface GuardarParaTemaProps {
   verTemas?: ReactNode;
 }
 
+/** A barra de "Riscar corte" e "Aprovar corte" flutua no pé da janela: o painel para antes
+ *  dela e rola por dentro, porque fica aberto enquanto se decide sobre o corte. */
+const ACIMA_DA_BARRA_DE_ACAO = 80;
+
 /**
  * RN-60: guardar uma passagem da live para um vídeo temático, sem sair do corte. O painel
  * fica aberto enquanto se usa o player: é ouvindo que se acha onde a passagem começa.
@@ -37,6 +41,7 @@ export function GuardarParaTema({ corte, currentTime, verTemas }: GuardarParaTem
       </PopoverTrigger>
       <PopoverContent
         align="end"
+        collisionPadding={{ bottom: ACIMA_DA_BARRA_DE_ACAO }}
         aria-label="Guardar para um tema"
         onInteractOutside={(e) => e.preventDefault()}
         className="max-h-[var(--radix-popover-content-available-height)] w-[340px] overflow-y-auto"
