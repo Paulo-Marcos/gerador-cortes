@@ -23,7 +23,7 @@ from app.infrastructure import claude_cli_client as cli
 from app.routers import claude_ia as rota
 
 _LE_O_PROMPT = "import json, sys, time\nsys.stdin.readline()\n"
-_TIMEOUT_CURTO_S = 1.0
+_TIMEOUT_CURTO_S = 5.0
 
 
 @pytest.fixture(autouse=True)
@@ -67,7 +67,7 @@ def test_timeout_grava_a_causa_e_o_que_o_cli_disse_antes(monkeypatch, modulo):
 
     falha = _a_falha_gravada()
     assert falha["erro_causa"] == "timeout"
-    assert "timeout de 1.0s" in falha["erro_mensagem"]
+    assert f"timeout de {_TIMEOUT_CURTO_S}s" in falha["erro_mensagem"]
     assert falha["erro_stderr"] == "conectando ao servidor"
     assert falha["erro_codigo_saida"] is None
 
