@@ -9625,6 +9625,11 @@ export interface components {
         };
         /** ProjetoResponse */
         ProjetoResponse: {
+            /**
+             * Analise Pedida
+             * @default false
+             */
+            analise_pedida: boolean;
             /** Arquivo Video Path */
             arquivo_video_path: string;
             /**

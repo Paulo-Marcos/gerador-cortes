@@ -13,7 +13,7 @@ const POLL_ATIVO_MS = 3_000;
 const POLL_IDLE_MS = 30_000;
 
 function temProjetoAtivo(projetos: Projeto[] | undefined): boolean {
-  return Boolean(projetos?.some((p) => STATUS_ATIVOS.has(p.status)));
+  return Boolean(projetos?.some((p) => STATUS_ATIVOS.has(p.status) || p.analise_pedida));
 }
 
 export function useProjetos() {

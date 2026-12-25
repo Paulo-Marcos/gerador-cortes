@@ -10123,6 +10123,11 @@
       },
       "ProjetoResponse": {
         "properties": {
+          "analise_pedida": {
+            "default": false,
+            "title": "Analise Pedida",
+            "type": "boolean"
+          },
           "arquivo_video_path": {
             "title": "Arquivo Video Path",
             "type": "string"
@@ -10322,6 +10327,7 @@
           "rebaixando_video",
           "criado_em",
           "ultima_analise_em",
+          "analise_pedida",
           "versao_renderer",
           "sombra_nivel_padrao",
           "layout_card_padrao",

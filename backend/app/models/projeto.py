@@ -3,6 +3,7 @@
 from datetime import datetime
 from typing import TYPE_CHECKING
 
+from app.domain.projeto import cadeia_da_analise as dominio_da_cadeia
 from app.models.base import Base, StatusCorte, StatusProjeto
 from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -88,6 +89,14 @@ class Projeto(Base):
     cortes: Mapped[list["Corte"]] = relationship(
         "Corte", back_populates="projeto", cascade="all, delete-orphan"
     )
+
+    @property
+    def analise_pedida(self) -> bool:
+        """RN-61: a análise automática ainda vai rodar, ou está rodando, sem ninguém clicar.
+
+        É o que separa, entre as lives em `pronto`, a que espera a vez da que espera você."""
+        cadeia = dominio_da_cadeia.ler(self.cadeia_da_analise)
+        return cadeia is not None and cadeia.aberta
 
 
 class Corte(Base):

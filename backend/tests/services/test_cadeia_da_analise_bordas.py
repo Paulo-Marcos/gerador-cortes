@@ -447,3 +447,38 @@ async def test_a_tela_e_o_boot_nao_carregam_a_transcricao(banco, ias):
     assert not [c for c in colunas if "projetos.transcricao_raw" in c and "substr" not in c], (
         colunas
     )
+
+
+# ─── a Biblioteca não chama para analisar a live que já vai ser analisada ─────
+
+
+async def _na_biblioteca(http, projeto_id: str) -> tuple[str, bool]:
+    lista = (await http.get("/api/projetos")).json()
+    da_lista = next(p for p in lista if p["id"] == projeto_id)
+    da_live = (await http.get(f"/api/projetos/{projeto_id}")).json()
+    assert da_live["analise_pedida"] == da_lista["analise_pedida"]
+    return da_lista["status"], da_lista["analise_pedida"]
+
+
+@pytest.mark.asyncio
+async def test_a_live_que_espera_a_vez_diz_que_a_analise_vem(banco, ias):
+    await banco.gravar(_live("antiga", StatusProjeto.PRONTO))
+    ias.segurar = ("claude", "analise")
+    async with cliente() as http:
+        primeira = await criar_live(http, "bbbbbbbbbbb")
+        await esperar(lambda: ias.analises() == ["claude"])
+        segunda = await criar_live(http, "aaaaaaaaaaa")
+        await esperar(
+            lambda: (
+                (a := cadeia_da_analise.andamento(segunda)) is not None
+                and a.etapa == cadeia_da_analise.AGUARDANDO
+            )
+        )
+
+        assert await _na_biblioteca(http, primeira) == ("analisando", True)
+        assert await _na_biblioteca(http, segunda) == ("pronto", True)
+        assert await _na_biblioteca(http, "antiga") == ("pronto", False)
+
+        ias.soltar.set()
+        await esperar_o_fundo()
+        assert await _na_biblioteca(http, segunda) == ("analisado", False)

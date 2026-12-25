@@ -77,10 +77,19 @@ const ESTADOS: Record<EstadoProjetoKey, EstadoProjeto> = {
   },
 };
 
+/** A IA está na live, ou vai estar sem ninguém clicar: a análise automática que espera a
+ *  vez atrás de outra live ainda está em `pronto` (RN-61). */
+export function emAnalise(projeto?: Pick<Projeto, 'status' | 'analise_pedida'>): boolean {
+  if (projeto?.status === 'pronto') return projeto.analise_pedida;
+  return projeto?.status === 'analisando';
+}
+
 /** RN-01: a live baixada e transcrita, sem análise rodando nem cortes. A `pronto` que
  *  já tem cortes (transcrição refeita depois de um erro, RN-02) segue pelas contagens. */
-export function esperaAnalise(projeto: Pick<Projeto, 'status' | 'total_cortes'>): boolean {
-  return projeto.status === 'pronto' && projeto.total_cortes === 0;
+export function esperaAnalise(
+  projeto: Pick<Projeto, 'status' | 'total_cortes' | 'analise_pedida'>,
+): boolean {
+  return projeto.status === 'pronto' && projeto.total_cortes === 0 && !emAnalise(projeto);
 }
 
 /** Estado único do projeto, na ordem em que o pipeline o atravessa. */
@@ -91,7 +100,7 @@ export function estadoDoProjeto(projeto: Projeto): EstadoProjeto {
   if (projeto.status === 'baixando') return ESTADOS.baixando;
   if (projeto.status === 'transcrevendo') return ESTADOS.transcrevendo;
   if (esperaAnalise(projeto)) return ESTADOS['a-analisar'];
-  if (projeto.status === 'analisando') return ESTADOS.analise;
+  if (emAnalise(projeto)) return ESTADOS.analise;
 
   // Daqui pra baixo o projeto já foi analisado: quem manda são as contagens.
   if (projeto.total_publicados > 0) return ESTADOS.publicando;

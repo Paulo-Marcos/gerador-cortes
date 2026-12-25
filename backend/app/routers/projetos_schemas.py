@@ -56,6 +56,8 @@ class ProjetoResponse(RespostaApi):
     rebaixando_video: bool = False
     criado_em: datetime
     ultima_analise_em: datetime | None = None
+    # RN-61: a análise automática vem sozinha; a live em `pronto` não espera o operador.
+    analise_pedida: bool = False
     # Renderer V1 desativado — projetos sempre operam em V2.
     versao_renderer: Literal[VERSOES_RENDERER] = "v2"
     sombra_nivel_padrao: Literal[SOMBRAS_VALIDAS] = "nenhuma"
