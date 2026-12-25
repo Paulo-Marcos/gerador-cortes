@@ -1,11 +1,17 @@
 import { useEffect, useRef } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { foiEscritaDaTela } from '@/shared/url/useParametrosDaUrl';
+import { estaRiscado } from '@/features/editor/riscarCorte';
+import type { Corte } from '@/types/models';
 import { idDaLinha } from './leituraDoMapa';
 
 // A chegada que já levou o foco. Fora do componente porque a linha remonta: a busca a tira
 // da lista e a devolve, com o `?corte=` ainda na URL e o operador digitando.
 let ultimaChegada: string | null = null;
+
+// A chegada em que já se viu se o corte pedido está riscado. Fora do componente porque voltar
+// à tela a remonta, e o corte riscado depois da chegada não pode trazer os outros de volta.
+let chegadaConferida: string | null = null;
 
 // O corte que o Desfazer trouxe de volta e cuja linha ainda não está na tela.
 let corteQueVolta: string | null = null;
@@ -49,4 +55,22 @@ export function useFocoDaLinhaNaUrl(corteId: string) {
     ref.current?.focus({ preventScroll: true });
   }, [corteId]);
   return ref;
+}
+
+/**
+ * O link que aponta para um corte riscado (a migalha do Fire, que segue nos Shorts) cairia
+ * numa lista sem ele. A chegada mostra os riscados, e a linha pedida recebe o foco ao nascer.
+ * Uma vez por chegada: quem risca o corte por onde chegou, ou oculta os riscados, manda.
+ */
+export function useChegadaNoRiscado(cortes: Corte[] | undefined, aVista: boolean, mostrar: () => void) {
+  const { key: chegada, state } = useLocation();
+  const [parametros] = useSearchParams();
+  useEffect(() => {
+    if (!cortes || foiEscritaDaTela(state) || chegadaConferida === chegada) return;
+    chegadaConferida = chegada;
+    const alvo = cortes.find((c) => c.id === parametros.get('corte'));
+    if (aVista || !alvo || !estaRiscado(alvo) || alvo.youtube_url_publicado) return;
+    focarALinhaQueVolta(alvo.id, null);
+    mostrar();
+  });
 }

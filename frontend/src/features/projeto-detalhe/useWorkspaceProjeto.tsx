@@ -51,6 +51,7 @@ import { mensagemErro } from '@/lib/mensagemErro';
 import type { CorteFiltro } from './WorkspaceProjetoPage';
 import { avisoDoRefazerTranscricao } from './avisoDoProgresso';
 import { tratarFalhaDoEnvio } from './envioSemCapa';
+import { useChegadaNoRiscado } from './useFocoDaLinhaNaUrl';
 import { useHorarioSugerido } from './useHorarioSugerido';
 
 
@@ -94,7 +95,7 @@ function useConfirmacaoDaLive(id: string) {
  * mantêm. Tudo o que a tela escreve vai marcado: não é uma chegada, e o foco da linha por
  * `?corte=` fica onde está. Os riscados à vista moram em `?riscados=`, ao lado do "No ar".
  */
-function useUrlDaLista() {
+function useUrlDaLista(cortes: Corte[] | undefined) {
   const [, definir] = useSearchParams();
   const [parametros, gravar] = useParametrosDaUrl();
   const setParametros = (proximo: (atuais: URLSearchParams) => URLSearchParams) =>
@@ -103,6 +104,10 @@ function useUrlDaLista() {
   const riscadosAVista = parametros.get('riscados') === RISCADOS_A_VISTA;
   const alternarRiscados = () =>
     gravar({ riscados: riscadosAVista ? null : RISCADOS_A_VISTA }, { semNovaChegada: true });
+  // Troca o passo do histórico: o voltar leva ao Fire de onde se veio, e não à lista sem o corte.
+  useChegadaNoRiscado(cortes, riscadosAVista, () =>
+    definir((atuais) => new URLSearchParams([...atuais, ['riscados', RISCADOS_A_VISTA]]), { replace: true, state: ESCRITA_DA_TELA }),
+  );
   return { parametros, setParametros, busca: parametros.get('busca') ?? '', setBusca, riscadosAVista, alternarRiscados };
 }
 
@@ -147,7 +152,7 @@ export function useWorkspaceProjeto() {
   // D-866: a etapa Publicado da trilha abre o Workspace com o filtro "No ar".
   // Ele mora na URL para o link da trilha chegar filtrado e o voltar desfazer.
   // D-1236: a busca da lista mora lá também.
-  const { parametros, setParametros, busca, setBusca, riscadosAVista, alternarRiscados } = useUrlDaLista();
+  const { parametros, setParametros, busca, setBusca, riscadosAVista, alternarRiscados } = useUrlDaLista(cortesQuery.data);
   const soNoAr = filtroNoArLigado(parametros.toString());
   const tirarFiltroNoAr = () => setParametros(semFiltroNoAr);
   const cortes = useMemo(() => cortesQuery.data ?? [], [cortesQuery.data]);
