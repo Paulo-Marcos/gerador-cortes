@@ -34,7 +34,7 @@ async def _guardar_o_video_das_passagens(
     """Antes de a live ser apagada, o que foi guardado para um tema vira arquivo próprio.
 
     Volta com a escrita do banco presa, até o commit de quem chamou: entre a última
-    leitura e a remoção, ninguém guarda uma passagem que ficaria sem vídeo.
+    leitura e a remoção do projeto, ninguém guarda uma passagem que ficaria sem vídeo.
     """
     guardados: set[videos_das_passagens.PedacoDaLive] = set()
     # Relê até não haver novidade: o operador pode guardar mais uma enquanto a cópia corre.
@@ -174,7 +174,9 @@ class ProjetoService:
         result = await db.execute(select(Corte).where(Corte.projeto_id == projeto_id))
         cortes = list(result.scalars().all())
         # RN-15: levanta se alguma cópia falhar, e aí nada é apagado.
-        pedacos = await _guardar_o_video_das_passagens(projeto, db)
+        await _guardar_o_video_das_passagens(projeto, db)
+        # Solta a escrita: apagar pode levar segundos, e o resto do app também grava.
+        await db.commit()
         # D-645: varre a árvore do projeto (rglob) e apaga mídia — fora do loop.
         report = await asyncio.to_thread(
             MediaRetentionService.limpar_projeto,
@@ -188,6 +190,8 @@ class ProjetoService:
 
         response = report.to_dict()
         response["message"] = f"{report.liberado_mb} MB liberados."
+        # Relê: a passagem guardada enquanto se apagava ficou só com a fala, e a tela diz.
+        pedacos = await videos_das_passagens.pedacos_da_live(projeto, db)
         com_video, ocupados = await videos_das_passagens.bytes_ocupados(pedacos)
         response["passagens_com_video"] = com_video
         response["passagens_sem_video"] = len(pedacos) - com_video

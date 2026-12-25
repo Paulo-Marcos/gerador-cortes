@@ -1,7 +1,7 @@
-"""RN-15: guardar uma passagem no instante em que a live sai não deixa passagem sem vídeo.
+"""RN-15: guardar uma passagem no instante em que a live sai.
 
-A brecha ficava entre a última leitura das passagens e a remoção. Aqui o pedido de guardar
-chega exatamente nela.
+No Remover o pedido é recusado; no Limpar é aceito sem travar o app, e a tela diz que ficou
+só com a fala. Aqui o pedido chega exatamente entre a última leitura e a remoção.
 """
 
 from __future__ import annotations
@@ -65,29 +65,26 @@ async def test_guardar_durante_a_remocao_e_recusado_em_vez_de_perder_o_video(
 
 
 @pytest.mark.asyncio
-async def test_guardar_durante_a_limpeza_espera_ela_terminar(api, sessoes, raiz, monkeypatch):
+async def test_guardar_durante_a_limpeza_nao_espera_e_a_tela_diz_que_ficou_sem_video(
+    api, sessoes, raiz, monkeypatch
+):
     await _semear(sessoes, _passagem("a", 5.0, 9.0))
     laco = asyncio.get_running_loop()
-    pedidos, entrou_no_meio = [], []
+    respostas = []
     apagar = MediaRetentionService.limpar_projeto
 
     def com_um_guardar_no_meio(*args, **kwargs):
-        pedidos.append(asyncio.run_coroutine_threadsafe(_guardar(api), laco))
-        try:
-            pedidos[0].result(timeout=_ESPERA)
-            entrou_no_meio.append(True)
-        except TimeoutError:
-            pass
+        # Apagar uma live grande leva segundos: nenhuma gravação do app pode esperar por isso.
+        pedido = asyncio.run_coroutine_threadsafe(_guardar(api), laco)
+        respostas.append(pedido.result(timeout=2))
         return apagar(*args, **kwargs)
 
     monkeypatch.setattr(MediaRetentionService, "limpar_projeto", com_um_guardar_no_meio)
 
     resposta = (await _limpar(api)).json()
 
-    # O que a limpeza conta é o que havia quando ela apagou: nada entrou sem ela ver.
-    assert not entrou_no_meio
-    assert (resposta["passagens_com_video"], resposta["passagens_sem_video"]) == (1, 0)
-    assert (await asyncio.wrap_future(pedidos[0])).status_code == 200
+    assert respostas[0].status_code == 200
+    assert (resposta["passagens_com_video"], resposta["passagens_sem_video"]) == (1, 1)
 
 
 @pytest.mark.asyncio
