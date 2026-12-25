@@ -16,13 +16,14 @@ from app.models import PublicacaoSemCapa
 logger = logging.getLogger(__name__)
 
 THUMBNAIL = "thumbnail"
+SEM_CAPA_GRAVADA = "thumbnail ausente"
 
 
 async def conferir(
-    destino: str, alvo_tipo: str, alvo_id: str, *, tem_capa: bool, sem_capa: bool
+    destino: str, alvo_tipo: str, alvo_id: str, *, tem_capa: bool, sem_capa: bool, motivo: str = ""
 ) -> None:
     """Barra o envio sem capa; o que o operador forçou, grava."""
-    if not exigir_capa(destino, tem_capa=tem_capa, forcado=sem_capa):
+    if not exigir_capa(destino, tem_capa=tem_capa, forcado=sem_capa, motivo=motivo):
         return
     async with AsyncSessionLocal() as db, db.begin():
         db.add(
@@ -44,7 +45,11 @@ async def conferir_no_youtube(corte_id: str, validacao: dict, *, sem_capa: bool)
     if capa is None:
         return validacao
     if len(reprovadas) == 1:
-        await conferir(YOUTUBE_LONGO, "corte", corte_id, tem_capa=False, sem_capa=sem_capa)
+        detalhe = capa.get("detalhe", "")
+        motivo = "" if detalhe == SEM_CAPA_GRAVADA else detalhe
+        await conferir(
+            YOUTUBE_LONGO, "corte", corte_id, tem_capa=False, sem_capa=sem_capa, motivo=motivo
+        )
         return {**validacao, "ok": True, "bloqueado": False, "pendencias": []}
     if not sem_capa:
         return validacao

@@ -12,6 +12,7 @@ from pathlib import Path
 from app.core.channel_paths import active_channel_root
 from app.core.logging import operational_error, operational_info
 from app.domain.publicacao.conta_do_destino import CANAL_TROCADO
+from app.domain.publicacao.trava_de_capa import SemCapa
 from app.services import agenda_youtube_em_voo
 from app.services.linha_do_tempo import cronometrar_envio_ao_youtube
 from app.services.tasks import fire_and_forget
@@ -152,6 +153,9 @@ class _ExportBulkQueueMixin:
                 resultado = await cronometrar_envio_ao_youtube(
                     corte_id, YouTubeService.upload_video(corte_id, scheduled_at=scheduled_at)
                 )
+            except SemCapa as exc:  # RN-51: a fila mostra o motivo, e o operador resolve a capa
+                cls._motivos_youtube.setdefault(projeto_id, {})[corte_id] = str(exc)
+                resultado = {"status": "erro", "mensagem": str(exc)}
             except Exception as exc:  # noqa: BLE001 — lote: um upload que falha não para os outros
                 resultado = {"status": "erro", "mensagem": str(exc)}
             finally:
@@ -169,7 +173,8 @@ class _ExportBulkQueueMixin:
     @classmethod
     def _parar_por_troca_de_canal(cls, projeto_id: str, corte_ids: list[str]) -> None:
         cls._marcar_restantes(projeto_id, corte_ids, "erro")
-        cls._motivos_youtube[projeto_id] = dict.fromkeys(corte_ids, CANAL_TROCADO)
+        motivos = cls._motivos_youtube.setdefault(projeto_id, {})
+        motivos.update(dict.fromkeys(corte_ids, CANAL_TROCADO))
         operational_error(
             "ExportService",
             f"O canal ativo mudou no meio do lote: {len(corte_ids)} uploads não saíram.",

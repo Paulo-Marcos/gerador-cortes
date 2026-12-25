@@ -61,10 +61,8 @@ EXCECOES = {
     "app/services/metadados.py::MetadadosService.importar_resultado_meta::PLR0915": 42,
     "app/services/render/finalizacao_do_corte.py::_limpar_pasta_corte_pos_sync::C901": 12,
     "app/services/render/pipeline_render.py::_fase_overlays::PLR0915": 41,
-    "app/services/youtube.py::YouTubeService.upload_video._run_upload::C901": 14,
-    "app/services/youtube.py::YouTubeService.upload_video._run_upload::PLR0915": 59,
-    "app/services/youtube.py::YouTubeService.upload_video::C901": 38,
-    "app/services/youtube.py::YouTubeService.upload_video::PLR0915": 140,
+    "app/services/youtube.py::YouTubeService.upload_video::C901": 31,
+    "app/services/youtube.py::YouTubeService.upload_video::PLR0915": 113,
 }
 
 

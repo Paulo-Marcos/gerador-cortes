@@ -426,7 +426,7 @@ def test_o_lote_diz_o_canal_e_mostra_a_capa_que_sera_enviada(pagina: Page, tela:
 
     expect(lote.get_by_text("Canal de destino:")).to_be_visible()
     capa = lote.get_by_role("img", name="Capa do corte 4")
-    expect(capa).to_have_attribute("src", re.compile(r"/upload_ready/thumbnail\.jpg"))
+    expect(capa).to_have_attribute("src", re.compile(rf"/{CORTE_PRONTO}/thumbnail\.jpg"))
     assert capa.evaluate("async (img) => (await img.decode(), img.naturalWidth)") > 0
 
 
@@ -511,6 +511,36 @@ def test_canal_trocado_no_envio_de_um_corte_so_nao_envia(pagina: Page) -> None:
     expect(pagina.get_by_text("Enviado.").first).to_be_visible()
     assert len(envios) == 1
     # O sucesso relê a lista: sem isto, a página fecha com essa releitura no meio da rota.
+    pagina.unroute_all(behavior="ignoreErrors")
+
+
+@pytest.mark.parametrize("botao", ["Subir todos (1)", "Publicar com o robô"])
+def test_canal_trocado_no_tiktok_horizontal_nao_envia(pagina: Page, botao: str) -> None:
+    ativo = _dois_canais(pagina)
+    envios: list[str] = []
+
+    def envio(rota: Route) -> None:
+        envios.append(rota.request.url)
+        rota.fulfill(status=422, json={"detail": "O robô não roda no teste."})
+
+    pagina.route(
+        "**/api/shorts/lote", lambda r: r.fallback() if r.request.method == "GET" else envio(r)
+    )
+    pagina.route("**/tiktok-horizontal/assistido", envio)
+    _so_um_corte_por_publicar(pagina)
+    _abrir(pagina, TELAS["cortes-da-live"])
+    pagina.get_by_role("button", name="Subir para o TikTok").first.click()
+    janela = pagina.get_by_role("dialog", name="TikTok — cortes horizontais")
+    expect(janela.get_by_text("Primeiro canal")).to_be_visible()
+
+    ativo["id"] = "canal-b"
+    janela.get_by_role("button", name=botao).click()
+    expect(janela.get_by_text("O canal ativo agora é Segundo canal")).to_be_visible()
+    assert envios == []
+
+    janela.get_by_role("button", name=botao).click()
+    expect(janela.get_by_text("O robô não roda no teste.")).to_be_visible()
+    assert len(envios) == 1
     pagina.unroute_all(behavior="ignoreErrors")
 
 

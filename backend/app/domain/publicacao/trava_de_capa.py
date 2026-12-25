@@ -26,6 +26,14 @@ _O_QUE_FALTA = {
     ),
 }
 
+# A capa existe no cadastro, mas o arquivo não se deixa ler (só o YouTube confere).
+_ILEGIVEL = {
+    YOUTUBE_LONGO: "Não deu para ler a capa atual deste corte: {motivo}. "
+    "Ele não foi para o YouTube.",
+    Plataforma.YOUTUBE_SHORTS.value: "Não deu para ler a capa atual deste short: {motivo}. "
+    "Ele não foi para o YouTube.",
+}
+
 
 class SemCapa(PedidoInvalido):
     """O vídeo não tem capa e o operador não pediu para publicar assim mesmo."""
@@ -33,8 +41,10 @@ class SemCapa(PedidoInvalido):
     codigo = "sem_capa"
 
 
-def exigir_capa(destino: str, *, tem_capa: bool, forcado: bool) -> bool:
+def exigir_capa(destino: str, *, tem_capa: bool, forcado: bool, motivo: str = "") -> bool:
     """Levanta `SemCapa`, ou diz se o vídeo vai sem capa porque o operador forçou.
+
+    `motivo` é por que a capa gravada não se deixou ler; vazio, o vídeo não tem capa.
 
     >>> exigir_capa("tiktok", tem_capa=True, forcado=False)
     False
@@ -46,5 +56,9 @@ def exigir_capa(destino: str, *, tem_capa: bool, forcado: bool) -> bool:
     if tem_capa or destino not in _O_QUE_FALTA:
         return False
     if not forcado:
-        raise SemCapa(f'{_O_QUE_FALTA[destino]} Gere a capa, ou escolha "Publicar sem capa".')
+        if motivo and destino in _ILEGIVEL:
+            falta, saida = _ILEGIVEL[destino].format(motivo=motivo), "Troque a capa"
+        else:
+            falta, saida = _O_QUE_FALTA[destino], "Gere a capa"
+        raise SemCapa(f'{falta} {saida}, ou escolha "Publicar sem capa".')
     return True

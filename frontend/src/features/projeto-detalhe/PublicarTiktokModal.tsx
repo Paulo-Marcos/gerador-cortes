@@ -10,6 +10,7 @@ import { Modal } from '@/components/ui/modal';
 import { cn } from '@/lib/utils';
 import { resolveThumbUrl } from '@/lib/api';
 import { shortsApi, type EnvioAssistido } from '@/features/shorts/shortsApi';
+import { conferirDestinoVisto, useCanalVisto, type DestinoVisto } from '@/features/channels/canalVisto';
 import { RecusaDoEnvio } from '@/features/shorts/RecusaDoEnvio';
 import type { StatusExportCorte } from '@/types/models';
 import { pendentesNoTiktok } from './listasDePublicacao';
@@ -155,6 +156,7 @@ export function PublicarTiktokModal({ open, onClose, projetoId, cortes }: Props)
   // D-1208: fechado, os dois voltam ao padrão — mexer neles pede confirmação ao sair.
   const [publicarSozinho, setPublicarSozinho] = useInterruptorDaAbertura(open);
   const envio = { agendarPara, publicarSozinho };
+  const destino = useCanalVisto(open); // RN-31
 
   const pendentes = useMemo(() => pendentesNoTiktok(cortes), [cortes]);
   const marcarPreparado = (corteId: string) =>
@@ -214,6 +216,7 @@ export function PublicarTiktokModal({ open, onClose, projetoId, cortes }: Props)
               projetoId={projetoId}
               pendentes={pendentes}
               envio={envio}
+              destino={destino}
               onPreparado={marcarPreparado}
               onDisparado={() => {
                 onClose();
@@ -229,6 +232,7 @@ export function PublicarTiktokModal({ open, onClose, projetoId, cortes }: Props)
                   projetoId={projetoId}
                   preparado={Boolean(preparados[corte.corte_id])}
                   envio={envio}
+                  destino={destino}
                   onPreparado={() => marcarPreparado(corte.corte_id)}
                 />
               ))}
@@ -245,12 +249,14 @@ function LinhaDoCorte({
   projetoId,
   preparado,
   envio,
+  destino,
   onPreparado,
 }: {
   corte: StatusExportCorte;
   projetoId: string;
   preparado: boolean;
   envio: EnvioAssistido;
+  destino: DestinoVisto;
   onPreparado: () => void;
 }) {
   const [copiada, setCopiada] = useState(false);
@@ -264,12 +270,10 @@ function LinhaDoCorte({
   });
 
   // D-540: o robô do D-537, no lugar onde o operador realmente publica.
-  //
-  // Ele nasceu num componente que NENHUMA tela renderiza — o botão existia, os
-  // testes passavam, e a tela seguia com os dois manuais. Um botão que não está
-  // montado é indistinguível de um botão que não existe.
+  // RN-31: o canal é conferido aqui, no clique, porque o robô sobe no que estiver ativo.
   const assistido = useMutation({
-    mutationFn: (semCapa: boolean) => shortsApi.assistidoTiktokHorizontal(corte.corte_id, { ...envio, semCapa }),
+    mutationFn: (semCapa: boolean) =>
+      conferirDestinoVisto(cliente, destino).then(() => shortsApi.assistidoTiktokHorizontal(corte.corte_id, { ...envio, semCapa })),
     onSuccess: (dados) => (dados.publicado ? setConfirmadoAgora(true) : onPreparado()),
   });
 

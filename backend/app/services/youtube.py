@@ -2,21 +2,18 @@ import asyncio
 import json
 import time
 from http import HTTPStatus
-from pathlib import Path
 
 from app.core.channel_paths import (
     projetos_dir,
-    resolver_do_projeto,
     youtube_client_secrets_path,
     youtube_token_path,
 )
-from app.core.logging import operational_debug, operational_error, operational_info
+from app.core.logging import operational_error, operational_info
 from app.database import AsyncSessionLocal
 from app.domain.publicacao.youtube_urls import extract_youtube_video_id
 from app.infrastructure import youtube_api
-from app.infrastructure.imagem.thumbnail_encode import preparar_para_youtube
 from app.models import Corte, MetadadoCorte, Projeto
-from app.services import conta_do_destino, studio_youtube, trava_de_capa
+from app.services import capa_do_envio, conta_do_destino, studio_youtube, trava_de_capa
 from app.services.media_retention import MediaRetentionService
 from app.services.validacao_publicacao import ValidacaoPublicacaoService
 from google.auth.transport.requests import Request
@@ -380,6 +377,14 @@ class YouTubeService:
                 "mensagem": "Arquivo de vídeo não encontrado em upload_ready.",
             }
 
+        # Lida antes de o vídeo subir: depois dele, a recusa chegaria tarde.
+        capa = await asyncio.to_thread(
+            capa_do_envio.preparar_a_do_corte,
+            meta_db and meta_db.thumbnail_path,
+            corte.projeto_id,
+            sem_capa=sem_capa,
+        )
+
         # Obtém título, descrição e tags do banco (fonte de verdade)
         if meta_db:
             # Remove o 🔥 do título antes de enviar para o YouTube
@@ -479,75 +484,12 @@ class YouTubeService:
                 video_id = response.get("id")
                 operational_info("YouTube", f"Sucesso! Vídeo ID: {video_id}")
 
-                # Upload Thumbnail — busca em múltiplos caminhos possíveis
-                _thumb_found: Path | None = None
-                for _ext in ("thumbnail.jpg", "thumbnail.png", "thumbnail.webp"):
-                    _cand = base_dir / _ext
-                    if _cand.exists() and _cand.stat().st_size > 0:
-                        _thumb_found = _cand
-                        operational_debug(
-                            "YouTube",
-                            f"Thumbnail (upload_ready): {_cand} ({_cand.stat().st_size} bytes)",
-                        )
-                        break
-
-                # Fallback: usa thumbnail_path do banco (já disponível em meta_db)
-                if not _thumb_found and meta_db and meta_db.thumbnail_path:
-                    _db_thumb = resolver_do_projeto(meta_db.thumbnail_path, corte.projeto_id)
-                    if _db_thumb.exists() and _db_thumb.stat().st_size > 0:
-                        _thumb_found = _db_thumb
-                        operational_debug(
-                            "YouTube",
-                            f"Thumbnail (banco): {_db_thumb} ({_db_thumb.stat().st_size} bytes)",
-                        )
-                    else:
-                        operational_info(
-                            "YouTube", f"Thumbnail do banco não encontrada em disco: {_db_thumb}"
-                        )
-
-                if not _thumb_found:
-                    operational_info(
-                        "YouTube",
-                        "Thumbnail não disponível para este corte — upload prossegue sem ela.",
-                    )
-
-                if _thumb_found and video_id:
-                    # A preparação vive no domínio (`thumbnail_encode`) porque a
-                    # escolha certa não é óbvia: o que havia aqui salvava com o
-                    # subsampling PADRÃO do PIL (4:2:0), que guarda a cor em blocos
-                    # de 2x2 pixels. Em borda de texto isso borra; em gradiente de
-                    # luz/neon o degradê perde continuidade e fica picotado — o
-                    # sintoma que o operador relatou. Medido numa capa real, na
-                    # zona de maior cor: 34,0 dB com 4:2:0 contra 41,4 dB com
-                    # 4:4:4, e ainda usando menos da metade dos 2 MB permitidos.
-                    _dados_thumb = _thumb_found.read_bytes()
-                    _preparada, _mimetype, _nota = preparar_para_youtube(_dados_thumb)
-                    _actual = str(_thumb_found)
-                    if _preparada != _dados_thumb:
-                        _tmp = _thumb_found.with_name("temp_thumb_upload.jpg")
-                        _tmp.write_bytes(_preparada)
-                        _actual = str(_tmp)
-                    operational_debug(
-                        "YouTube",
-                        f"Thumbnail: {_nota} ({len(_preparada)} bytes, {_mimetype})",
-                    )
-
-                    operational_info("YouTube", f"Enviando thumbnail: {_actual}")
+                if capa:
                     try:
-                        youtube.thumbnails().set(
-                            videoId=video_id,
-                            # O mimetype sai do CONTEUDO: as capas eram gravadas
-                            # como `thumbnail.jpg` contendo PNG e declaradas como
-                            # image/jpeg — o arquivo dizia uma coisa e o cabecalho
-                            # outra.
-                            media_body=MediaFileUpload(_actual, mimetype=_mimetype),
-                        ).execute()
+                        youtube_api.definir_capa(creds, video_id, *capa)
                         operational_info("YouTube", "Thumbnail enviada!")
                     except Exception as _te:  # noqa: BLE001 — capa opcional: o vídeo já subiu
                         operational_error("YouTube", f"AVISO: falha ao enviar thumbnail: {_te}")
-                    finally:
-                        if _actual != str(_thumb_found) and Path(_actual).exists():
-                            Path(_actual).unlink(missing_ok=True)
 
                 playlist_id = YouTubeService._obter_ou_criar_playlist(youtube, titulo_live)
                 if playlist_id:

@@ -18,23 +18,24 @@ vive em helpers puros (fáceis de testar sem I/O).
 
 from __future__ import annotations
 
+import asyncio
 import json
 from dataclasses import dataclass, field
-from pathlib import Path
 
 from app.core.channel_paths import projetos_dir, resolver_do_projeto
 from app.database import AsyncSessionLocal
 from app.domain.corte.corte_mapper import cenas_fora_do_corte, extrair_cenas_remotion
 from app.infrastructure.ffmpeg_runner import probe_duracao
 from app.models import Corte, MetadadoCorte
+from app.services import capa_do_envio
 from app.services.render.pipeline_corte_fields import _duracao_layout_corte
+from app.services.trava_de_capa import SEM_CAPA_GRAVADA, THUMBNAIL
 from sqlalchemy import select
 
 # Mais de um minuto além do fim é tempo absoluto da live, não erro de borda.
 _EXCEDENTE_DE_TEMPO_ABSOLUTO_SEG = 60
 
 # Extensões de thumbnail aceitas em upload_ready/ (mesma ordem do upload real).
-_THUMB_NAMES = ("thumbnail.jpg", "thumbnail.png", "thumbnail.webp")
 
 
 @dataclass
@@ -290,25 +291,20 @@ class ValidacaoPublicacaoService:
         checagens.append(_checar_descricao(meta_snapshot and meta_snapshot["descricao_youtube"]))
         checagens.append(_checar_tags(meta_snapshot and meta_snapshot["tags_youtube"]))
         checagens.append(
-            cls._checar_thumbnail(
-                corte_dir, projeto_id, meta_snapshot and meta_snapshot["thumbnail_path"]
+            await asyncio.to_thread(
+                cls._checar_thumbnail,
+                projeto_id,
+                meta_snapshot and meta_snapshot["thumbnail_path"],
             )
         )
 
         return {"status": "ok", **RelatorioValidacao(checagens).to_dict()}
 
     @staticmethod
-    def _checar_thumbnail(corte_dir: Path, projeto_id: str, thumbnail_path: str | None) -> Checagem:
-        """Thumbnail presente em upload_ready/ ou no caminho do banco."""
-        base_dir = corte_dir / "upload_ready"
-        for nome in _THUMB_NAMES:
-            cand = base_dir / nome
-            if cand.exists() and cand.stat().st_size > 0:
-                return Checagem("thumbnail", "Thumbnail", ok=True, detalhe=nome)
-
-        if thumbnail_path:
-            db_thumb = resolver_do_projeto(thumbnail_path, projeto_id)
-            if db_thumb.exists() and db_thumb.stat().st_size > 0:
-                return Checagem("thumbnail", "Thumbnail", ok=True, detalhe=db_thumb.name)
-
-        return Checagem("thumbnail", "Thumbnail", ok=False, detalhe="thumbnail ausente")
+    def _checar_thumbnail(projeto_id: str, thumbnail_path: str | None) -> Checagem:
+        """A capa atual do corte, que é a que vai; a cópia de `upload_ready/` não conta."""
+        if not thumbnail_path:
+            return Checagem(THUMBNAIL, "Thumbnail", ok=False, detalhe=SEM_CAPA_GRAVADA)
+        capa = resolver_do_projeto(thumbnail_path, projeto_id)
+        motivo = capa_do_envio.motivo_para_nao_ler(capa)
+        return Checagem(THUMBNAIL, "Thumbnail", ok=not motivo, detalhe=motivo or capa.name)

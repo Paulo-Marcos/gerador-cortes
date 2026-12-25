@@ -27,8 +27,9 @@ from app.domain.publicacao.publicacao import LIMITES, ModoPublicacao, Plataforma
 from app.domain.publicacao.ritmo_publicacao import UPLOADS_YOUTUBE_POR_DIA
 from app.domain.publicacao.studio_youtube import id_do_video
 from app.infrastructure import youtube_api
-from app.services import instagram_api, studio_youtube
+from app.services import capa_do_envio, instagram_api, studio_youtube
 from app.services.publicacao_destinos import (
+    ContextoPublicacao,
     Destino,
     PacotePublicacao,
     registrar,
@@ -70,6 +71,11 @@ class DestinoYouTubeShorts(Destino):
 
     def __init__(self, *, agendamento: Agendamento | None = None) -> None:
         self.agendamento = agendamento
+
+    def capa_ilegivel(self, contexto: ContextoPublicacao) -> str:
+        """Confere a capa antes de o short subir: depois, só restaria o aviso (RN-51)."""
+        gravada = contexto.capa_gravada or contexto.capa
+        return capa_do_envio.motivo_para_nao_ler(gravada) if gravada else ""
 
     async def publicar(self, pacote: PacotePublicacao) -> dict:
         from app.services.youtube import YouTubeService
