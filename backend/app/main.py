@@ -48,6 +48,7 @@ from app.routers import (
     ritmo_das_cenas,
     shorts,
     sincronizacao,
+    temas,
     youtube_browser,
 )
 from app.routers import (
@@ -174,6 +175,7 @@ app.include_router(cortes.router, prefix="/api/cortes", tags=["Cortes"])
 app.include_router(origem_das_cenas.router, prefix="/api/cortes", tags=["Cortes"])
 app.include_router(riscados.router, prefix="/api/cortes", tags=["Cortes"])
 app.include_router(corte_riscado.router, prefix="/api/cortes", tags=["Cortes"])
+app.include_router(temas.router, prefix="/api/temas", tags=["Temas"])
 app.include_router(
     alertas_conferir.router, prefix="/api/alertas-conferir", tags=["Alertas para conferir"]
 )
