@@ -390,10 +390,10 @@ export function usePreviaPublicacao(shortId: string | null) {
 
 // D-468/469/470: um mutate so para os dois modos. Quem decide se e upload por
 // API ou pasta pronta e o destino, no backend — a tela nao precisa saber.
-export function usePublicarShort() {
+export function usePublicarShort(conferir: () => Promise<void> = async () => {}) {
   return useMutation({
     mutationFn: ({ shortId, plataforma, semCapa }: { shortId: string; plataforma: string; semCapa?: boolean }) =>
-      shortsApi.publicar(shortId, plataforma, semCapa),
+      conferir().then(() => shortsApi.publicar(shortId, plataforma, semCapa)),
   });
 }
 

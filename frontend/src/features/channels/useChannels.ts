@@ -19,7 +19,7 @@ import {
   type YoutubeAuthStatus,
 } from '@/features/channels/api/canais';
 
-const CANAIS_KEY = ['canais'] as const;
+export const CANAIS_KEY = ['canais'] as const;
 const YOUTUBE_AUTH_KEY = ['youtube-auth-status'] as const;
 const TEMAS_KEY = ['temas'] as const;
 const temaDoCanalKey = (id: string) => ['tema-canal', id] as const;

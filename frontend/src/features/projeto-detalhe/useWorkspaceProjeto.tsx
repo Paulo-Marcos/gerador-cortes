@@ -48,7 +48,7 @@ import { estaAgendado, estaNoAr, passouPelaRevisao } from '@/lib/statusDoCorte';
 import { formatarDuracao } from '@/lib/utils';
 import type { Corte, DestinoPublicacao, StatusExportCorte } from '@/types/models';
 import { estaRiscado } from '@/features/editor/riscarCorte';
-import { useCanais } from '@/features/channels/useChannels';
+import { useCanalVisto } from '@/features/channels/canalVisto';
 import { filtroNoArLigado } from '@/upgrade/trilhaDaLive';
 import { useDefinirChrome } from '@/upgrade/UpgradeChrome';
 import { mensagemErro } from '@/lib/mensagemErro';
@@ -145,8 +145,8 @@ export function useWorkspaceProjeto() {
   // conferência (canal, título, capa, agendar), e só ela envia.
   const [publicarDe, setPublicarDe] = useState<StatusExportCorte | null>(null);
   const [agendarEm, setAgendarEm] = useHorarioSugerido(publicarDe);
-  const canais = useCanais();
-  const canalAtivo = canais.data?.canais.find((c) => c.ativo);
+  // RN-31: o canal da conferência, que o envio compara com o ativo antes de subir.
+  const canalAtivo = useCanalVisto(publicarDe !== null).canal ?? undefined;
   const capaParaPublicar = publicarDe ? (resolveThumbUrl(id, publicarDe.thumbnail_path) ?? undefined) : undefined;
   const [urlManual, setUrlManual] = useState('');
   const [liberarDe, setLiberarDe] = useState<StatusExportCorte | null>(null);
@@ -263,7 +263,7 @@ export function useWorkspaceProjeto() {
   function enviarYoutube(corteId: string, scheduledAt: string | null = null, semCapa = false) {
     setEnviandoId(corteId);
     uploadYoutube.mutate(
-      { corteId, body: { scheduled_at: scheduledAt, sem_capa: semCapa } },
+      { corteId, body: { scheduled_at: scheduledAt, sem_capa: semCapa }, canal: canalAtivo },
       {
         onSuccess: (data) => {
           notify(data.mensagem || 'Upload enviado para o YouTube.', { tone: 'success' });

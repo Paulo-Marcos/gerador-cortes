@@ -10,6 +10,8 @@
 import { useState } from 'react';
 import { useIsMutating } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
+import { CanalDeDestino } from '@/features/channels/CanalDeDestino';
+import { useCanalVisto } from '@/features/channels/canalVisto';
 import type { PacotePublicacao } from './shortsApi';
 import {
   gerarPostKey,
@@ -48,7 +50,8 @@ interface Props {
 export function PainelPublicacao({ short, corteId, onEscreverPost, onEscolherCapa }: Props) {
   const shortId = short.id;
   const previa = usePreviaPublicacao(shortId);
-  const publicar = usePublicarEAtualizar(corteId);
+  const destino = useCanalVisto(true); // RN-31
+  const publicar = usePublicarEAtualizar(corteId, destino);
   const post = usePostDoShort(shortId);
   const escrevendoPost = useIsMutating({ mutationKey: gerarPostKey(shortId) }) > 0;
   const capa = useCapaDoShort(shortId);
@@ -61,12 +64,10 @@ export function PainelPublicacao({ short, corteId, onEscreverPost, onEscolherCap
   return (
     <div className="flex flex-col gap-2 p-3">
       {/* D-565 (onda 3): o texto que vai junto com o video.
-          Fica ANTES dos destinos por duas razoes. A primeira e de ordem: e a
-          ultima coisa a decidir antes de subir, e descobrir que o titulo estava
-          errado depois de publicado e o erro que este painel existe para evitar.
-          A segunda e que ele fica FORA dos early-returns da previa — o texto nao
-          depende do arquivo estar em disco, e prende-lo ali faria um MP4 sumido
-          levar junto o acesso ao post, que continua editavel. */}
+          Fica ANTES dos destinos porque e a ultima coisa a decidir antes de subir,
+          e FORA dos early-returns da previa: o texto nao depende do arquivo estar
+          em disco, e prende-lo ali faria um MP4 sumido levar junto o acesso ao
+          post, que continua editavel. */}
       <button
         type="button"
         onClick={onEscreverPost}
@@ -117,6 +118,7 @@ export function PainelPublicacao({ short, corteId, onEscreverPost, onEscolherCap
         </p>
       )}
 
+      <CanalDeDestino canal={destino.canal} />
       {(previa.data?.pacotes ?? []).map((pacote) => (
         <Destino
           key={pacote.plataforma}
