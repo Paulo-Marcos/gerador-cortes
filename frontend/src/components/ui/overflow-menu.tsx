@@ -1,5 +1,6 @@
-import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent as EventoDeTecla } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type KeyboardEvent as EventoDeTecla } from 'react';
 import { Button } from '@/components/ui/button';
+import { ancorarMenu } from '@/components/ui/ancorarMenu';
 import { cn } from '@/lib/utils';
 import { Icon, type IconName } from '@/upgrade/Icon';
 import { ITEM_DO_MENU, ITEM_DO_MENU_PERIGOSO, PAINEL_DO_MENU } from '@/components/ui/menu';
@@ -247,6 +248,13 @@ export function OverflowMenu({
   };
   const fechar = useEffectEvent(() => mudar(false));
   const wrapRef = useRef<HTMLDivElement>(null);
+  const painelRef = useRef<HTMLDivElement>(null);
+
+  // Antes da pintura e do foco: o painel já nasce no lugar, fora do recorte da lista.
+  useLayoutEffect(() => {
+    if (!open) return;
+    return ancorarMenu(wrapRef.current, painelRef.current, align);
+  }, [open, align]);
 
   useEffect(() => {
     if (!open) return;
@@ -291,12 +299,14 @@ export function OverflowMenu({
 
       {open && (
         <div
+          ref={painelRef}
+          popover="manual"
           role="menu"
           onKeyDown={navegar}
           className={cn(
             PAINEL_DO_MENU,
-            'absolute top-[calc(100%+4px)] z-40 w-[220px]',
-            align === 'right' ? 'right-0' : 'left-0',
+            'absolute bottom-auto top-[calc(100%+4px)] z-40 m-0 max-h-[calc(100dvh-16px)] w-[220px] overflow-y-auto',
+            align === 'right' ? 'left-auto right-0' : 'left-0 right-auto',
           )}
         >
           {items.map((item, idx) => (
