@@ -33,7 +33,8 @@ from app.services.ingestao import IngestaoService
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-ESPERA_SEG = 20.0
+# Só acusa quem nunca termina: o runner Windows do CI já parou inteiro por 23 s.
+ESPERA_SEG = 90.0
 _FRASE = "a gente votou favorável e eu vou explicar por que isso importa agora"
 
 # O corte A sai nas duas análises: a junção (RN-53) o alarga em vez de criar outro. Os dois
