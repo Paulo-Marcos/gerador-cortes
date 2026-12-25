@@ -56,6 +56,16 @@ it('repetir o gesto não empilha o mesmo erro', async () => {
   await mostrar(MOTIVO, { tone: 'error' });
 });
 
+it('erros longos diferentes param em três, e sai o mais antigo', async () => {
+  for (const n of [1, 2, 3, 4]) avisar(`${n}. ${MOTIVO}`, { tone: 'error' });
+  avisar('Salvo.');
+  await assentar();
+  expect(avisos()).toBe(4);
+  expect(tela.texto()).not.toContain('1. Nada');
+  expect(tela.texto()).toContain('4. Nada');
+  expect(tela.texto()).toContain('Salvo.');
+});
+
 it.each([
   ['o erro curto', 'Não deu para limpar a live.', { tone: 'error' as const }, 3200],
   ['o texto longo que não é erro', MOTIVO, { tone: 'success' as const }, 3200],

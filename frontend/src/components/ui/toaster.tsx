@@ -82,8 +82,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         duracaoMs: options.duracaoMs,
       };
 
-      // O erro que fica na tela não se empilha quando o operador repete o gesto.
-      setToasts((current) => [...current.filter((t) => !(ficaAteFechar(t) && t.message === message)), toast]);
+      setToasts((current) => [...semOsErrosQueSobram(current, toast), toast]);
       return id;
     },
     [],
@@ -131,6 +130,17 @@ export function ToastViewport({
 const DURACAO_PADRAO_MS = 3200;
 /** Acima disto não se lê na duração padrão, e o erro costuma dizer o que fazer. */
 const ERRO_LONGO = 120;
+
+/** Quantos erros longos cabem na tela sem tomá-la. */
+const MAX_ERROS_LONGOS = 3;
+
+/** Abre lugar para o aviso novo: sai o erro longo repetido e, no limite, o mais antigo. */
+function semOsErrosQueSobram(atuais: readonly Toast[], novo: Toast): readonly Toast[] {
+  if (!ficaAteFechar(novo)) return atuais;
+  const longos = atuais.filter((t) => ficaAteFechar(t) && t.message !== novo.message);
+  const ficam = new Set(longos.slice(-(MAX_ERROS_LONGOS - 1)));
+  return atuais.filter((t) => !ficaAteFechar(t) || ficam.has(t));
+}
 
 /** O erro longo espera o operador fechar, a menos que a tela tenha pedido uma duração. */
 function ficaAteFechar({ tone, message, duracaoMs }: Toast): boolean {
