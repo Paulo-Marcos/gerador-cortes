@@ -38,7 +38,7 @@ export function proximoPasso(p: Projeto): ProximoPasso {
   }
 
   // Daqui para baixo a live está analisada: as contagens dizem onde ela parou.
-  if (p.total_cortes === 0) return { texto: 'Analisar com a IA', to: `${live}/cortes` };
+  if (p.total_cortes === 0) return { texto: 'Analisar com a IA', to: live };
   // Toda no ar não pede mais nada: as contagens de render e metadados podem estar
   // atrás (mídia limpa, metadados escritos no YouTube) sem que falte trabalho.
   if (estaProntoPraYoutube(p)) return { texto: 'Ver os cortes no ar', to: `${live}/cortes` };

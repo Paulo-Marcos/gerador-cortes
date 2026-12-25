@@ -320,6 +320,15 @@ def test_a_trilha_cabe_entre_o_notebook_e_o_monitor(
         contexto.close()
 
 
+def test_o_cartao_da_live_sem_cortes_abre_a_tela_que_analisa(pagina: Page) -> None:
+    _abrir(pagina, TELAS["biblioteca"])
+    cartao = pagina.get_by_role("article", name="Analisada, e a IA não propôs nada")
+    cartao.get_by_text("Analisar com a IA").click(timeout=5000)
+
+    expect(pagina).to_have_url(re.compile(f"/projetos/{LIVE_VAZIA}$"))
+    expect(pagina.get_by_role("button", name="Analisar com a IA").first).to_be_visible()
+
+
 def test_a_dica_da_busca_aparece_inteira(pagina: Page) -> None:
     _abrir(pagina, TELAS["biblioteca"])
     dica = pagina.get_by_role("button", name="Buscar live, tela ou ação").locator("span")
