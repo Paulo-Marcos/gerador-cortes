@@ -6,19 +6,12 @@ geometria e navegação, nunca imagem.
 | Regra | Onde vale |
 |---|---|
 | A tela abre e recarrega no mesmo endereço, sem erro no console e sem rolagem dentro de rolagem | todas as telas da tabela `TELAS`; tela nova entra ali |
-| O menu aberto fica inteiro ao alcance do ponteiro, fecha com Esc e devolve o foco | Biblioteca, Cortes da live, Editor, Pós, Shorts e Fire |
-| O voltar do app leva à tela de origem | Biblioteca → live, live → Revisão e Shorts → Fire |
+| O menu aberto fica inteiro ao alcance do ponteiro, fecha com Esc e devolve o foco | Biblioteca, Cortes da live (com e sem os riscados à vista), Editor, Pós, Shorts e Fire |
+| O voltar do app leva à tela de origem | Biblioteca → live, live → Editor, Pós, Metadados e Revisão, e Shorts → Fire |
 | O voltar do navegador leva à tela de origem | da live para Cortes, Pós, Metadados e Revisão |
 | A Pós sem `?corte=` escolhe um corte sem pedir o de id vazio | Pós |
 | As sete etapas da trilha cabem na linha | telas de dentro da live |
 | A dica da busca, os pesos do ranking e o tamanho do vídeo aparecem à vista | Biblioteca, Ranking e Revisão |
-
-## O que ficou de fora
-
-Este caso tem defeito conhecido. Entra no teste junto com a correção, que assim começa vendo o
-teste falhar:
-
-- o voltar do Editor, da Pós e de Metadados não leva à origem.
 
 ## Rodar
 
