@@ -6239,44 +6239,68 @@ export interface components {
         };
         /** Body_enviar_imagem_do_cabecalho_api_channels__canal_id__palco_imagem_post */
         Body_enviar_imagem_do_cabecalho_api_channels__canal_id__palco_imagem_post: {
-            /** Arquivo */
+            /**
+             * Arquivo
+             * Format: binary
+             */
             arquivo: string;
         };
         /** Body_subir_arte_da_capa_api_shorts__short_id__capa_arte_post */
         Body_subir_arte_da_capa_api_shorts__short_id__capa_arte_post: {
-            /** Arquivo */
+            /**
+             * Arquivo
+             * Format: binary
+             */
             arquivo: string;
         };
         /** Body_subir_arte_da_capa_tiktok_api_shorts_corte__corte_id__capa_tiktok_arte_post */
         Body_subir_arte_da_capa_tiktok_api_shorts_corte__corte_id__capa_tiktok_arte_post: {
-            /** Arquivo */
+            /**
+             * Arquivo
+             * Format: binary
+             */
             arquivo: string;
         };
         /** Body_subir_capa_tiktok_api_shorts_corte__corte_id__capa_tiktok_upload_post */
         Body_subir_capa_tiktok_api_shorts_corte__corte_id__capa_tiktok_upload_post: {
-            /** Arquivo */
+            /**
+             * Arquivo
+             * Format: binary
+             */
             arquivo: string;
         };
         /** Body_subir_ficha_api_capa_chatgpt_fichas_post */
         Body_subir_ficha_api_capa_chatgpt_fichas_post: {
-            /** Arquivo */
+            /**
+             * Arquivo
+             * Format: binary
+             */
             arquivo: string;
         };
         /** Body_subir_foto_do_apresentador_api_capa_chatgpt_apresentador_post */
         Body_subir_foto_do_apresentador_api_capa_chatgpt_apresentador_post: {
-            /** Arquivo */
+            /**
+             * Arquivo
+             * Format: binary
+             */
             arquivo: string;
         };
         /** Body_upload_api_retratos_upload_post */
         Body_upload_api_retratos_upload_post: {
-            /** Arquivo */
+            /**
+             * Arquivo
+             * Format: binary
+             */
             arquivo: string;
             /** Nome */
             nome: string;
         };
         /** Body_upload_thumbnail_manual_api_metadados_corte__corte_id__thumbnail_manual_post */
         Body_upload_thumbnail_manual_api_metadados_corte__corte_id__thumbnail_manual_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** BoletimResponse */
