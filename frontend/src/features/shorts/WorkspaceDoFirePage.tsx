@@ -37,7 +37,7 @@ import { PainelPublicacao } from './PainelPublicacao';
 import { ProgressoRenderPanel } from './ProgressoRenderPanel';
 import { PublicarEmLoteModal } from './PublicarEmLoteModal';
 import { plataformasJaPublicadas, shortsPublicaveis } from './selecaoDoLote';
-import { rotulosDoFire, useFires } from './useFires';
+import { acaoVerCorteNaLive, rotulosDoFire, useFires } from './useFires';
 import {
   useCapaDoShort,
   useProgressoRender,
@@ -234,7 +234,6 @@ function textoDoPublicar(semResposta: boolean, prontos: number) {
 }
 
 export default function WorkspaceDoFirePage() {
-
   const { corteId = '' } = useParams();
   const { data, isLoading, error, refetch } = useShortsDoCorte(corteId);
   const semResposta = Boolean(error) && !data;
@@ -272,6 +271,7 @@ export default function WorkspaceDoFirePage() {
       // R4: idem à tela de curadoria — a live de origem é clicável.
       rotulos: rotulosDoFire(fire),
       acoes: [
+        ...acaoVerCorteNaLive(fire, navigate),
         { icone: ICONE_DO_CONCEITO.editar, texto: 'Voltar à edição', onClick: () => navigate(`/shorts/${corteId}`) },
       ],
       barra: {
@@ -289,7 +289,7 @@ export default function WorkspaceDoFirePage() {
         },
       },
     },
-    [semResposta, fire?.titulo, fire?.projeto_titulo, fire?.duracao_seg, publicaveis.length, aguardando, corteId],
+    [semResposta, fire?.projeto_id, fire?.titulo, fire?.projeto_titulo, fire?.duracao_seg, publicaveis.length, aguardando, corteId],
   );
 
   return (

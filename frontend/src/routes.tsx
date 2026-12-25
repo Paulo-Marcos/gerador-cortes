@@ -57,6 +57,10 @@ const WorkspaceDoFirePage = lazy(() =>
 const ShortsProntosPage = lazy(() =>
   import('./features/shorts/ShortsProntosPage').then((m) => ({ default: m.default })),
 );
+// RN-63: o que foi guardado para vídeos temáticos, de todas as lives.
+const TemasPage = lazy(() =>
+  import('@/features/temas/TemasPage').then((m) => ({ default: m.TemasPage })),
+);
 const AtalhosPage = lazy(() =>
   import('@/features/atalhos/AtalhosPage').then((m) => ({ default: m.AtalhosPage })),
 );
@@ -118,6 +122,7 @@ export const router = createBrowserRouter([
           { path: 'shorts/:corteId/workspace', element: <PalcoDoCortePelaRota tipo="short"><WorkspaceDoFirePage /></PalcoDoCortePelaRota> },
         ],
       },
+      { path: 'temas', element: <TemasPage /> },
       { path: 'atalhos', element: <AtalhosPage /> },
       // D-1178: Novidades é a segunda aba de Atalhos (DIRECAO §7.13); /novidades abre nela.
       { path: 'novidades', element: <AtalhosPage /> },

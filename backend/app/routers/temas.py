@@ -1,4 +1,4 @@
-"""Router: os temas e as passagens guardadas para eles (RN-60)."""
+"""Router: os temas e as passagens guardadas para eles (RN-60, RN-63)."""
 
 from app.routers.resposta_api import RespostaApi
 from app.services import passagens
@@ -35,6 +35,22 @@ class PassagensDoCorteResponse(_DoServico):
     passagens: list[PassagemResponse]
 
 
+class PassagemComOrigemResponse(PassagemResponse):
+    tema_id: str
+    url_da_live: str
+    # Vazia quando a live foi baixada sem a data.
+    data_da_live: str
+
+
+class PassagensGuardadasResponse(_DoServico):
+    passagens: list[PassagemComOrigemResponse]
+
+
+class AnotarPassagemRequest(BaseModel):
+    # Vazia apaga a anotação que havia.
+    anotacao: str
+
+
 class GuardarPassagemRequest(BaseModel):
     # O nome: se o tema ainda não existe, nasce com ele.
     tema: str
@@ -52,6 +68,19 @@ class PassagemGuardadaResponse(_DoServico):
 @router.get("", response_model=TemasResponse)
 async def listar_temas():
     return {"temas": await passagens.listar_temas()}
+
+
+@router.get("/passagens", response_model=PassagensGuardadasResponse)
+async def listar_passagens_guardadas():
+    """As passagens de todos os temas, a guardada por último primeiro."""
+    return {"passagens": await passagens.listar_guardadas()}
+
+
+@router.put("/passagens/{passagem_id}/anotacao", status_code=204, response_class=Response)
+async def anotar_passagem(passagem_id: str, body: AnotarPassagemRequest):
+    """Troca a anotação da passagem."""
+    await passagens.anotar(passagem_id, body.anotacao)
+    return Response(status_code=204)
 
 
 @router.get("/passagens-do-corte/{corte_id}", response_model=PassagensDoCorteResponse)

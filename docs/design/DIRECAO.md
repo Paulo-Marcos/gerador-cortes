@@ -36,7 +36,7 @@
 | O app é claro por padrão | o `:root` do `index.css` é o tema claro; as quatro referências do dono são escuras |
 | `backdrop-filter` já existe | 9 ocorrências em `index.css` e `upgrade.css`, e 9 arquivos `.tsx` com `backdrop-blur`: o custo já é conhecido, falta a regra |
 
-Já existem e **ficam**: as catracas `corLiteral.test.ts`, `pisoDeFonte.test.ts` (piso de 11 px, D-859), `tamanhoDeFuncao.test.ts`, `emojiForaDaInterface.test.ts`, `iconeDoTema.test.ts` e `umConceitoUmDesenho.test.ts` em `src/shared/qualidade/__tests__/`; o `comAlfa()` do `tailwind.config.ts` (D-841); `lucide-react` 0.469; `@radix-ui/react-slot` e `react-tooltip`.
+Já existem e **ficam**: as catracas `corLiteral.test.ts`, `pisoDeFonte.test.ts` (piso de 11 px, D-859), `tamanhoDeFuncao.test.ts`, `emojiForaDaInterface.test.ts`, `iconeDoTema.test.ts` e `umConceitoUmDesenho.test.ts` em `src/shared/qualidade/__tests__/`; o `comAlfa()` do `tailwind.config.ts` (D-841); `lucide-react` 1 (o ícone do YouTube é do projeto, no `Icon.tsx`); `@radix-ui/react-slot` e `react-tooltip`.
 
 ---
 
@@ -358,7 +358,7 @@ Clicar num corte do mapa realça a linha e vice-versa (`aria-current` nos dois).
 
 Linha do topo (a etapa atual diz "fica 7:10") → sobretítulo "Corte 1 de 6 · [live]" e título do corte; à direita, o **mapa da live compacto** (30 px) entre as setas de anterior e próximo: é como se troca de corte, e a lista lateral de cortes sai → corpo em duas colunas. À esquerda: o **palco** (o quadro centrado sobre o próprio quadro desfocado, parado), com o motivo do trecho numa legenda de vidro ("Sai · 8,8 s · disfluência" + a frase + "Ouvir a emenda"); o **transporte** em pílula (tempo em mono, "Início aqui", anterior, tocar em círculo claro, próximo, "Fim aqui", velocidade, volume, tela cheia); a **linha do tempo** num cartão: régua de tempo e onda, sem miniaturas do vídeo (#567), e atrás dela os véus do que sai, lisos (a onda muda de cor por estado, ADR-0021; contornos de 1 px, que marcam o limite sem tapar a onda: `cc-fio-campo` = pela IA; `cc-iris` e um friso íris no topo = ajustado por você; `cc-aviso` = o trecho sob a agulha; D-1272), a agulha com o rótulo no feixe, e a legenda "fica, aceso · sai, pela IA · sai, ajustado por você · dentro de outro · fora do corte" com o resumo "Fica 7:10 de 16:36 · sai 9:26 em 112 trechos". À direita: painel com abas "Decisões · Ordem · Transcrição · Avaliação"; cada decisão é uma pergunta com o quanto sai em mono e um segmented, ou cartões de trecho (intervalo, etiqueta de categoria, quanto sai, motivo, "Riscar"). Barra de ação: nota da IA em anel e "Por quê", avisos de cena, "Riscar corte", "Fire" e "Leitura" (liga/desliga), "Aprovado" (ligado) e a primária "Ir para a Pós".
 
-**Guardar para um tema** (RN-60) fica na faixa de tempos, como ferramenta de texto com o número do que já foi guardado; abre um popover à direita, por cima do painel de abas, que não tapa o palco nem a linha do tempo e só fecha pelo X, pelo Esc ou pelo próprio botão, porque se marca o intervalo ouvindo. O botão de guardar é secundário: a primária da tela segue "Ir para a Pós".
+**Guardar para um tema** (RN-60) fica na faixa de tempos, como ferramenta de texto com o número do que já foi guardado; abre um popover à direita, por cima do painel de abas, que não tapa o palco nem a linha do tempo e só fecha pelo X, pelo Esc ou pelo próprio botão, porque se marca o intervalo ouvindo. Ele para acima da barra de ação e rola por dentro. O botão de guardar é secundário: a primária da tela segue "Ir para a Pós".
 
 Sem `backdrop-filter` nesta tela (§3.6).
 
@@ -399,6 +399,8 @@ Gaveta (`Dialog lateral`, 432 px, encostada à direita) sobre a tela em que o op
 A Biblioteca vazia. Aurora só com os halos (não há capa). Avatar neutro. Saudação com a segunda linha "Tudo pronto. Falta a primeira live." No lugar da grade, o cartão **"Cole o link de uma live do YouTube"**, com fio de luz: campo em pílula, a **única primária** ("Baixar a live") e "Ou buscar as lives do canal-fonte". Embaixo, três cartões explicando o caminho (ela baixa e transcreve · a IA propõe os cortes · você aprova e publica). No pé, o lembrete de ligar o canal de destino.
 
 ### 7.13 Demais
+
+**Temas** (RN-63): trilho aberto; subtítulo com a conta ("3 passagens guardadas em 2 temas"); uma linha com a busca, um chip por tema com a contagem e a ordem à direita; e um cartão por passagem: tema, data da live e tempos, a fala em três linhas com "Ver a fala inteira", e a anotação. As ações são de linha ("Ver na live", "Editar anotação") e tirar do tema, que confirma (§7.10). Sem primária: a tela é de consulta.
 
 Prontos, Buscar lives, Ranking, Padrões de capa, Atalhos, Novidades, workspace do fire: mesma casca e mesmos componentes (`Lista`, `Tabela`, `EstadosDeTela`). Novidades entra em Atalhos. "Onde eu estava" fica só na paleta de comandos.
 

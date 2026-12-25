@@ -38,7 +38,7 @@ import { PresetDoGanchoModal } from './PresetDoGanchoModal';
 import { PresetDoPalcoModal } from './PresetDoPalcoModal';
 import { useEdicaoDoShort } from './useEdicaoDoShort';
 import { useSimulacaoDePalco } from './useSimulacaoDePalco';
-import { rotulosDoFire, useFires } from './useFires';
+import { acaoVerCorteNaLive, rotulosDoFire, useFires } from './useFires';
 import { estaFinalizado } from './filtrosDosFires';
 import { useDefinirChrome } from '@/upgrade/UpgradeChrome';
 import {
@@ -511,12 +511,12 @@ export function FireChrome({
     {
       titulo: fire?.titulo || 'Curadoria do Fire',
       sub: fire ? `${fire.projeto_titulo} · bruto de ${formatarDuracao(fire.duracao_seg)}` : undefined,
-      // R4: a migalha do meio é a LIVE de origem — e agora leva até ela. Do
-      // short não se voltava para a live pela trilha, que é o percurso da
-      // queixa "não tenho como voltar para onde estava".
+      // R4: a migalha do meio é a LIVE de origem. A linha do topo não a desenha:
+      // quem leva até lá é a ação "Ver o corte na live".
       rotulos: rotulosDoFire(fire),
       denso: true,
       acoes: [
+        ...acaoVerCorteNaLive(fire, navigate),
         {
           icone: 'layout-grid',
           texto: 'Prateleira',
@@ -532,7 +532,7 @@ export function FireChrome({
             ? { texto: 'não salvou', icone: 'triangle-alert', cor: 'var(--cc-aviso)', bg: 'color-mix(in oklab, var(--cc-aviso) 13%, transparent)' }
             : { texto: 'salvo', icone: 'circle-check', cor: 'var(--cc-ok)', bg: 'color-mix(in oklab, var(--cc-ok) 13%, transparent)' },
     },
-    [corteId, fire?.titulo, fire?.projeto_titulo, fire?.duracao_seg, estado],
+    [corteId, fire?.projeto_id, fire?.titulo, fire?.projeto_titulo, fire?.duracao_seg, estado],
   );
   return null;
 }
