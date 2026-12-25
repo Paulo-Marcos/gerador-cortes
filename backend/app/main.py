@@ -47,6 +47,7 @@ from app.routers import (
     riscados,
     ritmo_das_cenas,
     shorts,
+    sincronia_por_parte,
     sincronizacao,
     temas,
     youtube_browser,
@@ -178,6 +179,9 @@ app.include_router(corte_riscado.router, prefix="/api/cortes", tags=["Cortes"])
 app.include_router(temas.router, prefix="/api/temas", tags=["Temas"])
 app.include_router(
     alertas_conferir.router, prefix="/api/alertas-conferir", tags=["Alertas para conferir"]
+)
+app.include_router(
+    sincronia_por_parte.router, prefix="/api/sincronia-por-parte", tags=["Sincronia por parte"]
 )
 app.include_router(metadados.router, prefix="/api/metadados", tags=["Metadados"])
 app.include_router(export.router, prefix="/api/export", tags=["Export"])

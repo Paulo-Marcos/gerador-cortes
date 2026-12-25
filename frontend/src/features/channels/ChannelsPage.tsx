@@ -51,34 +51,35 @@ export function abaDaBusca(busca: URLSearchParams): Aba {
   return umDe(busca.get('aba'), ['canal', 'aplicacao'], 'canal');
 }
 
-/** D-1202: a URL é quem guarda a aba. */
-function useAbaDaUrl() {
-  const [parametros, gravar] = useParametrosDaUrl();
-  const trocar = (aba: Aba) => gravar({ aba: aba === 'canal' ? null : aba });
-  return [abaDaBusca(parametros), trocar] as const;
-}
 type SecaoCanal = null | 'skills' | 'scaffolds' | 'prompts' | 'pesos' | 'horarios';
 
-/** Outra rota, ou a outra aba (o voltar do navegador a troca), tira os formulários da tela. */
-export const saiDasConfiguracoes: SaiDaTela = (atual, proxima) =>
-  atual.pathname !== proxima.pathname ||
-  abaDaBusca(new URLSearchParams(atual.search)) !== abaDaBusca(new URLSearchParams(proxima.search));
+/** `?secao=pesos` abre direto na área: é por onde "Pesos do ranking" chega. */
+export function secaoDaBusca(busca: URLSearchParams): SecaoCanal {
+  if (abaDaBusca(busca) !== 'canal') return null;
+  return PORTAIS.find((portal) => portal.secao === busca.get('secao'))?.secao ?? null;
+}
 
-/** D-1205: a seção é estado da tela, a aba mora na URL; trocar qualquer uma passa pela guarda. */
+/** Outra rota, aba ou seção (o voltar do navegador as troca) tira os formulários da tela. */
+export const saiDasConfiguracoes: SaiDaTela = (atual, proxima) => {
+  const [de, para] = [new URLSearchParams(atual.search), new URLSearchParams(proxima.search)];
+  return (
+    atual.pathname !== proxima.pathname ||
+    abaDaBusca(de) !== abaDaBusca(para) ||
+    secaoDaBusca(de) !== secaoDaBusca(para)
+  );
+};
+
+/** D-1202: a aba e a seção moram na URL; D-1205: trocar qualquer uma passa pela guarda. */
 function useNavegacaoDasConfiguracoes() {
-  const [aba, trocarAba] = useAbaDaUrl();
-  const [secao, setSecao] = useState<SecaoCanal>(null);
+  const [parametros, gravar] = useParametrosDaUrl();
   const guarda = useGuardaDaPagina();
   return {
     guarda,
-    aba,
-    secao,
-    abrirSecao: (nova: SecaoCanal) => guarda.pedirSaida(() => setSecao(nova)),
+    aba: abaDaBusca(parametros),
+    secao: secaoDaBusca(parametros),
+    abrirSecao: (nova: SecaoCanal) => guarda.pedirSaida(() => gravar({ secao: nova })),
     irParaAba: (nova: Aba) =>
-      guarda.pedirSaida(() => {
-        trocarAba(nova);
-        setSecao(null);
-      }),
+      guarda.pedirSaida(() => gravar({ aba: nova === 'canal' ? null : nova, secao: null })),
   };
 }
 

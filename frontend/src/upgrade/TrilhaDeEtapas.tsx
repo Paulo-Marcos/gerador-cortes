@@ -56,7 +56,10 @@ export function TrilhaDeEtapas({ etapas }: { etapas: EtapaDaTrilha[] }) {
           title={e.doCorte ? `${e.texto} · este corte: ${e.doCorte} · na live: ${e.contagem}` : `${e.texto} · ${e.contagem}`}
           aria-description={e.doCorte ? `Este corte: ${e.doCorte}` : undefined}
           className={cn(
-            'flex h-9 flex-none items-center gap-2 whitespace-nowrap rounded-pilula border pl-2.5 pr-3.5 text-pequeno font-semibold',
+            'flex h-9 items-center gap-2 whitespace-nowrap rounded-pilula border pl-2.5 pr-3.5 text-pequeno font-semibold',
+            'max-[1599px]:gap-1.5 max-[1599px]:pl-2 max-[1599px]:pr-2.5',
+            // Sem espaço, quem cede é o texto da etapa atual (inteiro no title): as sete seguem à vista.
+            e.agora ? 'min-w-32' : 'flex-none',
             'transition-colors duration-150 motion-reduce:transition-none',
             'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco',
             ETAPA[e.agora ? 'agora' : e.feita ? 'feita' : 'todo'],
@@ -66,7 +69,7 @@ export function TrilhaDeEtapas({ etapas }: { etapas: EtapaDaTrilha[] }) {
           {e.texto}
           {/* Abaixo de 1600 px a contagem fica só na etapa atual; nas outras ela segue
               no rótulo acessível e no title, e a trilha cabe ao lado do seletor. */}
-          <small className={cn('font-mono text-micro font-medium', e.agora ? 'text-sobre-feixe' : 'text-fg-2 max-[1599px]:sr-only')}>{e.doCorte ?? e.contagem}</small>
+          <small className={cn('font-mono text-micro font-medium', e.agora ? 'min-w-0 truncate text-sobre-feixe' : 'text-fg-2 max-[1599px]:sr-only')}>{e.doCorte ?? e.contagem}</small>
         </Link>
       ))}
     </nav>

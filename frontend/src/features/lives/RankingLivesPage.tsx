@@ -36,7 +36,7 @@ function formatPublishedAt(iso: string) {
 
 function formatDuration(iso: string) {
   const match = iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
-  if (!match) return iso || 'sem duracao';
+  if (!match) return iso || 'sem duração';
   const hours = Number(match[1] ?? 0);
   const minutes = Number(match[2] ?? 0);
   const seconds = Number(match[3] ?? 0);
@@ -158,7 +158,7 @@ export function RankingLivesPage() {
         {
           icone: 'sliders-horizontal',
           texto: 'Pesos do ranking',
-          onClick: () => navigate('/canais'),
+          onClick: () => navigate('/canais?secao=pesos'),
         },
         {
           icone: refreshMutation.isPending ? 'loader' : 'rotate-ccw',

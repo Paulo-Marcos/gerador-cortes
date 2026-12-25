@@ -154,7 +154,7 @@ function SemTrechos() {
     <div className="flex flex-col items-center gap-1 py-6 text-center text-pequeno text-fg-3">
       <Icon name="sparkles" size={20} className="opacity-60" />
       Nenhum trecho marcado.
-      <span className="text-micro">Use IA / Manual / Silencios para gerar.</span>
+      <span className="text-micro">Use IA / Manual / Silêncios para gerar.</span>
     </div>
   );
 }

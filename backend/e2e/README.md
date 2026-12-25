@@ -6,8 +6,8 @@ geometria e navegação, nunca imagem.
 | Regra | Onde vale |
 |---|---|
 | A tela abre e recarrega no mesmo endereço, sem erro no console e sem rolagem dentro de rolagem | todas as telas da tabela `TELAS`; tela nova entra ali |
-| O menu aberto fica inteiro ao alcance do ponteiro, fecha com Esc e devolve o foco | Biblioteca, Cortes da live, Editor, Pós, Shorts e Fire |
-| O voltar do app leva à tela de origem | Biblioteca → live, live → Revisão e Shorts → Fire |
+| O menu aberto fica inteiro ao alcance do ponteiro, fecha com Esc e devolve o foco | Biblioteca, Cortes da live (com e sem os riscados à vista), Editor, Pós, Shorts e Fire |
+| O voltar do app leva à tela de origem | Biblioteca → live, live → Editor, Pós, Metadados e Revisão, e Shorts → Fire |
 | O voltar do navegador leva à tela de origem | da live para Cortes, Pós, Metadados e Revisão |
 | "Ver o que falhou" mostra o motivo e só oferece reiniciar | a live com erro |
 | Depois do "Reiniciar", a tela segue a live até o fim sem recarregar | a live com erro, com as leituras dela simuladas |
@@ -16,14 +16,9 @@ geometria e navegação, nunca imagem.
 | Canal trocado com o lote aberto não envia; com 30 cortes, o canal e os botões seguem à vista | Revisão, nos três temas e em 700 px |
 | O endereço que não existe diz isso e dá a saída | a live e as etapas dela; o Fire e a prateleira |
 | Com a API fora do ar, a tela não afirma "0 cortes" | Cortes da live |
-
-## O que ficou de fora
-
-Estes casos têm defeito conhecido. Entram no teste junto com a correção de cada um, que assim
-começa vendo o teste falhar:
-
-- o voltar do Editor, da Pós e de Metadados não leva à origem;
-- a Pós sem `?corte=` pede um corte de id vazio e recebe 404.
+| A Pós sem `?corte=` escolhe um corte sem pedir o de id vazio | Pós |
+| As sete etapas da trilha cabem na linha | telas de dentro da live |
+| A dica da busca, os pesos do ranking e o tamanho do vídeo aparecem à vista | Biblioteca, Ranking e Revisão |
 
 ## Rodar
 
