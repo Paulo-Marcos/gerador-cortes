@@ -35,7 +35,15 @@ from playwright.sync_api import (
     sync_playwright,
 )
 
-from e2e.dados import CORTE_PRONTO, ERRO_DA_LIVE, FIRE, LIVE, LIVE_VAZIA, TITULO_DA_LIVE
+from e2e.dados import (
+    CORTE_PRONTO,
+    ERRO_DA_LIVE,
+    FIRE,
+    LIVE,
+    LIVE_VAZIA,
+    TEMA,
+    TITULO_DA_LIVE,
+)
 from e2e.sondas import itens_fora_de_alcance, rolagem_indevida
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -65,6 +73,7 @@ TELAS = {
     "prateleira": f"/shorts/{FIRE}/workspace",
     "prontos": "/prontos",
     "temas": "/temas",
+    "montar-video": f"/temas/{TEMA}/montagem",
     "buscar-lives": "/buscar-lives",
     "ranking": "/ranking-lives",
     "padroes-de-capa": "/padroes-thumbnail",
@@ -683,6 +692,44 @@ def test_a_revisao_mostra_o_tamanho_do_arquivo(pagina: Page) -> None:
     _abrir(pagina, TELAS["revisao"])
 
     expect(pagina.get_by_text("640×360", exact=True)).to_be_visible()
+
+
+def _perguntas(pagina: Page) -> list[str]:
+    return [campo.input_value() for campo in pagina.locator("ol textarea").all()]
+
+
+def test_a_montagem_se_ordena_arrastando_e_pelo_teclado_e_reabre_igual(pagina: Page) -> None:
+    """RN-66. Uma por janela, sobre o mesmo canal: parte da ordem em que estiver."""
+    erros = _vigiar(pagina)
+    _abrir(pagina, TELAS["montar-video"])
+    itens = pagina.locator("ol > li")
+    expect(itens).to_have_count(3)
+    antes = _perguntas(pagina)
+
+    # Solta no alto do cartão: na janela baixa, o meio dele fica fora da vista.
+    itens.nth(0).locator("[draggable=true]").drag_to(
+        itens.nth(2), target_position={"x": 60, "y": 15}
+    )
+    arrastada = [*antes[1:], antes[0]]
+    assert _perguntas(pagina) == arrastada
+
+    subir = itens.nth(2).get_by_role("button", name=re.compile("^Subir"))
+    subir.focus()
+    pagina.keyboard.press("Enter")
+    # O foco acompanha a passagem: apertar de novo leva a mesma até o topo.
+    pagina.keyboard.press("Enter")
+    assert _perguntas(pagina) == antes
+    expect(itens.nth(0).get_by_role("button", name=re.compile("^Descer"))).to_be_focused()
+
+    pergunta = f"{antes[0]}?"
+    itens.nth(0).get_by_role("textbox").fill(pergunta)
+    # Sai antes da gravação sozinha: a saída espera por ela.
+    pagina.get_by_role("link", name="Voltar para Temas").click()
+    expect(pagina).to_have_url(re.compile(f"/temas\\?tema={TEMA}$"))
+    pagina.get_by_role("link", name="Continuar o vídeo").click()
+    expect(itens).to_have_count(3)
+    assert _perguntas(pagina) == [pergunta, *antes[1:]]
+    assert erros == []
 
 
 def test_as_sondas_enxergam_o_defeito(pagina: Page) -> None:
