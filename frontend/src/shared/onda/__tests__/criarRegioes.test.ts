@@ -208,6 +208,20 @@ describe('o trecho anda com o mouse, e só com o mouse', () => {
     expect(onda.rolagens).toBe(rolagens);
   });
 
+  it.each(['right', 'left'] as const)('puxar a borda (%s) além da vista e voltar a deixa sob o mouse', (lado) => {
+    const trecho = trechoNaVista();
+    const [de, fora, volta] = lado === 'right' ? [550, 1100, 700] : [250, -200, 100];
+    apertar(alca(trecho, lado), de);
+    mover(fora);
+    onda.quadro();
+    mover(volta);
+    soltar(volta);
+
+    expect(onda.rolagens).toBe(0);
+    const caixa = elementoDe(trecho).getBoundingClientRect();
+    expect(caixa[lado]).toBeCloseTo(volta, 5);
+  });
+
   it('empurrar o trecho contra o fim do áudio para na beira, sem encolher', () => {
     const trecho = regioes.addRegion({ id: 'desvio-0', start: 470, end: 476, drag: true, resize: true });
     onda.rolagem = 465 * PX_POR_SEG;

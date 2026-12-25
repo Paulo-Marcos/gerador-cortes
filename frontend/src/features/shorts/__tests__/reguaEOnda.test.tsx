@@ -183,6 +183,12 @@ describe('a régua dos shorts e a onda', () => {
     expect(feito).toEqual([]);
   });
 
+  it('os blocos nascem presos ao mouse: para eles, a onda não rola', () => {
+    const regiao = { wavesurfer: { getScroll: () => 500 }, _onUpdate: () => undefined };
+    h.regioes[0].emitir('region-initialized', regiao);
+    expect(regiao.wavesurfer.getScroll()).toBe(0);
+  });
+
   it('o zoom amplia a mesma onda, sem recarregar', async () => {
     clicar(botao('Aumentar o zoom da régua')!);
     await assentar();

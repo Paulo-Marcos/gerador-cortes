@@ -36,7 +36,7 @@ function criarOnda() {
 
 const h = vi.hoisted(() => ({
   ondas: [] as unknown[],
-  regioes: [] as { mexer: (regiao: object) => void }[],
+  regioes: [] as { emitir: (evento: string, regiao: object) => void }[],
   picos: {} as Record<string, { entregar: (picos: unknown) => void; falhar: () => void }>,
 }));
 const ondas = h.ondas as Onda[];
@@ -53,13 +53,13 @@ vi.mock('wavesurfer.js', () => ({
 vi.mock('wavesurfer.js/dist/plugins/regions.esm.js', () => ({
   default: {
     create: () => {
-      let aoMudar: ((regiao: object) => void) | undefined;
+      const ouvintes: Record<string, (regiao: object) => void> = {};
       const plugin = {
         on: (evento: string, ouvinte: (regiao: object) => void) => {
-          if (evento === 'region-updated') aoMudar = ouvinte;
+          ouvintes[evento] = ouvinte;
           return () => undefined;
         },
-        mexer: (regiao: object) => aoMudar?.(regiao),
+        emitir: (evento: string, regiao: object) => ouvintes[evento]?.(regiao),
         getRegions: () => [],
         clearRegions: () => undefined,
         addRegion: () => ({}),
@@ -139,15 +139,22 @@ describe('o áudio começa em 40 s da live', () => {
 
   it('mexer num trecho grava os tempos da live, com milissegundos', async () => {
     await abrir();
-    h.regioes[0].mexer({ id: 'desvio-0', start: 31.25, end: 36.5 });
+    h.regioes[0].emitir('region-updated', { id: 'desvio-0', start: 31.25, end: 36.5 });
     expect(edicoes).toEqual([[0, '00:01:11.250', '00:01:16.500']]);
   });
 
   it('a moldura do corte não é um trecho: mexer nela não edita nada', async () => {
     await abrir();
-    h.regioes[0].mexer({ id: 'corte-principal', start: 1, end: 2 });
+    h.regioes[0].emitir('region-updated', { id: 'corte-principal', start: 1, end: 2 });
     expect(edicoes).toEqual([]);
   });
+});
+
+it('os trechos nascem presos ao mouse: para eles, a onda não rola', async () => {
+  await abrir();
+  const regiao = { wavesurfer: { getScroll: () => 500 }, _onUpdate: () => undefined };
+  h.regioes[0].emitir('region-initialized', regiao);
+  expect(regiao.wavesurfer.getScroll()).toBe(0);
 });
 
 describe('o carregamento', () => {
