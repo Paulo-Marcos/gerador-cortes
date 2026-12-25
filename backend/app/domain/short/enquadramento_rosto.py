@@ -34,8 +34,18 @@ Sem I/O.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from statistics import median
+
+from app.domain.short import segmentos_short
+
+# Quantos quadros amostrar da janela do short.
+#
+# Doze é o ponto em que a mediana já é estável e o custo ainda é de um clique:
+# medido em ~160ms por quadro num bruto 1080p, dá menos de dois segundos. Vinte
+# e quatro não moveram a resposta nos testes; seis deixaram a mediana pular
+# quando a pessoa gesticulava na frente do rosto.
+QUADROS_AMOSTRADOS = 12
 
 # Fração mínima dos quadros amostrados que precisa ter rosto para haver resposta.
 #
@@ -132,6 +142,29 @@ def decidir(quadros: list[list[RostoDetectado]]) -> Enquadramento:
     )
 
 
+def decidir_ponto_fixo(quadros: list[list[RostoDetectado]]) -> Enquadramento:
+    """Como `decidir`, mas recusa o ponto em que a maioria dos rostos não está.
+
+    A janela fica parada o trecho inteiro (RN-62). Com o maior rosto ora de um lado
+    ora do outro, a mediana cai no vazio entre os dois, e o centro é melhor que isso.
+
+    Exemplos:
+        >>> um = lambda x: [RostoDetectado(centro_x=x, largura=0.3)]
+        >>> decidir_ponto_fixo([um(0.2), um(0.22), um(0.8)]).foco_x
+        0.22
+        >>> decidir_ponto_fixo([um(0.2), um(0.8)]).motivo
+        'o rosto muda de lado no trecho'
+    """
+    veredito = decidir(quadros)
+    if veredito.foco_x is None:
+        return veredito
+    centros = [_maior(q).centro_x for q in quadros if q]
+    perto = sum(abs(centro - veredito.foco_x) <= DISPERSAO_QUE_INCOMODA for centro in centros)
+    if perto * 2 > len(centros):
+        return veredito
+    return replace(veredito, foco_x=None, motivo="o rosto muda de lado no trecho")
+
+
 def instantes(inicio_seg: float, fim_seg: float, quantidade: int) -> list[float]:
     """Os instantes a amostrar dentro da janela, sem tocar as bordas.
 
@@ -148,6 +181,26 @@ def instantes(inicio_seg: float, fim_seg: float, quantidade: int) -> list[float]
         return []
     passo = duracao / (quantidade + 1)
     return [round(inicio_seg + passo * (i + 1), 3) for i in range(quantidade)]
+
+
+def momentos_do_trecho(segmentos_json: str, inicio_seg: float, fim_seg: float) -> list[float]:
+    """Os instantes do BRUTO a olhar num short, colado ou não.
+
+    D-604: eles saem do tempo do SHORT e são traduzidos para o bruto. Amostrar ao
+    longo de `[inicio, fim]` cairia DENTRO DO BURACO num short colado: quadros do
+    material que o operador tirou fora, onde a pessoa pode estar noutro lugar ou nem
+    aparecer.
+
+    Exemplo:
+        >>> len(momentos_do_trecho("[]", 10.0, 23.0)), momentos_do_trecho("[]", 10.0, 23.0)[0]
+        (12, 11.0)
+    """
+    fatias = segmentos_short.de_json(segmentos_json)
+    duracao = segmentos_short.duracao_liquida(fatias, inicio_seg=inicio_seg, fim_seg=fim_seg)
+    return [
+        segmentos_short.no_bruto(instante, fatias, inicio_seg=inicio_seg, fim_seg=fim_seg)
+        for instante in instantes(0.0, duracao, QUADROS_AMOSTRADOS)
+    ]
 
 
 def _maior(rostos: list[RostoDetectado]) -> RostoDetectado:

@@ -2,6 +2,7 @@ import type { ReactNode, RefObject } from 'react';
 import { brutoUrl, type PlanoDesenhavel, type ShortSugerido } from './shortsApi';
 import { MascaraEnquadramento } from './MascaraEnquadramento';
 import { PalcoPrevia } from './PalcoPrevia';
+import { AvisoDoRosto } from './RostoNoTrecho';
 import type { CSSProperties } from 'react';
 
 interface Props {
@@ -97,6 +98,7 @@ export function PlayerDoBruto({
           <span className="font-code text-micro text-fg-2">
             como vai sair
           </span>
+          <AvisoDoRosto plano={planoNaTela} />
         </div>
       )}
     </div>

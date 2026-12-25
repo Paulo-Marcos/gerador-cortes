@@ -206,9 +206,7 @@ export function ColunaDeDecisoes({
       </div>
 
       {carregando && (
-        <p className="py-8 text-center text-corpo text-fg-2">
-          Carregando candidatos…
-        </p>
+        <p className="py-8 text-center text-corpo text-fg-2">Carregando candidatos…</p>
       )}
 
       {/* Falha de rede NÃO pode se parecer com "não há candidatos": a
@@ -237,6 +235,8 @@ export function ColunaDeDecisoes({
           onTocar={() => onTocar(short)}
           onStatus={(status) => edicao.gravar(short.id, { status })}
           onBorda={(campo) => onBorda(short, campo)}
+          // RN-62: pelo mesmo caminho de escrita, para o Ctrl+Z alcançar.
+          onAcompanharRosto={(ligado) => edicao.gravar(short.id, { acompanhar_rosto: ligado })}
           onEnquadrarPeloRosto={() => enquadrarPeloRosto.mutate(short.id)}
           enquadrando={enquadrarPeloRosto.isPending && enquadrarPeloRosto.variables === short.id}
           vereditoDoRosto={

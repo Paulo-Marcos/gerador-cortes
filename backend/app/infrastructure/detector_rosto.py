@@ -85,14 +85,24 @@ def _detectar(video: Path, instantes: list[float]) -> list[list[RostoDetectado]]
 
 
 def _rostos_em(cv2, cascata, captura, segundo: float) -> list[RostoDetectado]:
+    quadro = ler_quadro(cv2, captura, segundo)
+    return [] if quadro is None else rostos_no_quadro(cv2, cascata, quadro)
+
+
+def ler_quadro(cv2, captura, segundo: float):
+    """O quadro daquele instante, ou `None` quando não dá para ler."""
     captura.set(cv2.CAP_PROP_POS_MSEC, max(0.0, segundo) * 1000)
     ok, quadro = captura.read()
     if not ok or quadro is None:
         # Quadro ilegível não é erro do fluxo: o vídeo pode ter acabado antes do
         # que o banco diz. Vira um quadro sem rosto, e o domínio conta isso.
         logger.debug("[Rosto] quadro em %.2fs nao pode ser lido", segundo)
-        return []
+        return None
+    return quadro
 
+
+def rostos_no_quadro(cv2, cascata, quadro) -> list[RostoDetectado]:
+    """Os rostos de um quadro (ou de um pedaço dele), em frações da largura recebida."""
     altura, largura = quadro.shape[:2]
     if largura <= 0:
         return []

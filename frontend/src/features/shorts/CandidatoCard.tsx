@@ -43,6 +43,8 @@ interface Props {
   onTocar: () => void;
   onStatus: (status: StatusShort) => void;
   onBorda: (campo: 'inicio_seg' | 'fim_seg') => void;
+  /** RN-62: a janela da câmera se centra no rosto. */
+  onAcompanharRosto: (ligado: boolean) => void;
   onEnquadrarPeloRosto: () => void;
   enquadrando: boolean;
   vereditoDoRosto: string;
@@ -64,8 +66,6 @@ interface Props {
   onIr: (segundos: number) => void;
 }
 
-// Lida uma vez: casca e tela nunca podem ficar em versões diferentes.
-
 function mmss(segundos: number): string {
   const total = Math.max(0, Math.round(segundos));
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
@@ -82,6 +82,7 @@ export function CandidatoCard({
   onTocar,
   onStatus,
   onBorda,
+  onAcompanharRosto,
   onEnquadrarPeloRosto,
   enquadrando,
   vereditoDoRosto,
@@ -349,9 +350,7 @@ export function CandidatoCard({
       </div>
 
       {short.justificativa && !aberto && (
-        <p className="px-3 pb-2 text-pequeno leading-relaxed text-fg-2">
-          {short.justificativa}
-        </p>
+        <p className="px-3 pb-2 text-pequeno leading-relaxed text-fg-2">{short.justificativa}</p>
       )}
 
       {/* ── Ajuste: recolhido, porque é refino ─────────────────────── */}
@@ -360,6 +359,7 @@ export function CandidatoCard({
           short={short}
           ocupado={ocupado}
           onBorda={onBorda}
+          onAcompanharRosto={onAcompanharRosto}
           onEnquadrarPeloRosto={onEnquadrarPeloRosto}
           enquadrando={enquadrando}
           vereditoDoRosto={vereditoDoRosto}
