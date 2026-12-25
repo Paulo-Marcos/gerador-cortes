@@ -28,6 +28,7 @@ export type TelaId =
   | 'fire'
   | 'prateleira'
   | 'prontos'
+  | 'temas'
   | 'lives'
   | 'ranking'
   | 'thumbs'
@@ -170,6 +171,16 @@ export const TELAS: Record<TelaId, Def> = {
     paleta: true,
     trilha: ['Prontos para publicar'],
   },
+  // RN-63: as passagens guardadas para vídeos temáticos, de todas as lives do canal.
+  temas: {
+    icone: 'bookmark',
+    titulo: 'Temas',
+    rota: () => '/temas',
+    padroes: [/^\/temas/],
+    grupo: 'producao',
+    paleta: true,
+    trilha: ['Temas'],
+  },
   lives: {
     icone: 'radio',
     titulo: 'Buscar lives do canal',
@@ -279,6 +290,7 @@ const ORDEM: TelaId[] = [
   'fire',
   'shorts',
   'prontos',
+  'temas',
   'lives',
   'ranking',
   'thumbs',
@@ -422,6 +434,7 @@ const TELA_DA_MIGALHA: Record<string, TelaId> = {
   'Pós-produção': 'pos',
   Metadados: 'metadados',
   'Revisão final': 'revisao',
+  Temas: 'temas',
   Fila: 'fila',
   Configurações: 'config',
   Atalhos: 'atalhos',
