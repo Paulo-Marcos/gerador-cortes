@@ -6,8 +6,8 @@ from pathlib import Path
 from app.core.channel_paths import projetos_dir, resolver_do_projeto
 from app.database import AsyncSessionLocal
 from app.domain.compartilhado.erros import NaoEncontrado, PedidoInvalido
-from app.models import Corte, PassagemGuardada, Projeto
-from app.services import videos_das_passagens
+from app.models import Corte, Projeto
+from app.services import passagens, videos_das_passagens
 from app.services.corte import CorteService
 from app.services.ingestao import IngestaoService
 from app.services.media_retention import MediaRetentionService
@@ -130,11 +130,8 @@ class ProjetoService:
         pedacos = await _guardar_o_video_das_passagens(projeto, db)
         if pedacos:
             # Na mesma transação que apaga o projeto, o último lugar de onde o título sai.
-            await db.execute(
-                update(PassagemGuardada)
-                .where(PassagemGuardada.video_id.in_({p.video_id for p in pedacos}))
-                .where(PassagemGuardada.titulo_da_live == "")
-                .values(titulo_da_live=projeto.titulo_live or "")
+            await passagens.preencher_titulo_da_live(
+                db, {p.video_id for p in pedacos}, projeto.titulo_live or ""
             )
         return await ProjetoService.deletar_projeto(projeto_id, db)
 

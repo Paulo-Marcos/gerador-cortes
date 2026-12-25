@@ -1,0 +1,76 @@
+"""Router: os vídeos que o operador monta com as passagens de um tema (RN-66)."""
+
+from app.domain.passagem.montagem import Escolha, PapelDaPassagem
+from app.routers.resposta_api import RespostaApi
+from app.services import montagens
+from fastapi import APIRouter
+from pydantic import BaseModel, ConfigDict
+
+router = APIRouter()
+
+
+class _DoServico(RespostaApi):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ItemDaMontagemResponse(_DoServico):
+    passagem_id: str
+    url_da_live: str
+    # Vazios quando não se sabe.
+    titulo_da_live: str
+    data_da_live: str
+    # Em segundos da live.
+    inicio_seg: float
+    fim_seg: float
+    fala: str
+    # A pergunta que esta passagem responde.
+    pergunta: str
+    papel: PapelDaPassagem | None
+
+
+class MontagemResponse(_DoServico):
+    tema_id: str
+    tema: str
+    # Na ordem do vídeo.
+    itens: list[ItemDaMontagemResponse]
+    # Ids das passagens, do tema ou da montagem, cujo vídeo não está no disco.
+    sem_video: list[str]
+
+
+class MontagemComecadaResponse(_DoServico):
+    tema_id: str
+    tema: str
+    passagem_ids: list[str]
+
+
+class MontagensResponse(_DoServico):
+    montagens: list[MontagemComecadaResponse]
+
+
+class EscolhaRequest(BaseModel):
+    passagem_id: str
+    pergunta: str = ""
+    papel: PapelDaPassagem | None = None
+
+
+class GravarMontagemRequest(BaseModel):
+    # A lista inteira, na ordem do vídeo; vazia, a montagem deixa de existir.
+    itens: list[EscolhaRequest]
+
+
+@router.get("", response_model=MontagensResponse)
+async def listar_montagens():
+    """Os vídeos começados, o mexido por último primeiro."""
+    return {"montagens": await montagens.listar()}
+
+
+@router.get("/{tema_id}", response_model=MontagemResponse)
+async def ler_montagem(tema_id: str):
+    """A montagem do tema; sem itens se ela ainda não começou."""
+    return await montagens.ler(tema_id)
+
+
+@router.put("/{tema_id}", response_model=MontagemResponse)
+async def gravar_montagem(tema_id: str, body: GravarMontagemRequest):
+    """Troca o roteiro inteiro pelo que veio."""
+    return await montagens.gravar(tema_id, [Escolha(**i.model_dump()) for i in body.itens])

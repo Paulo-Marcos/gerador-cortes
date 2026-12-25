@@ -58,6 +58,10 @@ export function ordenarPassagens(
   });
 }
 
+/** Dos segundos à vista: 00:01:20 → 00:01:40 tem de dar 0:20, e não 0:19 pelos décimos. */
+export const duracaoAVista = (p: { inicio_seg: number; fim_seg: number }) =>
+  Math.floor(p.fim_seg) - Math.floor(p.inicio_seg);
+
 /** O vídeo no YouTube, já no segundo em que a passagem começa. */
 export function linkNoPontoDaLive({ url_da_live, inicio_seg }: PassagemComOrigem): string {
   const url = new URL(url_da_live);

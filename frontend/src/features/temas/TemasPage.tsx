@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import { Busca } from '@/components/ui/busca';
+import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { ConfirmDialog, useConfirmacao } from '@/components/ui/confirm-dialog';
 import { EstadoDeErro } from '@/components/ui/estado-de-erro';
@@ -7,11 +9,15 @@ import { EstadoCarregando, EstadoVazio } from '@/components/ui/estado-vazio';
 import { Select } from '@/components/ui/select';
 import type { PassagemComOrigem } from '@/features/editor/api/temas';
 import { useDesfazerPassagem } from '@/features/editor/temas/usePassagensDoCorte';
-import { segParaHms } from '@/features/editor/timeUtils';
 import { mensagemErro } from '@/lib/mensagemErro';
 import { umDe, useParametrosDaUrl } from '@/shared/url/useParametrosDaUrl';
+import { Icon } from '@/upgrade/Icon';
 import { useDefinirChrome } from '@/upgrade/UpgradeChrome';
 import { CartaoDaPassagem } from './CartaoDaPassagem';
+import type { MontagemComecada } from './montagem/montagensApi';
+import { MontagensComecadas, rotaDaMontagem } from './montagem/MontagensComecadas';
+import { useMontagensComecadas } from './montagem/useMontagem';
+import { temposDaPassagem } from './OrigemDaPassagem';
 import { filtrarPassagens, ORDENS, ordenarPassagens, resumoDaPagina, temasDasPassagens } from './regrasDaPagina';
 import { usePassagensGuardadas } from './usePassagensGuardadas';
 
@@ -20,6 +26,7 @@ const VALORES_DE_ORDEM = ORDENS.map((o) => o.valor);
 /** RN-63: tudo o que o canal guardou, de todas as lives, por tema. */
 export function TemasPage() {
   const { data, isPending, isError, error, refetch } = usePassagensGuardadas();
+  const { data: montagens = [] } = useMontagensComecadas();
   const sub = data ? resumoDaPagina(data.passagens, data.espaco_dos_videos_mb) : undefined;
   useDefinirChrome({ sub }, [sub]);
 
@@ -34,19 +41,25 @@ export function TemasPage() {
       ) : isPending ? (
         <EstadoCarregando frase="Buscando as passagens guardadas…" />
       ) : data.passagens.length === 0 ? (
-        <EstadoVazio
-          icone="bookmark"
-          titulo="Nenhuma passagem guardada ainda"
-          descricao="No editor de um corte, use “Guardar para um tema”. O que você guardar, de qualquer live, aparece aqui."
-        />
+        <>
+          <MontagensComecadas montagens={montagens} />
+          <EstadoVazio
+            icone="bookmark"
+            titulo="Nenhuma passagem guardada ainda"
+            descricao="No editor de um corte, use “Guardar para um tema”. O que você guardar, de qualquer live, aparece aqui."
+          />
+        </>
       ) : (
-        <PassagensGuardadas passagens={data.passagens} />
+        <>
+          <MontagensComecadas montagens={montagens} />
+          <PassagensGuardadas passagens={data.passagens} montagens={montagens} />
+        </>
       )}
     </div>
   );
 }
 
-function PassagensGuardadas({ passagens }: { passagens: PassagemComOrigem[] }) {
+function PassagensGuardadas({ passagens, montagens }: { passagens: PassagemComOrigem[]; montagens: MontagemComecada[] }) {
   const [parametros, gravar] = useParametrosDaUrl();
   const temas = useMemo(() => temasDasPassagens(passagens), [passagens]);
   // Um tema que ficou vazio deixa de existir: o filtro volta a "Todos".
@@ -60,17 +73,22 @@ function PassagensGuardadas({ passagens }: { passagens: PassagemComOrigem[] }) {
   const desfazer = useDesfazerPassagem();
   const confirmacao = useConfirmacao();
 
-  const tirar = (p: PassagemComOrigem) =>
+  const tirar = (p: PassagemComOrigem) => {
+    const noVideo = montagens.some((m) => m.passagem_ids.includes(p.id));
     confirmacao.executarOuPedir(
       {
         titulo: `Tirar de “${p.tema}”?`,
-        detalhe: `${segParaHms(p.inicio_seg)} → ${segParaHms(p.fim_seg)}`,
-        descricao: 'A fala e a anotação guardadas são apagadas, e o vídeo que ficou da live limpa também. Para tê-las de volta, é preciso guardar de novo pelo editor do corte.',
+        detalhe: temposDaPassagem(p),
+        // RN-66: a montagem tem a cópia dela, e o vídeo só sai do disco sem ninguém que o use.
+        descricao: noVideo
+          ? 'A anotação guardada é apagada. O vídeo em montagem usa esta passagem e continua com ela.'
+          : 'A fala e a anotação guardadas são apagadas, e o vídeo que ficou da live limpa também. Para tê-las de volta, é preciso guardar de novo pelo editor do corte.',
         confirmLabel: 'Tirar do tema',
         tone: 'danger',
       },
       () => desfazer.mutate(p.id),
     );
+  };
 
   return (
     <>
@@ -92,6 +110,16 @@ function PassagensGuardadas({ passagens }: { passagens: PassagemComOrigem[] }) {
             {t.nome}
           </Chip>
         ))}
+        {temaId ? (
+          <Button asChild variant="secundario" size="pq">
+            <Link to={rotaDaMontagem(temaId)}>
+              <Icon name="film" size={14} />
+              {montagens.some((m) => m.tema_id === temaId) ? 'Continuar o vídeo' : 'Montar vídeo'}
+            </Link>
+          </Button>
+        ) : (
+          <p className="text-pequeno text-fg-3">Escolha um tema para montar um vídeo com ele.</p>
+        )}
         <div className="ml-auto w-[220px]">
           <Select
             name="ordem"

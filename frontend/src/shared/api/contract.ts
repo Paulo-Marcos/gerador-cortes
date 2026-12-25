@@ -3106,6 +3106,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/montagens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar Montagens
+         * @description Os vídeos começados, o mexido por último primeiro.
+         */
+        get: operations["listar_montagens_api_montagens_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/montagens/{tema_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ler Montagem
+         * @description A montagem do tema; sem itens se ela ainda não começou.
+         */
+        get: operations["ler_montagem_api_montagens__tema_id__get"];
+        /**
+         * Gravar Montagem
+         * @description Troca o roteiro inteiro pelo que veio.
+         */
+        put: operations["gravar_montagem_api_montagens__tema_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/novidades": {
         parameters: {
             query?: never;
@@ -7468,6 +7512,17 @@ export interface components {
             /** Publico Personalizado */
             publico_personalizado: boolean;
         };
+        /** EscolhaRequest */
+        EscolhaRequest: {
+            papel?: components["schemas"]["PapelDaPassagem"] | null;
+            /** Passagem Id */
+            passagem_id: string;
+            /**
+             * Pergunta
+             * @default
+             */
+            pergunta: string;
+        };
         /**
          * EscolherPresetRequest
          * @description `""` volta ao automático (deduzir do layout do corte, ou nada).
@@ -7985,6 +8040,11 @@ export interface components {
             /** Instante Seg */
             instante_seg?: number | null;
         };
+        /** GravarMontagemRequest */
+        GravarMontagemRequest: {
+            /** Itens */
+            itens: components["schemas"]["EscolhaRequest"][];
+        };
         /** GuardarPassagemRequest */
         GuardarPassagemRequest: {
             /**
@@ -8104,6 +8164,26 @@ export interface components {
             alvo: string;
             /** Plataforma */
             plataforma: string;
+        };
+        /** ItemDaMontagemResponse */
+        ItemDaMontagemResponse: {
+            /** Data Da Live */
+            data_da_live: string;
+            /** Fala */
+            fala: string;
+            /** Fim Seg */
+            fim_seg: number;
+            /** Inicio Seg */
+            inicio_seg: number;
+            papel: components["schemas"]["PapelDaPassagem"] | null;
+            /** Passagem Id */
+            passagem_id: string;
+            /** Pergunta */
+            pergunta: string;
+            /** Titulo Da Live */
+            titulo_da_live: string;
+            /** Url Da Live */
+            url_da_live: string;
         };
         /** ItemDoAmbiente */
         ItemDoAmbiente: {
@@ -8849,6 +8929,31 @@ export interface components {
             /** Moldura */
             moldura: string;
         };
+        /** MontagemComecadaResponse */
+        MontagemComecadaResponse: {
+            /** Passagem Ids */
+            passagem_ids: string[];
+            /** Tema */
+            tema: string;
+            /** Tema Id */
+            tema_id: string;
+        };
+        /** MontagemResponse */
+        MontagemResponse: {
+            /** Itens */
+            itens: components["schemas"]["ItemDaMontagemResponse"][];
+            /** Sem Video */
+            sem_video: string[];
+            /** Tema */
+            tema: string;
+            /** Tema Id */
+            tema_id: string;
+        };
+        /** MontagensResponse */
+        MontagensResponse: {
+            /** Montagens */
+            montagens: components["schemas"]["MontagemComecadaResponse"][];
+        };
         /**
          * MotivoDeExclusao
          * @description Um motivo de excluir corte do canal (D-1006). `ativo` falso = escondido dos chips.
@@ -9186,6 +9291,12 @@ export interface components {
              */
             secundaria: string;
         };
+        /**
+         * PapelDaPassagem
+         * @description O que a passagem faz na história do vídeo.
+         * @enum {string}
+         */
+        PapelDaPassagem: "abertura" | "contexto" | "desenvolvimento" | "contraponto" | "conclusao";
         /** PapelModeloResponse */
         PapelModeloResponse: {
             /** Descricao */
@@ -17077,6 +17188,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FireAlternadoResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_montagens_api_montagens_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MontagensResponse"];
+                };
+            };
+        };
+    };
+    ler_montagem_api_montagens__tema_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tema_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MontagemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    gravar_montagem_api_montagens__tema_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tema_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GravarMontagemRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MontagemResponse"];
                 };
             };
             /** @description Validation Error */

@@ -5,14 +5,12 @@ import { IconButton } from '@/components/ui/icon-button';
 import { LinkDeAcao } from '@/components/ui/link-de-acao';
 import { Textarea } from '@/components/ui/textarea';
 import type { PassagemComOrigem } from '@/features/editor/api/temas';
-import { segParaHms } from '@/features/editor/timeUtils';
-import { cn, formatarDataLive, formatarDuracao } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import { Icon } from '@/upgrade/Icon';
+import { Fala } from './Fala';
+import { OrigemDaPassagem, temposDaPassagem } from './OrigemDaPassagem';
 import { linkNoPontoDaLive } from './regrasDaPagina';
 import { useAnotarPassagem } from './usePassagensGuardadas';
-
-/** Acima disto a fala passa das três linhas à vista, e o cartão oferece o resto. */
-const FALA_LONGA = 280;
 
 interface CartaoDaPassagemProps {
   passagem: PassagemComOrigem;
@@ -22,20 +20,12 @@ interface CartaoDaPassagemProps {
 
 /** Uma passagem guardada: de que live veio, o que foi dito, o porquê e o que se faz com ela. */
 export function CartaoDaPassagem({ passagem, tirando, onTirar }: CartaoDaPassagemProps) {
-  const tempos = `${segParaHms(passagem.inicio_seg)} → ${segParaHms(passagem.fim_seg)}`;
-  // Dos segundos à vista: 00:01:20 → 00:01:40 tem de dar 0:20, e não 0:19 pelos décimos.
-  const duracao = Math.floor(passagem.fim_seg) - Math.floor(passagem.inicio_seg);
-  const data = formatarDataLive(passagem.data_da_live);
-  const semTitulo = data ? `Live de ${data}` : 'Live sem data';
-  const origem = passagem.titulo_da_live ? [passagem.titulo_da_live, data].filter(Boolean).join(' · ') : semTitulo;
+  const tempos = temposDaPassagem(passagem);
   return (
     <li className="flex flex-col gap-3 rounded-cartao border border-fio bg-vidro px-5 py-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 className="min-w-0 break-words text-corpo font-semibold text-fg">{passagem.tema}</h2>
-        <p className="min-w-0 break-words text-pequeno text-fg-2">
-          {origem} · <span className="font-mono tabular-nums">{tempos}</span> ·{' '}
-          <span className="font-mono tabular-nums">{formatarDuracao(duracao)}</span>
-        </p>
+        <OrigemDaPassagem passagem={passagem} />
         <div className="ml-auto flex items-center gap-2">
           <LinkDeAcao asChild>
             <a href={linkNoPontoDaLive(passagem)} target="_blank" rel="noreferrer">
@@ -58,22 +48,6 @@ export function CartaoDaPassagem({ passagem, tirando, onTirar }: CartaoDaPassage
       <Fala texto={passagem.fala} />
       <Anotacao passagem={passagem} />
     </li>
-  );
-}
-
-function Fala({ texto }: { texto: string }) {
-  const [inteira, setInteira] = useState(false);
-  if (!texto) return <p className="text-corpo text-fg-3">Sem fala transcrita neste intervalo.</p>;
-  const longa = texto.length > FALA_LONGA;
-  return (
-    <div>
-      <p className={cn('max-w-[90ch] break-words text-corpo text-fg-2', longa && !inteira && 'line-clamp-3')}>“{texto}”</p>
-      {longa ? (
-        <LinkDeAcao aria-expanded={inteira} onClick={() => setInteira(!inteira)}>
-          {inteira ? 'Mostrar menos' : 'Ver a fala inteira'}
-        </LinkDeAcao>
-      ) : null}
-    </div>
   );
 }
 

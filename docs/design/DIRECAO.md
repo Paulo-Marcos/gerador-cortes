@@ -400,7 +400,9 @@ A Biblioteca vazia. Aurora só com os halos (não há capa). Avatar neutro. Saud
 
 ### 7.13 Demais
 
-**Temas** (RN-63): trilho aberto; subtítulo com a conta ("3 passagens guardadas em 2 temas"); uma linha com a busca, um chip por tema com a contagem e a ordem à direita; e um cartão por passagem: tema, data da live e tempos, a fala em três linhas com "Ver a fala inteira", e a anotação. As ações são de linha ("Ver na live", "Editar anotação") e tirar do tema, que confirma (§7.10). Sem primária: a tela é de consulta.
+**Temas** (RN-63): trilho aberto; subtítulo com a conta ("3 passagens guardadas em 2 temas"); uma linha com a busca, um chip por tema com a contagem e a ordem à direita; e um cartão por passagem: tema, data da live e tempos, a fala em três linhas com "Ver a fala inteira", e a anotação. As ações são de linha ("Ver na live", "Editar anotação") e tirar do tema, que confirma (§7.10). Com um tema escolhido, "Montar vídeo" (ou "Continuar o vídeo") aparece ao lado dos chips; havendo vídeo começado, a faixa "Vídeos em montagem" fica acima da busca, com um link para cada um. Sem primária: a tela é de consulta.
+
+**Montar vídeo** (RN-66): um lugar dentro de Temas, com "Voltar para Temas" e o tema no sobretítulo. Duas colunas: as passagens do tema que ainda não entraram, cada uma com "Adicionar ao vídeo", e o vídeo, com a conta e a duração somada. Cada cartão do vídeo tem alça de arrastar, posição, subir, descer e tirar; abaixo da fala, a pergunta que a passagem responde e o papel na história. Salva sozinha e diz o estado ("Tudo salvo", "Salvando…" ou o motivo da falha). Tirar do vídeo só confirma se perder a pergunta ou a última cópia. Passagem sem vídeo no disco leva o aviso e o link da live. Sem primária enquanto não gera o vídeo.
 
 Prontos, Buscar lives, Ranking, Padrões de capa, Atalhos, Novidades, workspace do fire: mesma casca e mesmos componentes (`Lista`, `Tabela`, `EstadosDeTela`). Novidades entra em Atalhos. "Onde eu estava" fica só na paleta de comandos.
 
