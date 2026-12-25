@@ -8,6 +8,7 @@ os três geradores.
 
 import asyncio
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -105,9 +106,64 @@ async def test_canal_trocado_no_meio_do_empacotamento_nao_deixa_pacote_valendo(
     node.ao_empacotar = lambda: None
     tema.write_text(antes, encoding="utf-8")
     await ct._rasterizar(tmp_path / "b.png", {})
+    await ct._rasterizar(tmp_path / "c.png", {})
 
-    assert node.pacotes[0] == node.pacotes[1]
-    assert node.empacotou == [True, True]
+    assert node.empacotou == [True, True, False]
+
+
+@pytest.mark.asyncio
+async def test_canal_trocado_no_meio_nao_refaz_o_pacote_a_cada_pedido_da_fila(
+    renderer, node, tmp_path
+):
+    """Quem esperou a vez usa a versão de agora: o da troca, mais um, e acabou."""
+    tema = renderer / "theme.config.json"
+    node.ao_empacotar = lambda: tema.write_text('{"cor": 2}', encoding="utf-8")
+
+    await asyncio.gather(*[ct._rasterizar(tmp_path / f"{i}.png", {}) for i in range(4)])
+
+    assert node.empacotou == [True, True, False, False]
+
+
+@pytest.mark.asyncio
+async def test_quem_ja_viu_o_pacote_pronto_termina_mesmo_se_o_canal_trocar(
+    renderer, tmp_path, monkeypatch
+):
+    """O pacote aparece pronto antes de o primeiro pedido acabar a imagem.
+
+    Um segundo pedido entra nesse intervalo e o canal troca em seguida. O descarte
+    do primeiro não pode tirar o pacote de baixo do segundo.
+    """
+    pacote_pronto, segundo_entrou, primeiro_acabou = (asyncio.Event() for _ in range(3))
+    chamadas = 0
+
+    async def _rodar(argumentos, *, cwd, timeout):
+        nonlocal chamadas
+        chamadas += 1
+        index = Path(argumentos[4]) / "index.html"
+        if chamadas == 1:
+            index.parent.mkdir(parents=True)
+            index.write_text("ok", encoding="utf-8")
+            pacote_pronto.set()
+            await asyncio.wait_for(segundo_entrou.wait(), 5)
+            (renderer / "theme.config.json").write_text('{"cor": 2}', encoding="utf-8")
+            return process_runner.Resultado(0, "ok")
+        segundo_entrou.set()
+        await asyncio.wait_for(primeiro_acabou.wait(), 5)
+        return process_runner.Resultado(0 if index.exists() else 1, "leu o pacote")
+
+    monkeypatch.setattr(process_runner, "rodar", _rodar)
+
+    async def _primeiro():
+        await ct._rasterizar(tmp_path / "a.png", {})
+        primeiro_acabou.set()
+
+    async def _segundo():
+        await asyncio.wait_for(pacote_pronto.wait(), 5)
+        await ct._rasterizar(tmp_path / "b.png", {})
+
+    await asyncio.gather(_primeiro(), _segundo())
+
+    assert chamadas == 2
 
 
 @pytest.mark.asyncio
@@ -200,8 +256,85 @@ def test_a_capa_do_pacote_e_igual_a_do_entry_cru(tmp_path: Path, estilo: str):
 
     assert _gerar("montando.png", pacote) == do_entry
     assert _gerar("reaproveitando.png", pacote) == do_entry
-    # O mascote do canal (~160 MB) não vai junto: a capa não o usa.
-    assert not [p for p in (Path(pacote) / "public").rglob("*") if p.is_file()]
+
+
+# Faz o papel do `npx remotion`: copia `public/` como o `bundle` de verdade copia.
+_NPX_FALSO = """
+import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+const [, comando, ...resto] = process.argv.slice(2);
+const opcao = (nome) => resto.find((a) => a.startsWith(`--${nome}=`))?.split("=")[1];
+if (process.env.NPX_FALHA) process.exit(3);
+if (comando === "bundle") {
+  const saida = opcao("out-dir");
+  const origem = opcao("public-dir") ?? join(process.cwd(), "public");
+  mkdirSync(saida, { recursive: true });
+  writeFileSync(join(saida, "index.html"), "ok");
+  if (existsSync(origem)) cpSync(origem, join(saida, "public"), { recursive: true });
+}
+"""
+
+
+@pytest.fixture
+def gerador_isolado(tmp_path):
+    """Os geradores de verdade num repositório de mentira, com mascote em `public/`."""
+    repo = tmp_path / "repo"
+    shutil.copytree(ct._REPO_ROOT / "scripts", repo / "scripts")
+    mascote = repo / "video-renderer" / "public" / "mascote" / "pose.png"
+    mascote.parent.mkdir(parents=True)
+    mascote.write_bytes(b"mascote")
+    bin_falso, temp = tmp_path / "bin", tmp_path / "temp"
+    bin_falso.mkdir()
+    temp.mkdir()
+    falso = bin_falso / "npx-falso.mjs"
+    falso.write_text(_NPX_FALSO, encoding="utf-8")
+    (bin_falso / "npx.cmd").write_text(f'@node "{falso}" %*\n', encoding="utf-8")
+    (bin_falso / "npx").write_text(f'#!/bin/sh\nexec node "{falso}" "$@"\n', encoding="utf-8")
+    (bin_falso / "npx").chmod(0o755)
+
+    def _rodar(script: str, **ambiente: str) -> tuple[int, Path]:
+        pacote = tmp_path / "pacotes" / script
+        env = {
+            **os.environ,
+            "PATH": f"{bin_falso}{os.pathsep}{os.environ['PATH']}",
+            **dict.fromkeys(("TMPDIR", "TEMP", "TMP"), str(temp)),
+            **ambiente,
+        }
+        argumentos = [str(repo / "scripts" / script), str(tmp_path / "x.png"), "", str(pacote)]
+        fim = subprocess.run(["node", *argumentos], cwd=repo, env=env, timeout=60)
+        return fim.returncode, pacote
+
+    _rodar.temp = temp
+    return _rodar
+
+
+@pytest.mark.integration  # sobe o node de verdade (D-751)
+@pytest.mark.skipif(shutil.which("node") is None, reason="sem node")
+@pytest.mark.parametrize(
+    ("script", "leva_o_mascote"),
+    [
+        ("gen-capa-tiktok.mjs", False),
+        ("gen-youtube-palco.mjs", True),
+        ("gen-short-palco.mjs", True),
+    ],
+)
+def test_so_o_pacote_da_capa_deixa_o_mascote_de_fora(gerador_isolado, script, leva_o_mascote):
+    """A capa não usa `public/` (~160 MB); os palcos leem dela a foto do cabeçalho."""
+    codigo, pacote = gerador_isolado(script)
+
+    assert codigo == 0
+    assert (pacote / "index.html").exists()
+    assert (pacote / "public" / "mascote" / "pose.png").exists() is leva_o_mascote
+
+
+@pytest.mark.integration  # sobe o node de verdade (D-751)
+@pytest.mark.skipif(shutil.which("node") is None, reason="sem node")
+@pytest.mark.parametrize("ambiente", [{}, {"NPX_FALHA": "1"}], ids=["montou", "falhou"])
+def test_montar_o_pacote_nao_deixa_sobra_no_temp(gerador_isolado, ambiente):
+    codigo, _ = gerador_isolado("gen-capa-tiktok.mjs", **ambiente)
+
+    assert codigo == (3 if ambiente else 0)
+    assert not list(gerador_isolado.temp.iterdir())
 
 
 @pytest.mark.integration  # sobe o node de verdade (D-751)

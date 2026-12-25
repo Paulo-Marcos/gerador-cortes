@@ -4,8 +4,9 @@ Duas coisas valem para os três, e moram aqui.
 
 **O pacote.** Empacotar o entry (webpack) custa muito mais que tirar a imagem, e
 o cache do próprio webpack só alivia: o CLI do Remotion guarda o de um entry por
-vez, e empacotar outro devolve a conta cheia. Por isso o gerador recebe a pasta de um pacote já montado, uma por versão do renderer
-(D-963); se ela falta, um node por vez a monta e os outros esperam.
+vez, e empacotar outro devolve a conta cheia. Por isso o gerador recebe a pasta
+de um pacote já montado, uma por versão do renderer (D-963); se ela falta, um
+node por vez a monta e os outros esperam.
 
 **O Chrome mudo.** O gerador só se repete quando o Chrome não atendeu.
 
@@ -35,6 +36,9 @@ _RENDERER_DIR = Path(__file__).resolve().parents[3] / "video-renderer"
 CHROME_NAO_ATENDEU = "while trying to connect to the browser"
 TENTATIVAS_COM_CHROME_MUDO = 3
 ESPERA_ENTRE_TENTATIVAS_SEG = 5
+
+# Dentro do pacote montado enquanto o canal ou o código trocava.
+_MARCA_DE_DUVIDOSO = "montado-durante-uma-troca.txt"
 
 # Pasta dos pacotes → a vez de empacotar nela. Entries diferentes não esperam um
 # pelo outro. Um dicionário por event loop, porque o lock se prende ao loop (D-700).
@@ -96,11 +100,11 @@ async def rodar_do_pacote(
 
     `achar_pacote` devolve a pasta da versão ATUAL do renderer. Pedidos
     simultâneos sem pacote pronto: o primeiro monta, os outros esperam e saem
-    direto para o still.
+    direto para o still. Quem esperou pergunta a versão de novo: o canal pode ter
+    trocado enquanto isso.
     """
-    pacote = await achar_pacote()
 
-    async def _rodar(prazo: float) -> tuple[int, str]:
+    async def _rodar(pacote: Path, prazo: float) -> tuple[int, str]:
         return await rodar_gerador(
             [*argumentos, str(pacote)],
             cwd=cwd,
@@ -109,29 +113,33 @@ async def rodar_do_pacote(
             espera_seg=espera_seg,
         )
 
+    pacote = _sem_os_duvidosos(await achar_pacote())
     if _pronto(pacote):
-        return await _rodar(timeout)
+        return await _rodar(pacote, timeout)
     async with _vezes_de_empacotar.obter().setdefault(pacote.parent, asyncio.Lock()):
+        versao = await achar_pacote()
+        pacote = _sem_os_duvidosos(versao)
         if not _pronto(pacote):
-            resultado = await _rodar(timeout_empacotando)
-            await _descartar_se_o_renderer_mudou(pacote, achar_pacote)
+            resultado = await _rodar(pacote, timeout_empacotando)
+            if _pronto(pacote) and await achar_pacote() != versao:
+                (pacote / _MARCA_DE_DUVIDOSO).touch()
             return resultado
-    return await _rodar(timeout)
+    return await _rodar(pacote, timeout)
 
 
 def _pronto(pacote: Path) -> bool:
     return (pacote / "index.html").exists()
 
 
-async def _descartar_se_o_renderer_mudou(
-    pacote: Path, achar_pacote: Callable[[], Awaitable[Path]]
-) -> None:
-    """Pacote montado enquanto o canal ou o código trocava não serve de cache.
+def _sem_os_duvidosos(pacote: Path) -> Path:
+    """A pasta que vale para esta versão, pulando as montadas durante uma troca.
 
-    O nome da pasta é a versão de ANTES do webpack ler os arquivos. Se ela mudou
-    no meio, o conteúdo pode ser o da nova sob o nome da velha, e voltar para o
-    canal anterior acharia o tema errado. Sem o `index.html`, a pasta deixa de
-    valer e o próximo pedido monta outra.
+    O nome da pasta é a versão de ANTES do webpack ler os arquivos. Se o canal ou
+    o código mudou no meio, o conteúdo pode ser o da versão nova sob o nome da
+    velha, e voltar ao canal anterior acharia o tema errado. A pasta só recebe uma
+    marca, e a próxima montagem vai para outra: apagá-la derrubaria um still que
+    já a estivesse lendo. O gerador a apaga depois, com os pacotes antigos.
     """
-    if await achar_pacote() != pacote:
-        (pacote / "index.html").unlink(missing_ok=True)
+    while (pacote / _MARCA_DE_DUVIDOSO).exists():
+        pacote = pacote.with_name(f"{pacote.name}-r")
+    return pacote

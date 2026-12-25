@@ -80,9 +80,10 @@ function montarPacote(entry, destino, usaPublic) {
   rmSync(temporario, { recursive: true, force: true });
   mkdirSync(dirname(destino), { recursive: true });
   const publicVazia = usaPublic ? null : mkdtempSync(join(tmpdir(), "public-vazia-"));
+  // No `exit`, porque a falha do Remotion encerra o processo no meio.
+  if (publicVazia) process.on("exit", () => rmSync(publicVazia, { recursive: true, force: true }));
   const publicArg = publicVazia ? ` --public-dir="${publicVazia}"` : "";
   remotion(`bundle "${entry}" --out-dir="${temporario}"${publicArg}`);
-  if (publicVazia) rmSync(publicVazia, { recursive: true, force: true });
   rmSync(destino, { recursive: true, force: true });
   renameSync(temporario, destino);
   apagarPacotesAntigos(destino);
