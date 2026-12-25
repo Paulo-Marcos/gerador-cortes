@@ -105,8 +105,9 @@ function useUrlDaLista(cortes: Corte[] | undefined) {
   const alternarRiscados = () =>
     gravar({ riscados: riscadosAVista ? null : RISCADOS_A_VISTA }, { semNovaChegada: true });
   // Troca o passo do histórico: o voltar leva ao Fire de onde se veio, e não à lista sem o corte.
+  // Sem a marca da tela, porque é a mesma chegada: a linha toma o foco até de quem o tem (a seta "Voltar").
   useChegadaNoRiscado(cortes, riscadosAVista, () =>
-    definir((atuais) => new URLSearchParams([...atuais, ['riscados', RISCADOS_A_VISTA]]), { replace: true, state: ESCRITA_DA_TELA }),
+    definir((atuais) => new URLSearchParams([...atuais, ['riscados', RISCADOS_A_VISTA]]), { replace: true }),
   );
   return { parametros, setParametros, busca: parametros.get('busca') ?? '', setBusca, riscadosAVista, alternarRiscados };
 }
