@@ -118,12 +118,12 @@ export function podeMarcarAMao(estado: EstadoItemLote): boolean {
 
 /** O botão de marcar à mão diz o que o operador está confirmando (D-603, D-894). */
 export function marcacaoAMao(estado: EstadoItemLote): { rotulo: string; titulo: string } {
-  if (estado === 'sua_vez') return { rotulo: 'publiquei', titulo: 'marcar que voce publicou' };
+  if (estado === 'sua_vez') return { rotulo: 'publiquei', titulo: 'marcar que você publicou' };
   if (estado === 'conferir') {
     return {
       rotulo: 'saiu no ar',
-      titulo: 'o robo clicou em Publicar: confira no perfil e marque se o post saiu',
+      titulo: 'o robô clicou em Publicar: confira no perfil e marque se o post saiu',
     };
   }
-  return { rotulo: 'ja publiquei', titulo: 'ja publiquei este na mao, fora do app' };
+  return { rotulo: 'ja publiquei', titulo: 'já publiquei este à mão, fora do app' };
 }

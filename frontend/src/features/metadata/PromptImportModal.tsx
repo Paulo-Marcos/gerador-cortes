@@ -19,7 +19,7 @@ export function textosDoModal(kind: PromptModalKind | null) {
     return {
       title: 'Prompt para Agente (livre)',
       description:
-        'Versao mais permissiva: o agente tem liberdade de composicao e texto, mas mantem o mesmo Sapo.',
+        'Versão mais permissiva: o agente tem liberdade de composição e texto, mas mantém o mesmo Sapo.',
     };
   }
   if (kind === 'thumbnail-agent') {
@@ -30,7 +30,7 @@ export function textosDoModal(kind: PromptModalKind | null) {
   }
   return {
     title: kind === 'thumbnail' ? 'Prompt de Thumbnail' : 'Gerar Metadados',
-    description: 'Copie o prompt, gere fora da aplicacao e cole o JSON de volta aqui.',
+    description: 'Copie o prompt, gere fora da aplicação e cole o JSON de volta aqui.',
   };
 }
 
@@ -132,7 +132,7 @@ export function PromptImportModal({
         importMutation.mutate({ prompt_thumbnail: payload });
         return;
       }
-      setErro('Para metadados, cole um JSON valido retornado pela IA.');
+      setErro('Para metadados, cole um JSON válido retornado pela IA.');
     }
   };
 
