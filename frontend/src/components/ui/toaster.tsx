@@ -82,7 +82,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         duracaoMs: options.duracaoMs,
       };
 
-      setToasts((current) => [...current, toast]);
+      // O erro que fica na tela não se empilha quando o operador repete o gesto.
+      setToasts((current) => [...current.filter((t) => !(ficaAteFechar(t) && t.message === message)), toast]);
       return id;
     },
     [],
@@ -128,21 +129,29 @@ export function ToastViewport({
 }
 
 const DURACAO_PADRAO_MS = 3200;
+/** Acima disto não se lê na duração padrão, e o erro costuma dizer o que fazer. */
+const ERRO_LONGO = 120;
+
+/** O erro longo espera o operador fechar, a menos que a tela tenha pedido uma duração. */
+function ficaAteFechar({ tone, message, duracaoMs }: Toast): boolean {
+  return tone === 'error' && duracaoMs === undefined && message.length > ERRO_LONGO;
+}
 
 /**
  * D-1201: o relógio do aviso para enquanto o foco ou o mouse estão nele, e segue do
  * ponto em que parou. Sem isso o Desfazer sumia debaixo de quem o estava usando, e o
  * foco caía no <body>.
  */
-function useRelogioDoAviso(duracaoMs: number, vencer: () => void) {
+function useRelogioDoAviso(duracaoMs: number | null, vencer: () => void) {
   const [comFoco, setComFoco] = useState(false);
   const [comMouse, setComMouse] = useState(false);
-  const resta = useRef(duracaoMs);
+  const semRelogio = duracaoMs === null;
+  const resta = useRef(duracaoMs ?? 0);
   const vencerAtual = useRef(vencer);
   useEffect(() => {
     vencerAtual.current = vencer;
   });
-  const parado = comFoco || comMouse;
+  const parado = semRelogio || comFoco || comMouse;
   useEffect(() => {
     if (parado) return;
     const inicio = Date.now();
@@ -165,7 +174,9 @@ function useRelogioDoAviso(duracaoMs: number, vencer: () => void) {
 }
 
 function Aviso({ toast, onDismiss }: { toast: Toast; onDismiss: (id: string) => void }) {
-  const relogio = useRelogioDoAviso(toast.duracaoMs ?? DURACAO_PADRAO_MS, () => onDismiss(toast.id));
+  const relogio = useRelogioDoAviso(ficaAteFechar(toast) ? null : (toast.duracaoMs ?? DURACAO_PADRAO_MS), () =>
+    onDismiss(toast.id),
+  );
   return (
     <div
       {...relogio}
