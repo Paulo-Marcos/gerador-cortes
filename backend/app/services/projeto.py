@@ -34,7 +34,8 @@ async def _guardar_o_video_das_passagens(
     """Antes de a live ser apagada, o que foi guardado para um tema vira arquivo próprio.
 
     Volta com a escrita do banco presa, até o commit de quem chamou: entre a última
-    leitura e a remoção do projeto, ninguém guarda uma passagem que ficaria sem vídeo.
+    leitura e a remoção do projeto, ninguém guarda uma passagem que ficaria sem vídeo,
+    nem a IA que responde atrasada grava cortes que ficariam sem dono.
     """
     guardados: set[videos_das_passagens.PedacoDaLive] = set()
     # Relê até não haver novidade: o operador pode guardar mais uma enquanto a cópia corre.
