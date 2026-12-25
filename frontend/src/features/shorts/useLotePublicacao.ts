@@ -11,6 +11,7 @@
 // perguntar ao backend de dois em dois segundos sobre um lote que acabou.
 import { useEffect, useRef } from 'react';
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { conferirDestinoVisto, type DestinoVisto } from '@/features/channels/canalVisto';
 import { loteApi, type OpcoesDoLote } from './loteApi';
 import { shortsApi } from './shortsApi';
 import { FIRES_KEY } from './useFires';
@@ -39,15 +40,20 @@ export function useLoteAtual() {
 export function useCriarLote() {
   const cliente = useQueryClient();
   return useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       alvos,
       plataformas,
       opcoes,
+      destino,
     }: {
       alvos: string[];
       plataformas: string[];
       opcoes: OpcoesDoLote;
-    }) => loteApi.criar(alvos, plataformas, opcoes),
+      destino?: DestinoVisto;
+    }) => {
+      await conferirDestinoVisto(cliente, destino);
+      return loteApi.criar(alvos, plataformas, opcoes);
+    },
     onSuccess: (lote) => {
       // O lote já volta montado na resposta: escrever direto no cache evita a
       // piscada de "nenhum lote" entre o POST e o primeiro GET.
@@ -110,9 +116,9 @@ export function atualizarDepoisDoPubliquei(cliente: QueryClient, corteId?: strin
  * trilha seguiam dizendo que o short não subiu. Vai pela promessa, e não pelo callback do
  * `mutate`, que não roda se o painel fechar durante o upload. O erro o painel lê do estado.
  */
-export function usePublicarEAtualizar(corteId: string) {
+export function usePublicarEAtualizar(corteId: string, destino?: DestinoVisto) {
   const cliente = useQueryClient();
-  const publicar = usePublicarShort();
+  const publicar = usePublicarShort(() => conferirDestinoVisto(cliente, destino));
   return {
     ...publicar,
     mutate: (pedido: Parameters<typeof publicar.mutate>[0]) => {

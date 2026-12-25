@@ -2,7 +2,7 @@
 
 Saiu do `publicacao_lote` quando ele chegou ao teto de tamanho (D-771): lá
 fica o que o lote FAZ — raias, estados, vigília —, aqui o que ele carrega.
-Sem I/O: são os dados que a raia lê e a tela recebe.
+São os dados que a raia lê e a tela recebe; de fora, só o canal ativo (RN-31).
 """
 
 from __future__ import annotations
@@ -11,7 +11,9 @@ import threading
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from pathlib import Path
 
+from app.core.channel_paths import active_channel_root
 from app.domain.publicacao.agendamento import Agendamento
 from app.domain.publicacao.publicacao import LIMITES, Plataforma
 from app.domain.publicacao.ritmo_publicacao import (
@@ -144,6 +146,13 @@ class Lote:
     cancelado: bool = False
     avisos: dict[str, str] = field(default_factory=dict)
     """Por plataforma: por que a raia parou antes do fim (cota, sessão, layout)."""
+    canal: Path = field(default_factory=lambda: active_channel_root())
+    """O canal ativo quando o lote nasceu, o que o operador escolheu (RN-31)."""
+
+    @property
+    def trocou_de_canal(self) -> bool:
+        """O login de cada envio é o do canal ativo: trocado, o que falta sairia no outro."""
+        return active_channel_root() != self.canal
 
     def da_plataforma(self, plataforma: Plataforma) -> list[ItemDoLote]:
         return [i for i in self.itens if i.plataforma is plataforma]

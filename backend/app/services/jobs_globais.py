@@ -310,7 +310,8 @@ def _jobs_youtube() -> list[JobGlobal]:
                     estado=estado,
                     progresso=_YOUTUBE_PROGRESSO[status],
                     etapa=_YOUTUBE_ETAPA[status],
-                    erro=_YOUTUBE_ERRO.get(status, ""),
+                    erro=ExportService.motivo_do_youtube(projeto_id, corte_id)
+                    or _YOUTUBE_ERRO.get(status, ""),
                 )
             )
     return jobs

@@ -11,6 +11,7 @@ from pathlib import Path
 
 from app.core.channel_paths import active_channel_root
 from app.core.logging import operational_error, operational_info
+from app.domain.publicacao.conta_do_destino import CANAL_TROCADO
 from app.services import agenda_youtube_em_voo
 from app.services.linha_do_tempo import cronometrar_envio_ao_youtube
 from app.services.tasks import fire_and_forget
@@ -22,6 +23,9 @@ from app.services.tasks import fire_and_forget
 
 
 class _ExportBulkQueueMixin:
+    # Por projeto e corte: por que o upload não saiu, quando "erro" sozinho não conta.
+    _motivos_youtube: dict[str, dict[str, str]] = {}
+
     @classmethod
     def get_tarefa_corte_status(cls, corte_id: str) -> str:
         return cls._tarefas_corte.get(corte_id, "nao_iniciado")
@@ -42,6 +46,13 @@ class _ExportBulkQueueMixin:
     @classmethod
     def get_fila_youtube(cls) -> dict:
         return cls._fila_youtube
+
+    @classmethod
+    def motivo_do_youtube(cls, projeto_id: str, corte_id: str) -> str:
+        """Por que este corte está em erro na fila; vazio quando só se sabe que falhou."""
+        if cls.get_fila_youtube().get(projeto_id, {}).get(corte_id) != "erro":
+            return ""
+        return cls._motivos_youtube.get(projeto_id, {}).get(corte_id, "")
 
     @classmethod
     def cancelar_item_processamento(cls, corte_id: str) -> bool:
@@ -72,6 +83,7 @@ class _ExportBulkQueueMixin:
             return
 
         cls._fila_youtube[projeto_id] = {corte_id: "aguardando" for corte_id, _ in agenda}
+        cls._motivos_youtube.pop(projeto_id, None)
         # D-934: a agenda do próximo lote precisa ver estes horários antes de o
         # upload gravá-los no corte.
         for corte_id, agendado_para in agenda:
@@ -117,6 +129,7 @@ class _ExportBulkQueueMixin:
         if cleanup_delay is not None:
             await asyncio.sleep(cleanup_delay)
             cls._fila_youtube.pop(projeto_id, None)
+            cls._motivos_youtube.pop(projeto_id, None)
 
     @classmethod
     async def _upload_youtube_item(
@@ -156,6 +169,7 @@ class _ExportBulkQueueMixin:
     @classmethod
     def _parar_por_troca_de_canal(cls, projeto_id: str, corte_ids: list[str]) -> None:
         cls._marcar_restantes(projeto_id, corte_ids, "erro")
+        cls._motivos_youtube[projeto_id] = dict.fromkeys(corte_ids, CANAL_TROCADO)
         operational_error(
             "ExportService",
             f"O canal ativo mudou no meio do lote: {len(corte_ids)} uploads não saíram.",
