@@ -134,3 +134,41 @@ async def test_fechar_e_abrir_o_app_com_lote_na_fila_nao_envia_o_que_faltava(
 
     assert tentados == [("c1", "canal-a")]
     assert ExportService._fila_youtube == {}
+
+
+@pytest.mark.asyncio
+async def test_o_lote_que_esperava_a_vez_nao_sai_no_canal_trocado(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Um lote sobe por vez: o segundo começa num canal e só ganha a vez depois da troca."""
+    canal = {"ativo": Path("canal-a")}
+    tentados: list[tuple[str, str]] = []
+    subindo, terminar = asyncio.Event(), asyncio.Event()
+
+    async def subir(corte_id: str, scheduled_at: str | None = None) -> dict:
+        tentados.append((corte_id, canal["ativo"].name))
+        subindo.set()
+        await terminar.wait()
+        return {"status": "ok"}
+
+    servico = types.SimpleNamespace(YouTubeService=types.SimpleNamespace(upload_video=subir))
+    monkeypatch.setitem(sys.modules, "app.services.youtube", servico)
+    monkeypatch.setattr(export_bulk_queue, "active_channel_root", lambda: canal["ativo"])
+    monkeypatch.setattr(ExportService, "_fila_youtube", {})
+    monkeypatch.setattr(ExportService, "_bulk_upload_sem", None)
+    monkeypatch.setattr(agenda_youtube_em_voo, "_reservas", {})
+
+    rodar = ExportService._run_youtube_upload_queue
+    primeiro = asyncio.create_task(rodar("p1", [("c1", None)], None))
+    await asyncio.wait_for(subindo.wait(), 5)
+    segundo = asyncio.create_task(rodar("p2", [("c2", None), ("c3", None)], None))
+    await asyncio.sleep(0.05)
+    canal["ativo"] = Path("canal-b")
+    terminar.set()
+    await asyncio.wait_for(asyncio.gather(primeiro, segundo), 5)
+
+    assert tentados == [("c1", "canal-a")]
+    assert ExportService._fila_youtube == {
+        "p1": {"c1": "concluido"},
+        "p2": {"c2": "erro", "c3": "erro"},
+    }
