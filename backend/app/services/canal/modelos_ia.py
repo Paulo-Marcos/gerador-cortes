@@ -1,7 +1,7 @@
 """Que modelo atende cada faixa de IA no canal ativo, e quais existem (D-924).
 
-O código pede uma faixa (`ModelosIa.claude(Faixa.PESADO)`) ou um papel da API do
-Gemini (`gemini_api_texto`); quem diz o nome do modelo é esta configuração, que
+O código pede uma faixa (`ModelosIa.claude(Faixa.PESADO)`) ou o papel da API do
+Gemini (`gemini_api_imagem`); quem diz o nome do modelo é esta configuração, que
 o operador troca na tela de Canais. As regras moram em
 `domain/compartilhado/modelos_ia`; aqui fica o canal ativo e o mundo externo.
 """
@@ -35,7 +35,6 @@ PAPEIS: tuple[Papel, ...] = (
     Papel("gemini_pesado", "gemini", "Pesado", "As mesmas etapas, pelo botão Gemini."),
     Papel("gemini_medio", "gemini", "Médio", "As mesmas etapas, pelo botão Gemini."),
     Papel("gemini_rapido", "gemini", "Rápido", "As mesmas etapas, pelo botão Gemini."),
-    Papel("gemini_api_texto", "gemini_api", "Texto", "Cenas e desvios pela chave da API."),
     Papel("gemini_api_imagem", "gemini_api", "Imagem", "A imagem da thumbnail."),
 )
 

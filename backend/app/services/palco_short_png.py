@@ -23,7 +23,6 @@ semanas a este projeto (D-384).
 
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import json
 import logging
@@ -32,7 +31,6 @@ import tempfile
 from pathlib import Path
 
 from app.core import channel_paths
-from app.core.por_loop import PorLoop
 from app.services import remotion_still
 from app.services.render.pipeline_render_helpers import fingerprint_do_bundle_async
 
@@ -58,10 +56,6 @@ _SAIDA_TAIL = 1200
 # mesmo arranjo disparam dois `remotion still` sobre o MESMO arquivo — e o
 # segundo lê um PNG pela metade.
 _em_voo: set[str] = set()
-
-# D-964: enquanto o pacote não existe, só um node por vez o monta; os outros
-# esperam e saem direto para o still. Um por event loop (D-700).
-_vez_de_empacotar: PorLoop[asyncio.Lock] = PorLoop(asyncio.Lock)
 
 
 def _cache_dir() -> Path:
@@ -168,16 +162,12 @@ async def _rodar_node(destino: Path, props_path: str) -> tuple[int, str]:
     quebrou, em vez de levantar e derrubar quem chamou (D-750). D-964: o node
     recebe o pacote do palco; se ele falta, só um por vez o monta.
     """
-    pacote = await _pacote_do_palco()
-    argumentos = ["node", str(_GEN_SCRIPT), str(destino), props_path, str(pacote)]
-    if not (pacote / "index.html").exists():
-        async with _vez_de_empacotar.obter():
-            if not (pacote / "index.html").exists():
-                return await remotion_still.rodar_gerador(
-                    argumentos, cwd=_REPO_ROOT, timeout=_TIMEOUT_COM_EMPACOTAMENTO_SEG
-                )
-    return await remotion_still.rodar_gerador(
-        argumentos, cwd=_REPO_ROOT, timeout=_TIMEOUT_DO_GERADOR_SEG
+    return await remotion_still.rodar_do_pacote(
+        ["node", str(_GEN_SCRIPT), str(destino), props_path],
+        achar_pacote=_pacote_do_palco,
+        cwd=_REPO_ROOT,
+        timeout=_TIMEOUT_DO_GERADOR_SEG,
+        timeout_empacotando=_TIMEOUT_COM_EMPACOTAMENTO_SEG,
     )
 
 

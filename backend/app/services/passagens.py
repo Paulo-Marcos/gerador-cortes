@@ -17,6 +17,7 @@ from app.domain.passagem.passagem_guardada import (
 )
 from app.domain.projeto.fala_do_intervalo import fala_do_intervalo
 from app.models import Corte, PassagemGuardada, Projeto, Tema
+from app.services import videos_das_passagens
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -72,6 +73,12 @@ async def listar_guardadas() -> list[PassagemComOrigem]:
             )
             for passagem, tema in linhas.all()
         ]
+
+
+async def espaco_dos_videos_mb() -> float:
+    """Quanto ocupam os vídeos que ficaram das lives limpas. RN-15."""
+    async with AsyncSessionLocal() as db:
+        return round(await videos_das_passagens.bytes_do_canal(db) / 1_000_000, 1)
 
 
 async def listar_do_corte(corte_id: str) -> list[PassagemNoTema]:
@@ -163,12 +170,12 @@ async def anotar(passagem_id: str, anotacao: str) -> None:
 
 
 async def desfazer(passagem_id: str) -> None:
-    """Tira a passagem do tema. O tema que ficou sem nenhuma sai junto. RN-60."""
+    """Tira a passagem do tema. Saem junto o vídeo dela e o tema que ficou sem nenhuma. RN-60."""
     async with AsyncSessionLocal() as db, db.begin():
         passagem = await db.get(PassagemGuardada, passagem_id)
         if passagem is None:
             raise NaoEncontrado("Esta passagem já não está guardada.")
-        tema_id = passagem.tema_id
+        tema_id, pedaco = passagem.tema_id, videos_das_passagens.pedaco_de(passagem)
         await db.delete(passagem)
         await db.flush()
         await db.execute(
@@ -177,6 +184,8 @@ async def desfazer(passagem_id: str) -> None:
                 ~select(PassagemGuardada.id).where(PassagemGuardada.tema_id == tema_id).exists(),
             )
         )
+    async with AsyncSessionLocal() as db:
+        await videos_das_passagens.soltar_se_ninguem_usa(pedaco, db)
 
 
 async def _corte_e_projeto(db: AsyncSession, corte_id: str) -> tuple[Corte, Projeto]:

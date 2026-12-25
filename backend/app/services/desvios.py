@@ -1,6 +1,5 @@
 import json
 
-from app.core.logging import operational_error
 from app.database import AsyncSessionLocal
 from app.domain.compartilhado.manual_prompt import pedir_resposta_json_em_bloco_codigo
 from app.domain.compartilhado.time_convert import hms_to_seg
@@ -171,8 +170,8 @@ class DesviosService:
         """Importa trechos a remover no corte.
 
         `origem` distingue a procedência editorial: "manual" (cola JSON de IA
-        externa via modal), "gemini" (analisar_ia Gemini), etc. — usada pelo
-        frontend para exibir o badge correto no painel de trechos.
+        externa via modal) ou o provedor que a propôs — usada pelo frontend para
+        exibir o badge correto no painel de trechos.
         """
         async with AsyncSessionLocal() as db:
             corte = await db.get(Corte, corte_id)
@@ -201,81 +200,3 @@ class DesviosService:
 
             async with AsyncSessionLocal() as db2:
                 return await db2.get(Corte, corte_id)
-
-    @staticmethod
-    async def analisar_ia(corte_id: str) -> Corte:
-        """Analisa desvios e repetições via Gemini IA."""
-        from app.infrastructure import gemini_client
-        from app.services.canal import modelos_ia
-
-        async with AsyncSessionLocal() as db:
-            corte = await db.get(Corte, corte_id)
-            if not corte:
-                raise ValueError("Corte não encontrado")
-
-            transcricao = json.loads(corte.transcricao_corte or "[]")
-            if not transcricao:
-                raise ValueError("Transcrição vazia. Sincronize antes.")
-
-            from app.domain.projeto.transcricao_utils import (
-                dividir_segmentos_longos,
-                limpar_e_ordenar_transcricao,
-            )
-
-            transcricao_limpa = limpar_e_ordenar_transcricao(transcricao)
-            transcricao_granular = dividir_segmentos_longos(
-                transcricao_limpa, max_duracao=4.0, max_palavras=6
-            )
-
-            from app.domain.projeto.chunker import fatiar_transcricao
-
-            chunks = fatiar_transcricao(
-                transcricao_granular,
-                chunk_tamanho_seg=2400.0,
-                overlap_seg=300.0,
-                min_last_chunk_seg=1200.0,
-            )
-
-            from app.domain.compartilhado.time_convert import seg_to_hms_short
-
-            todos_trechos = []
-            erros = []
-
-            for i, chunk in enumerate(chunks):
-                linhas = []
-                for j, item in enumerate(chunk):
-                    inicio = item.get("start", item.get("inicio", 0))
-                    inicio_hms = seg_to_hms_short(float(inicio))
-                    texto = item.get("texto", "").strip()
-                    if texto:
-                        linhas.append(f"[{j}] ({inicio_hms}) {texto}")
-
-                transcricao_txt = "\n".join(linhas)
-                cabecalho_parte = f"*** PARTE {i + 1} de {len(chunks)} ***\n\n"
-                prompt = cabecalho_parte + PROMPT_ANALISAR_DESVIOS.format(
-                    transcricao=transcricao_txt
-                )
-
-                try:
-                    resultado = await gemini_client.generate_json(
-                        modelos_ia.ler_modelos().gemini_api_texto,
-                        prompt,
-                        temperature=0.7,
-                        contexto=gemini_client.GeminiCallContext(
-                            etapa="desvios", corte_id=corte_id
-                        ),
-                    )
-                    trechos = resultado.get("trechos", [])
-                    todos_trechos.extend(trechos)
-                except Exception as e:  # noqa: BLE001 — lote: uma parte que falha não para as outras
-                    operational_error("Desvios", f"Erro ao analisar parte {i + 1} com Gemini: {e}")
-                    erros.append(str(e))
-
-            # D-376: se TODAS as partes falharam, "0 trechos" não é um resultado
-            # legítimo (nenhuma IA rodou) — subir o erro real em vez de devolver
-            # sucesso silencioso com desvios=[] (mascarava, por exemplo, uma
-            # GEMINI_API_KEY inválida).
-            if erros and len(erros) == len(chunks):
-                raise RuntimeError(f"Gemini falhou em todas as partes: {erros[0]}")
-
-            return await DesviosService.importar_resultado(corte_id, todos_trechos, origem="gemini")

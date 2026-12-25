@@ -36,7 +36,6 @@ _TETO_POR_ETAPA: dict[str, float] = {
     "padroes-thumbnail": _TEXTO_CURTO,
     "avaliador-bruto": _CORTE_INTEIRO,
     "cenas-expert": _CORTE_INTEIRO,
-    "cenas-short-expert": _CORTE_INTEIRO,
     "metadados-expert": _CORTE_INTEIRO,
     "shorts-expert": _CORTE_INTEIRO,
     "thumbnail-prompt-expert": _CORTE_INTEIRO,

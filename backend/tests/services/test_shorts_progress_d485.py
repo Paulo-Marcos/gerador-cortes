@@ -142,7 +142,7 @@ def _situacao_na_fila(preparar) -> tuple[str, int, str]:
                 ShortsProgress.marcar("s1", "recorte", "concluido"),
                 ShortsProgress.marcar("s1", "camada", "rodando"),
             ),
-            ("rodando", 33, "Short 3 (final): Desenhar legenda e cenas"),
+            ("rodando", 33, "Short 3 (final): Desenhar legenda e gancho"),
         ),
         (
             lambda: ShortsProgress.falhar("s1", "worker caiu"),

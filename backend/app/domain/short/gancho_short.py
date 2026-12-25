@@ -7,15 +7,11 @@ assiste sem som — entao quem faz o gancho chegar e o TEXTO, nao a fala. A
 pratica de mercado converge: 4 a 7 palavras, alto contraste, no minimo 2s em
 tela, dentro das safe zones.
 
-Isso e o oposto do que as CENAS faziam. Cena era texto em QUALQUER momento, N
-vezes, por cima de uma fala que a legenda ja estava escrevendo — e por isso
-foram desligadas (D-560, `CENAS_LIGADAS`). O gancho e UM, ancorado no zero, e
+Isso e o oposto do que as CENAS do short faziam. Cena era texto em QUALQUER
+momento, N vezes, por cima de uma fala que a legenda ja estava escrevendo — e por isso
+sairam do app (D-560). O gancho e UM, ancorado no zero, e
 sai antes dos tres segundos. Um letreiro na porta do cinema nao e alguem
 acendendo a luz no meio do filme.
-
-Dai este modulo ser separado do `cenas_short.py`: as duas coisas nao dividem
-dado, nao dividem interruptor e nao devem dividir destino. Religar cenas um dia
-nao pode mexer no gancho, e vice-versa.
 
 Modulo puro: so texto e aritmetica. Sem I/O, sem banco, sem Remotion.
 """

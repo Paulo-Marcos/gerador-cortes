@@ -1,10 +1,8 @@
-"""Wrapper thin sobre google-genai — client singleton, geração de JSON e imagens."""
+"""Wrapper thin sobre google-genai — client singleton e geração de imagens."""
 
 import asyncio
-import json
 import logging
 import os
-import re
 from collections.abc import Awaitable
 from dataclasses import dataclass
 from typing import Any
@@ -40,50 +38,6 @@ class GeminiCallContext:
     etapa: str | None = None
     projeto_id: str | None = None
     corte_id: str | None = None
-
-
-async def generate_json(
-    model: str,
-    prompt: str,
-    *,
-    schema: Any = None,
-    temperature: float = 0.7,
-    top_p: float = 0.9,
-    contexto: GeminiCallContext | None = None,
-) -> dict:
-    """Chama Gemini e retorna JSON parseado.
-
-    Exemplo:
-        >>> data = await generate_json("gemini-2.0-flash", "Lista 3 cores", temperature=0.5)
-    """
-
-    def _call_sync() -> dict:
-        client = _get_client()
-        config: dict[str, Any] = {
-            "response_mime_type": "application/json",
-            "temperature": temperature,
-            "top_p": top_p,
-            # D-376: sem timeout, uma chamada lenta/travada prende quem espera
-            # (ex.: criação manual de corte) indefinidamente — medido 71s numa
-            # transcrição de 20s; sem limite pode ficar pendurado por muito mais.
-            "http_options": {"timeout": int(settings.gemini_timeout_seg * 1000)},
-        }
-        if schema is not None:
-            config["response_schema"] = schema
-
-        logger.info("[GeminiClient] Gerando com modelo %s (temp=%.1f)...", model, temperature)
-        response = client.models.generate_content(
-            model=model,
-            contents=prompt,
-            config=config,
-        )
-        text = response.text.strip()
-        logger.info("[GeminiClient] Resposta recebida (%d chars). Extraindo JSON...", len(text))
-        data = _extract_json(text)
-        logger.debug("[GeminiClient] JSON extraído com sucesso.")
-        return data
-
-    return await _com_anuncio(asyncio.to_thread(_call_sync), contexto)
 
 
 async def generate_image(
@@ -146,29 +100,3 @@ async def _com_anuncio(chamada: Awaitable[Any], contexto: GeminiCallContext | No
         raise
     fila_ia.anunciar_fim(chave, sucesso=True)
     return resultado
-
-
-def _extract_json(text: str) -> dict:
-    """Extrai JSON de resposta que pode conter markdown fences ou texto extra."""
-    # Tenta blocos markdown primeiro
-    json_match = re.search(r"```(?:json)?\s*(.*?)\s*```", text, re.DOTALL)
-    if json_match:
-        return json.loads(json_match.group(1).strip())
-
-    # Fallback: acha primeiro { ou [ e último } ou ]
-    start = _find_first(text, "{", "[")
-    end = _find_last(text, "}", "]")
-    if start != -1 and end != -1 and end > start:
-        return json.loads(text[start : end + 1])
-
-    return json.loads(text)
-
-
-def _find_first(text: str, *chars: str) -> int:
-    positions = [pos for c in chars if (pos := text.find(c)) != -1]
-    return min(positions) if positions else -1
-
-
-def _find_last(text: str, *chars: str) -> int:
-    positions = [pos for c in chars if (pos := text.rfind(c)) != -1]
-    return max(positions) if positions else -1
