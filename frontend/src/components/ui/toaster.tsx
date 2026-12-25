@@ -136,7 +136,8 @@ const MAX_QUE_FICAM = 3;
 /** Abre lugar para o aviso novo: sai o que fica repetido e, no limite, o mais antigo. */
 function semOsQueSobram(atuais: readonly Toast[], novo: Toast): readonly Toast[] {
   if (!ficaAteFechar(novo)) return atuais;
-  const semRelogios = atuais.filter((t) => ficaAteFechar(t) && t.message !== novo.message);
+  const repetido = (t: Toast) => t.message === novo.message && t.title === novo.title;
+  const semRelogios = atuais.filter((t) => ficaAteFechar(t) && !repetido(t));
   const ficam = new Set(semRelogios.slice(-(MAX_QUE_FICAM - 1)));
   return atuais.filter((t) => !ficaAteFechar(t) || ficam.has(t));
 }
@@ -189,6 +190,7 @@ function Aviso({ toast, onDismiss }: { toast: Toast; onDismiss: (id: string) => 
   return (
     <div
       {...relogio}
+      data-aviso=""
       role={toast.tone === 'error' ? 'alert' : 'status'}
       data-tone={toast.tone}
       className={cn(

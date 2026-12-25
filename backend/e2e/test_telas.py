@@ -708,3 +708,26 @@ def test_a_sonda_do_menu_acusa_a_tela_que_ele_deslocou(pagina: Page) -> None:
     pagina.locator("[role=menuitem]").focus()
 
     assert "deslocou a tela" in itens_fora_de_alcance(pagina)[0]
+
+
+def test_fechar_o_aviso_de_erro_nao_fecha_o_dialogo_que_falhou(pagina: Page) -> None:
+    pagina.route(
+        "**/api/channels",
+        lambda r: (
+            r.fulfill(status=500, json={"detail": "Não deu para criar o canal."})
+            if r.request.method == "POST"
+            else r.continue_()
+        ),
+    )
+    _abrir(pagina, TELAS["configuracoes"])
+    pagina.get_by_role("button", name="Novo canal").click()
+    dialogo = pagina.get_by_role("dialog", name="Novo canal")
+    for campo in dialogo.get_by_role("textbox").all():
+        campo.fill("canal-novo")
+    dialogo.locator("button[type=submit]").click()
+
+    pagina.get_by_label("Fechar aviso").click()
+
+    expect(pagina.get_by_label("Fechar aviso")).to_have_count(0)
+    expect(pagina.get_by_role("dialog")).to_have_count(1)
+    expect(dialogo).to_be_visible()
