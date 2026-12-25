@@ -3,6 +3,7 @@ import { filtrarProjetos, type FilterKey } from '../bibliotecaFiltros';
 import { construirEtapas } from '../PipelineProgress';
 import { proximoPasso } from '../proximoPasso';
 import { emAnalise, estadoDoProjeto } from '../statusMaps';
+import { temProjetoAtivo } from '../useProjetos';
 import { projeto } from './fixtures/projetoDaSala';
 
 // RN-61: a live transcrita que espera a vez atrás de outra está em `pronto`, como a antiga
@@ -34,6 +35,12 @@ describe('a live na fila da análise automática', () => {
     expect(ids('analise')).toEqual(['fila']);
     expect(ids('para_analisar')).toEqual(['antiga']);
     expect(ids('edicao')).toEqual([]);
+  });
+
+  it('mantém a Biblioteca se atualizando, porque anda sem gesto na tela', () => {
+    expect(temProjetoAtivo([antiga, naFila])).toBe(true);
+    expect(temProjetoAtivo([antiga])).toBe(false);
+    expect(temProjetoAtivo(undefined)).toBe(false);
   });
 
   it('com os cortes propostos, volta a ser do operador', () => {

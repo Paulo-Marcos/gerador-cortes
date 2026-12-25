@@ -12,7 +12,8 @@ const STATUS_ATIVOS: ReadonlySet<StatusProjeto> = new Set([
 const POLL_ATIVO_MS = 3_000;
 const POLL_IDLE_MS = 30_000;
 
-function temProjetoAtivo(projetos: Projeto[] | undefined): boolean {
+/** Alguma live anda sozinha? Inclui a que ainda só espera a vez da análise (RN-61). */
+export function temProjetoAtivo(projetos: Projeto[] | undefined): boolean {
   return Boolean(projetos?.some((p) => STATUS_ATIVOS.has(p.status) || p.analise_pedida));
 }
 
