@@ -215,7 +215,7 @@ export function EditorPage() {
             audioPreviewSrc={waveformAudio}
             audioPreviewStartSec={waveformOffsetSec}
             audioOffsetMs={corteUI.audio_offset_ms ?? 0}
-            onAudioOffsetChange={(ms) => patchDirty({ audio_offset_ms: ms })} onPartesDaSincroniaChange={(partes) => patchDirty({ sincronia_por_parte: partes })}
+            onSincroniaChange={patchDirty}
             onTimeUpdate={setCurrentTime}
             onSeek={onSeekTimeline}
             onChangeSpeed={onChangeSpeed}

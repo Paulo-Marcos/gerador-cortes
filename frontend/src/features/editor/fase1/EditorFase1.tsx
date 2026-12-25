@@ -130,7 +130,8 @@ export function EditorFase1({
   audioPreviewSrc,
   audioPreviewStartSec,
   audioOffsetMs,
-  onAudioOffsetChange, porParte,
+  onAudioOffsetChange,
+  porParte,
   onTimeUpdate,
   onSeek,
   onChangeSpeed,
@@ -163,8 +164,7 @@ export function EditorFase1({
   pending,
 }: PropsDoEditorFase1) {
   const brutoPronto = brutoProntoProp ?? !!brutoStatus?.clip_gerado;
-  const statusBruto =
-    (brutoStatus?.status as 'idle' | 'processando' | 'concluido' | 'erro') ?? 'idle';
+  const statusBruto = (brutoStatus?.status as 'idle' | 'processando' | 'concluido' | 'erro') ?? 'idle';
   const [trechosRecolhidos, alternarTrechos, mostrarReabrir] = useTrechosRecolhidos();
   const { som, noPlayer } = useSomDoCorte({ corteId: corte.id, audioPreviewSrc, audioPreviewStartSec, audioOffsetMs, onAudioOffsetChange, ...porParte });
 
