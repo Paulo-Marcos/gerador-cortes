@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime, timedelta
 
 DIAS_DA_MEDIDA = 28
 
@@ -28,7 +28,9 @@ MAXIMO_DE_TENTATIVAS = 5
 @dataclass(frozen=True)
 class VideoPorMedir:
     video_id: str
-    no_ar_em: datetime  # UTC, sem fuso (como no banco)
+    # O `publishedAt` do YouTube, em UTC sem fuso. No vídeo agendado ele traz a hora em
+    # que foi ao ar, e não a do envio; conferido no canal em dezembro de 2026.
+    no_ar_em: datetime
 
 
 @dataclass(frozen=True)
@@ -38,22 +40,6 @@ class ConsultaDaMedida:
     inicio: date
     fim: date
     video_ids: tuple[str, ...]
-
-
-def quando_foi_ao_ar(publicado_em: datetime, agendado_para: datetime | None) -> datetime:
-    """O instante em que o público pôde ver o vídeo (RN-65), em UTC sem fuso.
-
-    O `publishedAt` da API pode ser a hora do ENVIO; no vídeo agendado, os 28 dias
-    contam da data marcada.
-
-        >>> quando_foi_ao_ar(datetime(2026, 9, 1), datetime(2026, 9, 11, tzinfo=UTC))
-        datetime.datetime(2026, 9, 11, 0, 0)
-    """
-    if agendado_para is None:
-        return publicado_em
-    if agendado_para.tzinfo is not None:
-        agendado_para = agendado_para.astimezone(UTC).replace(tzinfo=None)
-    return max(publicado_em, agendado_para)
 
 
 def dia_do_relatorio(instante: datetime) -> date:

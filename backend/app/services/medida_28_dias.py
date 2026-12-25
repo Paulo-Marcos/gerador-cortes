@@ -15,8 +15,6 @@ from datetime import datetime
 
 from app.core.logging import operational_error, operational_info
 from app.database import AsyncSessionLocal
-from app.domain.compartilhado.plataforma import Plataforma
-from app.domain.publicacao.agendamento import instante_do_youtube
 from app.domain.publicacao.janela_da_medida import (
     METRICA_COMPARAVEL,
     ConsultaDaMedida,
@@ -24,13 +22,11 @@ from app.domain.publicacao.janela_da_medida import (
     consultas_da_medida,
     dia_do_relatorio,
     proxima_tentativa,
-    quando_foi_ao_ar,
 )
-from app.domain.publicacao.studio_youtube import id_do_video
 from app.infrastructure import youtube_analytics
 from app.infrastructure.youtube_analytics import YoutubeAnalyticsError
 from app.infrastructure.youtube_medida import ClienteDaMedida, ConsultaRecusada, NumerosDoVideo
-from app.models import Corte, MedidaDos28Dias, PublicacaoShort, YoutubeVideoStat
+from app.models import MedidaDos28Dias, YoutubeVideoStat
 from app.models.medidas import FALHOU, MEDIDO
 from app.services import sincronizacao
 from sqlalchemy import func, or_, select
@@ -131,8 +127,7 @@ async def _videos_por_medir(db: AsyncSession, agora: datetime) -> list[VideoPorM
     """
     ultima_sync = select(func.max(YoutubeVideoStat.sincronizado_em)).scalar_subquery()
     linhas = await db.execute(
-        select(YoutubeVideoStat.video_id, YoutubeVideoStat.publicado_em, Corte.youtube_scheduled_at)
-        .outerjoin(Corte, Corte.youtube_video_id == YoutubeVideoStat.video_id)
+        select(YoutubeVideoStat.video_id, YoutubeVideoStat.publicado_em)
         .outerjoin(MedidaDos28Dias, MedidaDos28Dias.video_id == YoutubeVideoStat.video_id)
         .where(
             YoutubeVideoStat.publico.is_(True),
@@ -144,32 +139,11 @@ async def _videos_por_medir(db: AsyncSession, agora: datetime) -> list[VideoPorM
             ),
         )
     )
-    shorts = await _shorts_agendados(db)
-    # Dois cortes podem apontar para o mesmo vídeo; ele é medido uma vez.
-    videos: dict[str, VideoPorMedir] = {}
-    for video_id, publicado_em, agendado in linhas:
-        if publicado_em is None:
-            continue
-        no_ar_em = quando_foi_ao_ar(
-            publicado_em, shorts.get(video_id) or instante_do_youtube(agendado or "")
-        )
-        anterior = videos.get(video_id)
-        if anterior is None or no_ar_em > anterior.no_ar_em:
-            videos[video_id] = VideoPorMedir(video_id, no_ar_em)
-    return list(videos.values())
-
-
-async def _shorts_agendados(db: AsyncSession) -> dict[str, datetime]:
-    """A data marcada de cada short enviado ao YouTube, pelo id do vídeo."""
-    linhas = await db.execute(
-        select(PublicacaoShort.url, PublicacaoShort.agendado_para)
-        .where(
-            PublicacaoShort.plataforma == Plataforma.YOUTUBE_SHORTS.value,
-            PublicacaoShort.agendado_para.is_not(None),
-        )
-        .order_by(PublicacaoShort.agendado_para)
-    )
-    return {id_do_video(url): agendado for url, agendado in linhas if agendado}
+    return [
+        VideoPorMedir(video_id, publicado_em)
+        for video_id, publicado_em in linhas
+        if publicado_em is not None
+    ]
 
 
 async def _gravar(
