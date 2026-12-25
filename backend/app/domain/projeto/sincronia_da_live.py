@@ -11,8 +11,9 @@ São degraus, não uma reta.
 
 Para cada janela de 20 s, a infraestrutura entrega a **curva** de correlação
 entre o movimento da boca e a variação da voz, em cada atraso de -45 a +45
-quadros (o método da D-602). Uma janela sozinha é ruído; o empilhamento de
-~12 janelas (12 min) separa o pico. Aqui:
+quadros (o método da D-602; o `MetodoDaMedida` pode alargar o alcance). Uma
+janela sozinha é ruído; o empilhamento de ~12 janelas (12 min) separa o pico.
+Aqui:
 
 1. empilha blocos deslizantes de janelas e acha o pico de cada um;
 2. guarda só os blocos com pico forte (pico/ruído >= o mínimo);
@@ -43,7 +44,7 @@ from statistics import median, pstdev
 from typing import Any
 
 FPS = 30
-LAG_MAX_QUADROS = 45  # ±1,5 s: acima disso é o trilho da busca, não um pico
+LAG_MAX_QUADROS = 45  # ±1,5 s, o alcance da busca
 DURACAO_DA_JANELA_SEG = 20.0
 
 # Medidos na live do Haddad: o degrau real aparece com 3,6 a 6,2x; o começo da
@@ -64,8 +65,28 @@ _TOLERANCIA_DE_NIVEL_MS = 1000 / FPS + 1
 
 
 @dataclass(frozen=True)
+class MetodoDaMedida:
+    """De quanto em quanto tempo se mede, até onde se procura e que força se exige."""
+
+    espaco_seg: float
+    lag_max: int
+    confianca_minima: float
+
+
+METODO_ATUAL = MetodoDaMedida(60.0, LAG_MAX_QUADROS, _CONFIANCA_MINIMA)
+# Acha desvio de ~5 min e de até 3 s. Três vezes mais janelas e o dobro de atrasos são mais
+# chances de um pico ao acaso: com 3,5 o falso alarme quadruplicava. Com 4,5 fica abaixo do
+# atual. Só vira o padrão depois de provado em lives reais.
+METODO_DENSO = MetodoDaMedida(20.0, 90, 4.5)
+
+
+@dataclass(frozen=True)
 class JanelaMedida:
-    """A curva de uma janela: correlação para cada atraso de -45 a +45 quadros."""
+    """A curva de uma janela: correlação para cada atraso, com o zero no meio.
+
+    De -45 a +45 quadros, ou mais quando a janela foi medida com um alcance maior.
+    Todas as janelas de uma medição têm o mesmo alcance.
+    """
 
     inicio_seg: float
     curva: tuple[float, ...]
@@ -86,10 +107,12 @@ class _Bloco:
     primeira: int  # posição da primeira janela na lista ordenada
 
 
-def achar_degraus(janelas: list[JanelaMedida]) -> list[Degrau]:
+def achar_degraus(
+    janelas: list[JanelaMedida], confianca_minima: float = _CONFIANCA_MINIMA
+) -> list[Degrau]:
     """Os degraus de atraso de uma camada, em ordem. Vazio quando não há o que corrigir."""
     ordenadas = sorted(janelas, key=lambda j: j.inicio_seg)
-    blocos = _blocos_fortes(ordenadas)
+    blocos = _blocos_fortes(ordenadas, confianca_minima)
     if not blocos:
         return []
     base = _linha_de_base(blocos)
@@ -110,18 +133,22 @@ def achar_degraus(janelas: list[JanelaMedida]) -> list[Degrau]:
     return degraus
 
 
-def deu_para_medir(janelas: list[JanelaMedida]) -> bool:
+def deu_para_medir(
+    janelas: list[JanelaMedida], confianca_minima: float = _CONFIANCA_MINIMA
+) -> bool:
     """Se a camada teve sinal: sem ele, "nenhum degrau" não quer dizer sincronizada."""
-    return bool(_blocos_fortes(sorted(janelas, key=lambda j: j.inicio_seg)))
+    return bool(_blocos_fortes(sorted(janelas, key=lambda j: j.inicio_seg), confianca_minima))
 
 
-def medir_atraso_normal(janelas: list[JanelaMedida]) -> int | None:
+def medir_atraso_normal(
+    janelas: list[JanelaMedida], confianca_minima: float = _CONFIANCA_MINIMA
+) -> int | None:
     """O atraso da camada no seu estado normal, na convenção do `Degrau`. `None` sem sinal.
 
     Quase sempre é só o viés do método. Passando dele, a camada esteve atrasada o tempo
     todo: não há trecho bom com que comparar, e por isso nenhum degrau a denuncia.
     """
-    blocos = _blocos_fortes(sorted(janelas, key=lambda j: j.inicio_seg))
+    blocos = _blocos_fortes(sorted(janelas, key=lambda j: j.inicio_seg), confianca_minima)
     return round(-_linha_de_base(blocos)) if blocos else None
 
 
@@ -184,7 +211,9 @@ def ler_degraus(dados: Any) -> list[Degrau]:
         return []
 
 
-def _blocos_fortes(janelas: list[JanelaMedida]) -> list[_Bloco]:
+def _blocos_fortes(
+    janelas: list[JanelaMedida], confianca_minima: float = _CONFIANCA_MINIMA
+) -> list[_Bloco]:
     blocos = []
     ultimo_inicio = len(janelas) - _JANELAS_POR_BLOCO
     for i in range(0, max(ultimo_inicio, 0) + 1, _PASSO_DO_BLOCO):
@@ -192,7 +221,7 @@ def _blocos_fortes(janelas: list[JanelaMedida]) -> list[_Bloco]:
         if len(grupo) < _JANELAS_POR_BLOCO:
             break
         lag_ms, forca = _pico(_empilhar([j.curva for j in grupo]))
-        if forca >= _CONFIANCA_MINIMA:
+        if forca >= confianca_minima:
             blocos.append(_Bloco(lag_ms, i))
     return blocos
 
@@ -220,7 +249,7 @@ def _localizar_virada(janelas: list[JanelaMedida], antes: _Bloco, depois: _Bloco
 
 def _altura_no_nivel(curva: tuple[float, ...], lag_ms: float) -> float:
     """A correlação no atraso pedido, com um quadro de folga para cada lado."""
-    i = round(lag_ms * FPS / 1000) + LAG_MAX_QUADROS
+    i = round(lag_ms * FPS / 1000) + len(curva) // 2
     return max(curva[max(0, i - 1) : i + 2])
 
 
@@ -230,12 +259,17 @@ def _empilhar(curvas: list[tuple[float, ...]]) -> list[float]:
 
 
 def _pico(curva: list[float]) -> tuple[float, float]:
-    """(atraso em ms, pico/ruído): o ruído é o desvio da curva longe do pico."""
+    """(atraso em ms, pico/ruído): o ruído é o desvio da curva longe do pico.
+
+    Um atraso pouco além da busca sai com o valor da borda (1600 ms vira 1500), e fica
+    assim de propósito: sobram 100 ms, contra 1600 se o bloco fosse descartado.
+    """
     i = max(range(len(curva)), key=curva.__getitem__)
+    meio = len(curva) // 2
     fora = [v for k, v in enumerate(curva) if abs(k - i) > _VIZINHANCA_DO_PICO]
     ruido = pstdev(fora) if len(fora) > 1 else 0.0
     forca = curva[i] / ruido if ruido > 0 else 0.0
-    return (i - LAG_MAX_QUADROS) * 1000 / FPS, forca
+    return (i - meio) * 1000 / FPS, forca
 
 
 def _linha_de_base(blocos: list[_Bloco]) -> float:

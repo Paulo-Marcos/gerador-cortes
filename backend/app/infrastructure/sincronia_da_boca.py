@@ -2,15 +2,16 @@
 
 Infraestrutura de leitura: decodifica o trecho com o ffmpeg, acha o rosto com o
 Haar do `detector_rosto` e devolve a **curva** de correlação entre o movimento da
-boca e a variação da voz, para cada atraso de -45 a +45 quadros. Quem empilha e
-decide é o domínio (`domain/projeto/sincronia_da_live`).
+boca e a variação da voz, para cada atraso de -45 a +45 quadros (ou do alcance
+pedido em `lag_max`). Quem empilha e decide é o domínio
+(`domain/projeto/sincronia_da_live`).
 
 O método é o da D-602 (`docs/interno/lip-sync/`), com uma mudança medida na
 D-1309: o rosto é procurado **só dentro do retângulo da camada** (a webcam ou a
 tela do layout). Sem isso, numa live de react, o Haar mistura os dois rostos e
 nenhum dos dois aparece.
 
-Convenção da curva: o índice `k` vale o atraso `k - 45` quadros. Pico em atraso
+Convenção da curva: o índice `k` vale o atraso `k - lag_max` quadros. Pico em atraso
 positivo = a voz vem DEPOIS da boca.
 """
 
@@ -106,7 +107,9 @@ def _obter_trecho(video: Path, inicio_seg: float, caixa_px: Caixa) -> _Trecho:
     return _Trecho(video, inicio_seg, [caixa_px])
 
 
-def medir_janela(video: Path, inicio_seg: float, caixa_px: Caixa) -> tuple[float, ...] | None:
+def medir_janela(
+    video: Path, inicio_seg: float, caixa_px: Caixa, lag_max: int = LAG_MAX_QUADROS
+) -> tuple[float, ...] | None:
     """A curva da janela, ou `None` quando não há rosto ou a decodificação falha.
 
     Várias caixas da mesma janela: chame dentro de `decodificar_uma_vez`.
@@ -121,15 +124,17 @@ def medir_janela(video: Path, inicio_seg: float, caixa_px: Caixa) -> tuple[float
         logger.warning("sincronia: janela %.0fs ilegível (%s)", inicio_seg, exc)
         return None
     movimento = np.abs(np.diff(boca, axis=0)).mean(axis=(1, 2))
-    return calcular_curva_de_correlacao(movimento, np.abs(np.diff(voz))[: len(movimento)])
+    return calcular_curva_de_correlacao(movimento, np.abs(np.diff(voz))[: len(movimento)], lag_max)
 
 
-def calcular_curva_de_correlacao(movimento: np.ndarray, voz: np.ndarray) -> tuple[float, ...]:
-    """Correlação normalizada de `movimento[n]` com `voz[n + k]`, k de -45 a +45."""
+def calcular_curva_de_correlacao(
+    movimento: np.ndarray, voz: np.ndarray, lag_max: int = LAG_MAX_QUADROS
+) -> tuple[float, ...]:
+    """Correlação normalizada de `movimento[n]` com `voz[n + k]`, k de -lag_max a +lag_max."""
     n = min(len(movimento), len(voz))
     mov, vz = _z(movimento[:n]), _z(voz[:n])
     curva = []
-    for k in range(-LAG_MAX_QUADROS, LAG_MAX_QUADROS + 1):
+    for k in range(-lag_max, lag_max + 1):
         a = vz[k:] if k >= 0 else vz[:k]
         v = mov[: len(a)] if k >= 0 else mov[-len(a) :]
         curva.append(float(np.dot(_z(v), _z(a)) / len(a)) if len(a) else 0.0)
