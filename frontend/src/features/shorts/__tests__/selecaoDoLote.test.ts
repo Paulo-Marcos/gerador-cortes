@@ -148,7 +148,7 @@ describe('marcacaoAMao (D-894)', () => {
   });
 
   it('no que falhou ou foi cancelado, é o "já publiquei" feito fora do app', () => {
-    expect(marcacaoAMao('erro').rotulo).toBe('ja publiquei');
-    expect(marcacaoAMao('cancelado').rotulo).toBe('ja publiquei');
+    expect(marcacaoAMao('erro').rotulo).toBe('já publiquei');
+    expect(marcacaoAMao('cancelado').rotulo).toBe('já publiquei');
   });
 });

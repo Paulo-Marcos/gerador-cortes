@@ -8,7 +8,7 @@ import { resumoDaLinha, vezDaEtapa, type EstadoDoPip, type Pip, type Tira } from
 //
 // A regra (estado de cada etapa, grupo, "próxima") NÃO mora aqui: vem pronta de `montarTira`
 // (`upgrade/tiraDoCorte.ts`). Este arquivo é só a roupa. Feito = `fg-2`; falta =
-// contorno; falha (corte rejeitado) = `erro`. A atual tem anel, e a cor diz de quem é a vez (D-1289):
+// contorno; falha (corte riscado) = `erro`. A atual tem anel, e a cor diz de quem é a vez (D-1289):
 // destaque se espera uma decisão sua, azul se o app está nela, tinta se é só onde o corte parou.
 //
 // O traço é `role="img"` com o `aria-label` completo (contagem e verbo): os traços por dentro

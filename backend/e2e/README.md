@@ -17,7 +17,8 @@ geometria e navegação, nunca imagem.
 | O endereço que não existe diz isso e dá a saída | a live e as etapas dela; o Fire e a prateleira |
 | Com a API fora do ar, a tela não afirma "0 cortes" | Cortes da live |
 | A Pós sem `?corte=` escolhe um corte sem pedir o de id vazio | Pós |
-| As sete etapas da trilha cabem na linha | telas de dentro da live |
+| As sete etapas da trilha cabem na linha | telas de dentro da live, a 1366 e 1920; Cortes da live e Pós também de 1600 a 1919 |
+| O cartão da live sem cortes abre a tela que tem o botão "Analisar com a IA" | Biblioteca → live, a 1366 e 1920 |
 | A dica da busca, os pesos do ranking e o tamanho do vídeo aparecem à vista | Biblioteca, Ranking e Revisão |
 
 ## Rodar

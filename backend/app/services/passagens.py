@@ -136,6 +136,8 @@ async def guardar(
             .values(id=str(uuid.uuid4()), nome=nome, chave=chave_do_tema(nome))
             .on_conflict_do_nothing(index_elements=[Tema.chave])
         )
+        # Se este pedido esperou a live ser removida, já não há de onde guardar.
+        await _corte_e_projeto(db, corte_id)
         do_banco = (
             await db.execute(select(Tema).where(Tema.chave == chave_do_tema(nome)))
         ).scalar_one()

@@ -87,7 +87,7 @@ export const TIPOS_CENA: Record<CenaTipo, TipoMeta> = {
     ...TOM_IRIS,
   },
   enfase: {
-    label: 'Enfase',
+    label: 'Ênfase',
     icon: 'Sparkles',
     ...TOM_AVISO,
   },

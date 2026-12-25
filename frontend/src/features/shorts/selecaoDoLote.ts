@@ -125,5 +125,5 @@ export function marcacaoAMao(estado: EstadoItemLote): { rotulo: string; titulo: 
       titulo: 'o robô clicou em Publicar: confira no perfil e marque se o post saiu',
     };
   }
-  return { rotulo: 'ja publiquei', titulo: 'já publiquei este à mão, fora do app' };
+  return { rotulo: 'já publiquei', titulo: 'já publiquei este à mão, fora do app' };
 }

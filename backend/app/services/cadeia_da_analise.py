@@ -15,9 +15,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections import Counter
-from collections.abc import Iterator
-from contextlib import contextmanager
 from dataclasses import dataclass
 
 from app.core.por_loop import PorLoop
@@ -37,7 +34,7 @@ from app.domain.projeto.cadeia_da_analise import (
 from app.domain.projeto.retomada_da_live import tem_transcricao_gravada
 from app.infrastructure.disjuntor_ia import como_lote
 from app.models import Corte, CorteSnapshot, Projeto, StatusCorte, StatusProjeto
-from app.services import encerramento, registro_da_cadeia
+from app.services import encerramento, pedidos_por_fora, registro_da_cadeia
 from app.services.analise import AnaliseService
 from app.services.ciclo_de_vida import mudar_projeto
 from app.services.corte import CorteService
@@ -71,9 +68,6 @@ class Andamento:
 
 
 _em_curso: dict[str, Andamento] = {}
-
-# Lives com uma análise pedida por botão ainda sem resposta, e quantas.
-_por_fora: Counter[str] = Counter()
 
 # Uma live analisada por vez: várias baixadas juntas fazem fila aqui.
 _vez: PorLoop[asyncio.Lock] = PorLoop(asyncio.Lock)
@@ -148,21 +142,6 @@ def recusar_se_em_curso(projeto_id: str) -> None:
         raise PedidoInvalido(_JA_EM_CURSO)
 
 
-@contextmanager
-def analise_por_fora(projeto_id: str) -> Iterator[None]:
-    """Enquanto o botão de uma IA não responde, a cadeia não começa nesta live, nem o
-    contrário. O status não basta: os cortes e o `analisado` são gravados minutos antes do
-    fim, e a baixa da IA só vem depois."""
-    recusar_se_em_curso(projeto_id)
-    _por_fora[projeto_id] += 1
-    try:
-        yield
-    finally:
-        _por_fora[projeto_id] -= 1
-        if not _por_fora[projeto_id]:
-            del _por_fora[projeto_id]
-
-
 async def pedir(projeto_id: str, *, usar_diarizacao: bool = True) -> None:
     """O clique em "As duas": a cadeia inteira de novo, somando aos cortes que existem (D-298)."""
     anterior = await registro_da_cadeia.ler_da_live(projeto_id)
@@ -199,7 +178,7 @@ async def executar(projeto_id: str) -> None:
 async def _disparar_a_pedido(projeto_id: str, cadeia: Cadeia) -> None:
     # Toma o lugar antes da primeira espera: dois cliques não passam juntos.
     recusar_se_em_curso(projeto_id)
-    if projeto_id in _por_fora:
+    if pedidos_por_fora.ha_analise(projeto_id):
         raise PedidoInvalido(_JA_EM_CURSO)
     _em_curso[projeto_id] = Andamento()
     try:
@@ -247,6 +226,9 @@ async def _rodar(projeto_id: str) -> None:
     if vez.locked():
         _em_curso[projeto_id].etapa = AGUARDANDO
     try:
+        # A cadeia que segue sozinha (a transcrição refeita, o boot) não tem a quem recusar:
+        # espera o botão responder, e a IA dele já sai da conta.
+        await pedidos_por_fora.esperar_as_analises(projeto_id)
         async with vez:
             await _analisar(projeto_id)
         # Fora da vez: com uma IA suspensa os trechos esperam o "Retomar" (RN-52), e a
@@ -304,6 +286,8 @@ async def _gerar_os_trechos(projeto_id: str) -> None:
     while pendentes := await _a_gerar_agora(projeto_id, falhas):
         passo.trechos_total = passo.trechos_feitos + len(falhas) + len(pendentes)
         corte, ia = pendentes[0]
+        if await pedidos_por_fora.esperar_os_trechos_do_corte(corte.id):
+            continue  # O editor os gerava: relê, que o corte pode já não precisar.
         try:
             await _gerar_os_trechos_do_corte(projeto_id, corte.id, ia)
             passo.trechos_feitos += 1

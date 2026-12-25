@@ -81,12 +81,15 @@ class Cadeia:
 
     def conferir_os_trechos(self, sem_trechos: int) -> None:
         """O que a falha dos trechos ainda vale agora: o operador pode ter gerado, por fora
-        da cadeia, os de alguns cortes ou os de todos."""
+        da cadeia, os de alguns cortes ou os de todos. Cancelada antes de começar, a cadeia
+        não sabe quais cortes são dela, e não cobra os antigos."""
         if TRECHOS not in self.falhas:
             return
         if not sem_trechos:
             del self.falhas[TRECHOS]
             self.falta_trechos = False
+            return
+        if self.resolvidos is None:
             return
         quantos = "1 corte ficou" if sem_trechos == 1 else f"{sem_trechos} cortes ficaram"
         self.falhas[TRECHOS] = f"{quantos} sem trechos. {self.falhas[TRECHOS]}"

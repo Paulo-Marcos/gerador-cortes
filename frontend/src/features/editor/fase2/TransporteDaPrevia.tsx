@@ -1,6 +1,7 @@
 import { useEffect, useState, type RefObject } from 'react';
 import type { PlayerRef } from '@remotion/player';
-import { effectiveShortcutSpecs, shortcutCombo, type ShortcutId } from '@/shared/atalhos/shortcutsRegistry';
+import { formatShortcut } from '@/shared/atalhos/shortcuts';
+import { effectiveShortcutSpecs, type ShortcutId } from '@/shared/atalhos/shortcutsRegistry';
 import { Icon, type IconName } from '@/upgrade/Icon';
 import { useModoFocoAtivo } from '@/upgrade/useModoFoco';
 import { BotaoModoFoco } from '../BotaoModoFoco';
@@ -27,8 +28,7 @@ interface Props {
 function comTecla(rotulo: string, id: ShortcutId): string {
   const spec = effectiveShortcutSpecs().find((s) => s.id === id);
   if (!spec) return rotulo;
-  const tecla = shortcutCombo(spec).replace('ARROWLEFT', '←').replace('ARROWRIGHT', '→');
-  return `${rotulo} (${tecla})`;
+  return `${rotulo} (${formatShortcut(spec)})`;
 }
 
 /** Tocando, volume e mudo como o Player os tem agora. */

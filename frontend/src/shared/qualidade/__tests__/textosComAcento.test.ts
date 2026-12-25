@@ -8,20 +8,6 @@ import { expect, it } from 'vitest';
 const SEM_ACENTO =
   /(?<![\p{L}\d_\-./$])(nao|voce|tambem|ate|ja|sera|serao|video|audio|titulo|inicio|proximo|padrao|nivel|disponive(?:l|is)|possivel|numeric[oa]|historic[oa]|automatic[oa]|tecnic[oa]|biografic[oa]s?|proprio|robo|valido|invalido|enfase|media|regiao|versao|revisao|referencia|concorrencia|\p{L}{2,}(?:cao|coes))(?![\p{L}\d_\-/(=])/iu;
 
-/** Presos por teste existente, que é contrato: saem daqui quando o dono liberar a troca. */
-const PRESOS = [
-  'Metadados ainda nao gerados',
-  'Buscar retratos das fichas biograficas',
-  'Nenhuma ficha biografica para buscar',
-  'Enfase',
-  'trecho ja marcado',
-  'trechos ja marcados',
-  'Remover padrao',
-  'Cenas geradas, aguardando validacao',
-  'Ainda nao publicado',
-  'Sem o bruto este corte nao gera mais nenhum short, e os candidatos que ja',
-  'ja publiquei',
-];
 /** Fora daqui: contrato da API, prompt para a IA, exemplo de JSON e os Atalhos (#634). */
 const FORA = /contract\.ts$|manualPrompt\.ts$|(Trechos|Cenas)ManualModal\.tsx$|shared\/atalhos\/|\/__tests__\/|\.test\.tsx?$/;
 
@@ -43,7 +29,7 @@ function textosDaTela(arquivo: string, fonte: string): string[] {
 }
 
 const semAcento = (arquivo: string, fonte: string) =>
-  textosDaTela(arquivo, fonte).filter((t) => SEM_ACENTO.test(t) && !PRESOS.some((p) => t === p));
+  textosDaTela(arquivo, fonte).filter((t) => SEM_ACENTO.test(t));
 
 it('a régua acusa o texto sem acento e deixa passar o certo e o que é código', () => {
   const fonte = "const a = <p title='Tipos disponiveis'>Ainda nao ha {x['nao']} Vídeo</p>; const b = 'video';";
