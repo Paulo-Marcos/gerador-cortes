@@ -6,8 +6,8 @@ geometria e navegação, nunca imagem.
 | Regra | Onde vale |
 |---|---|
 | A tela abre e recarrega no mesmo endereço, sem erro no console e sem rolagem dentro de rolagem | todas as telas da tabela `TELAS`; tela nova entra ali |
-| O menu aberto fica inteiro ao alcance do ponteiro, fecha com Esc e devolve o foco | topo de Cortes da live, Editor e Pós |
-| O voltar do app leva à tela de origem | Biblioteca → live e live → Revisão |
+| O menu aberto fica inteiro ao alcance do ponteiro, fecha com Esc e devolve o foco | Biblioteca, Cortes da live, Editor, Pós, Shorts e Fire |
+| O voltar do app leva à tela de origem | Biblioteca → live, live → Revisão e Shorts → Fire |
 | O voltar do navegador leva à tela de origem | da live para Cortes, Pós, Metadados e Revisão |
 
 ## O que ficou de fora
@@ -15,11 +15,8 @@ geometria e navegação, nunca imagem.
 Estes casos têm defeito conhecido. Entram no teste junto com a correção de cada um, que assim
 começa vendo o teste falhar:
 
-- o menu ⋯ das linhas de Cortes da live, da Biblioteca e de Shorts passa do fim da tela;
-- o voltar do Editor, da Pós, de Metadados e do Fire não leva à origem;
+- o voltar do Editor, da Pós e de Metadados não leva à origem;
 - a Pós sem `?corte=` pede um corte de id vazio e recebe 404.
-
-O menu ⋯ do Fire também não é conferido.
 
 ## Rodar
 
@@ -33,6 +30,8 @@ pytest e2e
 
 Se o Chromium já estiver instalado e o Playwright não o achar, como nas sessões na nuvem, diga onde
 ele está: `E2E_CHROMIUM=/opt/pw-browsers/chromium pytest e2e`.
+
+Uma execução por vez em cada checkout: o Vite recusa dois builds da mesma pasta.
 
 Ela sobe e derruba os próprios servidores, em portas livres, com banco e build em pasta
 temporária: não toca no `instance/` nem no `frontend/dist` do checkout. IA, YouTube e

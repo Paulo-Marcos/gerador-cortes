@@ -213,7 +213,15 @@ def test_tela_abre_e_recarrega_no_mesmo_lugar_sem_erro_nem_rolagem_aninhada(
 
 
 @pytest.mark.parametrize(
-    ("tela", "onde"), [("cortes-da-live", "header"), ("editor", "body"), ("pos", "body")]
+    ("tela", "onde"),
+    [
+        ("cortes-da-live", "body"),
+        ("biblioteca", "body"),
+        ("shorts", "body"),
+        ("fire", "body"),
+        ("editor", "body"),
+        ("pos", "body"),
+    ],
 )
 def test_menu_aberto_fica_inteiro_a_vista_e_o_esc_devolve_o_foco(
     pagina: Page, tela: str, onde: str
@@ -237,6 +245,7 @@ def test_menu_aberto_fica_inteiro_a_vista_e_o_esc_devolve_o_foco(
     [
         ("biblioteca", "main button[aria-label^='Abrir a live']", "Biblioteca"),
         ("cortes-da-live", "header a[aria-label^='Revisão']", TITULO_DA_LIVE),
+        ("shorts", "main a[href*='/shorts/']", "Shorts"),
     ],
 )
 def test_o_voltar_do_app_leva_a_tela_de_origem(
