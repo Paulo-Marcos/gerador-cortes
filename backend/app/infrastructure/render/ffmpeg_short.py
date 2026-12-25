@@ -65,6 +65,11 @@ class Molde:
 # `fundo_cor` pede que as faixas mostrem a janela principal desfocada.
 FUNDO_ECO = "eco"
 
+# O vídeo começa no zero, repetindo o primeiro quadro se faltar. O `-ss` quase nunca cai
+# em cima de um quadro, e o primeiro que sobra chega uma fração depois; o fundo começa no
+# zero, e o short abria com um quadro sem ninguém. Na colagem, um em cada emenda.
+_DO_ZERO = "fps=30:start_time=0"
+
 # O eco: a janela principal reduzida a 1/4, desfocada ali (o mesmo desfoque de
 # 40 px no quadro cheio, por uma fração do custo), e devolvida ao quadro com 60%
 # da saturação e 35% do brilho — presente, mas abaixo do vídeo de verdade.
@@ -183,7 +188,7 @@ def build_palco_vertical_cmd(  # noqa: PLR0913 — construtor de comando FFmpeg:
         ...     inicio_seg=10.0, duracao_seg=30.0, plano=plano, filtro=None,
         ... )
         >>> print(cmd[cmd.index("-filter_complex") + 1])
-        color=c=0x0f1410:s=1080x1920:r=30:d=30.0,format=rgba[palco];[0:v]crop=340:260:24:410,scale=2510:1920,crop=1080:1920:715:0,setsar=1,format=rgba[r0];[palco][r0]overlay=x=0:y=0:format=auto[comp];[comp]format=yuv420p[v]
+        color=c=0x0f1410:s=1080x1920:r=30:d=30.0,format=rgba[palco];[0:v]fps=30:start_time=0,crop=340:260:24:410,scale=2510:1920,crop=1080:1920:715:0,setsar=1,format=rgba[r0];[palco][r0]overlay=x=0:y=0:format=auto[comp];[comp]format=yuv420p[v]
     """
     partes = [_base_do_palco(plano, fundo_cor, duracao_seg)]
 
@@ -294,7 +299,7 @@ def _base_do_palco(plano: PlanoPalco, fundo_cor: str, duracao_seg: float) -> str
         >>> regioes = {"pessoa": {"x": 24, "y": 410, "w": 340, "h": 260}}
         >>> plano = montar_plano(montar_modelo(Arranjo(), regioes), regioes)
         >>> print(_base_do_palco(plano, FUNDO_ECO, 30.0))
-        [0:v]crop=340:260:24:410,scale=270:480:force_original_aspect_ratio=increase,crop=270:480,boxblur=10:2,scale=1080:1920,eq=saturation=0.6,colorchannelmixer=rr=0.35:gg=0.35:bb=0.35,fps=30,setsar=1,format=rgba[palco]
+        [0:v]crop=340:260:24:410,scale=270:480:force_original_aspect_ratio=increase,crop=270:480,boxblur=10:2,scale=1080:1920,eq=saturation=0.6,colorchannelmixer=rr=0.35:gg=0.35:bb=0.35,fps=30:start_time=0,setsar=1,format=rgba[palco]
     """
     if fundo_cor != FUNDO_ECO or not plano.recortes:
         # `d=` NAO e opcional: fonte `color` e infinita, e sem duracao o encode
@@ -319,7 +324,7 @@ def _base_do_palco(plano: PlanoPalco, fundo_cor: str, duracao_seg: float) -> str
         f"scale={VERTICAL.largura}:{VERTICAL.altura}",
         f"eq=saturation={_ECO_SATURACAO}",
         f"colorchannelmixer=rr={_ECO_BRILHO}:gg={_ECO_BRILHO}:bb={_ECO_BRILHO}",
-        "fps=30",
+        _DO_ZERO,
         "setsar=1",
         "format=rgba",
     ]
@@ -331,6 +336,7 @@ def _cadeia_do_recorte(recorte: Recorte) -> str:
     crop = recorte.crop
     largura, altura = recorte.escala
     cadeia = [
+        _DO_ZERO,
         f"crop={int(crop['w'])}:{int(crop['h'])}:{int(crop['x'])}:{int(crop['y'])}",
         f"scale={largura}:{altura}",
     ]
