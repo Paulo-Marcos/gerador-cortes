@@ -15,9 +15,10 @@ registro e nada mais muda: nem a tela, nem o preparo, nem os metadados.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from app.core.channel_paths import projetos_dir, resolver_do_projeto
@@ -53,6 +54,9 @@ class ContextoPublicacao:
     # meio-piscar. `None` e um estado legitimo: nem todo corte tem thumbnail
     # gerada ainda, e o pacote precisa dizer isso em vez de omitir.
     capa: Path | None = None
+    # O caminho gravado, mesmo que o arquivo já não exista: é o que separa "nunca teve
+    # capa" de "a capa sumiu".
+    capa_gravada: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -89,6 +93,10 @@ class Destino:
 
     plataforma: Plataforma
     modo: ModoPublicacao = ModoPublicacao.MANUAL
+
+    def capa_ilegivel(self, contexto: ContextoPublicacao) -> str:
+        """Por que a capa atual não pode ir a este destino, ou vazio (RN-51)."""
+        return ""
 
     async def preparar(self, contexto: ContextoPublicacao) -> PacotePublicacao:
         """Adapta o texto e recolhe os avisos — comum a todos os destinos."""
@@ -168,12 +176,16 @@ async def preparar_envio(
 
     Quem publica chama esta, e não `destino.preparar`, que a prévia usa sem travar.
     """
+    ilegivel = await asyncio.to_thread(destino.capa_ilegivel, contexto)
+    if ilegivel:
+        contexto = replace(contexto, capa=None)
     await trava_de_capa.conferir(
         destino.plataforma.value,
         "short" if contexto.vertical else "corte",
         contexto.short_id,
         tem_capa=contexto.capa is not None,
         sem_capa=sem_capa,
+        motivo=ilegivel,
     )
     return await destino.preparar(contexto)
 
@@ -222,6 +234,7 @@ async def montar_contexto(short_id: str) -> ContextoPublicacao:
         if not arquivo.is_file():
             raise ValueError("O arquivo do short nao esta mais em disco.")
 
+        gravada = await _capa_gravada_do_short(db, short, corte)
         return ContextoPublicacao(
             short_id=short.id,
             arquivo=arquivo,
@@ -240,6 +253,7 @@ async def montar_contexto(short_id: str) -> ContextoPublicacao:
             # horizontal entra por outro caminho, com o MP4 do corte longo.
             vertical=True,
             capa=await _capa_do_short(db, short, corte),
+            capa_gravada=gravada,
             base=await _texto_do_short(db, short, corte),
         )
 
@@ -256,14 +270,18 @@ async def _capa_do_short(db, short: Short, corte: Corte) -> Path | None:
     aponta mais para um arquivo. E a mesma regra do corte: o operador escolhe um
     quadro na hora do upload, o que e melhor que o pacote levar um caminho morto.
     """
+    caminho = await _capa_gravada_do_short(db, short, corte)
+    return caminho if caminho and caminho.is_file() else None
+
+
+async def _capa_gravada_do_short(db, short: Short, corte: Corte) -> Path | None:
+    """O caminho da capa como está no banco, exista ou não o arquivo."""
     from sqlalchemy import select
 
     meta = await db.scalar(select(MetadadoShort).where(MetadadoShort.short_id == short.id))
     if not meta or not meta.capa_path:
         return None
-
-    caminho = resolver_do_projeto(meta.capa_path, corte.projeto_id)
-    return caminho if caminho.is_file() else None
+    return resolver_do_projeto(meta.capa_path, corte.projeto_id)
 
 
 async def _texto_do_short(db, short: Short, corte: Corte) -> MetadadosBase:
