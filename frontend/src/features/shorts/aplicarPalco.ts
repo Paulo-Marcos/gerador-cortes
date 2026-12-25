@@ -103,6 +103,9 @@ export const SEGUIR_O_PALCO_PADRAO: AtualizarShortBody = {
   palco_preset: '',
 };
 
+/** A chave do arranjo em `arranjo_short.ModoPalco`: uma janela só, a da pessoa. */
+const PESSOA_EM_JANELA = 'pessoa_em_janela';
+
 /**
  * O PATCH de escolher um arranjo.
  *
@@ -120,13 +123,24 @@ export function mudancaDoArranjo(
   faltando: string[],
   recortesAtuais: Record<string, Retangulo>,
   fonte: Limites,
+  arranjoAtual?: string,
 ): AtualizarShortBody {
-  if (faltando.length === 0) return { arranjo_palco: chave };
-  return {
+  // O modal manda tudo o que falta no trecho; a janela da pessoa só usa a pessoa.
+  const pedidas =
+    chave === PESSOA_EM_JANELA ? faltando.filter((regiao) => regiao === 'pessoa') : faltando;
+  // O tamanho à mão foi feito para as janelas do arranjo anterior. Mantido, ele
+  // deixaria a pessoa na mesma janela grande, e o clique pareceria sem efeito.
+  const largaOAjuste = chave === PESSOA_EM_JANELA && arranjoAtual !== chave;
+  const arranjo: AtualizarShortBody = {
     arranjo_palco: chave,
+    ...(largaOAjuste ? { ajustes_palco: {} } : {}),
+  };
+  if (pedidas.length === 0) return arranjo;
+  return {
+    ...arranjo,
     recortes_palco: {
       ...recortesAtuais,
-      ...Object.fromEntries(faltando.map((regiao) => [regiao, recorteInicial(regiao, fonte)])),
+      ...Object.fromEntries(pedidas.map((regiao) => [regiao, recorteInicial(regiao, fonte)])),
     },
   };
 }

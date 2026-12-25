@@ -28,6 +28,10 @@ diferente. Os dois últimos são a mesma montagem com disposição diferente.
 **Modo** — a tela é CHEIA (uma janela) ou DIVIDIDA (duas). É o `full` /
 `compartilhada` que o horizontal já usa, e que o operador já tem na cabeça.
 
+Entre os dois há a PESSOA EM JANELA: uma janela só, mais baixa que o quadro. Em
+tela cheia o tamanho do rosto depende só da altura do recorte — abrir o recorte
+traz a faixa da live, fechar aproxima o rosto. A janela menor desfaz o empate.
+
 **Disposição** — só existe em DIVIDIDA: empilhada ou insert.
 
 **Fonte** — em CHEIA, qual região preenche a janela. É aqui que o enquadramento
@@ -59,19 +63,25 @@ _TOPO_DA_TELA = 352
 _ALTURA_DA_TELA = 608
 _MEIO = CANVAS.altura // 2
 
+# Quadrada e na mesma âncora de topo: em cima cabe o cabeçalho do canal, e embaixo
+# a legenda, que senta em 82% da altura, tem fundo livre.
+_LADO_DA_PESSOA_EM_JANELA = CANVAS.largura
+
 # Margem lateral do insert, para ele ler como card sobreposto e não como uma
 # segunda faixa colada na borda.
 _MARGEM_DO_INSERT = 64
 
 
 class ModoPalco(str, Enum):
-    """Quantas janelas de vídeo a tela tem.
+    """Quantas janelas de vídeo a tela tem, e se a única enche o quadro.
 
-    CHEIA    — uma só, ocupando o quadro inteiro.
-    DIVIDIDA — duas, para quando a tela compartilhada importa tanto quanto quem fala.
+    CHEIA            — uma só, ocupando o quadro inteiro.
+    PESSOA_EM_JANELA — uma só, menor, com o fundo do palco em cima e embaixo.
+    DIVIDIDA         — duas, para quando a tela compartilhada importa tanto quanto quem fala.
     """
 
     CHEIA = "cheia"
+    PESSOA_EM_JANELA = "pessoa_em_janela"
     DIVIDIDA = "dividida"
 
 
@@ -118,8 +128,8 @@ class Arranjo:
             >>> Arranjo(modo=ModoPalco.DIVIDIDA, disposicao=Disposicao.INSERT).chave
             'dividida_insert'
         """
-        if self.modo is ModoPalco.CHEIA:
-            return ModoPalco.CHEIA.value
+        if self.modo is not ModoPalco.DIVIDIDA:
+            return self.modo.value
         return f"{ModoPalco.DIVIDIDA.value}_{self.disposicao.value}"
 
 
@@ -138,8 +148,9 @@ def de_chave(chave: str, fonte: str = "") -> Arranjo:
         'cheia'
     """
     bruto = (chave or "").strip().lower()
-    if bruto == ModoPalco.CHEIA.value:
-        return Arranjo(modo=ModoPalco.CHEIA, fonte=fonte)
+    for modo in (ModoPalco.CHEIA, ModoPalco.PESSOA_EM_JANELA):
+        if bruto == modo.value:
+            return Arranjo(modo=modo, fonte=fonte)
     for disposicao in Disposicao:
         if bruto == f"{ModoPalco.DIVIDIDA.value}_{disposicao.value}":
             return Arranjo(modo=ModoPalco.DIVIDIDA, disposicao=disposicao, fonte=fonte)
@@ -190,11 +201,31 @@ def fonte_efetiva(escolhida: str, regioes: dict) -> str:
     return next(iter(regioes), "")
 
 
+def padrao_para_o_arranjo(chave: str, padrao: dict | None) -> dict | None:
+    """O palco padrão do corte como o trecho com este arranjo o herda.
+
+    O ajuste do padrão é o tamanho das janelas de OUTRO arranjo. Herdado por quem
+    escolheu a pessoa em janela, ele devolveria a janela grande que a escolha veio
+    diminuir. Só para este arranjo: nos outros, short pronto mudaria de tamanho.
+
+    Exemplos:
+        >>> retrato = {"arranjo": "cheia", "ajustes": {"pessoa": {}}, "fundo": "linho"}
+        >>> padrao_para_o_arranjo("pessoa_em_janela", retrato)
+        {'arranjo': 'cheia', 'fundo': 'linho'}
+        >>> padrao_para_o_arranjo("dividida_insert", retrato) == retrato
+        True
+    """
+    janela = ModoPalco.PESSOA_EM_JANELA.value
+    if not padrao or chave != janela or padrao.get("arranjo") == janela:
+        return padrao
+    return {campo: valor for campo, valor in padrao.items() if campo != "ajustes"}
+
+
 def slots_de(arranjo: Arranjo, regioes: dict) -> dict[str, Slot]:
     """Onde cada janela cai no quadro do short.
 
     Devolve `{}` quando o arranjo não tem como ser montado com estas regiões —
-    DIVIDIDA sem as duas, ou CHEIA sem nenhuma. Vazio e não exceção: quem chama
+    DIVIDIDA sem as duas, PESSOA EM JANELA sem a pessoa, ou CHEIA sem nenhuma. Vazio e não exceção: quem chama
     degrada para o recorte simples e diz na tela que faltou região.
 
     Exemplos:
@@ -211,6 +242,10 @@ def slots_de(arranjo: Arranjo, regioes: dict) -> dict[str, Slot]:
         if not fonte:
             return {}
         return {fonte: _janela_inteira()}
+
+    if arranjo.modo is ModoPalco.PESSOA_EM_JANELA:
+        # Só a pessoa: o quadro inteiro aqui traria a faixa da live de volta.
+        return {"pessoa": _janela_da_pessoa()} if "pessoa" in regioes else {}
 
     if not ("tela" in regioes and "pessoa" in regioes):
         return {}
@@ -278,6 +313,17 @@ def catalogo(regioes: dict | None = None) -> list[dict]:
             "janelas": 1,
         },
         {
+            "chave": Arranjo(modo=ModoPalco.PESSOA_EM_JANELA).chave,
+            "modo": ModoPalco.PESSOA_EM_JANELA.value,
+            "disposicao": "",
+            "nome": "Pessoa em janela",
+            "porque": (
+                "O rosto fica mais longe, com o fundo do palco em cima e embaixo. Marque só a "
+                "câmera no recorte da pessoa, para as faixas da live ficarem de fora."
+            ),
+            "janelas": 1,
+        },
+        {
             "chave": Arranjo(modo=ModoPalco.DIVIDIDA, disposicao=Disposicao.EMPILHADA).chave,
             "modo": ModoPalco.DIVIDIDA.value,
             "disposicao": Disposicao.EMPILHADA.value,
@@ -310,9 +356,20 @@ def _viabilidade(chave: str, regioes: dict | None) -> tuple[bool, str]:
         return True, ""
     if chave == Arranjo().chave:
         return False, "nenhuma região marcada neste corte"
-    faltam = [nome for nome in ("tela", "pessoa") if nome not in regioes]
+    exigidas = ("pessoa",) if chave == ModoPalco.PESSOA_EM_JANELA.value else ("tela", "pessoa")
+    faltam = [nome for nome in exigidas if nome not in regioes]
     return False, f"falta marcar: {', '.join(faltam)}"
 
 
 def _janela_inteira() -> Slot:
     return Slot(x=0, y=0, w=CANVAS.largura, h=CANVAS.altura, ajuste=Ajuste.COBRIR)
+
+
+def _janela_da_pessoa() -> Slot:
+    return Slot(
+        x=0,
+        y=_TOPO_DA_TELA,
+        w=_LADO_DA_PESSOA_EM_JANELA,
+        h=_LADO_DA_PESSOA_EM_JANELA,
+        ajuste=Ajuste.COBRIR,
+    )

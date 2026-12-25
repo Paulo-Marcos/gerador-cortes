@@ -81,11 +81,12 @@ async def ambiente(monkeypatch):
 
 class TestCatalogo:
     def test_traz_os_arranjos_com_o_porque(self):
-        """D-507: tres arranjos, nao quatro modelos — os dois "cheia" eram um so."""
+        """D-507: os dois "cheia" eram um so. A janela da pessoa entrou depois (#625)."""
         catalogo = servico.catalogo_arranjos()
 
         assert [a["chave"] for a in catalogo] == [
             "cheia",
+            "pessoa_em_janela",
             "dividida_empilhada",
             "dividida_insert",
         ]
@@ -99,6 +100,7 @@ class TestCatalogo:
         possiveis = {a["chave"]: a["possivel"] for a in catalogo}
         assert possiveis == {
             "cheia": True,
+            "pessoa_em_janela": True,
             "dividida_empilhada": False,
             "dividida_insert": False,
         }

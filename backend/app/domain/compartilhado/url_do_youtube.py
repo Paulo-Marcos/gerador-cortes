@@ -24,12 +24,17 @@ _PARTES_DO_CAMINHO_COM_ID = 2
 
 def url_canonica_do_video(valor: str) -> str:
     """`https://www.youtube.com/watch?v=<id>` do vídeo, ou `PedidoInvalido`."""
+    return f"https://www.youtube.com/watch?v={id_do_video(valor)}"
+
+
+def id_do_video(valor: str) -> str:
+    """O id do vídeo no YouTube, ou `PedidoInvalido`."""
     video_id = _id_do_video(valor.strip())
     if video_id is None or not _ID.fullmatch(video_id):
         raise PedidoInvalido(
             f"Isto não é o endereço de um vídeo do YouTube: {valor.strip()[:120]!r}."
         )
-    return f"https://www.youtube.com/watch?v={video_id}"
+    return video_id
 
 
 def _id_do_video(texto: str) -> str | None:
