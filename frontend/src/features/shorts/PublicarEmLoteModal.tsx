@@ -22,6 +22,8 @@ import { useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
 import { cn } from '@/lib/utils';
+import { CanalDeDestino } from '@/features/channels/CanalDeDestino';
+import { useCanalVisto } from '@/features/channels/canalVisto';
 import { motivoDoErro } from './shortsApi';
 import type { PublicacaoRegistrada } from './shortsApi';
 import { PainelDoLote } from './PainelDoLote';
@@ -83,6 +85,7 @@ export function PublicarEmLoteModal({
   const publicacoes = usePublicacoesDoCorte(corteId ?? '', open && !publicacoesConhecidas);
   const loteAtual = useLoteAtual();
   const criar = useCriarLote();
+  const destino = useCanalVisto(open); // RN-31
 
   const candidatos = useMemo(() => shortsPublicaveis(shorts), [shorts]);
   const registradas = useMemo(
@@ -149,7 +152,7 @@ export function PublicarEmLoteModal({
       open={open} pendente={!rodando && (escolhas.mudou || agenda.ajustada)}
       onClose={sairDoLote}
       title="Publicar em lote"
-      description="Cada plataforma anda no próprio passo — o YouTube não espera o clique do TikTok."
+      description={<>Cada plataforma anda no próprio passo — o YouTube não espera o clique do TikTok.<CanalDeDestino canal={destino.canal} /></>}
       size="xl"
       footer={
         rodando ? (
@@ -164,8 +167,7 @@ export function PublicarEmLoteModal({
               title={problemaDoAgendamento ?? undefined}
               onClick={() =>
                 criar.mutate({
-                  alvos,
-                  plataformas,
+                  alvos, plataformas, destino,
                   opcoes: {
                     tiktokAssistido: temTiktok && tiktokAssistido,
                     instagramAssistido: temInstagram && instagramAssistido,

@@ -9,6 +9,7 @@ import {
   type ImportarAnaliseRequest,
 } from '@/features/projetos/analise';
 import { geracaoIaApi } from '@/features/ia';
+import { conferirCanalVisto, type CanalDoEnvio } from '@/features/channels/canalVisto';
 import { projetosApi } from '@/features/projetos/api';
 import { useToast } from '@/components/ui/toaster';
 import { mensagemErro } from '@/lib/mensagemErro';
@@ -202,9 +203,12 @@ export function usePromptAnalise(
 }
 
 export function useUploadYouTube() {
+  const cliente = useQueryClient();
   return useMutation({
-    mutationFn: ({ corteId, body }: { corteId: string; body: YouTubeUploadRequest }) =>
-      publicacaoApi.uploadYouTube(corteId, body),
+    mutationFn: async ({ corteId, body, canal }: { corteId: string; body: YouTubeUploadRequest; canal?: CanalDoEnvio }) => {
+      await conferirCanalVisto(cliente, canal);
+      return publicacaoApi.uploadYouTube(corteId, body);
+    },
   });
 }
 

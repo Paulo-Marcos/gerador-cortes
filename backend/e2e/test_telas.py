@@ -429,7 +429,8 @@ def test_sem_capa_em_disco_o_lote_diz_isso_em_texto(pagina: Page) -> None:
     expect(lote.get_by_role("img", name="Capa do corte 4")).to_have_count(0)
 
 
-def test_canal_trocado_com_o_lote_aberto_nao_envia(pagina: Page) -> None:
+def _dois_canais(pagina: Page) -> dict[str, str]:
+    """A tela vê dois canais; mudar o `id` devolvido é trocar o canal em outra aba."""
     ativo = {"id": "canal-a"}
 
     def canais(rota: Route) -> None:
@@ -441,13 +442,18 @@ def test_canal_trocado_com_o_lote_aberto_nao_envia(pagina: Page) -> None:
         ]
         rota.fulfill(response=resposta, json={"canais": lista, "ativo": ativo["id"]})
 
+    pagina.route("**/api/channels", canais)
+    return ativo
+
+
+def test_canal_trocado_com_o_lote_aberto_nao_envia(pagina: Page) -> None:
+    ativo = _dois_canais(pagina)
     envios: list[str] = []
 
     def envio(rota: Route) -> None:
         envios.append(rota.request.url)
         rota.fulfill(json={"message": "ok", "agenda": []})
 
-    pagina.route("**/api/channels", canais)
     pagina.route("**/bulk-youtube", envio)
     lote = _abrir_o_lote(pagina, "revisao")
     expect(lote.get_by_text("Primeiro canal")).to_be_visible()
@@ -462,6 +468,41 @@ def test_canal_trocado_com_o_lote_aberto_nao_envia(pagina: Page) -> None:
     lote.get_by_role("button", name="Publicar 1 corte").click()
     expect(lote).to_have_count(0)
     assert len(envios) == 1
+
+
+def test_canal_trocado_no_envio_de_um_corte_so_nao_envia(pagina: Page) -> None:
+    """Quem confere aqui é o pedido: a janela fecha no clique, e a recusa aparece no aviso."""
+    ativo = _dois_canais(pagina)
+    envios: list[str] = []
+
+    def envio(rota: Route) -> None:
+        envios.append(rota.request.url)
+        rota.fulfill(json={"status": "ok", "mensagem": "Enviado."})
+
+    def abrir_a_conferencia() -> Locator:
+        pagina.get_by_role("button", name="Enviar ao YouTube").first.click()
+        janela = pagina.get_by_role("dialog", name="Enviar o corte #4 ao YouTube")
+        expect(janela).to_be_visible()
+        return janela
+
+    pagina.route("**/api/export/corte/*/youtube", envio)
+    _so_um_corte_por_publicar(pagina)
+    _abrir(pagina, TELAS["cortes-da-live"])
+    janela = abrir_a_conferencia()
+    expect(janela.get_by_text("Primeiro canal")).to_be_visible()
+
+    ativo["id"] = "canal-b"
+    janela.get_by_role("button", name=re.compile("Agendar no YouTube|Enviar ao YouTube")).click()
+    expect(pagina.get_by_text("O canal ativo agora é Segundo canal").first).to_be_visible()
+    assert envios == []
+
+    janela = abrir_a_conferencia()
+    expect(janela.get_by_text("Segundo canal")).to_be_visible()
+    janela.get_by_role("button", name=re.compile("Agendar no YouTube|Enviar ao YouTube")).click()
+    expect(pagina.get_by_text("Enviado.").first).to_be_visible()
+    assert len(envios) == 1
+    # O sucesso relê a lista: sem isto, a página fecha com essa releitura no meio da rota.
+    pagina.unroute_all(behavior="ignoreErrors")
 
 
 @pytest.mark.parametrize("tema", ["dark", "light", "cinza"])

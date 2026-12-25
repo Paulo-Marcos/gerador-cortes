@@ -1,26 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { ListaCanaisResponse } from '@/features/channels/api/canais';
+import { ativoDe, motivoParaNaoEnviar, nomeDo, type CanalAVista } from '@/features/channels/canalVisto';
 import { useCanais } from '@/features/channels/useChannels';
 import { settingsApi } from '@/features/settings/api';
 import { CHAVE_CONTAS_DOS_DESTINOS } from '@/features/settings/ContasDosDestinos';
-
-type CanalDoEnvio = Pick<ListaCanaisResponse['canais'][number], 'id' | 'nome' | 'handle'>;
-
-const nomeDo = (canal: CanalDoEnvio) => canal.nome || canal.id;
-const ativoDe = (lista: ListaCanaisResponse): CanalDoEnvio | null => lista.canais.find((c) => c.ativo) ?? null;
-
-/**
- * Por que não enviar, comparando o canal que o operador conferiu com o que está ativo agora. O
- * envio lê o canal ativo na hora de subir, então o conferido pode já não valer.
- */
-export function motivoParaNaoEnviar(
-  conferido: CanalDoEnvio | null | undefined,
-  agora: CanalDoEnvio | undefined,
-): string | null {
-  if (conferido?.id === agora?.id) return null;
-  return `O canal ativo agora é ${agora ? nomeDo(agora) : 'nenhum'}. Nada foi enviado: confira o destino e publique de novo.`;
-}
 
 /**
  * O canal em que o lote do YouTube vai sair: o ativo, o mesmo ponteiro de onde o envio tira o
@@ -37,7 +20,7 @@ export function useCanalDoEnvio(aberto: boolean) {
   const { refetch: relerContas } = contas;
   // O canal que o operador teve à vista, e não o da última leitura: relida por trás, a lista
   // troca o nome na tela sem aviso, e o clique já a caminho sairia no canal novo.
-  const [conferido, setConferido] = useState<CanalDoEnvio | null>();
+  const [conferido, setConferido] = useState<CanalAVista>();
   // A lista pode ter sido lida bem antes, e o canal, trocado em outra aba.
   useEffect(() => {
     if (!aberto) return;
@@ -65,7 +48,7 @@ export function useCanalDoEnvio(aberto: boolean) {
       void relerContas();
       const agora = ativoDe(lido.data);
       setConferido(agora);
-      return motivoParaNaoEnviar(conferido, agora ?? undefined);
+      return motivoParaNaoEnviar(conferido, agora);
     },
   };
 }
