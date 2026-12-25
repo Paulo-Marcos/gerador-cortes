@@ -10,7 +10,7 @@ import { SetaParaAOrigem, useVoltarAOrigem } from '../voltarDaTela';
 
 // No Editor, na Pós e em Metadados a seta do topo apontava para a própria tela ("Voltar para
 // Cortes" → `/cortes`, que reabre num corte): não se saía dela. Quem veio da live com filtro, da
-// Biblioteca ou de outra etapa volta para lá. O 404 aberto pelo endereço saía do app.
+// Biblioteca ou de outra etapa volta para lá. Na Revisão ela ia sempre à live. O 404 aberto pelo endereço saía do app.
 
 /** O que o navegador guarda desta aba: as entradas do app e em qual delas se está. */
 const aba = { urls: [] as string[], indice: 0 };
@@ -35,16 +35,18 @@ afterEach(() => vi.unstubAllGlobals());
 const EDITOR = '/projetos/p1/cortes/c9';
 const POS = '/projetos/p1/post-production?corte=c9';
 const METADADOS = '/projetos/p1/metadados?corte=c9';
+const REVISAO = '/projetos/p1/final-review?corte=c9';
 const TELAS_DO_CORTE = [
   ['Editor', EDITOR, '/projetos/p1/cortes/c10?fase=1'],
   ['Pós', POS, '/projetos/p1/post-production?corte=c10'],
   ['Metadados', METADADOS, '/projetos/p1/metadados?corte=c10'],
+  ['Revisão', REVISAO, '/projetos/p1/final-review?corte=c10'],
 ] as const;
 const ORIGENS = [
   ['a live filtrada', '/projetos/p1?filtro=no-ar&busca=renda', 'LIVE 267'],
   ['a Biblioteca filtrada', '/projetos?filtro=andamento', 'Biblioteca'],
   ['Shorts', '/shorts?filtro=prontos', 'Shorts'],
-  ['a Revisão', '/projetos/p1/final-review?corte=c9', 'Revisão'],
+  ['a Fila', '/fila', 'Fila'],
   ['a mesma etapa de outra live', '', ''],
 ] as const;
 
@@ -90,6 +92,8 @@ describe('de uma etapa para outra', () => {
     [EDITOR, POS, 'Cortes'],
     [POS, METADADOS, 'Pós'],
     [METADADOS, EDITOR, 'Metadados'],
+    [POS, REVISAO, 'Pós'],
+    [REVISAO, POS, 'Revisão'],
   ])('%s → %s volta à etapa anterior', (origem, tela, texto) => {
     abrir('/projetos/p1', origem, tela);
     expect(setaDaTela()).toEqual({ rotulo: `Voltar para ${texto}`, href: origem });

@@ -24,10 +24,11 @@ export function veioDaLista(estado: unknown): boolean {
   return Boolean((estado as Partial<typeof VINDO_DA_LISTA> | null)?.vindoDaLista);
 }
 
-// Editor, Pós e Metadados abrem de muitos lugares (a live, a Biblioteca, a trilha, o ⌘K), e a
-// migalha de cima delas é a própria tela: a seta não saía do lugar. Nelas quem diz a origem é
-// o histórico do navegador, e não cada link que leva até lá.
-const VOLTAM_A_ORIGEM: TelaId[] = ['cortes', 'pos', 'metadados'];
+// As etapas de um corte abrem de muitos lugares (a live, a Biblioteca, outra etapa, o ⌘K), e a
+// migalha de cima não é a origem: no Editor, na Pós e em Metadados é a própria tela, e a seta
+// não saía do lugar; na Revisão é sempre a live. Nelas quem diz a origem é o histórico do
+// navegador, e não cada link que leva até lá.
+const VOLTAM_A_ORIGEM: TelaId[] = ['cortes', 'pos', 'metadados', 'revisao'];
 
 export function voltaAOrigem(tela: TelaId): boolean {
   return VOLTAM_A_ORIGEM.includes(tela);
