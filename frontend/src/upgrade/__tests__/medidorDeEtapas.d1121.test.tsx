@@ -69,7 +69,7 @@ describe('MedidorDeEtapas', () => {
     );
     expect(h.match(/data-estado="falha"/g)).toHaveLength(1);
     expect(h).not.toContain('data-estado="agora"');
-    expect(h).toContain('corte riscado');
+    expect(h).toContain('>corte riscado<');
     expect(h).toContain('text-erro');
   });
 
