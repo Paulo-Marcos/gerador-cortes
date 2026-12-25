@@ -58,6 +58,16 @@ export type GlobalRailProps = {
 
 const FOCO = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-foco';
 
+/** A cor do bloco no ladrilho (ADR-0022): azul, roxo e verde dizem ONDE o item mora no menu, não o
+ *  estado dele. O atual troca essa cor pelo neutro cheio, e por isso se destaca dos tingidos. */
+const LADRILHO: Record<Grupo | 'estado', string> = {
+  producao: 'bg-area-producao/20 text-area-producao',
+  inteligencia: 'bg-area-inteligencia/20 text-area-inteligencia',
+  ferramentas: 'bg-area-ferramentas/20 text-area-ferramentas',
+  // A Fila: o disco dela já fala em cor, a do trabalho do app. Fundo neutro para um azul não passar pelo outro.
+  estado: 'bg-vidro-3',
+};
+
 /** A linha de um item: ladrilho do ícone + rótulo. Recolhido, só o ladrilho. */
 function classesDoItem(ativo: boolean, expandido: boolean) {
   return cn(
@@ -69,13 +79,13 @@ function classesDoItem(ativo: boolean, expandido: boolean) {
   );
 }
 
-function Ladrilho({ ativo, expandido, children }: { ativo: boolean; expandido: boolean; children: ReactNode }) {
+function Ladrilho({ tom, ativo, expandido, children }: { tom: Grupo | 'estado'; ativo: boolean; expandido: boolean; children: ReactNode }) {
   return (
     <span
       className={cn(
         'inline-grid flex-none place-items-center',
         expandido ? 'size-7 rounded-ladrilho' : 'size-8 rounded-ladrilho',
-        ativo ? 'bg-iris text-sobre-iris' : 'text-fg-3',
+        ativo ? 'bg-iris text-sobre-iris' : LADRILHO[tom],
       )}
     >
       {children}
@@ -94,7 +104,7 @@ function Ponto({ rotulo, erro, expandido }: { rotulo?: string; erro?: boolean; e
   );
 }
 
-function ItemDoTrilho({ item, ativo, expandido, aviso }: { item: DestinoDeMenu; ativo: boolean; expandido: boolean; aviso?: string }) {
+function ItemDoTrilho({ item, area, ativo, expandido, aviso }: { item: DestinoDeMenu; area: Grupo; ativo: boolean; expandido: boolean; aviso?: string }) {
   return (
     <NavLink
       to={item.to}
@@ -104,7 +114,7 @@ function ItemDoTrilho({ item, ativo, expandido, aviso }: { item: DestinoDeMenu; 
       aria-current={ativo ? 'page' : undefined}
       className={classesDoItem(ativo, expandido)}
     >
-      <Ladrilho ativo={ativo} expandido={expandido}>
+      <Ladrilho tom={area} ativo={ativo} expandido={expandido}>
         <Icon name={item.icone} size={16} />
       </Ladrilho>
       {expandido ? <span className="truncate">{item.texto}</span> : null}
@@ -130,7 +140,7 @@ function ItemDaFila({ fila, ativa, erro, expandido }: { fila: FilaDoTrilho; ativ
       aria-current={ativa ? 'page' : undefined}
       className={cn(classesDoItem(ativa, expandido), 'text-left')}
     >
-      <Ladrilho ativo={ativa} expandido={expandido}>
+      <Ladrilho tom="estado" ativo={ativa} expandido={expandido}>
         {/* R4: progresso é estado, não ação — a gaveta já fala em info. */}
         <span aria-hidden style={anel} className="size-4 rounded-full bg-[conic-gradient(var(--cc-info)_var(--p),var(--cc-poco)_0)]" />
       </Ladrilho>
@@ -145,12 +155,12 @@ function ItemDaFila({ fila, ativa, erro, expandido }: { fila: FilaDoTrilho; ativ
   );
 }
 
-function Bloco({ titulo, itens, props }: { titulo?: string; itens: DestinoDeMenu[]; props: GlobalRailProps }) {
+function Bloco({ titulo, area, props }: { titulo?: string; area: Grupo; props: GlobalRailProps }) {
   return (
     <>
       {titulo && props.expandido ? <span className="px-2.5 pb-1.5 pt-3.5 text-micro text-fg-3">{titulo}</span> : null}
-      {itens.map((i) => (
-        <ItemDoTrilho key={i.to} item={i} ativo={i.telas.includes(props.telaAtual)} expandido={props.expandido} aviso={props.avisos?.[i.id]} />
+      {props.menu[area].map((i) => (
+        <ItemDoTrilho key={i.to} item={i} area={area} ativo={i.telas.includes(props.telaAtual)} expandido={props.expandido} aviso={props.avisos?.[i.id]} />
       ))}
     </>
   );
@@ -175,7 +185,7 @@ function Marca({ expandido }: { expandido: boolean }) {
 }
 
 export function GlobalRail(props: GlobalRailProps) {
-  const { expandido, onAlternar, menu, fila, filaAtiva = false, filaComErro = false, ficha, sincronia } = props;
+  const { expandido, onAlternar, fila, filaAtiva = false, filaComErro = false, ficha, sincronia } = props;
   return (
     <aside
       aria-label="Trilho"
@@ -197,13 +207,13 @@ export function GlobalRail(props: GlobalRailProps) {
 
       {/* Só esta região rola. A ficha e o pé ficam. */}
       <nav aria-label="Telas" className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden">
-        <Bloco titulo="Produção" itens={menu.producao} props={props} />
+        <Bloco titulo="Produção" area="producao" props={props} />
         {fila ? <ItemDaFila fila={fila} ativa={filaAtiva} erro={filaComErro} expandido={expandido} /> : null}
-        <Bloco titulo="Inteligência" itens={menu.inteligencia} props={props} />
+        <Bloco titulo="Inteligência" area="inteligencia" props={props} />
       </nav>
 
       <div className="flex flex-none flex-col gap-0.5 border-t border-fio pt-1.5">
-        <Bloco itens={menu.ferramentas} props={props} />
+        <Bloco area="ferramentas" props={props} />
         {sincronia}
         <Marca expandido={expandido} />
       </div>
