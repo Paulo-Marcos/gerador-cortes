@@ -122,6 +122,7 @@ export const TOM_DO_PROJETO = {
   // um ato que não cabia ao operador.
   baixando: 'info',
   transcrevendo: 'info',
+  'a-analisar': 'inerte',
   analise: 'info',
   analisado: 'info',
   editando: 'info',

@@ -42,7 +42,9 @@ function normalizarMonotonico(etapas: Etapa[]): Etapa[] {
 
 export function construirEtapas(projeto: Projeto): Etapa[] {
   const baixado = ['transcrevendo', 'pronto', 'analisando', 'analisado'].includes(projeto.status);
-  const analisado = projeto.status === 'analisado' && projeto.total_cortes > 0;
+  // A análise que não achou corte também terminou: a mesma régua da trilha do workspace.
+  const analisado =
+    projeto.status === 'analisado' || (projeto.status === 'pronto' && projeto.total_cortes > 0);
   const alvo = projeto.total_aprovados;
 
   return normalizarMonotonico([
@@ -56,8 +58,7 @@ export function construirEtapas(projeto: Projeto): Etapa[] {
       hint: 'IA propôs os cortes a partir da transcrição',
       estado: analisado
         ? 'feito'
-        : projeto.status === 'analisando' ||
-            (projeto.status === 'pronto' && projeto.total_cortes === 0)
+        : projeto.status === 'analisando'
           ? 'em-curso'
           : 'pendente',
     },
