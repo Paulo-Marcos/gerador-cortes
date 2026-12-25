@@ -14,6 +14,8 @@ import { useQuandoDoLote } from '@/features/shorts/useQuandoDoLote';
 import { Icon, ICONE_DO_CONCEITO } from '@/upgrade/Icon';
 import { pedirGavetaDaFila } from '@/upgrade/useGavetaDaFila';
 import { mensagemErro } from '@/lib/mensagemErro';
+import { DestinoDoLote, useCanalDoEnvio } from './canalDoEnvio';
+import { CapaDoEnvio } from './CapaDoEnvio';
 import { pedidoDoLoteYoutube } from './pedidoDoLoteYoutube';
 
 // D-934: o lote do YouTube longo respeita a janela do público, como o de shorts.
@@ -47,6 +49,7 @@ export function PublicarMassaModal({ open, onClose, projetoId, cortesProntos }: 
   // segundo clique duplicava os vídeos no canal. O rodapé vira só "Fechar".
   const [loteEnviado, setLoteEnviado] = useState(false);
   const qc = useQueryClient();
+  const { conferir, ...destino } = useCanalDoEnvio(open);
 
   useEffect(() => {
     if (!open) return;
@@ -77,13 +80,23 @@ export function PublicarMassaModal({ open, onClose, projetoId, cortesProntos }: 
   const total = pedido.corte_ids.length;
   const rotuloDoAlvo = (alvoId: string) => {
     const corte = escolhidos.find((c) => c.corte_id === alvoId);
-    return corte ? `#${corte.numero} ${corte.titulo_youtube || corte.titulo}` : alvoId;
+    return corte ? rotuloDoCorte(corte) : alvoId;
   };
+
+  const capaDoAlvo = (alvoId: string) =>
+    escolhidos.filter((c) => c.corte_id === alvoId).map((c) => <CapaDoEnvio key={c.corte_id} projetoId={projetoId} corte={c} />);
 
   const onPublicar = async () => {
     if (total === 0) return;
     setEnviando(true);
     setErro(null);
+    // Publicar é público: se o canal mudou com a janela aberta, o operador confere antes.
+    const motivo = await conferir();
+    if (motivo) {
+      setErro(motivo);
+      setEnviando(false);
+      return;
+    }
     // Backend segura a fila; o navegador só dispara o lote.
     try {
       // Com as datas no pedido, o backend ignora o ritmo antigo (por dia e hora).
@@ -109,7 +122,24 @@ export function PublicarMassaModal({ open, onClose, projetoId, cortesProntos }: 
           <Icon name={ICONE_DO_CONCEITO.publicar} size={20} className="text-iris" /> Publicar em massa
         </span>
       }
-      description="Cada corte cai num horário da janela do canal (tela de Canais), depois do último já agendado."
+      description={
+        <>
+          <DestinoDoLote destino={destino} />
+          Cada corte cai num horário da janela do canal (tela de Canais), depois do último já agendado.
+        </>
+      }
+      footer={
+        <RodapeDoLote
+          erro={erro}
+          enviando={enviando}
+          enviado={loteEnviado}
+          vazio={totalProntos === 0}
+          total={total}
+          pronto={quando.pronto}
+          onClose={onClose}
+          onPublicar={onPublicar}
+        />
+      }
     >
       {totalProntos === 0 ? (
         <div className="rounded-campo border border-fio-2 bg-painel-solido/60 p-4 text-center text-sm text-fg-3">
@@ -117,45 +147,89 @@ export function PublicarMassaModal({ open, onClose, projetoId, cortesProntos }: 
         </div>
       ) : (
         <div className="flex flex-col gap-4">
-          <div className="flex w-1/2 flex-col gap-1.5">
-            <Label htmlFor="qtd">Quantidade (máx. {totalProntos})</Label>
-            <Input name="quantidade" inputMode="numeric"
-              id="qtd"
-              type="number"
-              min={1}
-              max={totalProntos}
-              value={quantidade}
-              onChange={(e) =>
-                setQuantidade(Math.max(1, Math.min(totalProntos, Number(e.target.value) || 1)))
-              }
-              disabled={enviando}
-            />
-          </div>
-          <QuandoDoLote {...quando.secao} modos={MODOS} rotuloDoAlvo={rotuloDoAlvo} />
-          {erro && (
-            <p role="alert" className="flex items-center gap-1 text-pequeno text-erro">
-              <Icon name="x-circle" /> {erro}
-            </p>
-          )}
+          <QuantidadeDoLote
+            valor={quantidade}
+            maximo={totalProntos}
+            desabilitada={enviando}
+            onMudar={setQuantidade}
+          />
+          <QuandoDoLote {...quando.secao} modos={MODOS} rotuloDoAlvo={rotuloDoAlvo} capaDoAlvo={capaDoAlvo} />
+          {/* Na agenda distribuída cada linha já traz a capa e o título; com uma data só, não há linhas. */}
+          {quando.modo === 'uma_data' && <CortesDoLote projetoId={projetoId} cortes={escolhidos} />}
         </div>
       )}
-
-      <div className="mt-5 flex items-center justify-end gap-2">
-        <Button
-          type="button"
-          variant={loteEnviado ? 'secundario' : 'fantasma'}
-          onClick={onClose}
-          disabled={enviando}
-        >
-          {enviando ? 'Aguarde...' : 'Fechar'}
-        </Button>
-        {totalProntos > 0 && !loteEnviado && (
-          <Button variant="secundario" type="button" onClick={onPublicar} disabled={enviando || !quando.pronto || total === 0}>
-            {enviando ? <Icon name="loader-2" size={16} className="animate-spin" /> : <Icon name={ICONE_DO_CONCEITO.publicar} size={16} />}
-            Publicar {total} {total === 1 ? 'corte' : 'cortes'}
-          </Button>
-        )}
-      </div>
     </Modal>
+  );
+}
+
+const rotuloDoCorte = (corte: StatusExportCorte) => `#${corte.numero} ${corte.titulo_youtube || corte.titulo}`;
+
+function QuantidadeDoLote({
+  valor, maximo, desabilitada, onMudar,
+}: {
+  valor: number;
+  maximo: number;
+  desabilitada: boolean;
+  onMudar: (valor: number) => void;
+}) {
+  return (
+    <div className="flex w-1/2 flex-col gap-1.5">
+      <Label htmlFor="qtd">Quantidade (máx. {maximo})</Label>
+      <Input name="quantidade" inputMode="numeric"
+        id="qtd"
+        type="number"
+        min={1}
+        max={maximo}
+        value={valor}
+        onChange={(e) => onMudar(Math.max(1, Math.min(maximo, Number(e.target.value) || 1)))}
+        disabled={desabilitada}
+      />
+    </div>
+  );
+}
+
+function CortesDoLote({ projetoId, cortes }: { projetoId: string; cortes: StatusExportCorte[] }) {
+  return (
+    <ul className="space-y-1" aria-label="Cortes do lote">
+      {cortes.map((c) => (
+        <li key={c.corte_id} className="flex items-center gap-2 rounded-etiqueta bg-painel-solido px-2 py-1.5 text-pequeno">
+          <CapaDoEnvio projetoId={projetoId} corte={c} />
+          <span className="min-w-0 truncate" title={rotuloDoCorte(c)}>{rotuloDoCorte(c)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Fora do miolo que rola: com muitos cortes, o erro e os botões seguem à vista. */
+function RodapeDoLote({
+  erro, enviando, enviado, vazio, total, pronto, onClose, onPublicar,
+}: {
+  erro: string | null;
+  enviando: boolean;
+  enviado: boolean;
+  vazio: boolean;
+  total: number;
+  pronto: boolean;
+  onClose: () => void;
+  onPublicar: () => void;
+}) {
+  return (
+    <>
+      {erro && (
+        <p role="alert" className="flex basis-full items-center gap-1 text-pequeno text-erro">
+          <Icon name="x-circle" className="shrink-0" /> {erro}
+        </p>
+      )}
+      <Button type="button" variant={enviado ? 'secundario' : 'fantasma'} onClick={onClose} disabled={enviando}>
+        {enviando ? 'Aguarde...' : 'Fechar'}
+      </Button>
+      {!vazio && !enviado && (
+        <Button variant="secundario" type="button" onClick={onPublicar} disabled={enviando || !pronto || total === 0}>
+          {enviando ? <Icon name="loader-2" size={16} className="animate-spin" /> : <Icon name={ICONE_DO_CONCEITO.publicar} size={16} />}
+          Publicar {total} {total === 1 ? 'corte' : 'cortes'}
+        </Button>
+      )}
+    </>
   );
 }
