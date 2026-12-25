@@ -12,7 +12,7 @@ Três lugares rodam o portão, e cada um roda um tanto (D-1269):
 | Quando | Quem roda | O quê |
 |---|---|---|
 | Ship do PR | `python bin/portao.py`, no PC | só o que o PR pode ter quebrado: lint e tipos do lado tocado, catracas, testes ligados aos arquivos tocados e os que leem o repositório. Arquivo sensível ou PR grande: os oito passos abaixo |
-| PR e `main` | CI do GitHub, **o juiz do merge** | tudo: o backend inteiro em Linux (3.11 e 3.13) e Windows, o frontend, o renderer e o npm audit |
+| PR e `main` | CI do GitHub, **o juiz do merge** | tudo: o backend inteiro em Linux (3.11 e 3.13) e Windows, o frontend, o renderer, o npm audit e a suíte de ponta a ponta no Chromium (`backend/e2e/`) |
 | Release | `bin/release.py` (`rodar_portao`), no PC | tudo: o backend com os `integration`, o frontend e o renderer. `test_release_portao_completo_d1269.py` prende a lista |
 
 "Pronto" é o portão do ship verde **e** o CI verde no head. O portão completo à mão, pelo
