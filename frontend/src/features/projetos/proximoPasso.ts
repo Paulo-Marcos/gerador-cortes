@@ -1,3 +1,4 @@
+import { contarAgendados } from '@/features/projetos/contarAgendados';
 import { emAnalise, esperaAnalise } from '@/features/projetos/statusMaps';
 import { estaProntoPraYoutube } from '@/features/projetos/useProjetos';
 import type { Projeto } from '@/types/models';
@@ -41,7 +42,7 @@ export function proximoPasso(p: Projeto): ProximoPasso {
   if (p.total_cortes === 0) return { texto: 'Analisar com a IA', to: live };
   // Toda no ar não pede mais nada: as contagens de render e metadados podem estar
   // atrás (mídia limpa, metadados escritos no YouTube) sem que falte trabalho.
-  if (estaProntoPraYoutube(p)) return { texto: 'Ver os cortes no ar', to: `${live}/cortes` };
+  if (estaProntoPraYoutube(p)) return { texto: contarAgendados(p) > 0 ? 'Ver os cortes agendados' : 'Ver os cortes no ar', to: `${live}/cortes` };
   const aprovados = p.total_aprovados;
   if (aprovados === 0) return { texto: `Revisar ${cortes(p.total_cortes)}`, to: `${live}/cortes` };
   if (p.total_video_pronto < aprovados) {

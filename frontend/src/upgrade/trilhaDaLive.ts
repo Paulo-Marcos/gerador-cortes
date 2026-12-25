@@ -1,5 +1,5 @@
 import { medirFicaESai } from '@/features/editor/timeUtils';
-import { estaAprovado } from '@/lib/statusDoCorte';
+import { estaAprovado, estaNoAr, passouPelaRevisao } from '@/lib/statusDoCorte';
 import { formatarDuracao } from '@/lib/utils';
 import type { StatusCorte, StatusExportCorte } from '@/types/models';
 import { TELAS, type TelaId } from './upgradeRoutes';
@@ -56,7 +56,8 @@ export type DadosDaLive = {
       | 'titulo_youtube'
       | 'thumbnail_pronta'
       | 'youtube_url_publicado'
-    >
+    > &
+      Partial<Pick<StatusExportCorte, 'youtube_scheduled_at'>>
   >;
 };
 
@@ -150,11 +151,7 @@ function passosDaLive(dados: DadosDaLive): Passo[] {
   // título + capa (routers/export.py); título e capa moram no banco e
   // sobrevivem ao Limpar — na live limpa, a Revisão pede só os dois.
   const renderizados = dados.arquivosLimpos ? aprovados : quantos('video_pronto');
-  const prontos = dados.arquivosLimpos
-    ? doExport.filter(
-        (e) => (Boolean(e.titulo_youtube) && e.thumbnail_pronta) || Boolean(e.youtube_url_publicado),
-      ).length
-    : quantos('pronto_publicar');
+  const prontos = doExport.filter((e) => passouPelaRevisao(e, dados.arquivosLimpos)).length;
 
   const baixado = total > 0 || STATUS_JA_BAIXADO.has(dados.statusDoProjeto ?? '');
   const analisado = total > 0 || dados.statusDoProjeto === 'analisado';
@@ -183,7 +180,7 @@ function passosDaLive(dados: DadosDaLive): Passo[] {
     // Revisão feita = o corte está pronto para publicar (vídeo, capa e
     // metadados) — decisão do Paulo, Onda 3.
     sobreAprovados('revisao', 'Revisão', prontos, aprovados, ' prontos'),
-    sobreAprovados('publicado', 'Publicado', quantos('youtube_url_publicado'), aprovados),
+    sobreAprovados('publicado', 'Publicado', doExport.filter((e) => estaNoAr(e)).length, aprovados),
   ];
 }
 

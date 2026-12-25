@@ -14,6 +14,7 @@ import {
   semFiltroNoAr,
   separarOsRiscados,
   subDoWorkspace,
+  subSemDados,
 } from '@/features/projeto-detalhe/cortesDoWorkspace';
 import { acoesDoWorkspace } from '@/features/projeto-detalhe/acoesDoWorkspace';
 import {
@@ -21,6 +22,7 @@ import {
   chipDaProntidao,
   pedidoAprovarPropostos,
   proximaAcaoDaLive,
+  statusComProgresso,
 } from '@/features/projeto-detalhe/rodapeDoWorkspace';
 import { avaliarProntidaoPublicacao } from '@/features/projeto-detalhe/prontidaoPublicacao';
 import { useCortesProjeto, useReordenarCortes } from '@/features/editor/useCortes';
@@ -42,6 +44,7 @@ import type { ProviderIA } from '@/lib/providerIa';
 import { ESCRITA_DA_TELA, useParametrosDaUrl } from '@/shared/url/useParametrosDaUrl';
 import { resolveThumbUrl } from '@/lib/api';
 import { cortesApi } from '@/features/editor/api/cortes';
+import { estaAgendado, estaNoAr, passouPelaRevisao } from '@/lib/statusDoCorte';
 import { formatarDuracao } from '@/lib/utils';
 import type { Corte, DestinoPublicacao, StatusExportCorte } from '@/types/models';
 import { estaRiscado } from '@/features/editor/riscarCorte';
@@ -189,10 +192,11 @@ export function useWorkspaceProjeto() {
   // RN-05: riscado não conta. Com ele fora da lista, o resumo não pode somá-lo.
   const vivos = useMemo(() => cortes.filter((c) => !estaRiscado(c)), [cortes]);
   const fires = vivos.filter((c) => c.is_fire).length;
-  const publicados = statusList.filter((s) => s.youtube_url_publicado).length;
-  const agendados = statusList.filter(
-    (s) => s.youtube_scheduled_at && !s.youtube_url_publicado,
-  ).length;
+  const publicados = statusList.filter((s) => estaNoAr(s)).length;
+  const agendados = statusList.filter((s) => estaAgendado(s)).length;
+  // O "pronto" do mapa é o da etapa Revisão, sobre os cortes que ele desenha.
+  const limpa = Boolean(projeto.data?.arquivos_limpos);
+  const prontosNoMapa = linhas.filter(({ status }) => passouPelaRevisao(status, limpa)).length;
 
   // D-746: numa live de 14 cortes a triagem era dezenas de cliques. Seleção
   // em lote + A/R na linha focada. "Devolver" nunca apaga: tira a aprovação.
@@ -372,7 +376,9 @@ export function useWorkspaceProjeto() {
   const duracao = dados?.duracao_segundos ? formatarDuracao(dados.duracao_segundos) : '—';
 
   // O resumo da live: o subtítulo da linha do topo e a linha embaixo do título da tela.
-  const resumo = subDoWorkspace({ duracao, cortes: vivos.length, fires, publicados, agendados, arquivosLimpos: Boolean(dados?.arquivos_limpos) });
+  const resumo = dados && cortesQuery.data
+    ? subDoWorkspace({ duracao, cortes: vivos.length, fires, publicados, agendados, arquivosLimpos: Boolean(dados.arquivos_limpos), semVideo: !dados.arquivo_video_path })
+    : subSemDados(Boolean(dados), projeto.isError || cortesQuery.isError);
 
   const navigate = useNavigate();
   const proxima = proximaAcaoDaLive({
@@ -382,7 +388,7 @@ export function useWorkspaceProjeto() {
     arquivosLimpos: Boolean(dados?.arquivos_limpos),
     carregando: !dados || dados.id !== id || !cortesQuery.data,
     analisando,
-    statusDoProjeto: dados?.status,
+    statusDoProjeto: statusComProgresso(dados?.status, progresso),
   });
   useDefinirChrome(
     {
@@ -401,7 +407,7 @@ export function useWorkspaceProjeto() {
         auditar: () => setAuditoriaAberta(true),
         abrirPasta: pasta.abrir,
       }),
-      estado: chipDaProntidao(prontidao),
+      estado: cortesQuery.data ? chipDaProntidao(prontidao) : undefined,
       // D-870: o próximo passo da live no rodapé, como no editor.
       barra: barraDoWorkspace(proxima, {
         analisar: () => setAnaliseAberta(true),
@@ -413,12 +419,9 @@ export function useWorkspaceProjeto() {
     },
     [
       id, dados?.titulo_live, dados?.youtube_url, dados?.arquivos_limpos,
-      duracao,
+      resumo,
       cortes.length,
-      vivos.length,
-      fires,
-      publicados,
-      agendados,
+      vivos.length, fires, publicados, agendados,
       prontidao, cortes,
       pasta.abrindo, refazerTranscricao.isPending, cortesQuery.isError, Boolean(cortesQuery.data),
       // O passo é recriado a cada render: a chave estável evita republicar
@@ -427,5 +430,5 @@ export function useWorkspaceProjeto() {
     ],
   );
 
-  return { agendarEm, alternarSelecao, analisando, analisarDesviosTodos, analiseAberta, aplicarEmLote, atualizarTudo, auditoriaAberta, busca, canalAtivo, capaParaPublicar, confirmacao, confirmarLiberar, confirmarUrlManual, cortes, dados, destinoALiberar, dispararTrechosTodos, emLote, enviandoId, enviarYoutube, cortesCarregados: Boolean(cortesQuery.data), falhaDosCortes: falhaDaConsulta(cortesQuery), fires, id, informarUrlDe, liberarDe, linhas, mover, novoCorteAberto, progresso, prontidao, publicarAberto, publicarDe, reordenar, resumo, riscados: { total: riscados, aVista: riscadosAVista, alternar: alternarRiscados }, selecionados, setAgendarEm, setAnaliseAberta, setAuditoriaAberta, setBusca, setDestinoALiberar, setInformarUrlDe, setLiberarDe, setNovoCorteAberto, setPublicarAberto, setPublicarDe, setSelecionados, setTiktokAberto, setUrlManual, soNoAr, statusList, tiktokAberto, tirarFiltroNoAr, urlManual };
+  return { agendarEm, alternarSelecao, analisando, analisarDesviosTodos, analiseAberta, aplicarEmLote, atualizarTudo, auditoriaAberta, busca, canalAtivo, capaParaPublicar, confirmacao, confirmarLiberar, confirmarUrlManual, cortes, dados, destinoALiberar, dispararTrechosTodos, emLote, enviandoId, enviarYoutube, cortesCarregados: Boolean(cortesQuery.data), falhaDosCortes: falhaDaConsulta(cortesQuery), prontosNoMapa: cortesQuery.data ? prontosNoMapa : null, passo: proxima.tipo, fires, id, informarUrlDe, liberarDe, linhas, mover, novoCorteAberto, progresso, prontidao, publicarAberto, publicarDe, reordenar, resumo, riscados: { total: riscados, aVista: riscadosAVista, alternar: alternarRiscados }, selecionados, setAgendarEm, setAnaliseAberta, setAuditoriaAberta, setBusca, setDestinoALiberar, setInformarUrlDe, setLiberarDe, setNovoCorteAberto, setPublicarAberto, setPublicarDe, setSelecionados, setTiktokAberto, setUrlManual, soNoAr, statusList, tiktokAberto, tirarFiltroNoAr, urlManual };
 }

@@ -18,7 +18,7 @@ export const idDaLinha = (corteId: string) => `corte-${corteId}`;
  */
 export function estadoNoMapa(estado: EstadoLinha): EstadoDoCorteNoMapa {
   if (estado === 'rejeitado') return 'riscado';
-  if (estado === 'publicado') return 'pronto';
+  if (estado === 'publicado' || estado === 'agendado') return 'pronto';
   return estado;
 }
 
@@ -81,13 +81,19 @@ export function fraseDoFire(fires: number): string | null {
  * O selo de cada linha (DIRECAO §5): um por item, com o tom que diz de quem é a vez. O
  * texto é a palavra da tela, com maiúscula, nunca a chave do banco.
  */
-export const SELO_DO_CORTE: Record<EstadoLinha, { tom: TomDoSelo; texto: string }> = {
+export type SeloDoCorte = { tom: TomDoSelo; texto: string };
+
+export const SELO_DO_CORTE: Record<Exclude<EstadoLinha, 'agendado'>, SeloDoCorte> = {
   proposto: { tom: 'neutro', texto: 'Proposto' },
   aprovado: { tom: 'neutro', texto: 'Aprovado' },
   pronto: { tom: 'convite', texto: 'Pronto' },
   publicado: { tom: 'ok', texto: 'No ar' },
   rejeitado: { tom: 'inerte', texto: 'Riscado' },
 };
+
+/** O corte que subiu com data marcada não está no ar nem espera ninguém: selo próprio, neutro. */
+export const seloDoCorte = (estado: EstadoLinha): SeloDoCorte =>
+  estado === 'agendado' ? { tom: 'neutro', texto: 'Agendado' } : SELO_DO_CORTE[estado];
 
 /**
  * D-1289: o corte espera uma DECISÃO do operador? São três: o ok do proposto, o plano de cenas por

@@ -14,8 +14,9 @@ import { useToast } from '@/components/ui/toaster';
 import { mensagemErro } from '@/lib/mensagemErro';
 import { ErroDaApi } from '@/shared/api';
 import { esquecerLegendasDosCortes } from '@/features/shorts/legendasDoCorte';
-import type { ProgressoUpdate } from '@/types/models';
-import { cortesProjetoKey, exportStatusKey, projetoKey } from '@/shared/chavesDeCache';
+import type { ProgressoUpdate, StatusProjeto } from '@/types/models';
+import { lerNaRetomada } from '@/shared/analiseRetomada';
+import { cortesProjetoKey, exportStatusKey, pedidosQueTranscrevemKey, projetoKey } from '@/shared/chavesDeCache';
 import {
   publicacaoApi,
   type LiberarPublicacaoRequest,
@@ -23,18 +24,22 @@ import {
   type YouTubeUploadRequest,
 } from '@/features/publicacao/api';
 
-export { exportStatusKey, projetoKey };
+export { exportStatusKey, pedidosQueTranscrevemKey, projetoKey };
 
-/** Os pedidos que podem começar a transcrição no computador (RN-49, D-1286): o
- *  "Refazer transcrição" e os trechos de todos os cortes, quando a legenda não serve. */
-export const pedidosQueTranscrevemKey = (projetoId: string) =>
-  ['projeto', projetoId, 'pedidos-que-transcrevem'] as const;
+/** Os status em que a live anda sozinha: a tela relê até ela chegar ao próximo. */
+const ANDANDO: ReadonlySet<StatusProjeto> = new Set(['pendente', 'baixando', 'transcrevendo', 'analisando']);
+const RELER_ANDANDO_MS = 3_000;
 
 export function useProjeto(id: string | undefined) {
   return useQuery({
     queryKey: projetoKey(id ?? ''),
-    queryFn: () => projetosApi.obterProjeto(id!),
+    queryFn: async () => lerNaRetomada(await projetosApi.obterProjeto(id!)),
     enabled: !!id,
+    // O canal de progresso não basta: ele não fala da análise e fecha quando nada roda.
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      return status && ANDANDO.has(status) ? RELER_ANDANDO_MS : false;
+    },
     staleTime: 5_000,
   });
 }
@@ -224,6 +229,25 @@ export function useLiberarPublicacao() {
   });
 }
 
+/** A análise que terminou, disparada aqui ou não, deixou cortes que a lista ainda não leu. */
+function useCortesNoFimDaAnalise(projetoId: string | undefined, status: StatusProjeto | undefined) {
+  const qc = useQueryClient();
+  const analisava = useRef<string | null>(null);
+  useEffect(() => {
+    if (!projetoId || !status) return;
+    if (status === 'analisando') {
+      analisava.current = projetoId;
+      return;
+    }
+    if (analisava.current === projetoId) {
+      void qc.invalidateQueries({ queryKey: cortesProjetoKey(projetoId) });
+      void qc.invalidateQueries({ queryKey: exportStatusKey(projetoId) });
+      void esquecerLegendasDosCortes(qc);
+    }
+    analisava.current = null;
+  }, [projetoId, status, qc]);
+}
+
 /**
  * Acompanha o progresso de `projetoId` enquanto o componente estiver montado e
  * devolve o último update. Sempre que o status muda — ou a linha volta depois
@@ -232,11 +256,15 @@ export function useLiberarPublicacao() {
  *
  * D-1286: o backend fecha o canal quando nada roda, e a transcrição no computador
  * pode começar depois, num pedido desta tela. Quando um desses pedidos começa ou
- * termina, a assinatura é refeita e pega a barra que ele abriu.
+ * termina, a assinatura é refeita e pega a barra que ele abriu. O mesmo quando a live
+ * entra no download: o "Reiniciar" responde antes de ele abrir o canal.
  */
 export function useProjetoProgressoWS(projetoId: string | undefined): ProgressoUpdate | null {
   const qc = useQueryClient();
   const [update, setUpdate] = useState<ProgressoUpdate | null>(null);
+  const status = useProjeto(projetoId).data?.status;
+  const preparando = status === 'baixando' || status === 'transcrevendo';
+  useCortesNoFimDaAnalise(projetoId, status);
   const pedidosEmVoo = useIsMutating({ mutationKey: pedidosQueTranscrevemKey(projetoId ?? '') });
 
   useEffect(() => {
@@ -256,7 +284,7 @@ export function useProjetoProgressoWS(projetoId: string | undefined): ProgressoU
       },
       aoReligar: ressincronizar,
     });
-  }, [projetoId, qc, pedidosEmVoo]);
+  }, [projetoId, qc, pedidosEmVoo, preparando]);
 
   return update;
 }

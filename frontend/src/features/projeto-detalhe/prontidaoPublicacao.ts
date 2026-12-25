@@ -41,7 +41,10 @@ function faltasDoCorte(corte: StatusExportCorte): string[] {
 function resumoDoLote(total: number, prontos: number, liberado: boolean): string {
   if (total === 0) return 'nada a publicar';
   if (liberado) return `tudo pronto · ${total} ${cortesPalavra(total)}`;
-  return `${prontos}/${total} prontos`;
+  // Outra pergunta que não a do mapa ("3 prontos", que conta quem já subiu): quanto falta
+  // para o lote. Com a mesma palavra, os dois números pareciam se contradizer.
+  const faltam = total - prontos;
+  return `lote: ${faltam === 1 ? 'falta' : 'faltam'} ${faltam} de ${total}`;
 }
 
 /** Texto do tooltip: por que o lote está (ou não) liberado. */
