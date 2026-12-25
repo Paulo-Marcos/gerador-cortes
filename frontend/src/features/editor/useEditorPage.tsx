@@ -340,8 +340,8 @@ export function useEditorPage() {
 
   // Quando a geração do bruto termina, traz o corte atualizado (clip_path +
   // transcricao_final re-sincronizada com os desvios removidos).
-  // Quando o status vira erro, mostra toast com a mensagem do backend.
-  const brutoStatusRaw = statusBruto.data?.status;
+  // Quando o status vira erro, avisa com o número do corte (por isso espera ele chegar): o aviso segue o operador.
+  const brutoStatusRaw = corte && statusBruto.data?.status;
   const ultimoStatusRef = useRef<string | undefined>(brutoStatusRaw);
   const [visitaDesde] = useState(() => Date.now());
   const viuBrutoRodarRef = useRef(false);
@@ -362,9 +362,9 @@ export function useEditorPage() {
     // Transitou para erro (vindo de qualquer outro estado): notificar.
     if (atual && atual.startsWith('erro:') && anterior !== atual) {
       const msg = atual.replace(/^erro:\s*/, '');
-      notifyToast(mensagemDaFalhaDoBruto(msg), { tone: 'error' });
+      notifyToast(mensagemDaFalhaDoBruto(msg), { title: `Corte #${corte?.numero}.`, tone: 'error' });
     }
-  }, [brutoStatusRaw, brutoLidoEm, visitaDesde, corteId, qc, notifyToast, navigate, projetoId]);
+  }, [corte?.numero, brutoStatusRaw, brutoLidoEm, visitaDesde, corteId, qc, notifyToast, navigate, projetoId]);
 
   useEffect(() => {
     if (corteId || cortes.length === 0) return;

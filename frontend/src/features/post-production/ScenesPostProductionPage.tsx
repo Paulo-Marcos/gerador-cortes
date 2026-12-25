@@ -96,18 +96,18 @@ export function ScenesPostProductionPage() {
 
   useEffect(() => {
     const anterior = ultimoStatusBrutoRef.current;
-    const atual = statusBruto.data?.status;
+    const atual = corteQuery.data && statusBruto.data?.status;
     ultimoStatusBrutoRef.current = atual;
     const eraProcessando = anterior === 'cortando' || anterior === 'processando';
     if (eraProcessando && atual === 'pronto') {
       setVideoBust(Date.now());
     }
-    // Transitou para erro: notificar o usuário com a mensagem real do backend.
+    // Transitou para erro: avisa com o número do corte (por isso espera ele chegar), que o aviso segue o operador.
     if (atual && atual.startsWith('erro:') && anterior !== atual) {
       const msg = atual.replace(/^erro:\s*/, '');
-      notifyToast(mensagemDaFalhaDoBruto(msg), { tone: 'error' });
+      notifyToast(mensagemDaFalhaDoBruto(msg), { title: `Corte #${corteQuery.data?.numero}.`, tone: 'error' });
     }
-  }, [statusBruto.data?.status, notifyToast]);
+  }, [statusBruto.data?.status, notifyToast, corteQuery.data]);
 
   const cortes = useMemo(() => cortesQuery.data ?? [], [cortesQuery.data]);
   const corte = corteQuery.data;

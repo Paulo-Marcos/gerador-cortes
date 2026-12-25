@@ -58,7 +58,9 @@ export function useLimparArquivos() {
     mutationFn: ({ id }: LimparArquivosArgs) => projetosApi.limparArquivosProjeto(id),
     // Aqui, e não no card: limpa, a live sai do filtro "Não limpos" e o card some com o aviso.
     onSuccess: (resultado) => {
-      notify(mensagemDaLimpeza(resultado), { tone: 'success' });
+      // A passagem que ficou sem vídeo não volta: esse aviso espera ser lido.
+      const espera = resultado.passagens_sem_video ? { duracaoMs: null } : {};
+      notify(mensagemDaLimpeza(resultado), { tone: 'success', ...espera });
       return qc.invalidateQueries({ queryKey: PROJETOS_KEY });
     },
     onError: (erro) => notify(mensagemErro(erro, 'Não deu para limpar a live.'), { tone: 'error' }),

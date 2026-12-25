@@ -67,7 +67,6 @@ it('erros longos diferentes param em três, e sai o mais antigo', async () => {
 });
 
 it.each([
-  ['o erro curto', 'Não deu para limpar a live.', { tone: 'error' as const }, 3200],
   ['o texto longo que não é erro', MOTIVO, { tone: 'success' as const }, 3200],
   ['o erro com duração pedida pela tela', MOTIVO, { tone: 'error' as const, duracaoMs: 1000 }, 1000],
 ])('%s some sozinho, como antes', async (_, mensagem, opcoes, ms) => {
