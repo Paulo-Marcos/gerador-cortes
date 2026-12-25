@@ -54,7 +54,7 @@ import { useDefinirChrome } from '@/upgrade/UpgradeChrome';
 import { mensagemErro } from '@/lib/mensagemErro';
 import type { CorteFiltro } from './WorkspaceProjetoPage';
 import { avisoDoRefazerTranscricao } from './avisoDoProgresso';
-import { tratarFalhaDoEnvio } from './envioSemCapa';
+import { avisoDoEnvio, tratarFalhaDoEnvio } from './envioSemCapa';
 import { useChegadaNoRiscado } from './useFocoDaLinhaNaUrl';
 import { useHorarioSugerido } from './useHorarioSugerido';
 
@@ -266,12 +266,12 @@ export function useWorkspaceProjeto() {
       { corteId, body: { scheduled_at: scheduledAt, sem_capa: semCapa }, canal: canalAtivo },
       {
         onSuccess: (data) => {
-          notify(data.mensagem || 'Upload enviado para o YouTube.', { tone: 'success' });
+          notify(...avisoDoEnvio(porId.get(corteId)?.numero, data.mensagem));
           atualizarTudo();
         },
         onError: (error) =>
           tratarFalhaDoEnvio(error, {
-            avisar: notify, perguntar: confirmacao.executarOuPedir, enviarSemCapa: () => enviarYoutube(corteId, scheduledAt, true),
+            numero: porId.get(corteId)?.numero, avisar: notify, perguntar: confirmacao.executarOuPedir, enviarSemCapa: () => enviarYoutube(corteId, scheduledAt, true),
           }),
         onSettled: () => setEnviandoId(null),
       },

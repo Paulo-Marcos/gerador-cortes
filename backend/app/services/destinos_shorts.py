@@ -28,6 +28,7 @@ from app.domain.publicacao.ritmo_publicacao import UPLOADS_YOUTUBE_POR_DIA
 from app.domain.publicacao.studio_youtube import id_do_video
 from app.infrastructure import youtube_api
 from app.services import capa_do_envio, instagram_api, studio_youtube
+from app.services.depois_do_envio import CAPA, DepoisDoEnvio, gravar_o_link
 from app.services.publicacao_destinos import (
     ContextoPublicacao,
     Destino,
@@ -75,7 +76,7 @@ class DestinoYouTubeShorts(Destino):
     def capa_ilegivel(self, contexto: ContextoPublicacao) -> str:
         """Confere a capa antes de o short subir: depois, só restaria o aviso (RN-51)."""
         gravada = contexto.capa_gravada or contexto.capa
-        return capa_do_envio.motivo_para_nao_ler(gravada) if gravada else ""
+        return capa_do_envio.motivo_para_nao_ir(gravada) if gravada else ""
 
     async def publicar(self, pacote: PacotePublicacao) -> dict:
         from app.services.youtube import YouTubeService
@@ -85,11 +86,21 @@ class DestinoYouTubeShorts(Destino):
         if not creds:
             raise RuntimeError(erro or "Sem credenciais do YouTube.")
 
+        # Pronta antes de o vídeo subir: depois dele, uma falha aqui chegaria tarde (RN-51).
+        capa = await asyncio.to_thread(capa_do_envio.preparar_a_do_short, pacote.capa)
         video_id = await self._enviar(creds, pacote)
         url = f"https://youtu.be/{video_id}"
         logger.info("[Publicacao] short no YouTube: %s", url)
 
-        aviso = await self._enviar_capa(creds, video_id, pacote.capa)
+        depois = DepoisDoEnvio("short")
+        if pacote.ao_subir:
+            # Sem levar o aviso: quem chama grava de novo, com o resultado inteiro.
+            await gravar_o_link("short", url, "", pacote.ao_subir)
+        # A capa é outra chamada (D-588). Onde ela aparece não é decisão nossa: Short com
+        # capa própria entrou em liberação gradual em jul/2026, para canais do Programa de
+        # Parcerias. A chamada pode dar certo e o feed de Shorts ainda mostrar um quadro.
+        if capa:
+            await depois.tentar(CAPA, self._subir_capa, creds, video_id, *capa)
         # D-895: monetização e vídeo relacionado não existem na API; o robô do
         # Studio faz depois, se o canal pediu.
         studio_youtube.agendar(
@@ -99,43 +110,9 @@ class DestinoYouTubeShorts(Destino):
             "plataforma": self.plataforma.value,
             "video_id": video_id,
             "url": url,
-            "capa_aplicada": pacote.capa is not None and not aviso,
-            "avisos": [aviso] if aviso else [],
+            "capa_aplicada": capa is not None and not depois.avisos,
+            "avisos": depois.avisos,
         }
-
-    async def _enviar_capa(self, creds, video_id: str, capa: Path | None) -> str:
-        """Cola a capa no vídeo que acabou de subir (D-588). Devolve o aviso, ou "".
-
-        O YouTube recebe vídeo e capa em duas chamadas, e este destino fazia só
-        a primeira: a capa escolhida chegava no `pacote` e morria aqui. O upload
-        do corte (`youtube.py`) sempre fez as duas.
-
-        NUNCA levanta. Quando a capa chega, o vídeo já está no canal — derrubar o
-        item por causa dela faria a fila tratar como erro um short que subiu, e
-        a próxima tentativa o subiria DE NOVO.
-
-        Onde a capa aparece não é decisão nossa: Short com capa própria entrou em
-        liberação gradual em jul/2026, para canais do Programa de Parcerias. A
-        chamada pode dar certo e o feed de Shorts ainda mostrar um quadro.
-        """
-        if capa is None:
-            return ""
-        if not capa.is_file():
-            return "A capa nao esta mais em disco; o YouTube vai usar um quadro do video."
-
-        import asyncio
-
-        from app.infrastructure.imagem.thumbnail_encode import preparar_para_youtube
-
-        # A mesma preparação do corte: sem ela, capa acima de 2 MB é recusada, e
-        # reencodar com o subsampling padrão do PIL borrava a cor (D-343).
-        dados, mimetype, _ = preparar_para_youtube(capa.read_bytes())
-        try:
-            await asyncio.to_thread(self._subir_capa, creds, video_id, dados, mimetype)
-        except Exception as exc:  # noqa: BLE001 — a capa reporta, o vídeo já subiu
-            logger.warning("[Publicacao] capa do short nao entrou: %s", exc)
-            return f"O short subiu, mas a capa nao entrou ({exc}). Troque no YouTube Studio."
-        return ""
 
     @staticmethod
     def _subir_capa(creds, video_id: str, dados: bytes, mimetype: str) -> None:

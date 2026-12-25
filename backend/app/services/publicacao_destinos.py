@@ -18,7 +18,10 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
+from functools import partial
 from pathlib import Path
 
 from app.core.channel_paths import projetos_dir, resolver_do_projeto
@@ -35,7 +38,8 @@ from app.domain.publicacao.publicacao import (
 )
 from app.domain.short import segmentos_short
 from app.models import Corte, MetadadoCorte, MetadadoShort, Short
-from app.services import erros_do_robo, trava_de_capa
+from app.services import erros_do_robo, registro_do_lote, trava_de_capa
+from app.services.depois_do_envio import gravar_o_link
 
 logger = logging.getLogger(__name__)
 
@@ -76,6 +80,9 @@ class PacotePublicacao:
     avisos: list[str] = field(default_factory=list)
     # D-895: o corte longo no YouTube, que o robô liga como "vídeo relacionado".
     url_video_longo: str = ""
+    # Quem chama grava o link assim que o vídeo sobe, antes da capa: o app fechado no meio
+    # não pode esquecer o que já está no canal. Só o YouTube tem passos depois do envio.
+    ao_subir: Callable[[str], Awaitable[None]] | None = None
 
 
 class Destino:
@@ -196,15 +203,31 @@ async def publicar_avulso(
     """Um vídeo, um destino, fora do lote: o botão da tela."""
     destino = obter_destino(plataforma)
     pacote = await preparar_envio(destino, contexto, sem_capa=sem_capa)
+    alvo_tipo = "short" if contexto.vertical else "corte"
+    no_ar = partial(
+        registro_do_lote.gravar_no_ar,
+        str(uuid.uuid4()),
+        alvo_tipo,
+        contexto.short_id,
+        plataforma,
+        destino.modo.value,
+    )
+
     try:
-        return await destino.publicar(pacote)
+        resultado = await destino.publicar(replace(pacote, ao_subir=no_ar))
     except Exception as exc:
-        alvo_tipo = "short" if contexto.vertical else "corte"
         envio = erros_do_robo.Envio(
             alvo_tipo, contexto.short_id, plataforma.value, destino.modo.value
         )
         await erros_do_robo.registrar(envio, exc)
         raise
+    if destino.modo is ModoPublicacao.API:
+        # RN-51: sem a linha, o lote ofereceria como novo um vídeo que já está no ar.
+        falhou = await gravar_o_link(
+            alvo_tipo, str(resultado.get("url", "")), "Deixe-o desmarcado no próximo lote.", no_ar
+        )
+        resultado = {**resultado, "avisos": [*(resultado.get("avisos") or []), *falhou]}
+    return resultado
 
 
 async def montar_contexto_do_alvo(alvo_tipo: str, alvo_id: str) -> ContextoPublicacao:

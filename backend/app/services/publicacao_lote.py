@@ -30,8 +30,10 @@ from __future__ import annotations
 
 import logging
 import uuid
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from dataclasses import replace
 from datetime import datetime
+from functools import partial
 
 from app.database import AsyncSessionLocal
 from app.domain.publicacao.conta_do_destino import CANAL_TROCADO
@@ -56,7 +58,12 @@ from app.services import (
 
 # D-908: o que o lote É mora em módulo próprio; quem importava daqui continua podendo.
 from app.services.causa_do_erro_do_robo import mensagem_do_erro, mensagem_para_a_tela
+from app.services.depois_do_envio import DESFECHO, DepoisDoEnvio, gravar_o_link
 from app.services.itens_do_lote import (  # noqa: F401
+    CONFERINDO_O_ANTERIOR,
+    JA_PUBLICADO,
+    NAO_DEU_PARA_CONFERIR,
+    NAO_DEU_PARA_CONFIRMAR,
     SEM_DATA_NA_AGENDA,
     AgendaDoLote,
     ItemDoLote,
@@ -82,18 +89,6 @@ from app.services.registro_do_lote import rotulos_dos_alvos as _rotulos_dos_alvo
 from app.services.tasks import fire_and_forget
 
 logger = logging.getLogger(__name__)
-
-# Frases prontas (a da aba, em `itens_do_lote`): o texto do estado é a única coisa que o
-# operador tem para saber o que fazer a seguir.
-NAO_DEU_PARA_CONFIRMAR = (
-    "nao consegui confirmar a publicacao (a aba pode ter sido fechada); "
-    "marque aqui se voce publicou"
-)
-NAO_DEU_PARA_CONFERIR = (
-    "o robo clicou no botao final e nao consegui confirmar; confira no perfil ou, "
-    "se tinha data, na lista de agendados, e marque aqui antes de subir de novo"
-)
-CONFERINDO_O_ANTERIOR = "conferindo a aba do envio anterior — o post pode ter saido"
 
 # D-894: (alvo, plataforma) cuja aba está sendo conferida depois do clique em
 # Publicar. Enquanto a vigília dura, um lote novo pula o alvo: subi-lo de novo
@@ -150,7 +145,7 @@ async def criar(
             pulado = (
                 CONFERINDO_O_ANTERIOR
                 if conferindo
-                else "ja publicado antes"
+                else JA_PUBLICADO
                 if ja_foi
                 else SEM_DATA_NA_AGENDA
                 if sem_data
@@ -230,7 +225,7 @@ async def _rodar_raia(lote: Lote, plataforma: Plataforma) -> None:
             break
 
         destino = _destino_do_item(item, lote)
-        final = await _publicar_item(item, destino, ritmo, lote.opcoes.sem_capa)
+        final = await _publicar_item(item, destino, ritmo, lote.opcoes)
 
         if final is EstadoItem.PUBLICADO:
             saldo += 1
@@ -313,7 +308,7 @@ def _robo_do_lote(plataforma: Plataforma, opcoes: OpcoesDoLote):
 
 
 async def _publicar_item(
-    item: ItemDoLote, destino: Destino, ritmo: Cadencia, sem_capa: bool = False
+    item: ItemDoLote, destino: Destino, ritmo: Cadencia, opcoes: OpcoesDoLote
 ) -> EstadoItem:
     """Prepara e entrega UM item, e devolve onde ele parou.
 
@@ -327,13 +322,24 @@ async def _publicar_item(
     Chamar os três de "concluído" seria dizer que o Reels está no ar quando ele
     está numa pasta esperando o celular.
     """
+    # RN-51: o botão do short pode tê-lo enviado enquanto ele esperava a vez.
+    if not opcoes.republicar and await registro_do_lote.ja_saiu(item):
+        await _mudar(item, EstadoItem.PULADO, detalhe=JA_PUBLICADO)
+        return EstadoItem.PULADO
+
     item.modo = destino.modo.value
+    # RN-51: só o banco sabe antes da capa. O item termina no fim, senão a tela para de
+    # consultar e perde o aviso.
+    envio = (item.registro_id, item.alvo_tipo, item.alvo_id, item.plataforma, item.modo)
+    no_ar = partial(registro_do_lote.gravar_no_ar, *envio)
     await _mudar(item, EstadoItem.PREPARANDO)
     try:
         contexto = await publicacao_destinos.montar_contexto_do_alvo(item.alvo_tipo, item.alvo_id)
-        pacote = await publicacao_destinos.preparar_envio(destino, contexto, sem_capa=sem_capa)
+        pacote = await publicacao_destinos.preparar_envio(
+            destino, contexto, sem_capa=opcoes.sem_capa
+        )
         item.publicar_na_hora(destino.na_hora_porque)  # D-1281: largou a data (RN-46)
-        resultado = await destino.publicar(pacote)
+        resultado = await destino.publicar(replace(pacote, ao_subir=no_ar))
     except destinos_assistidos.ConferirNaAba as exc:
         _conferindo.add((item.alvo_id, item.plataforma))  # antes: CONFERIR já termina o lote
         await _mudar(item, EstadoItem.CONFERIR, detalhe=str(exc))
@@ -350,17 +356,8 @@ async def _publicar_item(
         return estado
 
     avisos = resultado.get("avisos") or []
-
     if destino.modo is ModoPublicacao.API:
-        # D-588: PUBLICADO com ressalva ainda é PUBLICADO — o vídeo está no ar.
-        # Mas a ressalva (a capa que não entrou) precisa aparecer no item.
-        await _mudar(
-            item,
-            EstadoItem.PUBLICADO,
-            url=str(resultado.get("url", "")),
-            detalhe=com_avisos("", avisos),
-            publicado=True,
-        )
+        await _terminar_no_ar(item, no_ar, str(resultado.get("url", "")), avisos)
         return EstadoItem.PUBLICADO
 
     if destino.modo is ModoPublicacao.ASSISTIDO:
@@ -385,6 +382,14 @@ async def _publicar_item(
 
     await _mudar(item, EstadoItem.SUA_VEZ, detalhe=recado_do_pacote(resultado, ritmo))
     return EstadoItem.SUA_VEZ
+
+
+async def _terminar_no_ar(item: ItemDoLote, no_ar: Callable, url: str, avisos: list[str]) -> None:
+    """D-588: com ressalva ainda é PUBLICADO, e ela (a capa que não entrou) aparece no item."""
+    falhou = await gravar_o_link(item.alvo_tipo, url, 'Na Fila, marque "Publiquei".', no_ar)
+    recado = com_avisos("", [*avisos, *falhou])
+    fim = partial(_mudar, url=url, detalhe=recado, publicado=True)
+    await DepoisDoEnvio(item.alvo_tipo).tentar(DESFECHO, fim, item, EstadoItem.PUBLICADO)
 
 
 async def _vigiar(
@@ -447,17 +452,9 @@ async def _mudar(
             erros_do_robo.anotar(db, erros_do_robo.envio_do_item(item), falha)
         await db.commit()
     if publicado:
-        await _marcar_corte_no_tiktok(item.alvo_tipo, item.alvo_id, item.plataforma)
-
-
-async def _marcar_corte_no_tiktok(alvo_tipo: str, alvo_id: str, plataforma: Plataforma) -> None:
-    """D-799: o corte que subiu pelo lote ganha a MESMA marca do botão avulso.
-
-    A tela do projeto e a limpeza do MP4 (D-512) leem `Corte.tiktok_publicado_em`,
-    e não o registro do lote; sem isto o corte publicado seguiria "pendente" lá.
-    """
-    if alvo_tipo == ALVO_CORTE and plataforma is Plataforma.TIKTOK_HORIZONTAL:
-        await publicacao_no_tiktok.marcar_corte_publicado(alvo_id)
+        await publicacao_no_tiktok.marcar_corte_do_lote(
+            item.alvo_tipo, item.alvo_id, item.plataforma
+        )
 
 
 async def confirmar(
@@ -485,7 +482,7 @@ async def confirmar(
     tipo_gravado = await registro_do_lote.gravar_confirmacao(alvo_id, plataforma, alvo_tipo, url)
     if tipo_gravado is None:
         return True
-    await _marcar_corte_no_tiktok(tipo_gravado, alvo_id, plataforma)
+    await publicacao_no_tiktok.marcar_corte_do_lote(tipo_gravado, alvo_id, plataforma)
 
     if _lote_atual is not None:
         for item in _lote_atual.itens:

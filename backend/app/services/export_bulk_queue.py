@@ -24,7 +24,7 @@ from app.services.tasks import fire_and_forget
 
 
 class _ExportBulkQueueMixin:
-    # Por projeto e corte: por que o upload não saiu, quando "erro" sozinho não conta.
+    # Por projeto e corte: por que o upload não saiu, ou o que faltou no que saiu.
     _motivos_youtube: dict[str, dict[str, str]] = {}
 
     @classmethod
@@ -54,6 +54,14 @@ class _ExportBulkQueueMixin:
         if cls.get_fila_youtube().get(projeto_id, {}).get(corte_id) != "erro":
             return ""
         return cls._motivos_youtube.get(projeto_id, {}).get(corte_id, "")
+
+    @classmethod
+    def ressalva(cls, projeto_id: str, corte_id: str) -> str:
+        """O que faltou num corte que subiu (a capa, RN-51), para vir depois do "Publicado"."""
+        if cls.get_fila_youtube().get(projeto_id, {}).get(corte_id) != "concluido":
+            return ""
+        recado = cls._motivos_youtube.get(projeto_id, {}).get(corte_id)
+        return f". {recado}" if recado else ""
 
     @classmethod
     def cancelar_item_processamento(cls, corte_id: str) -> bool:
@@ -165,6 +173,9 @@ class _ExportBulkQueueMixin:
                 fila[corte_id] = "cota_excedida"
             elif resultado.get("status") == "ok":
                 fila[corte_id] = "concluido"
+                if resultado.get("mensagem"):
+                    motivos = cls._motivos_youtube.setdefault(projeto_id, {})
+                    motivos[corte_id] = resultado["mensagem"]
             else:
                 fila[corte_id] = "erro"
             operational_info("ExportService", f"Resultado: {corte_id}: {resultado}")

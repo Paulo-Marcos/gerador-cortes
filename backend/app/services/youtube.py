@@ -14,6 +14,7 @@ from app.domain.publicacao.youtube_urls import extract_youtube_video_id
 from app.infrastructure import youtube_api
 from app.models import Corte, MetadadoCorte, Projeto
 from app.services import capa_do_envio, conta_do_destino, studio_youtube, trava_de_capa
+from app.services import depois_do_envio as passos
 from app.services.media_retention import MediaRetentionService
 from app.services.validacao_publicacao import ValidacaoPublicacaoService
 from google.auth.transport.requests import Request
@@ -209,7 +210,7 @@ class YouTubeService:
         return playlist_id
 
     @staticmethod
-    def _adicionar_a_playlist(youtube, playlist_id: str, video_id: str, position: int):
+    def _adicionar_a_playlist(youtube, playlist_id: str, video_id: str):
         """Insere um vídeo em uma playlist (o YouTube irá apend automaticamente ao final)."""
         operational_info("YouTube", f"Adicionando vídeo {video_id} na playlist {playlist_id}...")
         # Nota: não enviamos 'position' pois a API retorna 400 se a posição
@@ -227,6 +228,13 @@ class YouTubeService:
             },
         ).execute()
         operational_info("YouTube", "Vídeo adicionado à playlist.")
+
+    @staticmethod
+    def _por_na_playlist(creds, titulo_live: str, video_id: str) -> None:
+        youtube = build("youtube", "v3", credentials=creds)
+        playlist_id = YouTubeService._obter_ou_criar_playlist(youtube, titulo_live)
+        if playlist_id:
+            YouTubeService._adicionar_a_playlist(youtube, playlist_id, video_id)
 
     @staticmethod
     async def marcar_corte_publicado(corte_id: str, youtube_url: str) -> dict:
@@ -484,55 +492,10 @@ class YouTubeService:
                 video_id = response.get("id")
                 operational_info("YouTube", f"Sucesso! Vídeo ID: {video_id}")
 
-                if capa:
-                    try:
-                        youtube_api.definir_capa(creds, video_id, *capa)
-                        operational_info("YouTube", "Thumbnail enviada!")
-                    except Exception as _te:  # noqa: BLE001 — capa opcional: o vídeo já subiu
-                        operational_error("YouTube", f"AVISO: falha ao enviar thumbnail: {_te}")
-
-                playlist_id = YouTubeService._obter_ou_criar_playlist(youtube, titulo_live)
-                if playlist_id:
-                    YouTubeService._adicionar_a_playlist(
-                        youtube,
-                        playlist_id,
-                        video_id,
-                        position=max(0, numero_corte - 1),  # 0-indexed
-                    )
-
-                # Criar marcador da pasta para identificação rápida
-                marker_path = base_dir.parent / f"_corte_{numero_corte:03d}.txt"
-                marker_path.write_text(
-                    f"Corte #{numero_corte}\nVideo ID: {video_id}\n", encoding="utf-8"
-                )
-
-                url = f"https://youtu.be/{video_id}"
-                return {
-                    "status": "ok",
-                    "video_id": video_id,
-                    "url": url,
-                    "scheduled_at": scheduled_at,
-                }
+                return {"status": "ok", "video_id": video_id, "url": f"https://youtu.be/{video_id}"}
 
             loop = asyncio.get_running_loop()
-            result = await loop.run_in_executor(None, _run_upload)
-
-            if result.get("status") == "ok":
-                async with AsyncSessionLocal() as db:
-                    corte = await db.get(Corte, corte_id)
-                    if corte:
-                        corte.youtube_video_id = result["video_id"]
-                        corte.youtube_url_publicado = result["url"]
-                        corte.youtube_scheduled_at = scheduled_at or corte.youtube_scheduled_at
-                        retention = await asyncio.to_thread(
-                            MediaRetentionService.aplicar_apos_upload, corte
-                        )
-                        result["retencao_arquivos"] = retention.to_dict()
-                        await db.commit()
-                studio_youtube.agendar(result["video_id"])  # D-895: monetização pelo robô
-
-            return result
-
+            enviado = await loop.run_in_executor(None, _run_upload)
         except HttpError as e:
             is_quota = _is_quota_error(e)
             msg = _quota_message(e) if is_quota else str(e)
@@ -544,3 +507,40 @@ class YouTubeService:
         except Exception as e:  # noqa: BLE001 — upload que falha vira resposta de erro
             operational_error("YouTube", f"Erro fatal durante upload: {e}")
             return {"status": "erro", "mensagem": str(e)}
+
+        # RN-51: o vídeo está no canal. Daqui em diante nada devolve erro, que faria repeti-lo.
+        resultado = {**enviado, "scheduled_at": scheduled_at}
+        video_id, url = resultado["video_id"], resultado["url"]
+        depois = passos.DepoisDoEnvio("corte")
+
+        async def _gravar_o_link() -> None:
+            async with AsyncSessionLocal() as db:
+                corte = await db.get(Corte, corte_id)
+                if corte:
+                    corte.youtube_video_id = video_id
+                    corte.youtube_url_publicado = url
+                    corte.youtube_scheduled_at = scheduled_at or corte.youtube_scheduled_at
+                    await db.commit()
+
+        await depois.tentar(passos.registro_do_corte(url), _gravar_o_link)
+        if capa:
+            await depois.tentar(passos.CAPA, youtube_api.definir_capa, creds, video_id, *capa)
+        await depois.tentar(
+            passos.PLAYLIST, YouTubeService._por_na_playlist, creds, titulo_live, video_id
+        )
+        # O marcador identifica a pasta do corte sem abrir o app.
+        marcador = base_dir.parent / f"_corte_{numero_corte:03d}.txt"
+        await depois.tentar(
+            passos.MARCADOR,
+            marcador.write_text,
+            f"Corte #{numero_corte}\nVideo ID: {video_id}\n",
+            "utf-8",
+        )
+        retencao = await depois.tentar(passos.LIMPEZA, passos.liberar_arquivos, corte_id)
+        studio_youtube.agendar(video_id)  # D-895: monetização pelo robô
+
+        if retencao:
+            resultado["retencao_arquivos"] = retencao
+        if depois.avisos:
+            resultado["mensagem"] = " ".join(depois.avisos)
+        return resultado

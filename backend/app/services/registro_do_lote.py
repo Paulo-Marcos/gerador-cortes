@@ -17,7 +17,7 @@ from app.domain.publicacao.agendamento import instante_do_youtube
 from app.domain.publicacao.publicacao import Plataforma
 from app.domain.publicacao.ritmo_publicacao import EstadoItem, publicados_no_dia
 from app.models import Corte, PublicacaoShort, YoutubeVideoStat
-from app.services.itens_do_lote import Lote
+from app.services.itens_do_lote import ItemDoLote, Lote
 from sqlalchemy import select
 
 ALVO_SHORT = "short"
@@ -66,6 +66,11 @@ async def ja_publicados(alvo_ids: list[str]) -> dict[str, set[str]]:
         for linha in linhas:
             mapa.setdefault(linha.alvo_id, set()).add(linha.plataforma)
         return mapa
+
+
+async def ja_saiu(item: ItemDoLote) -> bool:
+    """Este vídeo já está nesta plataforma, mesmo que tenha ido por fora do lote?"""
+    return item.plataforma.value in (await ja_publicados([item.alvo_id])).get(item.alvo_id, set())
 
 
 async def publicados_hoje(plataforma: Plataforma) -> int:
@@ -188,6 +193,27 @@ async def historico_do_corte(corte_id: str) -> list[dict]:
             }
             for linha in linhas
         ]
+
+
+async def gravar_no_ar(
+    registro_id: str, alvo_tipo: str, alvo_id: str, plataforma: Plataforma, modo: str, url: str
+) -> None:
+    """O vídeo subiu: a linha DESTE envio guarda o link, antes da capa (RN-51).
+
+    Pode repetir: a linha é a mesma, e a cota conta um envio só. Sem lote, ela nasce aqui.
+    """
+    async with AsyncSessionLocal() as db:
+        registro = await db.get(PublicacaoShort, registro_id)
+        if registro is None:
+            registro = PublicacaoShort(
+                id=registro_id, alvo_tipo=alvo_tipo, alvo_id=alvo_id, plataforma=plataforma.value
+            )
+            db.add(registro)
+        registro.estado = EstadoItem.PUBLICADO.value
+        registro.modo = modo
+        registro.url = url
+        registro.publicado_em = registro.publicado_em or datetime.utcnow()
+        await db.commit()
 
 
 async def gravar_confirmacao(
