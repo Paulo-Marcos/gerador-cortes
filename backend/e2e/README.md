@@ -32,7 +32,8 @@ Uma execução por vez em cada checkout: o Vite recusa dois builds da mesma past
 
 Ela sobe e derruba os próprios servidores, em portas livres, com banco e build em pasta
 temporária: não toca no `instance/` nem no `frontend/dist` do checkout. IA, YouTube e
-Instagram ficam sem credencial. O `pytest` comum não a roda (o `testpaths` é `tests`).
+Instagram ficam sem credencial. O `pytest` comum não a roda (o `testpaths` é `tests`);
+no CI, quem roda é o job "Ponta a ponta", em todo PR.
 
 Para olhar o canal inventado à mão, com o frontend que você quiser apontado para ele:
 
