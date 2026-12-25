@@ -244,7 +244,7 @@ export function useEditorFase2({
         onError: (error) => {
           if (previous) queryClient.setQueryData(corteKey(corte.id), previous);
           void queryClient.invalidateQueries({ queryKey: corteKey(corte.id) });
-          notify(mensagemErro(error, 'Erro ao ajustar regiao.'), {
+          notify(mensagemErro(error, 'Erro ao ajustar região.'), {
             tone: 'error',
           });
         },
@@ -419,7 +419,7 @@ export function useEditorFase2({
     try {
       parsed = JSON.parse(prev);
     } catch {
-      notify('Snapshot invalido — pulando.', { tone: 'error' });
+      notify('Snapshot inválido — pulando.', { tone: 'error' });
       return;
     }
     // I-029 v2: o painel mantem um set de regioes que o usuario deletou

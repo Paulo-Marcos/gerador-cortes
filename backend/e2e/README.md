@@ -9,14 +9,16 @@ geometria e navegação, nunca imagem.
 | O menu aberto fica inteiro ao alcance do ponteiro, fecha com Esc e devolve o foco | Biblioteca, Cortes da live, Editor, Pós, Shorts e Fire |
 | O voltar do app leva à tela de origem | Biblioteca → live, live → Revisão e Shorts → Fire |
 | O voltar do navegador leva à tela de origem | da live para Cortes, Pós, Metadados e Revisão |
+| A Pós sem `?corte=` escolhe um corte sem pedir o de id vazio | Pós |
+| As sete etapas da trilha cabem na linha | telas de dentro da live |
+| A dica da busca, os pesos do ranking e o tamanho do vídeo aparecem à vista | Biblioteca, Ranking e Revisão |
 
 ## O que ficou de fora
 
-Estes casos têm defeito conhecido. Entram no teste junto com a correção de cada um, que assim
-começa vendo o teste falhar:
+Este caso tem defeito conhecido. Entra no teste junto com a correção, que assim começa vendo o
+teste falhar:
 
-- o voltar do Editor, da Pós e de Metadados não leva à origem;
-- a Pós sem `?corte=` pede um corte de id vazio e recebe 404.
+- o voltar do Editor, da Pós e de Metadados não leva à origem.
 
 ## Rodar
 

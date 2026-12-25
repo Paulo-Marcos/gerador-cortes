@@ -51,7 +51,7 @@ import { ErroDaApi } from '@/shared/api';
 //      com a legenda das origens recolhida na ponta (D-1086, NumerosDoPlano)
 //   5. A rodada numa linha, com o Desfazer e o Comparar ao lado (D-1073, D-1086)
 // Lista: CenaItem expansivel.
-// Footer: "Tipos disponiveis ▾" + spacer + "Validar o plano (faltam N)" (D-1070).
+// Footer: "Tipos disponíveis ▾" + spacer + "Validar o plano (faltam N)" (D-1070).
 //
 // Mantem as acoes visiveis de IA, retratos, edicao e validacao de cenas.
 // ─────────────────────────────────────────────────────────────
@@ -220,7 +220,7 @@ export const CenasPanel = forwardRef<CenasPanelHandle, Props>(function CenasPane
         });
       },
       onError: (error) => {
-        notify(mensagemErro(error, 'Erro ao atualizar validacao das cenas.'), {
+        notify(mensagemErro(error, 'Erro ao atualizar validação das cenas.'), {
           tone: 'error',
         });
       },
@@ -342,7 +342,7 @@ export const CenasPanel = forwardRef<CenasPanelHandle, Props>(function CenasPane
                 <span className="font-semibold">Cenas sobrepostas detectadas</span>
                 <span>
                   {validation.maxSimultaneous > 2
-                    ? `Ha ate ${validation.maxSimultaneous} cenas sobrepostas. A tela pode ficar poluida!`
+                    ? `Há até ${validation.maxSimultaneous} cenas sobrepostas. A tela pode ficar poluída!`
                     : 'Algumas cenas aparecem no mesmo intervalo. Ajuste os limites.'}
                 </span>
               </div>
@@ -373,16 +373,16 @@ export const CenasPanel = forwardRef<CenasPanelHandle, Props>(function CenasPane
         )}
       </div>
 
-      {/* Footer — "Tipos disponiveis ▾" + spacer + o Validar (botaoDoValidar.ts) */}
+      {/* Footer — "Tipos disponíveis ▾" + spacer + o Validar (botaoDoValidar.ts) */}
       <footer className="flex items-center gap-2 border-t border-fio p-2.5">
         <button
           type="button"
           onClick={() => setShowTypes((v) => !v)}
           className={cn('inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap rounded-pilula px-1 text-micro text-fg-2 transition-colors duration-150 hover:text-fg motion-reduce:transition-none', FOCO)}
           aria-expanded={showTypes}
-          title={`${Object.keys(TIPOS_CENA).length} tipos de cena disponiveis`}
+          title={`${Object.keys(TIPOS_CENA).length} tipos de cena disponíveis`}
         >
-          <span className="truncate">Tipos disponiveis</span>
+          <span className="truncate">Tipos disponíveis</span>
           <span className="num text-fg-3">{Object.keys(TIPOS_CENA).length}</span>
           <Icon name="chevron-down" className={cn('transition-transform duration-150 motion-reduce:transition-none', showTypes && 'rotate-180')} />
         </button>

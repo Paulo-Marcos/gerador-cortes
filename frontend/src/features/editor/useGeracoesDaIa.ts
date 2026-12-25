@@ -142,6 +142,8 @@ export function useCenasEmGeracao(corteId: string, projetoId?: string) {
   const noServidor = useQuery({
     queryKey: cenasEmGeracaoKey(corteId),
     queryFn: () => buscarCenasEmGeracao(qc, corteId, projetoId),
+    // A Pós aberta sem `?corte=` ainda não escolheu o corte.
+    enabled: Boolean(corteId),
     refetchInterval: (query) =>
       query.state.data?.em_geracao ? INTERVALO_GERANDO_MS : INTERVALO_LIVRE_MS,
   });

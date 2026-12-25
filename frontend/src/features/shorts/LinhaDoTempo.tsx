@@ -173,7 +173,7 @@ export function LinhaDoTempo({
         {bordasVisiveis && emFoco && (
           <>
             <Alca
-              rotulo="Arrastar o inicio do short"
+              rotulo="Arrastar o início do short"
               pct={posicaoPct(bordasVisiveis.inicio, duracaoSeg)}
               ativa={arrastando?.borda === 'inicio'}
               onPointerDown={pegarAlca('inicio')}

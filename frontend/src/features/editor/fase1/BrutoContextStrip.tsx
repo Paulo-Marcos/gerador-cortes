@@ -88,7 +88,7 @@ export function BrutoContextStrip({
         <button
           type="button"
           onClick={onToggleIntervalo}
-          title={intervaloAberto ? 'Ocultar intervalo editavel' : 'Editar intervalo manualmente'}
+          title={intervaloAberto ? 'Ocultar intervalo editável' : 'Editar intervalo manualmente'}
           aria-pressed={intervaloAberto}
           className={cn(
             'flex items-center gap-1 px-3 text-micro text-fg-2 transition-colors duration-150 hover:bg-vidro-2 hover:text-fg motion-reduce:transition-none',

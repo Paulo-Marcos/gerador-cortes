@@ -31,6 +31,7 @@ import { settingsApi } from '@/features/settings/api';
 import { Icon, ICONE_DO_CONCEITO, type IconName } from '@/upgrade/Icon';
 import { ApoioDaRevisao } from './ApoioDaRevisao';
 import { primarioDaRevisao } from './primarioDaRevisao';
+import { TamanhoDoVideo } from './TamanhoDoVideo';
 
 // Atalhos Ctrl+J/K (F-041): mesmos limites usados na tela Bruta.
 const SPEED_MIN = 0.25;
@@ -278,8 +279,8 @@ export function FinalReviewPage() {
         ) : (
           <div className="flex h-full items-center justify-center rounded-cartao border border-dashed border-fio-2 bg-poco p-8 text-center text-fg-3">
             <div className="flex flex-col items-center gap-2">
-              <p className="text-secao text-fg">Render final ainda nao disponivel</p>
-              <p className="text-corpo">Gere o video na fase Pos para visualizar aqui.</p>
+              <p className="text-secao text-fg">Render final ainda não disponível</p>
+              <p className="text-corpo">Gere o vídeo na fase Pós para visualizar aqui.</p>
             </div>
           </div>
         )}
@@ -404,12 +405,11 @@ function FinalPlayerPanel({
   // continuam ajustando pontualmente por cima.
   const velocidadePadrao = useVelocidadePlayerPadrao();
   useVelocidadeNoVideo(videoRef, velocidadePadrao, src);
-
   return (
     <section className="flex h-full flex-col overflow-hidden rounded-cartao border border-fio bg-painel-solido">
       <header className="flex items-center gap-2 border-b border-fio px-3 py-2">
         <span className="text-linha text-fg">Vídeo final</span>
-        <Etiqueta className="num">1920×1080 · 29.97fps · h264</Etiqueta>
+        <TamanhoDoVideo videoRef={videoRef} src={src} />
         {/* D-367 + DE-PARA-v3 §4: o filtro de render é fonte única global
             (I-023 removeu o filtro por projeto/corte, e o render não persiste
             qual usou). O chip portanto identifica o AJUSTE GLOBAL ATUAL — não

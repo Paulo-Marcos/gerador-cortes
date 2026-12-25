@@ -352,7 +352,7 @@ function TranscriptList({
       <div className="flex-1 overflow-y-auto py-1">
         {linhasFiltradas.length === 0 && (
           <div className="m-auto py-8 text-center text-pequeno text-fg-3">
-            {linhas.length === 0 ? 'Sem transcricao.' : 'Nenhum resultado.'}
+            {linhas.length === 0 ? 'Sem transcrição.' : 'Nenhum resultado.'}
           </div>
         )}
         {linhasFiltradas.map((l, i) => {

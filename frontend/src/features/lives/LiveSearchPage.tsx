@@ -44,7 +44,7 @@ function formatPublishedAt(iso: string) {
 
 function formatDuration(iso: string) {
   const match = iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
-  if (!match) return iso || 'sem duracao';
+  if (!match) return iso || 'sem duração';
   const hours = Number(match[1] ?? 0);
   const minutes = Number(match[2] ?? 0);
   const seconds = Number(match[3] ?? 0);
@@ -138,7 +138,7 @@ export function LiveSearchPage() {
 
   const selectNotDownloaded = () => {
     setSelectedIds(new Set(lives.filter((live) => !live.ja_baixado).map((live) => live.video_id)));
-    notify('Lives nao baixadas selecionadas.', { tone: 'info' });
+    notify('Lives não baixadas selecionadas.', { tone: 'info' });
   };
 
   const processSelected = () => {

@@ -158,7 +158,7 @@ function FerramentasDaCapa({ card }: { card: EstadoDoCard }) {
         variant="vidro"
         aria-label="Copiar pasta da thumbnail"
         title="Copiar pasta da thumbnail"
-        onClick={() => void card.copy(card.meta?.thumbnail_path ?? '', 'Endereco copiado.')}
+        onClick={() => void card.copy(card.meta?.thumbnail_path ?? '', 'Endereço copiado.')}
       >
         <Icon name="folder" size={16} />
       </IconButton>

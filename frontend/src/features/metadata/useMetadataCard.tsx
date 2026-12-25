@@ -185,7 +185,7 @@ export function useMetadataCard({
   const generateThumbnail = useMutation({
     mutationFn: () => metadadosApi.gerarThumbnail(cut.id),
     onSuccess: () => {
-      notify('Geracao de thumbnail iniciada.', { tone: 'success' });
+      notify('Geração de thumbnail iniciada.', { tone: 'success' });
       setConferindoCapa(true);
     },
     onError: (error) =>
@@ -252,7 +252,7 @@ export function useMetadataCard({
   const confirmRemoveThumbnail = () => {
     if (removeThumbnail.isPending) return;
     if (
-      !window.confirm('Remover a thumbnail atual deste corte? Esta acao apaga o arquivo do disco.')
+      !window.confirm('Remover a thumbnail atual deste corte? Esta ação apaga o arquivo do disco.')
     )
       return;
     removeThumbnail.mutate();

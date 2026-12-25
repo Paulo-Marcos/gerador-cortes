@@ -30,9 +30,9 @@ const FONT_PRESET_OPTIONS: Array<{
 }> = [
   { id: 'atual', label: 'Atual', stack: 'Space + Source + IBM Mono' },
   { id: 'moderna', label: 'Moderna', stack: 'Inter + Lora + JetBrains' },
-  { id: 'cientifica', label: 'Cientifica', stack: 'IBM Plex (sans+serif+mono)' },
+  { id: 'cientifica', label: 'Científica', stack: 'IBM Plex (sans+serif+mono)' },
   { id: 'minimalista', label: 'Minimalista', stack: 'DM Sans + DM Serif + Space Mono' },
-  { id: 'tecnica', label: 'Tecnica', stack: 'Roboto (sans+serif+mono)' },
+  { id: 'tecnica', label: 'Técnica', stack: 'Roboto (sans+serif+mono)' },
 ];
 
 export interface Props {

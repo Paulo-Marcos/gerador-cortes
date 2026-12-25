@@ -39,10 +39,10 @@ export function BotaoDeBusca({ larga, onAbrir }: { larga: boolean; onAbrir?: () 
       type="button"
       onClick={onAbrir}
       aria-keyshortcuts="Control+K"
-      className={`flex h-campo w-[260px] flex-none items-center gap-2 rounded-pilula border border-campo bg-poco px-4 text-left text-corpo text-fg-3 hover:border-fg/[.62] ${FOCO}`}
+      className={`flex h-campo flex-none items-center gap-2 rounded-pilula border border-campo bg-poco px-4 text-left text-corpo text-fg-3 hover:border-fg/[.62] ${FOCO}`}
     >
       <Icon name="search" size={16} className="flex-none" />
-      <span className="min-w-0 flex-1 truncate">{ROTULO_DA_BUSCA}…</span>
+      <span className="whitespace-nowrap">{ROTULO_DA_BUSCA}…</span>
       <kbd className="flex-none">Ctrl K</kbd>
     </button>
   );
