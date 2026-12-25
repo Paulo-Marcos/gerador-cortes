@@ -1,0 +1,301 @@
+"""Ponta a ponta: o app inteiro no navegador, com o canal inventado de `dados.py`.
+
+Abrir, recarregar, console e rolagem valem para toda tela de `TELAS`: tela nova entra ali e
+já nasce coberta nisso. Menu e voltar valem só para os casos listados em cada teste; o
+README diz quais ficaram de fora e por quê. Fica fora do `pytest` comum (o `testpaths` é
+`tests`) porque precisa do frontend instalado, do Chromium e do ffmpeg. De `backend/`:
+
+    playwright install chromium   # uma vez
+    pytest e2e
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import socket
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import Browser, Page, Response, expect, sync_playwright
+
+from e2e.dados import CORTE_PRONTO, FIRE, LIVE, LIVE_VAZIA, TITULO_DA_LIVE
+from e2e.sondas import itens_fora_de_alcance, rolagem_indevida
+
+BACKEND = Path(__file__).resolve().parents[1]
+FRONTEND = BACKEND.parent / "frontend"
+sys.path.insert(0, str(BACKEND.parent / "bin"))
+import frontend_prd  # noqa: E402 — mora em bin/, fora do pacote
+
+_ESPERA_DO_BACKEND_S = 90
+_ESPERA_DO_BUILD_S = 600
+_HTTP_ERRO = 400
+
+_LIVE = f"/projetos/{LIVE}"
+_EDITOR = f"{_LIVE}/cortes/{FIRE}"
+_POS = f"{_LIVE}/post-production?corte={FIRE}"
+TELAS = {
+    "biblioteca": "/projetos",
+    "cortes-da-live": _LIVE,
+    "live-sem-cortes": f"/projetos/{LIVE_VAZIA}",
+    "live-com-erro": "/projetos/live-com-erro",
+    "editor": _EDITOR,
+    "pos": _POS,
+    "metadados": f"{_LIVE}/metadados?corte={CORTE_PRONTO}",
+    "revisao": f"{_LIVE}/final-review?corte={CORTE_PRONTO}",
+    "shorts": "/shorts",
+    "fire": f"/shorts/{FIRE}",
+    "prateleira": f"/shorts/{FIRE}/workspace",
+    "prontos": "/prontos",
+    "buscar-lives": "/buscar-lives",
+    "ranking": "/ranking-lives",
+    "padroes-de-capa": "/padroes-thumbnail",
+    "analises": "/analises",
+    "configuracoes": "/canais",
+    "atalhos": "/atalhos",
+    "novidades": "/novidades",
+    "fila": "/fila",
+}
+JANELAS = {"notebook": (1366, 768), "monitor": (1920, 1080)}
+# YouTube e IA, desligados aqui: a tela mostra a falha, que é o certo.
+_PRECISA_DA_INTERNET = ("/api/youtube/lives", "/api/ranking-lives", "/api/novidades/traduzir")
+# O navegador repete no console, sem a URL, a resposta que `_vigiar` já conferiu com ela.
+_ECO_DA_RESPOSTA = "Failed to load resource"
+
+
+def _porta_livre() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def _esperar_backend(url: str, processo: subprocess.Popen, log: Path) -> None:
+    prazo = time.monotonic() + _ESPERA_DO_BACKEND_S
+    while time.monotonic() < prazo and processo.poll() is None:
+        try:
+            with urllib.request.urlopen(url, timeout=2):
+                return
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            time.sleep(0.3)
+    pytest.fail(
+        f"O backend não subiu:\n{log.read_text(encoding='utf-8', errors='replace')[-3000:]}"
+    )
+
+
+@pytest.fixture(scope="module")
+def api(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
+    pasta = tmp_path_factory.mktemp("canal")
+    porta = _porta_livre()
+    log = pasta / "backend.log"
+    comando = [sys.executable, "-m", "e2e.servidor", "--porta", str(porta), "--pasta", str(pasta)]
+    with log.open("wb") as saida:
+        processo = subprocess.Popen(comando, cwd=BACKEND, stdout=saida, stderr=subprocess.STDOUT)
+    try:
+        _esperar_backend(f"http://127.0.0.1:{porta}/api/channels", processo, log)
+        yield f"http://127.0.0.1:{porta}/api"
+    finally:
+        processo.terminate()
+        try:
+            processo.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            processo.kill()
+            processo.wait(timeout=20)
+
+
+@pytest.fixture(scope="module")
+def app(api: str, tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
+    """O frontend compilado para esta API, numa pasta à parte.
+
+    A URL da API entra no build: compilar em `frontend/dist` deixaria a instância deste
+    checkout falando com um backend que já morreu.
+    """
+    dist = tmp_path_factory.mktemp("frontend") / "dist"
+    feito = subprocess.run(
+        [*frontend_prd.comando_do_build(FRONTEND), "--outDir", str(dist)],
+        cwd=FRONTEND,
+        env={**os.environ, "VITE_API_URL": api},
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=_ESPERA_DO_BUILD_S,
+        check=False,
+    )
+    assert feito.returncode == 0, feito.stdout + feito.stderr
+    manipulador = frontend_prd.criar_manipulador(dist, FRONTEND / "public")
+    servidor = frontend_prd.Servidor(("127.0.0.1", 0), manipulador)
+    threading.Thread(target=servidor.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{servidor.server_address[1]}"
+    servidor.shutdown()
+    servidor.server_close()
+
+
+@pytest.fixture(scope="module")
+def navegador() -> Iterator[Browser]:
+    with sync_playwright() as p:
+        # Na nuvem o Chromium vem instalado, em versão que o Playwright não reconhece.
+        chromium = p.chromium.launch(executable_path=os.environ.get("E2E_CHROMIUM"))
+        yield chromium
+        chromium.close()
+
+
+@pytest.fixture(params=JANELAS)
+def pagina(request: pytest.FixtureRequest, navegador: Browser, app: str) -> Iterator[Page]:
+    largura, altura = JANELAS[request.param]
+    contexto = navegador.new_context(
+        base_url=app, viewport={"width": largura, "height": altura}, locale="pt-BR"
+    )
+    # A miniatura vem do YouTube: a suíte não depende da rede nem acusa a falta dela.
+    contexto.route(
+        "**/i.ytimg.com/**",
+        lambda r: r.fulfill(
+            content_type="image/svg+xml", body="<svg xmlns='http://www.w3.org/2000/svg'/>"
+        ),
+    )
+    yield contexto.new_page()
+    contexto.close()
+
+
+def _abrir(pagina: Page, endereco: str) -> None:
+    pagina.goto(endereco)
+    _assentar(pagina)
+
+
+def _assentar(pagina: Page) -> None:
+    pagina.wait_for_load_state("networkidle")
+    expect(pagina.locator("h1").first).to_be_attached()
+
+
+def _vigiar(pagina: Page) -> list[str]:
+    """Junta, enquanto a tela é usada, o que o operador veria no console."""
+    erros: list[str] = []
+
+    def resposta(r: Response) -> None:
+        if r.status >= _HTTP_ERRO and not any(p in r.url for p in _PRECISA_DA_INTERNET):
+            erros.append(f"{r.status} {r.request.method} {r.url}")
+
+    pagina.on("response", resposta)
+    pagina.on("pageerror", lambda erro: erros.append(f"exceção: {erro}"))
+    pagina.on(
+        "console",
+        lambda m: (
+            erros.append(f"console: {m.text}")
+            if m.type == "error" and _ECO_DA_RESPOSTA not in m.text
+            else None
+        ),
+    )
+    return erros
+
+
+@pytest.mark.parametrize("tela", TELAS)
+def test_tela_abre_e_recarrega_no_mesmo_lugar_sem_erro_nem_rolagem_aninhada(
+    pagina: Page, tela: str
+) -> None:
+    erros = _vigiar(pagina)
+    _abrir(pagina, TELAS[tela])
+    endereco, titulo = pagina.url, pagina.locator("h1").first.inner_text()
+    assert endereco.endswith(TELAS[tela])
+    assert rolagem_indevida(pagina) == []
+
+    pagina.reload()
+    _assentar(pagina)
+
+    assert pagina.url == endereco
+    expect(pagina.locator("h1").first).to_have_text(titulo)
+    assert erros == []
+
+
+@pytest.mark.parametrize(
+    ("tela", "onde"), [("cortes-da-live", "header"), ("editor", "body"), ("pos", "body")]
+)
+def test_menu_aberto_fica_inteiro_a_vista_e_o_esc_devolve_o_foco(
+    pagina: Page, tela: str, onde: str
+) -> None:
+    _abrir(pagina, TELAS[tela])
+    gatilhos = pagina.locator(f"{onde} [aria-haspopup=menu]:visible")
+    assert gatilhos.count() > 0
+
+    for gatilho in gatilhos.all():
+        gatilho.click()
+        expect(pagina.locator("[role=menu]")).to_be_visible()
+        assert itens_fora_de_alcance(pagina) == []
+
+        pagina.keyboard.press("Escape")
+        expect(pagina.locator("[role=menu]")).to_have_count(0)
+        expect(gatilho).to_be_focused()
+
+
+@pytest.mark.parametrize(
+    ("origem", "abrir", "nome_da_origem"),
+    [
+        ("biblioteca", "main button[aria-label^='Abrir a live']", "Biblioteca"),
+        ("cortes-da-live", "header a[aria-label^='Revisão']", TITULO_DA_LIVE),
+    ],
+)
+def test_o_voltar_do_app_leva_a_tela_de_origem(
+    pagina: Page, origem: str, abrir: str, nome_da_origem: str
+) -> None:
+    _abrir(pagina, TELAS[origem])
+    endereco = pagina.url
+    pagina.locator(abrir).first.click()
+    expect(pagina).not_to_have_url(endereco)
+
+    # O nome é parte da promessa, e só fica certo depois que a live carrega.
+    pagina.get_by_role("link", name=f"Voltar para {nome_da_origem}", exact=True).click()
+
+    expect(pagina).to_have_url(endereco)
+
+
+@pytest.mark.parametrize(
+    ("etapa", "chegada"),
+    [
+        ("Cortes", r"/cortes/.+"),
+        ("Pós", r"/post-production\?corte=.+"),
+        ("Metadados", r"/metadados"),
+        ("Revisão", r"/final-review\?corte=.+"),
+    ],
+)
+def test_o_voltar_do_navegador_leva_a_tela_de_origem(
+    pagina: Page, etapa: str, chegada: str
+) -> None:
+    """A etapa escolhe um corte sozinha ao abrir: essa escolha não pode virar uma parada."""
+    _abrir(pagina, _LIVE)
+    endereco = pagina.url
+    pagina.locator(f"header a[aria-label^='{etapa}']").click()
+    expect(pagina).to_have_url(re.compile(chegada))
+
+    pagina.go_back()
+
+    expect(pagina).to_have_url(endereco)
+
+
+def test_as_sondas_enxergam_o_defeito(pagina: Page) -> None:
+    """Sonda que não acusa nada passaria em qualquer tela: aqui o defeito é montado à mão."""
+    pagina.set_content(
+        "<div style='height:100px;overflow:auto'><div style='height:300px;overflow:auto'>"
+        "<p style='height:900px'>texto</p></div></div>"
+        "<div role=menu style='position:fixed;top:calc(100vh - 30px)'>"
+        "<button role=menuitem style='display:block;height:30px'>À vista</button>"
+        "<button role=menuitem style='display:block;height:30px'>Cortado</button></div>"
+    )
+
+    assert len(rolagem_indevida(pagina)) == 1
+    assert itens_fora_de_alcance(pagina) == ["Cortado"]
+
+
+def test_a_sonda_do_menu_acusa_a_tela_que_ele_deslocou(pagina: Page) -> None:
+    pagina.set_content(
+        "<div style='height:200px;overflow:hidden;position:relative'><p>tela</p>"
+        "<div role=menu style='position:absolute;top:400px'>"
+        "<button role=menuitem>Primeiro</button></div></div>"
+    )
+    pagina.locator("[role=menuitem]").focus()
+
+    assert "deslocou a tela" in itens_fora_de_alcance(pagina)[0]
