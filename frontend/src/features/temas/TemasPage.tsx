@@ -43,11 +43,11 @@ export function TemasPage() {
       ) : data.passagens.length === 0 ? (
         <>
           <MontagensComecadas montagens={montagens} />
-        <EstadoVazio
-          icone="bookmark"
-          titulo="Nenhuma passagem guardada ainda"
-          descricao="No editor de um corte, use “Guardar para um tema”. O que você guardar, de qualquer live, aparece aqui."
-        />
+          <EstadoVazio
+            icone="bookmark"
+            titulo="Nenhuma passagem guardada ainda"
+            descricao="No editor de um corte, use “Guardar para um tema”. O que você guardar, de qualquer live, aparece aqui."
+          />
         </>
       ) : (
         <>

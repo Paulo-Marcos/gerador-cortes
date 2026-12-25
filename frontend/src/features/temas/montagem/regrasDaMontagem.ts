@@ -17,7 +17,7 @@ export const PAPEIS: { valor: PapelDaPassagem | 'nenhum'; rotulo: string }[] = [
 ];
 
 type Pedaco = Pick<ItemDaMontagem, 'url_da_live' | 'inicio_seg' | 'fim_seg'>;
-const mesmoPedaco = (a: Pedaco, b: Pedaco) =>
+export const mesmoPedaco = (a: Pedaco, b: Pedaco) =>
   a.url_da_live === b.url_da_live && a.inicio_seg === b.inicio_seg && a.fim_seg === b.fim_seg;
 
 /** Pelo pedaço, e não pelo id: guardada de novo, a mesma passagem volta com outro. */

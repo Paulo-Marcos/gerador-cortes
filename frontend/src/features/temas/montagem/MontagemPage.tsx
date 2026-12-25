@@ -16,7 +16,7 @@ import type { EstadoDaGravacao } from './filaDeGravacao';
 import { ItemDoVideo, type Sentido } from './ItemDoVideo';
 import type { ItemDaMontagem, Montagem } from './montagensApi';
 import { PassagensParaEscolher } from './PassagensParaEscolher';
-import { duracaoTotal, itemDaPassagem, moverItem, passagensParaEscolher } from './regrasDaMontagem';
+import { mesmoPedaco, duracaoTotal, itemDaPassagem, moverItem, passagensParaEscolher } from './regrasDaMontagem';
 import { useMontagem, useRoteiro } from './useMontagem';
 
 /** RN-66: escolher e ordenar as passagens de um tema para um vídeo. */
@@ -157,14 +157,15 @@ function Roteiro({ montagem, passagens }: { montagem: Montagem; passagens: Passa
 
 /** Só pergunta quando tirar do vídeo apaga algo que não volta. */
 function pedidoDeTirar(item: ItemDaMontagem, passagens: PassagemComOrigem[]) {
-  const ultimaCopia = !passagens.some((p) => p.id === item.passagem_id);
+  // Pelo pedaço, em qualquer tema: é assim que o backend decide se o vídeo sai do disco.
+  const ultimaCopia = !passagens.some((p) => mesmoPedaco(p, item));
   if (!ultimaCopia && !item.pergunta.trim()) return null;
   return {
     titulo: 'Tirar do vídeo?',
     detalhe: temposDaPassagem(item),
     descricao: ultimaCopia
-      ? 'Esta passagem já não está no tema: esta é a última cópia. A fala, a pergunta e o vídeo guardado dela são apagados.'
-      : 'A pergunta que você escreveu é apagada. A passagem continua guardada no tema.',
+      ? 'Esta passagem já não está em nenhum tema: esta é a última cópia. A fala, a pergunta e o vídeo guardado dela são apagados.'
+      : 'A pergunta que você escreveu é apagada. A passagem continua guardada em Temas.',
     confirmLabel: 'Tirar do vídeo',
     tone: 'danger' as const,
   };

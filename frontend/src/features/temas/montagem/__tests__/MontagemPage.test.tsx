@@ -246,7 +246,8 @@ describe('tirar do vídeo', () => {
   });
 
   it.each([
-    ['com pergunta escrita', [passagem('um', 60)], 'Por quê?', 'continua guardada no tema'],
+    ['com pergunta escrita', [passagem('um', 60)], 'Por quê?', 'continua guardada em Temas'],
+    ['guardada de novo com outro id', [passagem('um-de-novo', 60)], 'Por quê?', 'continua guardada em Temas'],
     ['a última cópia', [], '', 'esta é a última cópia'],
   ])('%s, pergunta antes', async (_, doTema, pergunta, aviso) => {
     guardadas = doTema;
