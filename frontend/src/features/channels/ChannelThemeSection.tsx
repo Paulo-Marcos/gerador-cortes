@@ -76,7 +76,7 @@ export function ChannelThemeSection() {
     >
       <div className="flex items-center gap-2">
         <Icon name="palette" size={20} className="text-iris" />
-        <h2 className="text-secao text-fg">Tema de aparência</h2>
+        <h2 className="text-secao text-fg">Tema do render</h2>
       </div>
       <p className="text-corpo text-fg-2">
         Cada tema define a <strong>paleta das cenas do render</strong> (fundo, moldura, cards,
@@ -114,7 +114,7 @@ export function ChannelThemeSection() {
             const tema = temasQuery.data.temas.find((t) => t.id === id);
             if (tema) aoSelecionar(tema);
           }}
-          aria-label="Tema de aparência do render"
+          aria-label="Tema do render"
           className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
         >
           {temasQuery.data.temas.map((tema) => (
