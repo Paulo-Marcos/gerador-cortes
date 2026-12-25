@@ -32,7 +32,7 @@ from app.domain.publicacao import youtube_stats as dom
 from app.infrastructure import youtube_analytics
 from app.infrastructure.youtube_analytics import YoutubeAnalyticsError
 from app.models import Corte, MetadadoCorte, YoutubeVideoStat
-from app.services import sincronizacao
+from app.services import medida_28_dias, sincronizacao
 from app.services.tasks import fire_and_forget
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -248,10 +248,15 @@ def sincronizador_apos_login() -> Callable[[], None]:
 
 
 async def _rodada_em_fundo(timeout_seg: float) -> None:
-    """Uma sincronização que ninguém espera: a falha vai para o aviso, e não sobe."""
+    """Uma sincronização que ninguém espera: a falha vai para o aviso, e não sobe.
+
+    Dando certo, segue a medida de 28 dias (RN-65), que tem prazo próprio e lê a lista
+    de vídeos recém-gravada.
+    """
+    resultado = None
     try:
         async with asyncio.timeout(timeout_seg):
-            await YoutubeStatsService.sincronizar()
+            resultado = await YoutubeStatsService.sincronizar()
     except TimeoutError:
         operational_error("YouTubeStats", f"Sync em fundo passou de {timeout_seg}s.")
         _registrar_falha(
@@ -262,6 +267,8 @@ async def _rodada_em_fundo(timeout_seg: float) -> None:
     except Exception as exc:  # noqa: BLE001 — o laço de fundo não pode morrer
         operational_error("YouTubeStats", f"Sync em fundo falhou: {exc}")
         _registrar_falha(f"Erro inesperado na sincronização: {exc}", precisa_reautorizar=False)
+    if resultado and resultado["status"] == "ok":
+        await medida_28_dias.medir_em_fundo()
 
 
 def _banco_e_de_outro_canal() -> bool:
@@ -306,6 +313,7 @@ async def _upsert(
         stat.titulo = upload.titulo
         stat.duracao_seg = upload.duracao_seg
         stat.publicado_em = upload.publicado_em
+        stat.publico = upload.publico
         stat.sincronizado_em = sincronizado_em
 
         metrica = metricas.get(upload.video_id)

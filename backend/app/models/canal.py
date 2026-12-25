@@ -42,6 +42,8 @@ class YoutubeVideoStat(Base):
     )
     match_por_titulo: Mapped[int] = mapped_column(Integer, default=0)
     sincronizado_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, default=None)
+    # Agendado, privado ou não listado = False; nulo até a primeira sincronização que o lê.
+    publico: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=None)
 
 
 class LayoutPreset(Base):

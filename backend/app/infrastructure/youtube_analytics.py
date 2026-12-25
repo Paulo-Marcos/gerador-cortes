@@ -87,6 +87,7 @@ class VideoUpload:
     titulo: str
     duracao_seg: float
     publicado_em: datetime | None
+    publico: bool = False
 
 
 @dataclass(frozen=True)
@@ -202,7 +203,9 @@ def listar_uploads(creds: Credentials) -> tuple[str, list[VideoUpload]]:
         chunk = video_ids[inicio : inicio + 50]
         try:
             resp = (
-                youtube.videos().list(part="snippet,contentDetails", id=",".join(chunk)).execute()
+                youtube.videos()
+                .list(part="snippet,contentDetails,status", id=",".join(chunk))
+                .execute()
             )
         except HttpError as exc:
             raise _traduzir_http_error(exc, contexto="listar os vídeos do canal") from exc
@@ -312,6 +315,7 @@ def _upload_de_item(item: dict) -> VideoUpload:
         titulo=snippet.get("title", ""),
         duracao_seg=parsear_duracao_iso8601(content.get("duration", "")),
         publicado_em=_parsear_iso_utc(snippet.get("publishedAt", "")),
+        publico=(item.get("status") or {}).get("privacyStatus") == "public",
     )
 
 
