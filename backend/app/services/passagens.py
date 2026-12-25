@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from app.database import AsyncSessionLocal
 from app.domain.compartilhado.erros import NaoEncontrado
 from app.domain.compartilhado.url_do_youtube import id_do_video, url_canonica_do_video
+from app.domain.passagem.montagem import com_titulo_da_live, itens_do_json, itens_para_json
 from app.domain.passagem.passagem_guardada import (
     Intervalo,
     chave_do_tema,
@@ -18,7 +19,7 @@ from app.domain.passagem.passagem_guardada import (
 from app.domain.projeto.fala_do_intervalo import fala_do_intervalo
 from app.models import Corte, Montagem, PassagemGuardada, Projeto, Tema
 from app.services import videos_das_passagens
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -189,6 +190,29 @@ async def desfazer(passagem_id: str) -> None:
         await apagar_tema_sem_uso(db, tema_id)
     async with AsyncSessionLocal() as db:
         await videos_das_passagens.soltar_se_ninguem_usa(pedaco, db)
+
+
+async def preencher_titulo_da_live(db: AsyncSession, video_ids: set[str], titulo: str) -> None:
+    """Dá o título às cópias que não o têm, nos temas e nas montagens (RN-60, RN-66).
+
+    Quem chama confirma a transação.
+    """
+    await db.execute(
+        update(PassagemGuardada)
+        .where(PassagemGuardada.video_id.in_(video_ids))
+        .where(PassagemGuardada.titulo_da_live == "")
+        .values(titulo_da_live=titulo)
+    )
+    for id_, texto in (await db.execute(select(Montagem.id, Montagem.itens))).all():
+        antes = itens_do_json(texto)
+        depois = com_titulo_da_live(antes, video_ids, titulo)
+        if depois != antes:
+            # A data fica: ela diz quando o operador mexeu, e aqui não foi ele.
+            await db.execute(
+                update(Montagem)
+                .where(Montagem.id == id_)
+                .values(itens=itens_para_json(depois), atualizado_em=Montagem.atualizado_em)
+            )
 
 
 async def apagar_tema_sem_uso(db: AsyncSession, tema_id: str) -> None:

@@ -7,7 +7,7 @@ ele está montando não pode perder um pedaço por isso.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from enum import StrEnum
 
@@ -78,6 +78,16 @@ def montar_itens(
         usados.add(copia.pedaco)
         itens.append(replace(copia, pergunta=pergunta, papel=escolha.papel))
     return itens
+
+
+def com_titulo_da_live(
+    itens: Iterable[ItemDaMontagem], video_ids: Collection[str], titulo: str
+) -> list[ItemDaMontagem]:
+    """Os itens, com o título nos que são dessas lives e ainda não o tinham."""
+    return [
+        replace(i, titulo_da_live=titulo) if i.video_id in video_ids and not i.titulo_da_live else i
+        for i in itens
+    ]
 
 
 def itens_para_json(itens: Sequence[ItemDaMontagem]) -> str:

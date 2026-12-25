@@ -207,6 +207,28 @@ async def test_a_live_que_sai_deixa_o_video_do_que_so_a_montagem_usa(
 
 
 @pytest.mark.asyncio
+async def test_remover_a_live_grava_o_titulo_na_copia_que_nao_tinha(cliente, sessoes, guardadas):
+    """Guardada antes de a live ter título: a remoção é a última chance de saber qual era."""
+    com_titulo = _passagem("c", 40.0, 45.0)
+    com_titulo.titulo_da_live = "O nome de quando guardei"
+    await _semear(sessoes, com_titulo, _passagem("d", 1.0, 2.0, video="outrovideo1"))
+    await _gravar(cliente, "a", "c", "d")
+    # "a" só existe na montagem: não há no tema de onde copiar o título depois.
+    await cliente.delete("/api/temas/passagens/a")
+    async with sessoes() as db, db.begin():
+        (await db.get_one(Projeto, "p1")).titulo_live = "Platão ao vivo"
+        (await db.scalars(select(Montagem))).one().atualizado_em = datetime(2020, 1, 1)
+
+    assert (await cliente.delete("/api/projetos/p1")).status_code == 200
+
+    titulos = [i["titulo_da_live"] for i in (await _ler(cliente))["itens"]]
+    assert titulos == ["Platão ao vivo", "O nome de quando guardei", ""]
+    # O operador não mexeu no roteiro: ele não sobe na lista dos começados.
+    async with sessoes() as db:
+        assert (await db.scalars(select(Montagem))).one().atualizado_em == datetime(2020, 1, 1)
+
+
+@pytest.mark.asyncio
 async def test_reiniciar_a_live_nao_toca_no_video_da_montagem(
     cliente, sessoes, raiz, guardadas, monkeypatch
 ):
