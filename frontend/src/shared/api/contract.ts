@@ -3668,7 +3668,7 @@ export interface paths {
          * Reanalisar Projeto
          * @description Apaga todos os cortes e refaz a análise do zero, para quando o guia mudou.
          *
-         *     Recusada enquanto a cadeia automática roda na live (RN-61).
+         *     Recusada enquanto outra análise roda na live, da cadeia (RN-61) ou de um botão.
          */
         post: operations["reanalisar_projeto_api_projetos__projeto_id__reanalisar_post"];
         delete?: never;
