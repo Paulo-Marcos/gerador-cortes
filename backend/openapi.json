@@ -4755,6 +4755,34 @@
         "title": "EscalonamentoResponse",
         "type": "object"
       },
+      "EscolhaRequest": {
+        "properties": {
+          "papel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PapelDaPassagem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "passagem_id": {
+            "title": "Passagem Id",
+            "type": "string"
+          },
+          "pergunta": {
+            "default": "",
+            "title": "Pergunta",
+            "type": "string"
+          }
+        },
+        "required": [
+          "passagem_id"
+        ],
+        "title": "EscolhaRequest",
+        "type": "object"
+      },
       "EscolherPresetRequest": {
         "description": "`\"\"` volta ao automático (deduzir do layout do corte, ou nada).",
         "properties": {
@@ -5957,6 +5985,22 @@
         "title": "GerarCapaRequest",
         "type": "object"
       },
+      "GravarMontagemRequest": {
+        "properties": {
+          "itens": {
+            "items": {
+              "$ref": "#/components/schemas/EscolhaRequest"
+            },
+            "title": "Itens",
+            "type": "array"
+          }
+        },
+        "required": [
+          "itens"
+        ],
+        "title": "GravarMontagemRequest",
+        "type": "object"
+      },
       "GuardarPassagemRequest": {
         "properties": {
           "anotacao": {
@@ -6245,6 +6289,65 @@
           "plataforma"
         ],
         "title": "ItemDaAgendaRequest",
+        "type": "object"
+      },
+      "ItemDaMontagemResponse": {
+        "properties": {
+          "data_da_live": {
+            "title": "Data Da Live",
+            "type": "string"
+          },
+          "fala": {
+            "title": "Fala",
+            "type": "string"
+          },
+          "fim_seg": {
+            "title": "Fim Seg",
+            "type": "number"
+          },
+          "inicio_seg": {
+            "title": "Inicio Seg",
+            "type": "number"
+          },
+          "papel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PapelDaPassagem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "passagem_id": {
+            "title": "Passagem Id",
+            "type": "string"
+          },
+          "pergunta": {
+            "title": "Pergunta",
+            "type": "string"
+          },
+          "titulo_da_live": {
+            "title": "Titulo Da Live",
+            "type": "string"
+          },
+          "url_da_live": {
+            "title": "Url Da Live",
+            "type": "string"
+          }
+        },
+        "required": [
+          "passagem_id",
+          "url_da_live",
+          "titulo_da_live",
+          "data_da_live",
+          "inicio_seg",
+          "fim_seg",
+          "fala",
+          "pergunta",
+          "papel"
+        ],
+        "title": "ItemDaMontagemResponse",
         "type": "object"
       },
       "ItemDoAmbiente": {
@@ -8137,6 +8240,82 @@
         "title": "MolduraAplicadaResponse",
         "type": "object"
       },
+      "MontagemComecadaResponse": {
+        "properties": {
+          "passagem_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Passagem Ids",
+            "type": "array"
+          },
+          "tema": {
+            "title": "Tema",
+            "type": "string"
+          },
+          "tema_id": {
+            "title": "Tema Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tema_id",
+          "tema",
+          "passagem_ids"
+        ],
+        "title": "MontagemComecadaResponse",
+        "type": "object"
+      },
+      "MontagemResponse": {
+        "properties": {
+          "itens": {
+            "items": {
+              "$ref": "#/components/schemas/ItemDaMontagemResponse"
+            },
+            "title": "Itens",
+            "type": "array"
+          },
+          "sem_video": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sem Video",
+            "type": "array"
+          },
+          "tema": {
+            "title": "Tema",
+            "type": "string"
+          },
+          "tema_id": {
+            "title": "Tema Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tema_id",
+          "tema",
+          "itens",
+          "sem_video"
+        ],
+        "title": "MontagemResponse",
+        "type": "object"
+      },
+      "MontagensResponse": {
+        "properties": {
+          "montagens": {
+            "items": {
+              "$ref": "#/components/schemas/MontagemComecadaResponse"
+            },
+            "title": "Montagens",
+            "type": "array"
+          }
+        },
+        "required": [
+          "montagens"
+        ],
+        "title": "MontagensResponse",
+        "type": "object"
+      },
       "MotivoDeExclusao": {
         "description": "Um motivo de excluir corte do canal (D-1006). `ativo` falso = escondido dos chips.",
         "properties": {
@@ -9071,6 +9250,18 @@
         },
         "title": "PaletaModel",
         "type": "object"
+      },
+      "PapelDaPassagem": {
+        "description": "O que a passagem faz na história do vídeo.",
+        "enum": [
+          "abertura",
+          "contexto",
+          "desenvolvimento",
+          "contraponto",
+          "conclusao"
+        ],
+        "title": "PapelDaPassagem",
+        "type": "string"
       },
       "PapelModeloResponse": {
         "properties": {
@@ -23066,6 +23257,122 @@
         "summary": "Toggle Fire",
         "tags": [
           "Metadados"
+        ]
+      }
+    },
+    "/api/montagens": {
+      "get": {
+        "description": "Os vídeos começados, o mexido por último primeiro.",
+        "operationId": "listar_montagens_api_montagens_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MontagensResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Listar Montagens",
+        "tags": [
+          "Temas"
+        ]
+      }
+    },
+    "/api/montagens/{tema_id}": {
+      "get": {
+        "description": "A montagem do tema; sem itens se ela ainda não começou.",
+        "operationId": "ler_montagem_api_montagens__tema_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tema_id",
+            "required": true,
+            "schema": {
+              "title": "Tema Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MontagemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ler Montagem",
+        "tags": [
+          "Temas"
+        ]
+      },
+      "put": {
+        "description": "Troca o roteiro inteiro pelo que veio.",
+        "operationId": "gravar_montagem_api_montagens__tema_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tema_id",
+            "required": true,
+            "schema": {
+              "title": "Tema Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GravarMontagemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MontagemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Gravar Montagem",
+        "tags": [
+          "Temas"
         ]
       }
     },

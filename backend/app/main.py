@@ -36,6 +36,7 @@ from app.routers import (
     mascot,
     metadados,
     miniaturas,
+    montagens,
     novidades,
     operador,
     ordem_cortes,
@@ -187,6 +188,7 @@ app.include_router(origem_das_cenas.router, prefix="/api/cortes", tags=["Cortes"
 app.include_router(riscados.router, prefix="/api/cortes", tags=["Cortes"])
 app.include_router(corte_riscado.router, prefix="/api/cortes", tags=["Cortes"])
 app.include_router(temas.router, prefix="/api/temas", tags=["Temas"])
+app.include_router(montagens.router, prefix="/api/montagens", tags=["Temas"])
 app.include_router(
     alertas_conferir.router, prefix="/api/alertas-conferir", tags=["Alertas para conferir"]
 )
