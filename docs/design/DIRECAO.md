@@ -279,7 +279,7 @@ Os tokens translúcidos (`painel`, `vidro*`, `pop`, `poco`, `fio*`) já carregam
 |---|---|---|---|---|
 | aguardando | inerte | | proposto | selo "Proposto"; ação "Editar" |
 | baixando, transcrevendo, em análise, publicando | curso | | aprovado/processado com etapas faltando | medidor + "N de 8 · falta …" |
-| analisado, em edição | neutro | | pronto | medidor 7 de 8 com o último em `aviso`; selo "Pronto" (convite) |
+| pronta para analisar, analisado, em edição | neutro | | pronto | medidor 7 de 8 com o último em `aviso`; selo "Pronto" (convite) |
 | pronto para publicar | convite | | no YouTube | selo "No ar" |
 | publicado → "No ar" | ok | | rejeitado | selo "Riscado", título riscado; "Trazer de volta" |
 | erro | erro | | em render | barra de progresso `info` + percentual |
@@ -344,7 +344,7 @@ Aurora por tela: §3.6 e o README `Aurora`.
 
 ### 7.1 Biblioteca — G01 (escuro), G13 (claro)
 
-De cima para baixo: (1) **saudação**: sobretítulo com a data, `h1` "Boa noite, **Paulo**." com o nome no feixe e a segunda linha em `cc-fg-3` dizendo o estado da casa ("Seis cortes esperam o seu ok."); busca e "Nova live" (secundária) à direita. (2) **"Todas as lives"**: a busca pelo título, os chips de filtro com a contagem (Todos · Não publicados · Em análise · Editando · Publicados · Não limpos · Limpos com pendência), a ordem e a grade de cartões em pé.
+De cima para baixo: (1) **saudação**: sobretítulo com a data, `h1` "Boa noite, **Paulo**." com o nome no feixe e a segunda linha em `cc-fg-3` dizendo o estado da casa ("Seis cortes esperam o seu ok."); busca e "Nova live" (secundária) à direita. (2) **"Todas as lives"**: a busca pelo título, os chips de filtro com a contagem (Todos · Não publicados · Para analisar · Em análise · Editando · Publicados · Não limpos · Limpos com pendência), a ordem e a grade de cartões em pé.
 
 Regras (D-1282, 09/12/2026): a Biblioteca abre direto na grade; a "sala" de entrada (o "Continue de onde parou", a régua das últimas 8 lives e as colunas "Esperando você", "Com Fire pendente" e "Prontas para limpar") saiu, porque o operador só usava a grade. Sem preferência salva, a grade abre no filtro **"Não limpos"**, que é o que dá para mexer agora; a live limpa que ainda pede algo (Fire pendente, vídeo voltando ao disco) fica no chip **"Limpos com pendência"**, que o operador liga quando for o caso. Os dois chips juntos cobrem as lives que a frase do estado da casa conta; a escolha de filtro e ordem fica lembrada (D-610) e vai na URL (D-1237), que manda quando tem o parâmetro. A frase do estado da casa conta só as lives em que o operador vai mexer (D-1271): a limpa sem Fire pendente não entra nela, até o operador mandar baixar o vídeo de novo. Um selo e uma ação de texto por cartão: a ação é o próximo passo da live (`features/projetos/proximoPasso.ts`). Sem primária: a grade é tela de escolha (§5).
 
@@ -358,6 +358,8 @@ Clicar num corte do mapa realça a linha e vice-versa (`aria-current` nos dois).
 
 Linha do topo (a etapa atual diz "fica 7:10") → sobretítulo "Corte 1 de 6 · [live]" e título do corte; à direita, o **mapa da live compacto** (30 px) entre as setas de anterior e próximo: é como se troca de corte, e a lista lateral de cortes sai → corpo em duas colunas. À esquerda: o **palco** (o quadro centrado sobre o próprio quadro desfocado, parado), com o motivo do trecho numa legenda de vidro ("Sai · 8,8 s · disfluência" + a frase + "Ouvir a emenda"); o **transporte** em pílula (tempo em mono, "Início aqui", anterior, tocar em círculo claro, próximo, "Fim aqui", velocidade, volume, tela cheia); a **linha do tempo** num cartão: régua de tempo e onda, sem miniaturas do vídeo (#567), e atrás dela os véus do que sai, lisos (a onda muda de cor por estado, ADR-0021; contornos de 1 px, que marcam o limite sem tapar a onda: `cc-fio-campo` = pela IA; `cc-iris` e um friso íris no topo = ajustado por você; `cc-aviso` = o trecho sob a agulha; D-1272), a agulha com o rótulo no feixe, e a legenda "fica, aceso · sai, pela IA · sai, ajustado por você · dentro de outro · fora do corte" com o resumo "Fica 7:10 de 16:36 · sai 9:26 em 112 trechos". À direita: painel com abas "Decisões · Ordem · Transcrição · Avaliação"; cada decisão é uma pergunta com o quanto sai em mono e um segmented, ou cartões de trecho (intervalo, etiqueta de categoria, quanto sai, motivo, "Riscar"). Barra de ação: nota da IA em anel e "Por quê", avisos de cena, "Riscar corte", "Fire" e "Leitura" (liga/desliga), "Aprovado" (ligado) e a primária "Ir para a Pós".
 
+**Guardar para um tema** (RN-60) fica na faixa de tempos, como ferramenta de texto com o número do que já foi guardado; abre um popover à direita, por cima do painel de abas, que não tapa o palco nem a linha do tempo e só fecha pelo X, pelo Esc ou pelo próprio botão, porque se marca o intervalo ouvindo. O botão de guardar é secundário: a primária da tela segue "Ir para a Pós".
+
 Sem `backdrop-filter` nesta tela (§3.6).
 
 ### 7.4 Pós-produção — G04
@@ -370,7 +372,7 @@ Três colunas: cortes aprovados (276 px; capa, título, "tudo preenchido" ou o q
 
 ### 7.6 Shorts — G06
 
-Trilho aberto. `h1` "**Shorts** · 184 fire com bruto" e busca; chips de filtro (o vazio fica desabilitado, com o zero à vista); **lista agrupada por live** dentro de um painel: uma faixa por live (título, "N cortes na fábrica", "Gerar shorts com IA" secundária pequena) e, embaixo, uma linha por fire (chama · capa 9:16 · título e live · duração e tamanho do bruto em mono · **um** selo · contagem de shorts · "Abrir workspace" · ⋯). Sem primária: a tela é de escolha.
+Trilho aberto. `h1` "**Shorts** · 184 fire com bruto" e busca; chips de filtro (o vazio fica desabilitado, com o zero à vista); **lista agrupada por live** dentro de um painel: uma faixa por live (título, "N cortes na fábrica", "Gerar shorts com IA" secundária pequena) e, embaixo, uma linha por fire (chama · capa 9:16 · título e live · duração e tamanho do bruto em mono · **um** selo · contagem de shorts · "Abrir workspace" · ⋯). Sem primária: a tela é de escolha. O selo só se aperta em um caso: com todos os shorts aprovados já nas três redes, "Apto a finalizar" é um botão que finaliza o corte; o contorno do destaque, o ícone de finalizar e a fita reta o separam do "Tem pronto", que só informa.
 
 ### 7.7 Configurações do canal — G07
 

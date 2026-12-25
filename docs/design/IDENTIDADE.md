@@ -2,7 +2,8 @@
 
 A bancada de quem corta: papel e ferramenta, não vidro e luz. O fundo é quieto, o instrumento é preciso, e
 a cor só aparece quando alguma coisa espera por você. Decisão: [ADR-0019](../adr/0019-identidade-em-tres-temas.md); a força das cores,
-[ADR-0020](../adr/0020-vozes-distintas.md); as cores da onda, [ADR-0021](../adr/0021-onda-por-estado.md).
+[ADR-0020](../adr/0020-vozes-distintas.md); as cores da onda, [ADR-0021](../adr/0021-onda-por-estado.md); as cores do menu,
+[ADR-0022](../adr/0022-cor-por-bloco-do-menu.md).
 
 ## 1. Três temas
 
@@ -26,6 +27,12 @@ declaram o mesmo conjunto de tokens, em `frontend/src/styles/tokens.css`.
 | **Falha** | `erro` | erro e a ação de riscar ou excluir |
 | **Fire** | `fire` | só o ícone do Fire |
 | **Onda** | `onda` (fica), `onda-sai` (sai, pela IA), `onda-voce` (sai, ajustado por você), `onda-fora` (fora do corte) | só a forma de onda e a legenda dela |
+
+**A cor do menu não é voz, é endereço** ([ADR-0022](../adr/0022-cor-por-bloco-do-menu.md)). No trilho, o ladrilho
+do ícone leva a cor do bloco: Produção em azul (`area-producao`), Inteligência em roxo (`area-inteligencia`),
+Ferramentas em verde (`area-ferramentas`). Vale só ali: nunca em texto, botão, fita ou fora do trilho. A Fila
+de render não leva cor de bloco: o disco dela é estado (`info`), sobre um ladrilho neutro. O item
+atual troca essa cor pelo neutro cheio (`iris`), e por isso se destaca dos tingidos.
 
 O destaque é roxo na Ardósia e na Névoa, e dourado no Cinza 18%, onde o roxo some no meio-tom.
 
@@ -80,6 +87,11 @@ pastéis de mesma luz se leem bem e se confundem entre si. A distância em OKLab
 `info`, `ok`, `erro`) é de pelo menos 0,11 na Ardósia, 0,15 na Névoa e 0,09 no Cinza 18%, e nenhum par se funde
 nos três daltonismos comuns. Mesmo assim, a cor nunca é a única pista: a fita leva uma forma por tom, e o estado
 vem escrito. Quem mede é o `vozesDistintas.test.ts`, com o piso de cada tema.
+
+**O menu** ([ADR-0022](../adr/0022-cor-por-bloco-do-menu.md)). O ícone tem 3:1 ou mais sobre o próprio ladrilho (a
+cor do bloco a 20%), em repouso e sob o ponteiro, e o ladrilho do item atual tem 3:1 ou mais sobre o de qualquer
+bloco. Azul e roxo se fundem para quem tem daltonismo; por isso a cor só repete o que o título, a ordem e o
+rótulo já dizem. Quem mede é o `areasDoTrilho.test.tsx`.
 
 **A onda** ([ADR-0021](../adr/0021-onda-por-estado.md)). O véu e o tom da categoria ficam atrás dela, e cada estado
 tem 3:1 ou mais sobre todo fundo em que aparece. O que fica nunca tem menos contraste que o que sai. O pedaço já tocado é a mesma cor a 60%, e só ele fica abaixo
