@@ -42,6 +42,8 @@ class PassagemGuardada(Base):
     video_id: Mapped[str] = mapped_column(String(20), index=True)
     url_da_live: Mapped[str] = mapped_column(String(500))
     data_da_live: Mapped[str] = mapped_column(String(20), default="")
+    # Vazio nas guardadas antes de ele ser copiado, se a live já não estava no app.
+    titulo_da_live: Mapped[str] = mapped_column(String(500), default="")
     # Em tempo de LIVE, como as bordas do corte.
     inicio_seg: Mapped[float] = mapped_column(Float)
     fim_seg: Mapped[float] = mapped_column(Float)

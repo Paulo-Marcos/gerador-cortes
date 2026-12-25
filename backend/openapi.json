@@ -9315,6 +9315,17 @@
             "title": "Tema Id",
             "type": "string"
           },
+          "titulo_da_live": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Titulo Da Live"
+          },
           "url_da_live": {
             "title": "Url Da Live",
             "type": "string"
@@ -10163,6 +10174,29 @@
           "plataformas"
         ],
         "title": "PreverAgendaRequest",
+        "type": "object"
+      },
+      "PrevisaoDasPassagensResponse": {
+        "properties": {
+          "com_video": {
+            "title": "Com Video",
+            "type": "integer"
+          },
+          "espaco_mb": {
+            "title": "Espaco Mb",
+            "type": "number"
+          },
+          "sem_video": {
+            "title": "Sem Video",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "com_video",
+          "sem_video",
+          "espaco_mb"
+        ],
+        "title": "PrevisaoDasPassagensResponse",
         "type": "object"
       },
       "ProgressoDoBrutoResponse": {
@@ -28332,6 +28366,49 @@
           }
         },
         "summary": "Listar Passagens Guardadas",
+        "tags": [
+          "Temas"
+        ]
+      }
+    },
+    "/api/temas/passagens-da-live/{projeto_id}": {
+      "get": {
+        "description": "O que fica guardado para temas se esta live for removida do app.",
+        "operationId": "prever_passagens_da_live_api_temas_passagens_da_live__projeto_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projeto_id",
+            "required": true,
+            "schema": {
+              "title": "Projeto Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrevisaoDasPassagensResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Prever Passagens Da Live",
         "tags": [
           "Temas"
         ]

@@ -398,7 +398,7 @@ async def video_proxy(projeto_id: str, db: AsyncSession = Depends(get_db)):
 
 @router.delete("/{projeto_id}", response_model=MensagemResponse)
 async def deletar_projeto(projeto_id: str, db: AsyncSession = Depends(get_db)):
-    sucesso = await ProjetoService.deletar_projeto(projeto_id, db)
+    sucesso = await ProjetoService.remover_projeto(projeto_id, db)
     if not sucesso:
         raise HTTPException(status_code=404, detail="Projeto não encontrado")
 
