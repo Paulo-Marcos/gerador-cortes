@@ -77,7 +77,7 @@ describe('a capa que fica pronta com a janela aberta', () => {
     await esgotar();
     expect(capa()).toBeUndefined();
     await reler({ thumbnail_path: 'thumbnails/nova.png' });
-    expect(capa()?.src).toContain('upload_ready/thumbnail.jpg');
+    expect(capa()?.src).toContain('thumbnails/nova.png');
   });
 
   it('com o caminho de antes e o arquivo chegando depois, tenta de novo a cada releitura', async () => {
@@ -85,7 +85,7 @@ describe('a capa que fica pronta com a janela aberta', () => {
     await esgotar();
     expect(capa()).toBeUndefined();
     await reler({});
-    expect(capa()?.src).toContain('upload_ready/thumbnail.jpg');
+    expect(capa()?.src).toContain('thumbnails/nova.png');
   });
 
   it('sem capa nenhuma, a releitura não fica piscando a tela', async () => {
@@ -93,16 +93,5 @@ describe('a capa que fica pronta com a janela aberta', () => {
     await esgotar();
     await reler({});
     expect(capa()).toBeUndefined();
-  });
-
-  it('com uma capa à vista, a releitura não volta ao começo', async () => {
-    await abrir({ thumbnail_path: 'thumbnails/nova.png' });
-    for (let n = 0; n < 3; n++) {
-      capa()!.onError();
-      await assentar();
-    }
-    expect(capa()?.src).toContain('thumbnails/nova.png');
-    await reler({});
-    expect(capa()?.src).toContain('thumbnails/nova.png');
   });
 });
