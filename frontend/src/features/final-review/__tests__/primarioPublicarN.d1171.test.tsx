@@ -110,7 +110,7 @@ describe('D-1171 · a primária da Revisão é "Publicar N cortes"', () => {
   it.each([
     [1, 'Publicar 1 corte'],
     [3, 'Publicar 3 cortes'],
-  ])('com %i prontos: "%s" acesa e leva à live', (total, texto) => {
+  ])('com %i prontos: "%s" acesa e não sai da Revisão', (total, texto) => {
     h.status = [
       ...Array.from({ length: total }, (_, i) => corteDoExport(i + 1)),
       corteDoExport(8, { pronto_publicar: false }),
@@ -122,6 +122,6 @@ describe('D-1171 · a primária da Revisão é "Publicar N cortes"', () => {
     expect(html).toContain(texto);
     expect(html).not.toContain('motivo-do-primario');
     h.barra?.primario.onClick?.();
-    expect(h.navigate).toHaveBeenCalledWith('/projetos/p1');
+    expect(h.navigate).not.toHaveBeenCalled();
   });
 });

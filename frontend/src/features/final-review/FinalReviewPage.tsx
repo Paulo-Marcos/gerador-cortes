@@ -31,6 +31,7 @@ import { settingsApi } from '@/features/settings/api';
 import { Icon, ICONE_DO_CONCEITO, type IconName } from '@/upgrade/Icon';
 import { ApoioDaRevisao } from './ApoioDaRevisao';
 import { primarioDaRevisao } from './primarioDaRevisao';
+import { PublicarDaRevisao } from './PublicarDaRevisao';
 
 // Atalhos Ctrl+J/K (F-041): mesmos limites usados na tela Bruta.
 const SPEED_MIN = 0.25;
@@ -40,8 +41,7 @@ const SPEED_STEP = 0.25;
 // ─────────────────────────────────────────────────────────────
 // FinalReviewPage — replica `design_reference/src/v3_final.jsx`.
 //
-// READ-ONLY: nada e editavel aqui exceto Metadados (via secondaryAction)
-// e Aprovar (primaryAction). Sem botoes de salvar/editar/zoom/+regiao
+// READ-ONLY: aqui so se editam os Metadados e o veredito. Sem salvar/editar/zoom/+regiao
 // nos componentes compartilhados (passa `readOnly={true}`).
 //
 // Layout: grid 1.5fr 320px / rows 1fr minmax(200px, auto).
@@ -71,6 +71,7 @@ export function FinalReviewPage() {
   // D-746: o Fire da Revisão era um botão que não fazia nada.
   const alternarFire = useToggleFire(corteId, projetoId);
   const [metadataOpen, setMetadataOpen] = useState(false);
+  const [publicarOpen, setPublicarOpen] = useState(false);
   // D-367: filtro/grade exibido no header do player. No fluxo normal de
   // "Renderizar" o filtro vai `null` e o backend resolve para o global
   // (AppSettings.filtro_global_padrao), entao o global reflete o que foi
@@ -323,6 +324,7 @@ export function FinalReviewPage() {
         corte={corte}
         onClose={() => setMetadataOpen(false)}
       />
+      <PublicarDaRevisao open={publicarOpen} onClose={() => setPublicarOpen(false)} projetoId={projetoId} exportados={exportStatusQ.data?.cortes} />
     </>
   );
 
@@ -362,10 +364,8 @@ export function FinalReviewPage() {
             icone: 'tags',
             onClick: () => setMetadataOpen(true),
           },
-          // Publicar é na live, com a conferência de canal, título e capa.
-          primario: primarioDaRevisao(exportStatusQ.data?.cortes ?? [], () =>
-            navigate(`/projetos/${projetoId}`),
-          ),
+          // Só abre o lote, o mesmo da live e de Metadados: quem publica é o botão de lá.
+          primario: primarioDaRevisao(exportStatusQ.data?.cortes ?? [], () => setPublicarOpen(true)),
         }}
       />
 

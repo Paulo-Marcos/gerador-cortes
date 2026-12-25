@@ -330,6 +330,29 @@ def test_depois_do_reiniciar_a_tela_segue_a_live_ate_o_fim_sem_recarregar(
 
     expect(pagina.get_by_text(ERRO_DA_LIVE)).to_have_count(0)
     expect(pagina.get_by_text(fim).first).to_be_visible(timeout=20_000)
+    # A tela ainda relê a live: sem esperar, o fechamento cortaria uma leitura no meio.
+    pagina.unroute_all(behavior="wait")
+
+
+def test_publicar_na_revisao_abre_o_lote_e_um_clique_nao_envia_nada(pagina: Page) -> None:
+    escritas: list[str] = []
+    pagina.on("request", lambda r: escritas.append(r.url) if "youtube" in r.url.lower() else None)
+    _abrir(pagina, TELAS["revisao"])
+    endereco = pagina.url
+    escritas.clear()
+
+    pagina.get_by_role("button", name="Publicar 1 corte").click()
+
+    lote = pagina.get_by_role("dialog", name="Publicar em massa")
+    expect(lote).to_be_visible()
+    expect(lote.get_by_role("button", name="Publicar 1 corte")).to_be_visible()
+    expect(pagina).to_have_url(endereco)
+    assert escritas == []
+
+    lote.get_by_role("button", name="Fechar").last.click()
+
+    expect(lote).to_have_count(0)
+    expect(pagina).to_have_url(endereco)
 
 
 @pytest.mark.parametrize(
