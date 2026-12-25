@@ -1,4 +1,4 @@
-"""RN-61: a página dos temas lê tudo o que o canal guardou e corrige a anotação."""
+"""RN-63: a página dos temas lê tudo o que o canal guardou e corrige a anotação."""
 
 from __future__ import annotations
 

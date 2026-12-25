@@ -400,7 +400,7 @@ A Biblioteca vazia. Aurora só com os halos (não há capa). Avatar neutro. Saud
 
 ### 7.13 Demais
 
-**Temas** (RN-61): trilho aberto; subtítulo com a conta ("3 passagens guardadas em 2 temas"); uma linha com a busca, um chip por tema com a contagem e a ordem à direita; e um cartão por passagem: tema, data da live e tempos, a fala em três linhas com "Ver a fala inteira", e a anotação. As ações são de linha ("Ver na live", "Editar anotação") e tirar do tema, que confirma (§7.10). Sem primária: a tela é de consulta.
+**Temas** (RN-63): trilho aberto; subtítulo com a conta ("3 passagens guardadas em 2 temas"); uma linha com a busca, um chip por tema com a contagem e a ordem à direita; e um cartão por passagem: tema, data da live e tempos, a fala em três linhas com "Ver a fala inteira", e a anotação. As ações são de linha ("Ver na live", "Editar anotação") e tirar do tema, que confirma (§7.10). Sem primária: a tela é de consulta.
 
 Prontos, Buscar lives, Ranking, Padrões de capa, Atalhos, Novidades, workspace do fire: mesma casca e mesmos componentes (`Lista`, `Tabela`, `EstadosDeTela`). Novidades entra em Atalhos. "Onde eu estava" fica só na paleta de comandos.
 

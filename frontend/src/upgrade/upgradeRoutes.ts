@@ -171,7 +171,7 @@ export const TELAS: Record<TelaId, Def> = {
     paleta: true,
     trilha: ['Prontos para publicar'],
   },
-  // RN-61: as passagens guardadas para vídeos temáticos, de todas as lives do canal.
+  // RN-63: as passagens guardadas para vídeos temáticos, de todas as lives do canal.
   temas: {
     icone: 'bookmark',
     titulo: 'Temas',

@@ -1,4 +1,4 @@
-"""Guardar passagens da live para um tema, vê-las, anotar e desfazer (RN-60, RN-61)."""
+"""Guardar passagens da live para um tema, vê-las, anotar e desfazer (RN-60, RN-63)."""
 
 from __future__ import annotations
 
@@ -56,7 +56,7 @@ async def listar_temas() -> list[Tema]:
 
 
 async def listar_guardadas() -> list[PassagemComOrigem]:
-    """Tudo o que o canal guardou, em todos os temas: a guardada por último primeiro. RN-61."""
+    """Tudo o que o canal guardou, em todos os temas: a guardada por último primeiro. RN-63."""
     async with AsyncSessionLocal() as db:
         linhas = await db.execute(
             select(PassagemGuardada, Tema.nome)
@@ -154,7 +154,7 @@ async def guardar(
 
 
 async def anotar(passagem_id: str, anotacao: str) -> None:
-    """Troca a anotação da passagem; vazia, apaga a que havia. RN-61."""
+    """Troca a anotação da passagem; vazia, apaga a que havia. RN-63."""
     async with AsyncSessionLocal() as db, db.begin():
         passagem = await db.get(PassagemGuardada, passagem_id)
         if passagem is None:

@@ -1,4 +1,4 @@
-"""Router: os temas e as passagens guardadas para eles (RN-60, RN-61)."""
+"""Router: os temas e as passagens guardadas para eles (RN-60, RN-63)."""
 
 from app.routers.resposta_api import RespostaApi
 from app.services import passagens

@@ -1,7 +1,7 @@
 import type { PassagemComOrigem } from '@/features/editor/api/temas';
 import { normalizar } from '@/upgrade/fontesDaPaleta';
 
-// RN-61: o que a página dos temas mostra, em que ordem, e como se volta ao ponto da live.
+// RN-63: o que a página dos temas mostra, em que ordem, e como se volta ao ponto da live.
 
 export type OrdemDasPassagens = 'guardadas' | 'live-recente' | 'live-antiga';
 

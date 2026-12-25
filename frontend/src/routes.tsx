@@ -56,7 +56,7 @@ const WorkspaceDoFirePage = lazy(() =>
 const ShortsProntosPage = lazy(() =>
   import('./features/shorts/ShortsProntosPage').then((m) => ({ default: m.default })),
 );
-// RN-61: o que foi guardado para vídeos temáticos, de todas as lives.
+// RN-63: o que foi guardado para vídeos temáticos, de todas as lives.
 const TemasPage = lazy(() =>
   import('@/features/temas/TemasPage').then((m) => ({ default: m.TemasPage })),
 );

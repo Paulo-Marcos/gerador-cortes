@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PassagemComOrigem } from '@/features/editor/api/temas';
 import { filtrarPassagens, linkNoPontoDaLive, ordenarPassagens, resumoDaPagina, temasDasPassagens } from '../regrasDaPagina';
 
-// RN-61: filtro, ordem e link da página dos temas.
+// RN-63: filtro, ordem e link da página dos temas.
 
 const passagem = (id: string, campos: Partial<PassagemComOrigem> = {}): PassagemComOrigem => ({
   id, tema: 'Platão', tema_id: 't1', inicio_seg: 10, fim_seg: 20, fala: '', anotacao: '',

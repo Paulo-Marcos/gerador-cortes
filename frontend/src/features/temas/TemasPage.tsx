@@ -17,7 +17,7 @@ import { usePassagensGuardadas } from './usePassagensGuardadas';
 
 const VALORES_DE_ORDEM = ORDENS.map((o) => o.valor);
 
-/** RN-61: tudo o que o canal guardou, de todas as lives, por tema. */
+/** RN-63: tudo o que o canal guardou, de todas as lives, por tema. */
 export function TemasPage() {
   const { data, isPending, isError, error, refetch } = usePassagensGuardadas();
   const sub = data ? resumoDaPagina(data) : undefined;

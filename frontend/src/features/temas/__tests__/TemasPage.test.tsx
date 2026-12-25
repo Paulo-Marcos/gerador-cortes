@@ -10,7 +10,7 @@ import { LinkDosTemas } from '@/features/editor/temas/LinkDosTemas';
 import { destinosDaPaleta, telaDaRota } from '@/upgrade/upgradeRoutes';
 import { TemasPage } from '../TemasPage';
 
-// RN-61, a página inteira: listar, filtrar, ordenar, voltar à live, anotar e desfazer.
+// RN-63, a página inteira: listar, filtrar, ordenar, voltar à live, anotar e desfazer.
 // De mentira só a rede e as duas peças do Radix que medem o DOM.
 
 vi.mock('@/lib/apiBase', async (original) => ({
