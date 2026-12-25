@@ -6737,6 +6737,39 @@
             "title": "Message",
             "type": "string"
           },
+          "passagens_com_video": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passagens Com Video"
+          },
+          "passagens_mb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passagens Mb"
+          },
+          "passagens_sem_video": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passagens Sem Video"
+          },
           "preservados": {
             "anyOf": [
               {
@@ -9257,6 +9290,10 @@
       },
       "PassagensGuardadasResponse": {
         "properties": {
+          "espaco_dos_videos_mb": {
+            "title": "Espaco Dos Videos Mb",
+            "type": "number"
+          },
           "passagens": {
             "items": {
               "$ref": "#/components/schemas/PassagemComOrigemResponse"
@@ -9266,7 +9303,8 @@
           }
         },
         "required": [
-          "passagens"
+          "passagens",
+          "espaco_dos_videos_mb"
         ],
         "title": "PassagensGuardadasResponse",
         "type": "object"

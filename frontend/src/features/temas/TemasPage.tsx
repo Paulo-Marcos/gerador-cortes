@@ -20,7 +20,7 @@ const VALORES_DE_ORDEM = ORDENS.map((o) => o.valor);
 /** RN-63: tudo o que o canal guardou, de todas as lives, por tema. */
 export function TemasPage() {
   const { data, isPending, isError, error, refetch } = usePassagensGuardadas();
-  const sub = data ? resumoDaPagina(data) : undefined;
+  const sub = data ? resumoDaPagina(data.passagens, data.espaco_dos_videos_mb) : undefined;
   useDefinirChrome({ sub }, [sub]);
 
   return (
@@ -33,14 +33,14 @@ export function TemasPage() {
         />
       ) : isPending ? (
         <EstadoCarregando frase="Buscando as passagens guardadas…" />
-      ) : data.length === 0 ? (
+      ) : data.passagens.length === 0 ? (
         <EstadoVazio
           icone="bookmark"
           titulo="Nenhuma passagem guardada ainda"
           descricao="No editor de um corte, use “Guardar para um tema”. O que você guardar, de qualquer live, aparece aqui."
         />
       ) : (
-        <PassagensGuardadas passagens={data} />
+        <PassagensGuardadas passagens={data.passagens} />
       )}
     </div>
   );
@@ -65,7 +65,7 @@ function PassagensGuardadas({ passagens }: { passagens: PassagemComOrigem[] }) {
       {
         titulo: `Tirar de “${p.tema}”?`,
         detalhe: `${segParaHms(p.inicio_seg)} → ${segParaHms(p.fim_seg)}`,
-        descricao: 'A fala e a anotação guardadas são apagadas. Para tê-las de volta, é preciso guardar de novo pelo editor do corte.',
+        descricao: 'A fala e a anotação guardadas são apagadas, e o vídeo que ficou da live limpa também. Para tê-las de volta, é preciso guardar de novo pelo editor do corte.',
         confirmLabel: 'Tirar do tema',
         tone: 'danger',
       },

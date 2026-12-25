@@ -44,6 +44,8 @@ class PassagemComOrigemResponse(PassagemResponse):
 
 class PassagensGuardadasResponse(_DoServico):
     passagens: list[PassagemComOrigemResponse]
+    # Os vídeos que ficaram das lives já limpas.
+    espaco_dos_videos_mb: float
 
 
 class AnotarPassagemRequest(BaseModel):
@@ -73,7 +75,10 @@ async def listar_temas():
 @router.get("/passagens", response_model=PassagensGuardadasResponse)
 async def listar_passagens_guardadas():
     """As passagens de todos os temas, a guardada por último primeiro."""
-    return {"passagens": await passagens.listar_guardadas()}
+    return {
+        "passagens": await passagens.listar_guardadas(),
+        "espaco_dos_videos_mb": await passagens.espaco_dos_videos_mb(),
+    }
 
 
 @router.put("/passagens/{passagem_id}/anotacao", status_code=204, response_class=Response)

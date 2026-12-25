@@ -103,6 +103,11 @@ class LimpezaDeArquivosResponse(RespostaComCamposOpcionais):
     preservados: list[str] | None = None
     pulados: list[str] | None = None
     erros: list[str] | None = None
+    # RN-15: o que foi guardado desta live para temas, e quanto as cópias ocupam. "Sem
+    # vídeo" é a passagem cuja live já não estava no disco: dela ficam a fala e o link.
+    passagens_com_video: int | None = None
+    passagens_sem_video: int | None = None
+    passagens_mb: float | None = None
 
 
 class PastaAbertaResponse(RespostaApi):
