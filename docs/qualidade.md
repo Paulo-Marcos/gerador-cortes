@@ -163,10 +163,15 @@ commit, e a melhoria fica travada.
   (grupo `react-e-scheduler`); num lote à mão, ponha o `scheduler` na faixa que o
   `react-dom` novo pede. Uma cópia aninhada reprova em `schedulerUnico.d1256.test.ts`.
 - **Tetos que esperam o ok do dono**, porque a versão seguinte só passa mudando arquivo
-  travado: `PyYAML` 6.0.3 (o `lock-check.yml` fixa a mesma), Remotion 4.0.539 (a 4.0.540
+  travado: Remotion 4.0.539 (a 4.0.540
   registra um ouvinte no `window` ao ser importada, e o `buscaNoHistorico.d1239.test.tsx`
   não o tem) e a família `@radix-ui` (o `react-dismissable-layer` 1.2.2 escreve
   `pointer-events` já no HTML do servidor, e o `pecasDaCasca.d1144.test.tsx` só desconta um).
   O Remotion sobe junto no `frontend/` e no `video-renderer/`.
+- **O ESLint tem uma versão por pacote:** 10 no `video-renderer/`, 8 no `frontend/`, que ainda
+  usa o `.eslintrc.cjs`, formato que o 10 removeu (a migração dele segue na D-825). No renderer,
+  as regras vêm embutidas no `@remotion/eslint-config-flat`, até as recomendadas do ESLint: as
+  três que o 10 passou a recomendar (`no-unassigned-vars`, `no-useless-assignment` e
+  `preserve-caught-error`) só chegam quando o Remotion as trouxer.
 - **Os `overrides` de `semver` e `minimatch` no `video-renderer/`** existem porque o Remotion
   4.0.539 fixa versões com alerta. Na 4.0.551 ele já traz as corrigidas: apague os dois.

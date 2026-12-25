@@ -6,7 +6,7 @@ import { useToast } from '@/components/ui/toaster';
 import { useAbrirPasta } from '@/features/projeto-detalhe/useProjetoDetalhe';
 import { ShortsDesteCorte } from '@/features/shorts/ShortsDesteCorte';
 import { useCapaDaLinha } from './useCapaDaLinha';
-import { useFocoDaLinhaNaUrl } from './useFocoDaLinhaNaUrl';
+import { focarALinhaQueVolta, useFocoDaLinhaNaUrl } from './useFocoDaLinhaNaUrl';
 import { cn, formatarDuracaoHMS } from '@/lib/utils';
 import type { Corte, StatusExportCorte } from '@/types/models';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -120,7 +120,7 @@ function useTriagemPeloTeclado({
     [],
     projetoId,
     () => vizinhaAoRiscar.current?.focus(),
-    () => linhaQuePediu.current?.focus(),
+    () => focarALinhaQueVolta(corte?.id ?? '', linhaQuePediu.current),
   );
 
   const aoTeclar = (e: KeyboardEvent<HTMLElement>) => {

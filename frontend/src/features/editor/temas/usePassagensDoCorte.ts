@@ -3,7 +3,8 @@ import { useToast } from '@/components/ui/toaster';
 import { mensagemErro } from '@/lib/mensagemErro';
 import { temasApi, type GuardarPassagemRequest } from '../api/temas';
 
-const TEMAS_KEY = ['temas'] as const;
+/** A raiz de tudo o que é tema: a página dos temas lê e invalida pela mesma. */
+export const TEMAS_KEY = ['temas'] as const;
 /** Sob a mesma raiz: a passagem é da live, então guardar aqui muda também a lista do vizinho. */
 const passagensKey = (corteId: string) => [...TEMAS_KEY, 'passagens-do-corte', corteId] as const;
 

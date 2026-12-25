@@ -44,6 +44,7 @@ def para_modelo(corte_id: str, numero: int, sugestao: SugestaoShort) -> Short:
         score=sugestao.score,
         justificativa=sugestao.justificativa,
         status=StatusShort.SUGERIDO,
+        acompanhar_rosto=True,  # RN-62: ligado no short novo
     )
 
 

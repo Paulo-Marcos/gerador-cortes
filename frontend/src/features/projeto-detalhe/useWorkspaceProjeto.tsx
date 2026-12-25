@@ -8,8 +8,11 @@ import {
   falhaDaConsulta,
   linhaPassaNoFiltro,
   mesclarCortesComExport,
+  moverEntreAsVisiveis,
+  RISCADOS_A_VISTA,
   selecionadosVisiveis,
   semFiltroNoAr,
+  separarOsRiscados,
   subDoWorkspace,
 } from '@/features/projeto-detalhe/cortesDoWorkspace';
 import { acoesDoWorkspace } from '@/features/projeto-detalhe/acoesDoWorkspace';
@@ -20,7 +23,7 @@ import {
   proximaAcaoDaLive,
 } from '@/features/projeto-detalhe/rodapeDoWorkspace';
 import { avaliarProntidaoPublicacao } from '@/features/projeto-detalhe/prontidaoPublicacao';
-import { moverCorte, useCortesProjeto, useReordenarCortes } from '@/features/editor/useCortes';
+import { useCortesProjeto, useReordenarCortes } from '@/features/editor/useCortes';
 import {
   useAbrirPastaProjeto,
   useAnalisarDesviosTodos,
@@ -40,6 +43,7 @@ import { resolveThumbUrl } from '@/lib/api';
 import { cortesApi } from '@/features/editor/api/cortes';
 import { formatarDuracao } from '@/lib/utils';
 import type { Corte, DestinoPublicacao, StatusExportCorte } from '@/types/models';
+import { estaRiscado } from '@/features/editor/riscarCorte';
 import { useCanais } from '@/features/channels/useChannels';
 import { filtroNoArLigado } from '@/upgrade/trilhaDaLive';
 import { useDefinirChrome } from '@/upgrade/UpgradeChrome';
@@ -47,6 +51,7 @@ import { mensagemErro } from '@/lib/mensagemErro';
 import type { CorteFiltro } from './WorkspaceProjetoPage';
 import { avisoDoRefazerTranscricao } from './avisoDoProgresso';
 import { tratarFalhaDoEnvio } from './envioSemCapa';
+import { useChegadaNoRiscado } from './useFocoDaLinhaNaUrl';
 import { useHorarioSugerido } from './useHorarioSugerido';
 
 
@@ -88,15 +93,23 @@ function useConfirmacaoDaLive(id: string) {
 /**
  * A URL da lista. D-1236 (§8.2): a busca mora em `?busca=`, e recarregar ou colar o link a
  * mantêm. Tudo o que a tela escreve vai marcado: não é uma chegada, e o foco da linha por
- * `?corte=` fica onde está.
+ * `?corte=` fica onde está. Os riscados à vista moram em `?riscados=`, ao lado do "No ar".
  */
-function useUrlDaLista() {
+function useUrlDaLista(cortes: Corte[] | undefined) {
   const [, definir] = useSearchParams();
   const [parametros, gravar] = useParametrosDaUrl();
   const setParametros = (proximo: (atuais: URLSearchParams) => URLSearchParams) =>
     definir(proximo, { state: ESCRITA_DA_TELA });
   const setBusca = (texto: string) => gravar({ busca: texto }, { digitando: true, semNovaChegada: true });
-  return { parametros, setParametros, busca: parametros.get('busca') ?? '', setBusca };
+  const riscadosAVista = parametros.get('riscados') === RISCADOS_A_VISTA;
+  const alternarRiscados = () =>
+    gravar({ riscados: riscadosAVista ? null : RISCADOS_A_VISTA }, { semNovaChegada: true });
+  // Troca o passo do histórico: o voltar leva ao Fire de onde se veio, e não à lista sem o corte.
+  // Sem a marca da tela, porque é a mesma chegada: a linha toma o foco até de quem o tem (a seta "Voltar").
+  useChegadaNoRiscado(cortes, riscadosAVista, () =>
+    definir((atuais) => new URLSearchParams([...atuais, ['riscados', RISCADOS_A_VISTA]]), { replace: true }),
+  );
+  return { parametros, setParametros, busca: parametros.get('busca') ?? '', setBusca, riscadosAVista, alternarRiscados };
 }
 
 export function useWorkspaceProjeto() {
@@ -140,7 +153,7 @@ export function useWorkspaceProjeto() {
   // D-866: a etapa Publicado da trilha abre o Workspace com o filtro "No ar".
   // Ele mora na URL para o link da trilha chegar filtrado e o voltar desfazer.
   // D-1236: a busca da lista mora lá também.
-  const { parametros, setParametros, busca, setBusca } = useUrlDaLista();
+  const { parametros, setParametros, busca, setBusca, riscadosAVista, alternarRiscados } = useUrlDaLista(cortesQuery.data);
   const soNoAr = filtroNoArLigado(parametros.toString());
   const tirarFiltroNoAr = () => setParametros(semFiltroNoAr);
   const cortes = useMemo(() => cortesQuery.data ?? [], [cortesQuery.data]);
@@ -165,14 +178,17 @@ export function useWorkspaceProjeto() {
     [statusList, porId],
   );
 
-  const linhas: CorteFiltro[] = useMemo(() => {
+  const { linhas, riscados } = useMemo(() => {
     const termo = busca.trim().toLowerCase();
-    return statusList
+    const achadas: CorteFiltro[] = statusList
       .map((status) => ({ status, corte: porId.get(status.corte_id) }))
       .filter(({ status }) => linhaPassaNoFiltro(status, termo, soNoAr));
-  }, [statusList, porId, busca, soNoAr]);
+    return separarOsRiscados(achadas, riscadosAVista);
+  }, [statusList, porId, busca, soNoAr, riscadosAVista]);
 
-  const fires = useMemo(() => cortes.filter((c) => c.is_fire).length, [cortes]);
+  // RN-05: riscado não conta. Com ele fora da lista, o resumo não pode somá-lo.
+  const vivos = useMemo(() => cortes.filter((c) => !estaRiscado(c)), [cortes]);
+  const fires = vivos.filter((c) => c.is_fire).length;
   const publicados = statusList.filter((s) => s.youtube_url_publicado).length;
   const agendados = statusList.filter(
     (s) => s.youtube_scheduled_at && !s.youtube_url_publicado,
@@ -236,11 +252,7 @@ export function useWorkspaceProjeto() {
   }
 
   function mover(corteId: string, delta: -1 | 1) {
-    const novaOrdem = moverCorte(
-      cortes.map((c) => ({ id: c.id })),
-      corteId,
-      delta,
-    );
+    const novaOrdem = moverEntreAsVisiveis(cortes, linhas, corteId, delta);
     if (novaOrdem) reordenar.mutate(novaOrdem);
   }
 
@@ -360,7 +372,7 @@ export function useWorkspaceProjeto() {
   const duracao = dados?.duracao_segundos ? formatarDuracao(dados.duracao_segundos) : '—';
 
   // O resumo da live: o subtítulo da linha do topo e a linha embaixo do título da tela.
-  const resumo = subDoWorkspace({ duracao, cortes: cortes.length, fires, publicados, agendados, arquivosLimpos: Boolean(dados?.arquivos_limpos) });
+  const resumo = subDoWorkspace({ duracao, cortes: vivos.length, fires, publicados, agendados, arquivosLimpos: Boolean(dados?.arquivos_limpos) });
 
   const navigate = useNavigate();
   const proxima = proximaAcaoDaLive({
@@ -403,6 +415,7 @@ export function useWorkspaceProjeto() {
       id, dados?.titulo_live, dados?.youtube_url, dados?.arquivos_limpos,
       duracao,
       cortes.length,
+      vivos.length,
       fires,
       publicados,
       agendados,
@@ -414,5 +427,5 @@ export function useWorkspaceProjeto() {
     ],
   );
 
-  return { agendarEm, alternarSelecao, analisando, analisarDesviosTodos, analiseAberta, aplicarEmLote, atualizarTudo, auditoriaAberta, busca, canalAtivo, capaParaPublicar, confirmacao, confirmarLiberar, confirmarUrlManual, cortes, dados, destinoALiberar, dispararTrechosTodos, emLote, enviandoId, enviarYoutube, cortesCarregados: Boolean(cortesQuery.data), falhaDosCortes: falhaDaConsulta(cortesQuery), fires, id, informarUrlDe, liberarDe, linhas, mover, novoCorteAberto, progresso, prontidao, publicarAberto, publicarDe, reordenar, resumo, selecionados, setAgendarEm, setAnaliseAberta, setAuditoriaAberta, setBusca, setDestinoALiberar, setInformarUrlDe, setLiberarDe, setNovoCorteAberto, setPublicarAberto, setPublicarDe, setSelecionados, setTiktokAberto, setUrlManual, soNoAr, statusList, tiktokAberto, tirarFiltroNoAr, urlManual };
+  return { agendarEm, alternarSelecao, analisando, analisarDesviosTodos, analiseAberta, aplicarEmLote, atualizarTudo, auditoriaAberta, busca, canalAtivo, capaParaPublicar, confirmacao, confirmarLiberar, confirmarUrlManual, cortes, dados, destinoALiberar, dispararTrechosTodos, emLote, enviandoId, enviarYoutube, cortesCarregados: Boolean(cortesQuery.data), falhaDosCortes: falhaDaConsulta(cortesQuery), fires, id, informarUrlDe, liberarDe, linhas, mover, novoCorteAberto, progresso, prontidao, publicarAberto, publicarDe, reordenar, resumo, riscados: { total: riscados, aVista: riscadosAVista, alternar: alternarRiscados }, selecionados, setAgendarEm, setAnaliseAberta, setAuditoriaAberta, setBusca, setDestinoALiberar, setInformarUrlDe, setLiberarDe, setNovoCorteAberto, setPublicarAberto, setPublicarDe, setSelecionados, setTiktokAberto, setUrlManual, soNoAr, statusList, tiktokAberto, tirarFiltroNoAr, urlManual };
 }

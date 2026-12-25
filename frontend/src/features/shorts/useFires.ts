@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { linhaDoCortePath } from '@/features/post-production/postProductionNavigation';
+import type { ScreenAction } from '@/upgrade/ScreenHeader';
 import { shortsApi, type AndamentoDaLive, type FireComBruto } from './shortsApi';
 
 export const FIRES_KEY = ['shorts', 'fires'] as const;
@@ -26,6 +27,22 @@ export function rotulosDoFire(fire: FireComBruto | undefined) {
     { texto: fire.projeto_titulo, to: `/projetos/${fire.projeto_id}` },
     { texto: `Corte #${fire.numero}`, to: linhaDoCortePath(fire.projeto_id, fire.corte_id) },
   ];
+}
+
+/**
+ * O caminho do Fire até a linha do corte, na lista de cortes da live, para as duas telas dele.
+ *
+ * As migalhas acima apontam para o mesmo lugar, mas a linha do topo só as usa por baixo: na
+ * tela não havia onde clicar. Devolve lista para entrar no cabeçalho com `...`: sem o Fire
+ * carregado não há destino, e a ação não aparece.
+ */
+export function acaoVerCorteNaLive(
+  fire: FireComBruto | undefined,
+  navegar: (destino: string) => void,
+): ScreenAction[] {
+  if (!fire) return [];
+  const destino = linhaDoCortePath(fire.projeto_id, fire.corte_id);
+  return [{ icone: 'list', texto: 'Ver o corte na live', onClick: () => navegar(destino) }];
 }
 
 export const estaRodando = (live: AndamentoDaLive) =>
