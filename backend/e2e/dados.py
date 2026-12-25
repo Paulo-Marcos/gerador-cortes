@@ -19,12 +19,14 @@ from app.models import (
     LiveCandidata,
     MetadadoCorte,
     MetadadoShort,
+    PassagemGuardada,
     Projeto,
     PublicacaoShort,
     Short,
     StatusCorte,
     StatusProjeto,
     StatusShort,
+    Tema,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -274,6 +276,28 @@ def _ranking() -> list[LiveCandidata]:
     ]
 
 
+def _passagens() -> list[PassagemGuardada]:
+    """Uma com fala longa e anotação, outra sem nada disso: os dois desenhos do cartão."""
+
+    def passagem(id_: str, tema_id: str, inicio: float, **mais) -> PassagemGuardada:
+        return PassagemGuardada(
+            id=id_,
+            tema_id=tema_id,
+            video_id="live-de-tema",
+            url_da_live="https://www.youtube.com/watch?v=live-de-tema",
+            data_da_live="20261101",
+            titulo_da_live=TITULO_DA_LIVE,
+            inicio_seg=inicio,
+            fim_seg=inicio + 20,
+            **mais,
+        )
+
+    return [
+        passagem("passagem-completa", "tema-curto", 80, fala=_TITULO_LONGO * 3, anotacao="Abre."),
+        passagem("passagem-sem-fala", "tema-longo", 200),
+    ]
+
+
 def _video(destino: Path, segundos: int, tamanho: str) -> None:
     """Imagem de teste do ffmpeg, com som. A taxa fixa passa de 1 MB, que é o piso do app."""
     destino.parent.mkdir(parents=True, exist_ok=True)
@@ -338,4 +362,12 @@ async def gravar_banco(db: AsyncSession) -> None:
         for s in prontos
     )
     db.add_all([*_publicacoes(), *_ranking()])
+    db.add_all(
+        [
+            Tema(id="tema-curto", nome="Platão", chave="platao"),
+            Tema(id="tema-longo", nome=_TITULO_LONGO[:80], chave="tema-longo"),
+        ]
+    )
+    await db.flush()
+    db.add_all(_passagens())
     await db.commit()

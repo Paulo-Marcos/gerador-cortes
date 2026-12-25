@@ -10,6 +10,7 @@ geometria e navegação, nunca imagem.
 | O voltar do app leva à tela de origem | Biblioteca → live, live → Editor, Pós, Metadados e Revisão, e Shorts → Fire |
 | O voltar do navegador leva à tela de origem | da live para Cortes, Pós, Metadados e Revisão |
 | A Pós sem `?corte=` escolhe um corte sem pedir o de id vazio | Pós |
+| A página Temas mostra as passagens guardadas e filtra por tema | Temas |
 | As sete etapas da trilha cabem na linha | telas de dentro da live |
 | A dica da busca, os pesos do ranking e o tamanho do vídeo aparecem à vista | Biblioteca, Ranking e Revisão |
 
