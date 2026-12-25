@@ -25,6 +25,18 @@ _COLUNA_DE_FAIXA = 0.6
 # Colunas a mais depois da faixa: a compressão borra a divisa.
 _FOLGA_DA_DIVISA = 2
 
+# A divisa da faixa é uma reta de cima a baixo: a cor muda ao menos isto, de uma coluna
+# para outra alguns pixels adiante, na maior parte das linhas. O contorno de uma pessoa
+# muda de coluna a cada linha.
+_MUDANCA_DE_COR = 25
+_ALCANCE_DA_DIVISA = 6
+
+# Lateral verde mais larga que isto não passa por faixa sem dúvida.
+_FAIXA_MAIS_LARGA = 0.25
+
+# A faixa é desenhada, de cor chapada; o pano verde tem luz e ruído de câmera.
+_VARIACAO_DO_CHAPADO = 3
+
 
 @dataclass(frozen=True)
 class LeituraDaRegiao:
@@ -32,12 +44,14 @@ class LeituraDaRegiao:
 
     quadros: list[list[RostoDetectado]]
     livre: tuple[float, float]
+    verde_incerto: bool = False
+    """Há verde numa lateral que pode ser a faixa ou o fundo atrás da pessoa."""
 
 
 async def ler_regiao(video: Path, regiao: dict, instantes: list[float]) -> LeituraDaRegiao:
     """Lê os instantes pedidos numa thread: o cv2 é síncrono e prenderia o event loop.
 
-    Levanta `DeteccaoIndisponivel` quando não dá para abrir o vídeo.
+    Levanta `DeteccaoIndisponivel` quando não dá para abrir o vídeo ou ler um quadro.
     """
     return await asyncio.to_thread(_ler_regiao, video, regiao, instantes)
 
@@ -51,7 +65,7 @@ def _ler_regiao(video: Path, regiao: dict, instantes: list[float]) -> LeituraDaR
     if not captura.isOpened():
         raise detector_rosto.DeteccaoIndisponivel(f"OpenCV nao conseguiu abrir {video.name}")
     quadros: list[list[RostoDetectado]] = []
-    esquerda, direita = 0.0, 1.0
+    faixas: list[tuple[float | None, float | None]] = []
     try:
         for segundo in instantes:
             quadro = detector_rosto.ler_quadro(cv2, captura, segundo)
@@ -60,25 +74,49 @@ def _ler_regiao(video: Path, regiao: dict, instantes: list[float]) -> LeituraDaR
                 quadros.append([])
                 continue
             quadros.append(detector_rosto.rostos_no_quadro(cv2, cascata, pedaco))
-            inicio, fim = _medir_parte_livre(cv2, pedaco)
-            # O pior quadro manda: a janela é uma só para o trecho inteiro.
-            esquerda, direita = max(esquerda, inicio), min(direita, fim)
+            faixas.append((_medir_faixa(cv2, pedaco), _medir_faixa(cv2, cv2.flip(pedaco, 1))))
     finally:
         captura.release()
-    return LeituraDaRegiao(quadros, (esquerda, direita))
+    if not faixas:
+        # "Rosto em 0 de 12 quadros" diria que alguém olhou, e ninguém olhou.
+        raise detector_rosto.DeteccaoIndisponivel(f"nenhum quadro de {video.name} pode ser lido")
+
+    if any(lado is None for par in faixas for lado in par):
+        return LeituraDaRegiao(quadros, (0.0, 1.0), verde_incerto=True)
+    # O pior quadro manda: a janela é uma só para o trecho inteiro.
+    esquerda, direita = (max(lado) for lado in zip(*faixas, strict=True))
+    return LeituraDaRegiao(quadros, (esquerda, 1 - direita))
 
 
-def _medir_parte_livre(cv2, pedaco) -> tuple[float, float]:
-    """De onde até onde, em frações da largura, não há faixa verde nas laterais."""
+def _medir_faixa(cv2, pedaco) -> float | None:
+    """A largura da faixa da live na lateral ESQUERDA, em fração, ou `None` na dúvida.
+
+    Verde na lateral também pode ser o pano atrás da pessoa, e ele não segura a janela.
+    O que separa os dois é a divisa: a faixa acaba numa reta de cima a baixo. Isso vale
+    mesmo com o pano logo depois dela, desde que os dois verdes sejam diferentes.
+    """
     verde = cv2.inRange(cv2.cvtColor(pedaco, cv2.COLOR_BGR2HSV), _VERDE_MIN, _VERDE_MAX)
-    e_faixa = ((verde > 0).mean(axis=0) >= _COLUNA_DE_FAIXA).tolist()
-    largura = len(e_faixa)
-    if all(e_faixa):
-        # Tudo verde não é faixa, é o cenário (chroma): não há lateral a evitar.
-        return 0.0, 1.0
-    antes = e_faixa.index(False)
-    depois = e_faixa[::-1].index(False)
-    return (
-        (antes + _FOLGA_DA_DIVISA) / largura if antes else 0.0,
-        1 - (depois + _FOLGA_DA_DIVISA) / largura if depois else 1.0,
-    )
+    e_verde = ((verde > 0).mean(axis=0) >= _COLUNA_DE_FAIXA).tolist()
+    largura = len(e_verde)
+    colunas = e_verde.index(False) if False in e_verde else largura
+    if not colunas:
+        return 0.0
+
+    adiante = cv2.absdiff(pedaco[:, _ALCANCE_DA_DIVISA:], pedaco[:, :-_ALCANCE_DA_DIVISA])
+    muda = (adiante.max(axis=2) >= _MUDANCA_DE_COR).mean(axis=0)[:colunas]
+    divisas = (muda >= _COLUNA_DE_FAIXA).nonzero()[0]
+    if len(divisas):
+        # A última: antes dela pode haver outra, de um enfeite da própria faixa.
+        faixa = (int(divisas[-1]) + 1 + _FOLGA_DA_DIVISA) / largura
+        return faixa if faixa <= _FAIXA_MAIS_LARGA else None
+    # Sem divisa é o pano. Cor chapada, porém, é de desenho: pode ser uma faixa do mesmo
+    # verde do pano, ou uma de borda que não é reta.
+    return None if _e_chapada(pedaco[:, 0]) else 0.0
+
+
+def _e_chapada(coluna) -> bool:
+    """Se a cor quase não varia de cima a baixo, na maior parte da coluna."""
+    ordenada = coluna.astype(int)
+    ordenada.sort(axis=0)
+    desvio = abs(coluna.astype(int) - ordenada[len(ordenada) // 2]).max(axis=1)
+    return bool((desvio <= _VARIACAO_DO_CHAPADO).mean() >= _COLUNA_DE_FAIXA)

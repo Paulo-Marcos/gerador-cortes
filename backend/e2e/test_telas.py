@@ -44,6 +44,7 @@ _POS = f"{_LIVE}/post-production?corte={FIRE}"
 TELAS = {
     "biblioteca": "/projetos",
     "cortes-da-live": _LIVE,
+    "riscados-a-vista": f"{_LIVE}?riscados=visiveis",
     "live-sem-cortes": f"/projetos/{LIVE_VAZIA}",
     "live-com-erro": "/projetos/live-com-erro",
     "editor": _EDITOR,
@@ -54,6 +55,7 @@ TELAS = {
     "fire": f"/shorts/{FIRE}",
     "prateleira": f"/shorts/{FIRE}/workspace",
     "prontos": "/prontos",
+    "temas": "/temas",
     "buscar-lives": "/buscar-lives",
     "ranking": "/ranking-lives",
     "padroes-de-capa": "/padroes-thumbnail",
@@ -213,21 +215,12 @@ def test_tela_abre_e_recarrega_no_mesmo_lugar_sem_erro_nem_rolagem_aninhada(
 
 
 @pytest.mark.parametrize(
-    ("tela", "onde"),
-    [
-        ("cortes-da-live", "body"),
-        ("biblioteca", "body"),
-        ("shorts", "body"),
-        ("fire", "body"),
-        ("editor", "body"),
-        ("pos", "body"),
-    ],
+    "tela",
+    ["cortes-da-live", "riscados-a-vista", "biblioteca", "shorts", "fire", "editor", "pos"],
 )
-def test_menu_aberto_fica_inteiro_a_vista_e_o_esc_devolve_o_foco(
-    pagina: Page, tela: str, onde: str
-) -> None:
+def test_menu_aberto_fica_inteiro_a_vista_e_o_esc_devolve_o_foco(pagina: Page, tela: str) -> None:
     _abrir(pagina, TELAS[tela])
-    gatilhos = pagina.locator(f"{onde} [aria-haspopup=menu]:visible")
+    gatilhos = pagina.locator("[aria-haspopup=menu]:visible")
     assert gatilhos.count() > 0
 
     for gatilho in gatilhos.all():
@@ -244,6 +237,9 @@ def test_menu_aberto_fica_inteiro_a_vista_e_o_esc_devolve_o_foco(
     ("origem", "abrir", "nome_da_origem"),
     [
         ("biblioteca", "main button[aria-label^='Abrir a live']", "Biblioteca"),
+        ("cortes-da-live", "main button[aria-label^='Abrir o corte 3']", TITULO_DA_LIVE),
+        ("cortes-da-live", "header a[aria-label^='Pós']", TITULO_DA_LIVE),
+        ("cortes-da-live", "header a[aria-label^='Metadados']", TITULO_DA_LIVE),
         ("cortes-da-live", "header a[aria-label^='Revisão']", TITULO_DA_LIVE),
         ("shorts", "main a[href*='/shorts/']", "Shorts"),
     ],
@@ -397,6 +393,45 @@ def test_com_a_api_fora_do_ar_a_live_nao_afirma_que_tem_0_cortes(pagina: Page, a
     expect(pagina.get_by_text("sem os dados da live").first).to_be_visible()
     expect(pagina.get_by_text("0 cortes")).to_have_count(0)
     expect(pagina.get_by_text("Live não encontrada")).to_have_count(0)
+
+
+def test_a_pos_sem_corte_na_url_escolhe_um_sem_pedir_corte_vazio(pagina: Page) -> None:
+    erros = _vigiar(pagina)
+    _abrir(pagina, f"{_LIVE}/post-production")
+
+    expect(pagina).to_have_url(re.compile(r"/post-production\?corte=.+"))
+    _assentar(pagina)
+    assert erros == []
+
+
+@pytest.mark.parametrize("tela", ["cortes-da-live", "editor", "pos", "metadados", "revisao"])
+def test_a_trilha_da_live_aparece_inteira(pagina: Page, tela: str) -> None:
+    _abrir(pagina, TELAS[tela])
+    trilha = pagina.get_by_role("navigation", name="Etapas da live")
+
+    expect(trilha.get_by_role("link")).to_have_count(7)
+    assert trilha.evaluate("(e) => e.scrollWidth - e.clientWidth") <= 0
+
+
+def test_a_dica_da_busca_aparece_inteira(pagina: Page) -> None:
+    _abrir(pagina, TELAS["biblioteca"])
+    dica = pagina.get_by_role("button", name="Buscar live, tela ou ação").locator("span")
+
+    assert dica.evaluate("(e) => e.scrollWidth - e.clientWidth") <= 0
+
+
+def test_os_pesos_do_ranking_abrem_a_vista(pagina: Page) -> None:
+    _abrir(pagina, TELAS["ranking"])
+    pagina.get_by_role("button", name="Pesos do ranking").click()
+
+    expect(pagina.get_by_role("heading", name="Pesos do ranking")).to_be_in_viewport()
+
+
+def test_a_revisao_mostra_o_tamanho_do_arquivo(pagina: Page) -> None:
+    """O vídeo inventado é 640x360 (`dados.py`)."""
+    _abrir(pagina, TELAS["revisao"])
+
+    expect(pagina.get_by_text("640×360", exact=True)).to_be_visible()
 
 
 def test_as_sondas_enxergam_o_defeito(pagina: Page) -> None:

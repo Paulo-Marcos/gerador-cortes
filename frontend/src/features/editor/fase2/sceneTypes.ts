@@ -67,12 +67,12 @@ export const TIPOS_CENA: Record<CenaTipo, TipoMeta> = {
     ...TOM_INFO,
   },
   card_informacao: {
-    label: 'Card de informacao',
+    label: 'Card de informação',
     icon: 'FileText',
     ...TOM_AVISO,
   },
   destaque_numerico: {
-    label: 'Destaque numerico',
+    label: 'Destaque numérico',
     icon: 'Hash',
     ...TOM_OK,
   },
@@ -102,17 +102,17 @@ export const TIPOS_CENA: Record<CenaTipo, TipoMeta> = {
     ...TOM_ERRO,
   },
   ficha_biografica: {
-    label: 'Ficha biografica',
+    label: 'Ficha biográfica',
     icon: 'AtSign',
     ...TOM_IRIS,
   },
   marco_historico: {
-    label: 'Marco historico',
+    label: 'Marco histórico',
     icon: 'CalendarDays',
     ...TOM_OK,
   },
   citacao_autor: {
-    label: 'Citacao',
+    label: 'Citação',
     icon: 'BookOpen',
     ...TOM_INFO,
   },
@@ -122,7 +122,7 @@ export const TIPOS_CENA: Record<CenaTipo, TipoMeta> = {
     ...TOM_INFO,
   },
   definicao_termo: {
-    label: 'Definicao',
+    label: 'Definição',
     icon: 'Brain',
     ...TOM_AVISO,
   },

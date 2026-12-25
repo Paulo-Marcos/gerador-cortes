@@ -10,7 +10,7 @@ import { useTamanhoDaLinhaDoTempo } from './tamanhoDaLinhaDoTempo';
 // sincronia se ajusta na pergunta do som (D-1095), e o valor aqui é o atual,
 // ainda não salvo, para a faixa acompanhar o ajuste.
 
-type CorteDaFaixa = { inicio_seg: number; fim_seg: number; desvios?: Desvio[] | null };
+type CorteDaFaixa = { inicio_seg: number; fim_seg: number; desvios?: Desvio[] | null; sincronia_por_parte?: unknown[] | null };
 
 interface Props {
   corte: CorteDaFaixa;

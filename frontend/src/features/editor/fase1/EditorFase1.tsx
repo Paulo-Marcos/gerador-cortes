@@ -6,7 +6,7 @@ import { TimelinePanel } from './TimelinePanel';
 import { PainelComFaixaDoBruto } from './FaixaDoBruto';
 import { seloDoPlayer } from '../useBruto';
 import { RightTabsPanel } from './RightTabsPanel';
-import { useSomDoCorte } from './useSomDoCorte';
+import { useSomDoCorte, type SincroniaPorParte } from './useSomDoCorte';
 import type { TrechosRiscados } from '../useTrechosRiscados';
 import { Icon } from '@/upgrade/Icon';
 import { FERRAMENTA_ICONE } from '../salaDoEditor';
@@ -59,7 +59,7 @@ function useTrechosRecolhidos(): [boolean, () => void, boolean] {
   return [efetivo, alternar, mostrarReabrir];
 }
 
-interface Props {
+export interface PropsDoEditorFase1 {
   videoSrc: string;
   audioSrc: string;
   waveformPeaksSrc: string;
@@ -75,6 +75,8 @@ interface Props {
   audioPreviewStartSec?: number;
   audioOffsetMs?: number;
   onAudioOffsetChange: (ms: number) => void;
+  /** RN-64: vem do EditorComPartes, que lê a medida. */
+  porParte?: SincroniaPorParte;
   onTimeUpdate: (t: number) => void;
   onSeek: (seg: number) => void;
   onChangeSpeed: (delta: number) => void;
@@ -129,6 +131,7 @@ export function EditorFase1({
   audioPreviewStartSec,
   audioOffsetMs,
   onAudioOffsetChange,
+  porParte,
   onTimeUpdate,
   onSeek,
   onChangeSpeed,
@@ -159,12 +162,11 @@ export function EditorFase1({
   onGerarManual,
   onGerarTrechosIA,
   pending,
-}: Props) {
+}: PropsDoEditorFase1) {
   const brutoPronto = brutoProntoProp ?? !!brutoStatus?.clip_gerado;
-  const statusBruto =
-    (brutoStatus?.status as 'idle' | 'processando' | 'concluido' | 'erro') ?? 'idle';
+  const statusBruto = (brutoStatus?.status as 'idle' | 'processando' | 'concluido' | 'erro') ?? 'idle';
   const [trechosRecolhidos, alternarTrechos, mostrarReabrir] = useTrechosRecolhidos();
-  const { som, noPlayer } = useSomDoCorte({ corteId: corte.id, audioPreviewSrc, audioPreviewStartSec, audioOffsetMs, onAudioOffsetChange });
+  const { som, noPlayer } = useSomDoCorte({ corteId: corte.id, audioPreviewSrc, audioPreviewStartSec, audioOffsetMs, onAudioOffsetChange, ...porParte });
 
   return (
     <div className="flex h-full min-w-0">

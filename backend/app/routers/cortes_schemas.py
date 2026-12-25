@@ -180,6 +180,15 @@ class SugestaoDaIa(BaseModel):
     titulo: str = ""
 
 
+class ParteDaSincroniaSchema(BaseModel):
+    """RN-64: de onde até onde (tempo da live), quanto e o que está atrasado."""
+
+    inicio_seg: float
+    fim_seg: float
+    atraso_ms: int
+    alvo: Literal["webcam", "tela", "imagem"]
+
+
 class CorteResponse(BaseModel):
     # D-1040: só `adicionar-desvio` liga: o trecho gravou, a transcrição ficou para trás.
     sincronia_falhou: bool = False
@@ -221,6 +230,8 @@ class CorteResponse(BaseModel):
     cenas_validadas_em: datetime | None = None
     # F-063: offset fino de áudio (lip-sync), em ms. Positivo atrasa, negativo adianta.
     audio_offset_ms: int = 0
+    # RN-64: as partes com sincronia própria ([] = nenhuma).
+    sincronia_por_parte: list[ParteDaSincroniaSchema] = []
     # F-054: sugestões de mudança de cena detectadas no bruto.
     segmentos_detectados: list[SegmentoDetectadoDoCorte] = []
     # D-576: ordem de exibição dos blocos ([] = cronológica).
@@ -271,6 +282,8 @@ class AtualizarCorteRequest(BaseModel):
     hints_thumbnail: str | None = None
     # F-063: offset fino de áudio (lip-sync) por corte, em milissegundos.
     audio_offset_ms: int | None = None
+    # RN-64: a lista inteira das partes; [] tira todas.
+    sincronia_por_parte: list[ParteDaSincroniaSchema] | None = None
 
 
 class RemoverDesvioRequest(BaseModel):

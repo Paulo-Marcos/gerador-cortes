@@ -31,7 +31,7 @@ export const LOG_OPTIONS: Array<{ value: LogLevel; label: string; description: s
   {
     value: 'info',
     label: 'Informativo',
-    description: 'Mostra inicio, etapas, conclusao, erros e tempo decorrido.',
+    description: 'Mostra início, etapas, conclusão, erros e tempo decorrido.',
   },
   {
     value: 'debug',
@@ -56,14 +56,14 @@ const DEFAULT_RENDER: RenderSettings = {
 const FALLBACK_FILTERS: FiltroExport[] = [
   {
     id: 'cinematic_iii',
-    nome: 'Cinematico III',
-    descricao: 'Referencia pesada',
+    nome: 'Cinemático III',
+    descricao: 'Referência pesada',
     tem_filtro_visual: true,
   },
   {
     id: 'bypass_dourado_aberto',
-    nome: 'Bypass Cinematico Dourado',
-    descricao: 'Padrao leve',
+    nome: 'Bypass Cinemático Dourado',
+    descricao: 'Padrão leve',
     tem_filtro_visual: true,
   },
 ];
@@ -96,7 +96,7 @@ export function AppSettingsControls() {
       notify('Nome do mascote atualizado.', { tone: 'success', title: 'Ajustes' });
     },
     onError: () =>
-      notify('Nao foi possivel salvar o nome do mascote.', { tone: 'error', title: 'Ajustes' }),
+      notify('Não foi possível salvar o nome do mascote.', { tone: 'error', title: 'Ajustes' }),
   });
 
   const updateMutation = useMutation({
@@ -105,7 +105,7 @@ export function AppSettingsControls() {
       queryClient.setQueryData(['app-settings'], settings);
       notify('Ajustes atualizados.', { tone: 'success', title: 'Ajustes' });
     },
-    onError: () => notify('Nao foi possivel salvar o ajuste.', { tone: 'error', title: 'Ajustes' }),
+    onError: () => notify('Não foi possível salvar o ajuste.', { tone: 'error', title: 'Ajustes' }),
   });
 
   const data = settingsQuery.data;
@@ -150,12 +150,12 @@ export function AppSettingsControls() {
     <div className="grid gap-3">
       {settingsQuery.isError && (
         <p className="rounded-campo border border-erro/30 bg-erro/10 px-3 py-2 text-sm text-erro">
-          Nao foi possivel carregar os ajustes.
+          Não foi possível carregar os ajustes.
         </p>
       )}
 
       <label className="grid gap-1.5">
-        <span className={sectionLabelCls}>Filtro global padrao</span>
+        <span className={sectionLabelCls}>Filtro global padrão</span>
         <select name="filtro_global_padrao"
           value={selectedFilter}
           disabled={isBusy}
@@ -171,7 +171,7 @@ export function AppSettingsControls() {
       </label>
 
       <label className="grid gap-1.5">
-        <span className={sectionLabelCls}>Velocidade padrao do player</span>
+        <span className={sectionLabelCls}>Velocidade padrão do player</span>
         <select name="velocidade_player_padrao"
           value={velocidadePlayer}
           disabled={isBusy}
@@ -187,8 +187,8 @@ export function AppSettingsControls() {
           ))}
         </select>
         <span className="text-xs font-normal text-fg-2">
-          Velocidade com que Editor, Revisao Final e Pos-producao abrem. So afeta a reproducao na
-          tela &mdash; o video exportado sai sempre em 1,00×.
+          Velocidade com que Editor, Revisão Final e Pós-produção abrem. Só afeta a reprodução na
+          tela &mdash; o vídeo exportado sai sempre em 1,00×.
         </span>
       </label>
 
@@ -196,7 +196,7 @@ export function AppSettingsControls() {
         <span className={sectionLabelCls}>Contexto ao redor do corte</span>
         <div className="grid grid-cols-2 gap-3">
           <label className={labelCls}>
-            Antes do inicio (s)
+            Antes do início (s)
             <input name="contexto_antes_seg" inputMode="numeric"
               type="number"
               min={CONTEXTO_MIN_SEG}
@@ -223,19 +223,19 @@ export function AppSettingsControls() {
           </label>
         </div>
         <span className="text-xs font-normal text-fg-2">
-          Quanto da live o editor carrega alem do corte, para voce ouvir o que veio antes/depois e
-          esticar a borda quando faltar contexto. Padrao 60s e 300s. Janela maior demora mais para
-          abrir o corte na primeira vez, porque o audio precisa ser extraido de novo.
+          Quanto da live o editor carrega além do corte, para você ouvir o que veio antes/depois e
+          esticar a borda quando faltar contexto. Padrão 60s e 300s. Janela maior demora mais para
+          abrir o corte na primeira vez, porque o áudio precisa ser extraído de novo.
         </span>
       </div>
 
       <div className="grid gap-1.5">
-        <span className={sectionLabelCls}>Layout YouTube padrao global</span>
+        <span className={sectionLabelCls}>Layout YouTube padrão global</span>
         <div className="flex items-center justify-between gap-3 rounded-campo border border-fio-2 bg-painel-solido px-3 py-2 text-sm">
           <span className="text-fg">
             {temLayoutGlobal ? 'Definido' : 'Nenhum'}
             <span className="ml-2 text-xs text-fg-2">
-              (edite pelo editor, em Layout YouTube → “Definir como padrao global”)
+              (edite pelo editor, em Layout YouTube → “Definir como padrão global”)
             </span>
           </span>
           {temLayoutGlobal && (
@@ -271,7 +271,7 @@ export function AppSettingsControls() {
 
       <div className="h-px bg-[var(--cc-fio-2)]" />
 
-      <div className="grid gap-2" role="radiogroup" aria-label="Nivel de logs">
+      <div className="grid gap-2" role="radiogroup" aria-label="Nível de logs">
         <span className={sectionLabelCls}>Logs</span>
         {LOG_OPTIONS.map((option) => {
           const active = selectedLevel === option.value;
@@ -318,10 +318,10 @@ export function AppSettingsControls() {
       <div className="h-px bg-[var(--cc-fio-2)]" />
 
       <div className="grid gap-2">
-        <span className={sectionLabelCls}>Renderizacao</span>
+        <span className={sectionLabelCls}>Renderização</span>
         <div className="grid grid-cols-2 gap-3">
           <label className={labelCls}>
-            Concorrencia de overlay
+            Concorrência de overlay
             <input name="overlay_concurrency" inputMode="numeric"
               type="number"
               min={1}

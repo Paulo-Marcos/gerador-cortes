@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 import { AudioSyncControl } from './AudioSyncControl';
 import { PerguntaDaDecisao } from './DecisoesDoCorte';
 import { formatarComSinal } from './descreverOBruto';
+import { PartesDaSincronia } from './PartesDaSincronia';
 import type { SomDoCorte } from './useSomDoCorte';
 import { FOCO } from '../salaDoEditor';
 
@@ -53,6 +54,13 @@ export function PerguntaDoSom({ som }: { som: SomDoCorte }) {
             Está certo
           </button>
         </AudioSyncControl>
+        {som.partes ? (
+          <PartesDaSincronia
+            {...som.partes}
+            ajusteInteiroMs={som.offsetMs}
+            onVer={som.podeOuvir ? som.ouvir : undefined}
+          />
+        ) : null}
       </div>
     </PerguntaDaDecisao>
   );

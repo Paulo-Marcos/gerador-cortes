@@ -102,7 +102,7 @@ export function AdicionarCorteModal({
       open={open} pendente={!ocupado && digitouNoCorte(inicio, fim, titulo)}
       onClose={ocupado ? () => {} : onClose}
       title="Adicionar corte manualmente"
-      description="Informe inicio e fim em HH:MM:SS."
+      description="Informe início e fim em HH:MM:SS."
       footer={
         <>
           <Button type="button" variant="secundario" onClick={onClose} disabled={ocupado}>
@@ -119,7 +119,7 @@ export function AdicionarCorteModal({
         <div className="grid grid-cols-2 gap-3">
           <label className="grid gap-1.5">
             <span className="text-micro font-semibold tracking-[0.08em] text-fg-3">
-              Inicio
+              Início
             </span>
             <div className="flex gap-1.5">
               <input name="inicio_hms"
@@ -181,7 +181,7 @@ export function AdicionarCorteModal({
 
         <label className="grid gap-1.5">
           <span className="text-micro font-semibold tracking-[0.08em] text-fg-3">
-            Titulo (opcional)
+            Título (opcional)
           </span>
           <input name="titulo_proposto"
             type="text"
@@ -195,7 +195,7 @@ export function AdicionarCorteModal({
         </label>
 
         {!podeSubmeter && validarHms(inicio) && validarHms(fim) && (
-          <p className="text-xs text-erro">O fim precisa ser maior que o inicio.</p>
+          <p className="text-xs text-erro">O fim precisa ser maior que o início.</p>
         )}
         {(!validarHms(inicio) || !validarHms(fim)) && (
           <p className="text-xs text-fg-3">

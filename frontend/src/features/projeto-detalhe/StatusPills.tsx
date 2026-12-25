@@ -39,13 +39,13 @@ export function buildStatusPills(corte: StatusExportCorte): PillSpec[] {
       label: 'Graded',
       icone: 'palette',
       done: corte.grade_pronta,
-      hint: 'Fase 1 do render final concluida (clip_graded.mp4)',
+      hint: 'Fase 1 do render final concluída (clip_graded.mp4)',
     },
     {
       label: 'Overlays',
       icone: 'sparkles',
       done: Boolean(corte.overlays_prontos),
-      hint: 'Fase 2 do render final concluida (overlays Remotion)',
+      hint: 'Fase 2 do render final concluída (overlays Remotion)',
     },
     {
       label: 'Final',
@@ -63,7 +63,7 @@ export function buildStatusPills(corte: StatusExportCorte): PillSpec[] {
       label: 'Meta',
       icone: 'tags',
       done: corte.metadados_completos,
-      hint: 'Metadados (titulo, descricao, tags) completos',
+      hint: 'Metadados (título, descrição, tags) completos',
     },
     {
       label: 'YouTube',

@@ -77,9 +77,9 @@ export function LinhaDoTopo({ trilha, titulo, etapas, atual, seletorCompacto = f
       <div ref={aperto.trilha as RefObject<HTMLDivElement>} className="flex min-w-0 items-center gap-2">
         {etapas}
         {cabecalho?.sub && folga && pecas.subtitulo ? (
-          // O subtítulo encolhe muito antes da trilha: ele cede primeiro, ela rola por último.
+          // O subtítulo encolhe muito antes da trilha: ele cede primeiro, ela por último.
           // D-1196: sobre a aurora com a capa, só `fg-2` sobre `painel` passa 4,5:1 (§8.1).
-          <span {...{ [ATRIBUTO_DO_SUBTITULO]: true }} className="min-w-0 shrink-[50] truncate rounded-pilula bg-painel px-2.5 py-1 text-pequeno text-fg-2">{cabecalho.sub}</span>
+          <span {...{ [ATRIBUTO_DO_SUBTITULO]: true }} className="min-w-0 shrink-[9999] truncate rounded-pilula bg-painel px-2.5 py-1 text-pequeno text-fg-2">{cabecalho.sub}</span>
         ) : null}
       </div>
 
