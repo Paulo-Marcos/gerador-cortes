@@ -11,8 +11,9 @@ São degraus, não uma reta.
 
 Para cada janela de 20 s, a infraestrutura entrega a **curva** de correlação
 entre o movimento da boca e a variação da voz, em cada atraso de -45 a +45
-quadros (o método da D-602). Uma janela sozinha é ruído; o empilhamento de
-~12 janelas (12 min) separa o pico. Aqui:
+quadros (o método da D-602; o `MetodoDaMedida` pode alargar o alcance). Uma
+janela sozinha é ruído; o empilhamento de ~12 janelas (12 min) separa o pico.
+Aqui:
 
 1. empilha blocos deslizantes de janelas e acha o pico de cada um;
 2. guarda só os blocos com pico forte (pico/ruído >= o mínimo);
@@ -139,13 +140,15 @@ def deu_para_medir(
     return bool(_blocos_fortes(sorted(janelas, key=lambda j: j.inicio_seg), confianca_minima))
 
 
-def medir_atraso_normal(janelas: list[JanelaMedida]) -> int | None:
+def medir_atraso_normal(
+    janelas: list[JanelaMedida], confianca_minima: float = _CONFIANCA_MINIMA
+) -> int | None:
     """O atraso da camada no seu estado normal, na convenção do `Degrau`. `None` sem sinal.
 
     Quase sempre é só o viés do método. Passando dele, a camada esteve atrasada o tempo
     todo: não há trecho bom com que comparar, e por isso nenhum degrau a denuncia.
     """
-    blocos = _blocos_fortes(sorted(janelas, key=lambda j: j.inicio_seg))
+    blocos = _blocos_fortes(sorted(janelas, key=lambda j: j.inicio_seg), confianca_minima)
     return round(-_linha_de_base(blocos)) if blocos else None
 
 
@@ -258,13 +261,11 @@ def _empilhar(curvas: list[tuple[float, ...]]) -> list[float]:
 def _pico(curva: list[float]) -> tuple[float, float]:
     """(atraso em ms, pico/ruído): o ruído é o desvio da curva longe do pico.
 
-    O máximo na borda da busca não é pico: é a encosta de um que está fora dela. Um atraso
-    de 1600 ms saía como 1500, com força de sobra, e o bruto corrigia pelo valor errado.
+    Um atraso pouco além da busca sai com o valor da borda (1600 ms vira 1500), e fica
+    assim de propósito: sobram 100 ms, contra 1600 se o bloco fosse descartado.
     """
     i = max(range(len(curva)), key=curva.__getitem__)
     meio = len(curva) // 2
-    if i in (0, len(curva) - 1):
-        return (i - meio) * 1000 / FPS, 0.0
     fora = [v for k, v in enumerate(curva) if abs(k - i) > _VIZINHANCA_DO_PICO]
     ruido = pstdev(fora) if len(fora) > 1 else 0.0
     forca = curva[i] / ruido if ruido > 0 else 0.0

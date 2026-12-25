@@ -1,4 +1,4 @@
-"""O alcance da busca da sincronia: o que cai na borda não é medida (D-1323)."""
+"""O alcance da busca da sincronia: até onde vai, e o que sai do que passa dela (D-1323)."""
 
 import math
 import random
@@ -13,40 +13,59 @@ from app.domain.projeto.sincronia_da_live import (
     MetodoDaMedida,
     achar_degraus,
     deu_para_medir,
+    medir_atraso_normal,
 )
 
 MINUTO = 60.0
 
 
-def _janela(minuto: int, atraso_ms: float, alcance: int) -> JanelaMedida:
-    """Uma curva com o pico (3 quadros de largura) no atraso, mesmo que fora da busca."""
+def _janela(minuto: int, atraso_ms: float, alcance: int, largura: float = 2) -> JanelaMedida:
+    """Uma curva com o pico no atraso, mesmo que fora da busca. `largura` em quadros."""
     pico = -atraso_ms * FPS / 1000
     curva = tuple(
-        math.exp(-(((k - pico) / 2) ** 2)) + 0.02 * math.sin(k * 1.7 + minuto)
+        math.exp(-(((k - pico) / largura) ** 2)) + 0.02 * math.sin(k * 1.7 + minuto)
         for k in range(-alcance, alcance + 1)
     )
     return JanelaMedida(minuto * MINUTO, curva)
 
 
-def _live(atraso_ms: float, alcance: int = 45) -> list[JanelaMedida]:
+def _live(atraso_ms: float, alcance: int = 45, largura: float = 2) -> list[JanelaMedida]:
     """Duas horas de live, com a camada fora do lugar dos 40 aos 70 minutos."""
-    return [_janela(m, atraso_ms if 40 <= m < 70 else 0, alcance) for m in range(1, 120)]
+    return [_janela(m, atraso_ms if 40 <= m < 70 else 0, alcance, largura) for m in range(1, 120)]
 
 
-@pytest.mark.parametrize("atraso_ms", [1600, -1600])
-def test_atraso_alem_da_busca_nao_vira_o_da_borda(atraso_ms):
-    """O de 1600 ms saía como 1500, e o bruto corrigia pelo valor errado."""
-    assert achar_degraus(_live(atraso_ms)) == []
+@pytest.mark.parametrize("atraso_ms", [1533, 1600, 1667, 1733, -1533, -1600, -1667, -1733])
+def test_atraso_pouco_alem_da_busca_e_corrigido_pelo_valor_da_borda(atraso_ms):
+    """Medido: sobram até 233 ms. Descartar o bloco deixaria o atraso inteiro no vídeo."""
+    [degrau] = achar_degraus(_live(atraso_ms, largura=4))
+
+    assert degrau.atraso_ms == math.copysign(1500, atraso_ms)
+    # Só a encosta do pico cabe na busca: a virada sai menos precisa.
+    assert abs(degrau.inicio_seg - 40 * MINUTO) <= 2 * MINUTO
+    assert abs(degrau.fim_seg - 70 * MINUTO) <= 2 * MINUTO
 
 
-@pytest.mark.parametrize("atraso_ms", [1400, -1400])
-def test_perto_da_borda_mas_dentro_continua_medido(atraso_ms):
-    [degrau] = achar_degraus(_live(atraso_ms))
-    assert abs(degrau.atraso_ms - atraso_ms) <= 1000 / FPS
+@pytest.mark.parametrize("sentido", [1, -1])
+def test_o_trecho_alem_da_busca_nao_herda_a_correcao_do_vizinho(sentido):
+    """0, 700 e 1600 ms: sem o bloco da borda, o de 700 se esticava até o fim da live."""
+
+    def atraso(minuto: int) -> int:
+        return sentido * (0 if minuto < 40 else 700 if minuto < 70 else 1600)
+
+    medio, grande = achar_degraus([_janela(m, atraso(m), 45) for m in range(1, 120)])
+
+    assert (medio.atraso_ms, grande.atraso_ms) == (sentido * 700, sentido * 1500)
+    assert abs(medio.fim_seg - 70 * MINUTO) <= MINUTO
+    assert grande.inicio_seg == medio.fim_seg
 
 
-def test_live_inteira_alem_da_busca_fica_sem_medida():
-    assert not deu_para_medir([_janela(m, 1600, 45) for m in range(1, 120)])
+def test_a_forca_minima_vale_para_toda_a_leitura_da_camada():
+    live = _live(0)
+    assert deu_para_medir(live)
+    assert abs(medir_atraso_normal(live)) <= 1000 / FPS
+
+    assert not deu_para_medir(live, math.inf)
+    assert medir_atraso_normal(live, math.inf) is None
 
 
 def test_busca_maior_mede_o_atraso_grande_na_mesma_convencao():

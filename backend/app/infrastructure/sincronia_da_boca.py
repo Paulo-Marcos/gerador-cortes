@@ -2,15 +2,16 @@
 
 Infraestrutura de leitura: decodifica o trecho com o ffmpeg, acha o rosto com o
 Haar do `detector_rosto` e devolve a **curva** de correlação entre o movimento da
-boca e a variação da voz, para cada atraso de -45 a +45 quadros. Quem empilha e
-decide é o domínio (`domain/projeto/sincronia_da_live`).
+boca e a variação da voz, para cada atraso de -45 a +45 quadros (ou do alcance
+pedido em `lag_max`). Quem empilha e decide é o domínio
+(`domain/projeto/sincronia_da_live`).
 
 O método é o da D-602 (`docs/interno/lip-sync/`), com uma mudança medida na
 D-1309: o rosto é procurado **só dentro do retângulo da camada** (a webcam ou a
 tela do layout). Sem isso, numa live de react, o Haar mistura os dois rostos e
 nenhum dos dois aparece.
 
-Convenção da curva: o índice `k` vale o atraso `k - 45` quadros. Pico em atraso
+Convenção da curva: o índice `k` vale o atraso `k - lag_max` quadros. Pico em atraso
 positivo = a voz vem DEPOIS da boca.
 """
 
