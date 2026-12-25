@@ -41,7 +41,7 @@ async def retomar_interrompidas() -> list[str]:
     ]
 
 
-def _interrompidas() -> Select[tuple[Projeto]]:
+def _interrompidas() -> Select[Projeto]:
     # Passa por toda live que já teve a cadeia: sem a transcrição, que são megabytes em cada.
     return (
         select(Projeto)
