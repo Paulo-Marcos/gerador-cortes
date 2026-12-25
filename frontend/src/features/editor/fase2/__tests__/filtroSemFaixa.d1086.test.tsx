@@ -103,7 +103,7 @@ describe('D-1086 · o filtro do canal sem faixa fixa', () => {
       </QueryClientProvider>,
     );
     expect(html).toMatch(/^<a [^>]*href="\/canais\?aba=aplicacao"/);
-    expect(html).not.toContain('<p');
+    expect(html).not.toMatch(/<p[\s>]/);
     expect(html).toContain('title="Filtro do canal (global): Noir. Alterar em Canais → Aplicação"');
     expect(html).toMatch(/<span class="sr-only">Filtro do canal \(global\):<\/span>/);
     expect(html).toMatch(/<strong[^>]*>Noir<\/strong>/);

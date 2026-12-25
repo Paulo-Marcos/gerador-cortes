@@ -7,7 +7,7 @@ import { AcoesDaTela, type ScreenAction } from './ScreenHeader';
 import { SeletorDoCorte } from './SeletorDoCorte';
 import type { ChromeAtual, ChromeEstado, ChromeLista } from './UpgradeChrome';
 import { telaDaRota, type Migalha } from './upgradeRoutes';
-import { SetaDeVoltar, voltarDaTela } from './voltarDaTela';
+import { liveDaTela, SetaDeVoltar, SetaParaAOrigem, voltaAOrigem, voltarDaTela } from './voltarDaTela';
 
 // ─────────────────────────────────────────────────────────────────
 // D-1137 (E-069 H-13) · A linha do topo, dentro de uma live (DIRECAO §7.0).
@@ -56,19 +56,21 @@ export function LinhaDoTopo({ trilha, titulo, etapas, atual, seletorCompacto = f
   const chave = [...trilha.map((m) => m.texto), ...acoes.map((a) => a.texto), cabecalho?.sub, atual?.titulo, estado?.texto].join('|');
   const aperto = useApertoDaBarra(chave);
   const pecas = pecasNoAperto(aperto.nivel);
-  const voltar = voltarDaTela(telaDaRota(useLocation().pathname)) ?? destinoDoVoltar(trilha);
+  const { pathname } = useLocation();
+  const tela = telaDaRota(pathname);
+  const voltar = voltarDaTela(tela) ?? destinoDoVoltar(trilha);
+  const daTrilha = voltar?.to ? <SetaDeVoltar para={voltar.to} texto={voltar.texto} /> : null;
+  const seta = voltaAOrigem(tela) ? <SetaParaAOrigem padrao={liveDaTela(trilha, pathname)} /> : daTrilha;
 
   return (
     <header
       ref={aperto.barra}
       className="relative z-30 flex min-h-[54px] flex-none items-center gap-2 overflow-x-clip overflow-y-visible"
     >
-      {voltar?.to ? (
+      {seta ? (
         // D-1244: o ícone solto na aurora dava 1,4 com capa branca no Escuro (piso de 3:1 do que
         // não é texto). Ganha o painel próprio, como cada ação da linha (§8.1).
-        <span className="inline-flex flex-none rounded-pilula bg-painel">
-          <SetaDeVoltar para={voltar.to} texto={voltar.texto} />
-        </span>
+        <span className="inline-flex flex-none rounded-pilula bg-painel">{seta}</span>
       ) : null}
       {titulo ? <h1 className="sr-only">{titulo}</h1> : null}
 

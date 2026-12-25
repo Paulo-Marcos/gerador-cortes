@@ -182,13 +182,13 @@ async def criar_manual(
             titulo_sugerido=titulo.strip() or f"Trecho manual #{numero}",
             inicio_seg=round(float(inicio_seg), 2),
             fim_seg=round(float(fim_seg), 2),
-            # Sem nota: o score ordena os palpites da IA entre si, e dar uma
-            # nota inventada ao trecho humano o misturaria nessa fila como se
-            # fosse mais um chute. A origem na tela diz o que ele é.
+            # Sem nota: o score ordena os palpites da IA entre si, e uma nota
+            # inventada misturaria o trecho humano nessa fila.
             score=0.0,
             justificativa="Marcado a mao pelo operador.",
             status=StatusShort.SUGERIDO,
             origem=ORIGEM_MANUAL,
+            acompanhar_rosto=True,  # RN-62: ligado no short novo
         )
         db.add(short)
         await db.commit()
@@ -428,6 +428,7 @@ class AtualizarShortDTO:
     fim_seg: float | None = None
     segmentos: list[dict] | None = None
     foco_x: float | None = None
+    acompanhar_rosto: bool | None = None  # RN-62
     arranjo_palco: str | None = None
     janela_cheia: str | None = None
     ajustes_palco: dict | None = None
@@ -470,7 +471,7 @@ async def atualizar_short(short_id: str, dados: AtualizarShortDTO) -> dict:
         _aplicar_status(short, dados.status)
         await _aplicar_bordas(db, short, dados.inicio_seg, dados.fim_seg, dados.segmentos)
         await _aplicar_segmentos(db, short, dados.segmentos)
-        _aplicar_foco(short, dados.foco_x)
+        _aplicar_foco(short, dados.foco_x, dados.acompanhar_rosto)
         _aplicar_gancho(
             short,
             gancho_tela=dados.gancho_tela,
@@ -600,7 +601,9 @@ async def _aplicar_segmentos(db: AsyncSession, short: Short, segmentos: list[dic
             short.segmentos = "[]" if len(fatias) == 1 else segmentos_short.para_json(fatias)
 
 
-def _aplicar_foco(short: Short, foco_x: float | None) -> None:
+def _aplicar_foco(short: Short, foco_x: float | None, acompanhar_rosto: bool | None) -> None:
+    if acompanhar_rosto is not None:
+        short.acompanhar_rosto = acompanhar_rosto
     if foco_x is not None:
         if not 0.0 <= foco_x <= 1.0:
             raise ValueError("O foco horizontal vai de 0.0 (esquerda) a 1.0 (direita).")
@@ -1316,11 +1319,9 @@ def _serializar(short: Short, corte: Corte | None = None) -> dict:
         "numero": short.numero,
         "titulo": short.titulo_sugerido,
         "gancho": short.gancho,
-        # D-565: o gancho de TELA, que e outro texto — ver o comentario da
-        # coluna em `models.Short`. O `gancho` acima segue sendo o da curadoria.
+        # D-565: o gancho de TELA, outro texto (ver a coluna em `models.Short`).
         "gancho_tela": short.gancho_tela,
-        # D-573: as propostas da IA viajam com o short — assim reabrir o modal
-        # encontra o que a ultima geracao produziu, em vez de uma tela limpa.
+        # D-573: as propostas da IA viajam com o short, para o modal reabrir com elas.
         "gancho_sugestoes": _json_textos(short.gancho_sugestoes),
         "gancho_ate_seg": short.gancho_ate_seg,
         "gancho_cor": short.gancho_cor or "",
@@ -1331,20 +1332,19 @@ def _serializar(short: Short, corte: Corte | None = None) -> dict:
         "gancho_largura": short.gancho_largura or 0.0,
         "inicio_seg": short.inicio_seg,
         "fim_seg": short.fim_seg,
-        # D-604: as fatias do bruto que este short toca, na ordem de toque. Lista
-        # vazia = a janela unica acima, que e o caso normal.
+        # D-604: as fatias do bruto, na ordem de toque. Vazia = a janela unica acima.
         "segmentos": [s.para_dict() for s in segmentos_short.de_json(short.segmentos)],
         # A duracao e a LIQUIDA — o que a tela quer dizer quando pergunta "quanto
         # dura este short". Com buraco no meio, `fim - inicio` mentiria.
         "duracao_seg": round(_duracao_do_short(short), 2),
-        # E o span, para quem precisa de "de onde a onde no bruto" — a regua
-        # desenha o envelope e os segmentos dentro dele.
+        # E o span: a regua desenha o envelope e os segmentos dentro dele.
         "envelope_seg": round(float(short.fim_seg) - float(short.inicio_seg), 2),
         "score": short.score,
         "justificativa": short.justificativa,
         "status": short.status,
         "foco_x": short.foco_x,
         "foco_efetivo": foco_efetivo(short, corte),
+        "acompanhar_rosto": bool(short.acompanhar_rosto),
         "arquivo_short_path": short.arquivo_short_path,
         "arquivo_previa_path": short.arquivo_previa_path,
         "arranjo_palco": short.arranjo_palco,

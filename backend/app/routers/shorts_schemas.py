@@ -7,6 +7,7 @@ como objeto (o contrato da cena é da D-725).
 
 from typing import Any, Literal
 
+from app.domain.short.rosto_no_recorte import EstadoDoRosto
 from app.models import StatusShort
 from app.routers.cortes_schemas import PassoDoBruto
 
@@ -69,6 +70,8 @@ class ShortResponse(RespostaApi):
     status: StatusShort
     foco_x: float | None
     foco_efetivo: float
+    # RN-62: com palco, a janela da câmera se centra no rosto.
+    acompanhar_rosto: bool
     arquivo_short_path: str
     arquivo_previa_path: str
     arranjo_palco: str
@@ -312,6 +315,13 @@ class FaixaDaMoldura(RetanguloEmPixels):
     cor: str
 
 
+class RostoDoPalco(RespostaApi):
+    """O que o "acompanhar o rosto" fez neste trecho, e a frase que explica (RN-62)."""
+
+    estado: EstadoDoRosto
+    motivo: str
+
+
 class PlanoDesenhavelResponse(RespostaApi):
     """O palco do short como a prévia o desenha — a mesma resolução do render,
     com a aparência já herdada do corte (D-549, D-570, D-585, D-594, D-600)."""
@@ -340,6 +350,8 @@ class PlanoDesenhavelResponse(RespostaApi):
     recortes: list[RecorteDesenhavel]
     slots: dict[str, RetanguloEmPixels]
     ajustados: list[str]
+    # `None` sem palco: ali quem enquadra é o `foco_x`.
+    rosto: RostoDoPalco | None = None
     moldura: str
     faixas: list[FaixaDaMoldura]
 

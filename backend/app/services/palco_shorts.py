@@ -44,6 +44,7 @@ from app.domain.short.palco_short import CANVAS, montar_plano, regioes_do_layout
 from app.infrastructure.channel_assets_sync import cor_do_tema, paleta_do_tema
 from app.models import Corte, LayoutPreset, Short
 from app.services.gancho_padrao_do_canal import TIPO_GANCHO, gancho_efetivo
+from app.services.rosto_no_palco import acompanhar_rosto
 from sqlalchemy import select
 
 logger = logging.getLogger(__name__)
@@ -184,6 +185,7 @@ def _sem_palco(aparencia: dict, regioes: dict) -> dict:
         "janela_cheia": "",
         "modelo": None,
         "ajustes": {},
+        "rosto": None,
         "regioes": regioes,
         **aparencia,
     }
@@ -692,7 +694,7 @@ async def resolver_para_render(
     if modelo is None:
         return _sem_palco(aparencia, regioes)
 
-    plano = montar_plano(modelo, regioes, ajustes)
+    plano, rosto = await acompanhar_rosto(short, corte, montar_plano(modelo, regioes, ajustes))
 
     return {
         "plano": plano,
@@ -701,6 +703,7 @@ async def resolver_para_render(
         "janela_cheia": fonte_efetiva(arranjo.fonte, regioes),
         "modelo": modelo.id,
         "ajustes": ajustes,
+        "rosto": rosto,
         "regioes": regioes,
         **aparencia,
     }
@@ -740,19 +743,15 @@ async def plano_desenhavel(
         "regioes": resolvido["regioes"],
         "canvas": {"largura": CANVAS.largura, "altura": CANVAS.altura},
         "fundo": resolvido["fundo"],
-        # D-549: a TEXTURA do palco. A previa pintava so `fundo` — uma cor
-        # chapada da paleta — e por isso mostrava uma moldura que o arquivo nao
-        # teria: o render sobrepoe um PNG com a textura editorial do canal.
-        # Mandando o mesmo id que o PNG usa, as duas telas passam a concordar.
+        # D-549: a TEXTURA do palco, com o mesmo id que o PNG do render usa.
         "fundo_editorial": resolvido["fundo_editorial"],
         # D-570: a previa desenha a legenda com a cor e a fonte JA HERDADAS.
         # Lidas do short, elas ignorariam o palco do corte e a previa mostraria
         # um realce que o arquivo nao teria.
         "legenda_cor": resolvido.get("legenda_cor", ""),
         "legenda_fonte": resolvido.get("legenda_fonte", ""),
-        # D-605: e ONDE ela senta, ja herdado do palco padrao do corte. Mesmo
-        # motivo do gancho: lido do short, o lugar ignoraria o padrao e a previa
-        # desenharia a legenda num ponto que o arquivo nao usa.
+        # D-605: e ONDE ela senta, ja herdado do palco padrao do corte: lido do
+        # short, a previa a desenharia num ponto que o arquivo nao usa.
         "legenda_x": resolvido.get("legenda_x", 0.0),
         "legenda_y": resolvido.get("legenda_y", 0.0),
         "legenda_largura": resolvido.get("legenda_largura", 0.0),
@@ -787,6 +786,7 @@ async def plano_desenhavel(
             else {}
         ),
         "ajustados": sorted(resolvido["ajustes"]),
+        "rosto": resolvido["rosto"],
         "moldura": resolvido["moldura"],
         # As faixas ja resolvidas, com a cor do CANAL — a tela nao escolhe cor,
         # so desenha. Cravar a cor no frontend faria o canal trocar a paleta e o

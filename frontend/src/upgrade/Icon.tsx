@@ -157,9 +157,9 @@ import {
   Wrench,
   X,
   XCircle,
-  Youtube,
   ZoomIn,
   ZoomOut,
+  createLucideIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -184,6 +184,21 @@ import { cn } from '@/lib/utils';
 // desenho: os apelidos antigos do lucide (AlertTriangle, CheckCircle2,
 // Wand2) são o mesmo glifo de triangle-alert, circle-check e wand-sparkles.
 // ─────────────────────────────────────────────────────────────────
+
+// O lucide 1 tirou os ícones de marcas, e o do YouTube saiu junto. O desenho
+// abaixo é o que o app já usava, copiado do lucide-react 0.469.0 (licença ISC,
+// (c) Lucide Contributors; partes do Feather, MIT, (c) Cole Bemis). Passa pela
+// fábrica do lucide para herdar tamanho, traço, cor e acessibilidade dos vizinhos.
+const Youtube = createLucideIcon('youtube', [
+  [
+    'path',
+    {
+      d: 'M2.5 17a24.12 24.12 0 0 1 0-10 2 2 0 0 1 1.4-1.4 49.56 49.56 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24.12 24.12 0 0 1 0 10 2 2 0 0 1-1.4 1.4 49.55 49.55 0 0 1-16.2 0A2 2 0 0 1 2.5 17',
+      key: 'moldura',
+    },
+  ],
+  ['path', { d: 'm10 15 5-3-5-3z', key: 'play' }],
+]);
 
 const ICONS = {
   'arrow-down': ArrowDown,

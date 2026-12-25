@@ -388,6 +388,19 @@
         "title": "AndamentoDasLivesResponse",
         "type": "object"
       },
+      "AnotarPassagemRequest": {
+        "properties": {
+          "anotacao": {
+            "title": "Anotacao",
+            "type": "string"
+          }
+        },
+        "required": [
+          "anotacao"
+        ],
+        "title": "AnotarPassagemRequest",
+        "type": "object"
+      },
       "ApontamentoResponse": {
         "description": "Uma ressalva do avaliador. As chaves são as que o domínio reconstrói.",
         "properties": {
@@ -1051,6 +1064,17 @@
       "AtualizarShortRequest": {
         "description": "A decisão da curadoria. Todo campo é opcional — só o que veio é aplicado.",
         "properties": {
+          "acompanhar_rosto": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acompanhar Rosto"
+          },
           "ajustes_palco": {
             "anyOf": [
               {
@@ -4880,6 +4904,18 @@
         ],
         "title": "EstadoDoPalcoResponse",
         "type": "object"
+      },
+      "EstadoDoRosto": {
+        "description": "O que o \"acompanhar o rosto\" fez neste trecho.\n\nNO_ROSTO     — a janela se centrou no rosto.\nNO_LIMITE    — centrar passaria da câmera ou traria a faixa: parou antes.\nNO_CENTRO    — ligado, mas sem rosto certo: vale o centro de sempre.\nDESLIGADO    — o operador não quer, ou o short é de antes da regra.\nINDISPONIVEL — neste arranjo a janela não tem para onde andar.",
+        "enum": [
+          "no_rosto",
+          "no_limite",
+          "no_centro",
+          "desligado",
+          "indisponivel"
+        ],
+        "title": "EstadoDoRosto",
+        "type": "string"
       },
       "EstadoItem": {
         "description": "Onde um item do lote está.\n\n`SUA_VEZ` é o estado que só existe por causa do TikTok e do Instagram: o\ntrabalho da máquina acabou e o do humano começou. Sem ele a tela teria de\nescolher entre mentir (\"publicado\") e assustar (\"erro\") — e nenhum dos dois\ndescreve uma aba aberta esperando um clique.\n\n`CONFERIR` é o primo dele, do lado de lá do clique (D-894): o robô apertou\nPublicar e a página não confirmou. O post pode ter saído — e por isso não é\n`ERRO`, que convida a subir de novo e duplicaria o vídeo no perfil.",
@@ -9231,6 +9267,59 @@
         "title": "ParteDoPrompt",
         "type": "object"
       },
+      "PassagemComOrigemResponse": {
+        "properties": {
+          "anotacao": {
+            "title": "Anotacao",
+            "type": "string"
+          },
+          "data_da_live": {
+            "title": "Data Da Live",
+            "type": "string"
+          },
+          "fala": {
+            "title": "Fala",
+            "type": "string"
+          },
+          "fim_seg": {
+            "title": "Fim Seg",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "inicio_seg": {
+            "title": "Inicio Seg",
+            "type": "number"
+          },
+          "tema": {
+            "title": "Tema",
+            "type": "string"
+          },
+          "tema_id": {
+            "title": "Tema Id",
+            "type": "string"
+          },
+          "url_da_live": {
+            "title": "Url Da Live",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tema",
+          "inicio_seg",
+          "fim_seg",
+          "fala",
+          "anotacao",
+          "tema_id",
+          "url_da_live",
+          "data_da_live"
+        ],
+        "title": "PassagemComOrigemResponse",
+        "type": "object"
+      },
       "PassagemGuardadaResponse": {
         "properties": {
           "ja_guardada": {
@@ -9300,6 +9389,22 @@
           "passagens"
         ],
         "title": "PassagensDoCorteResponse",
+        "type": "object"
+      },
+      "PassagensGuardadasResponse": {
+        "properties": {
+          "passagens": {
+            "items": {
+              "$ref": "#/components/schemas/PassagemComOrigemResponse"
+            },
+            "title": "Passagens",
+            "type": "array"
+          }
+        },
+        "required": [
+          "passagens"
+        ],
+        "title": "PassagensGuardadasResponse",
         "type": "object"
       },
       "PassoDoBruto": {
@@ -9845,6 +9950,16 @@
             "title": "Regioes",
             "type": "object"
           },
+          "rosto": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RostoDoPalco"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "slots": {
             "additionalProperties": {
               "$ref": "#/components/schemas/RetanguloEmPixels"
@@ -9878,6 +9993,7 @@
           "recortes",
           "slots",
           "ajustados",
+          "rosto",
           "moldura",
           "faixas"
         ],
@@ -11820,6 +11936,24 @@
         "title": "RodadasDasCenasResponse",
         "type": "object"
       },
+      "RostoDoPalco": {
+        "description": "O que o \"acompanhar o rosto\" fez neste trecho, e a frase que explica (RN-62).",
+        "properties": {
+          "estado": {
+            "$ref": "#/components/schemas/EstadoDoRosto"
+          },
+          "motivo": {
+            "title": "Motivo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "estado",
+          "motivo"
+        ],
+        "title": "RostoDoPalco",
+        "type": "object"
+      },
       "RoteiroDeCenasDoCorte": {
         "additionalProperties": true,
         "description": "O roteiro visual no formato com envelope; o antigo é a lista pura.",
@@ -12188,6 +12322,10 @@
       },
       "ShortResponse": {
         "properties": {
+          "acompanhar_rosto": {
+            "title": "Acompanhar Rosto",
+            "type": "boolean"
+          },
           "ajustes_palco": {
             "additionalProperties": {
               "$ref": "#/components/schemas/RetanguloDoPalco"
@@ -12399,6 +12537,7 @@
           "status",
           "foco_x",
           "foco_efetivo",
+          "acompanhar_rosto",
           "arquivo_short_path",
           "arquivo_previa_path",
           "arranjo_palco",
@@ -28382,6 +28521,28 @@
         ]
       }
     },
+    "/api/temas/passagens": {
+      "get": {
+        "description": "As passagens de todos os temas, a guardada por último primeiro.",
+        "operationId": "listar_passagens_guardadas_api_temas_passagens_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassagensGuardadasResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Listar Passagens Guardadas",
+        "tags": [
+          "Temas"
+        ]
+      }
+    },
     "/api/temas/passagens-do-corte/{corte_id}": {
       "get": {
         "description": "As passagens já guardadas que passam por este corte.",
@@ -28507,6 +28668,52 @@
           }
         },
         "summary": "Desfazer Passagem",
+        "tags": [
+          "Temas"
+        ]
+      }
+    },
+    "/api/temas/passagens/{passagem_id}/anotacao": {
+      "put": {
+        "description": "Troca a anotação da passagem.",
+        "operationId": "anotar_passagem_api_temas_passagens__passagem_id__anotacao_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "passagem_id",
+            "required": true,
+            "schema": {
+              "title": "Passagem Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnotarPassagemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Anotar Passagem",
         "tags": [
           "Temas"
         ]

@@ -57,6 +57,8 @@ export interface AtualizarShortBody {
   /** D-604: a colagem. `[]` desfaz e devolve o short à janela única. */
   segmentos?: Segmento[];
   foco_x?: number;
+  /** RN-62: com palco, a janela da câmera se centra no rosto. */
+  acompanhar_rosto?: boolean;
   arranjo_palco?: string;
   janela_cheia?: string;
   ajustes_palco?: Record<string, Retangulo>;

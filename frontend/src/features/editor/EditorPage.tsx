@@ -18,6 +18,7 @@ import { EstadoDeErro } from '@/components/ui/estado-de-erro';
 import { mensagemErro } from '@/lib/mensagemErro';
 import { CabecalhoDoCorte } from './CabecalhoDoCorte';
 import { GuardarParaTema } from './temas/GuardarParaTema';
+import { LinkDosTemas } from './temas/LinkDosTemas';
 
 function appendQueryParams(url: string, params: Record<string, string>): string {
   const search = new URLSearchParams(params).toString();
@@ -194,7 +195,7 @@ export function EditorPage() {
           intervaloAberto={intervaloAberto}
           onToggleIntervalo={() => setIntervaloAberto((v) => !v)}
           onAplicarIntervalo={aplicarIntervaloManual}
-          guardarParaTema={<GuardarParaTema key={corteId} corte={corteUI} currentTime={currentTime} />}
+          guardarParaTema={<GuardarParaTema key={corteId} corte={corteUI} currentTime={currentTime} verTemas={<LinkDosTemas />} />}
         />
 
         <div className="min-h-0 flex-1">
