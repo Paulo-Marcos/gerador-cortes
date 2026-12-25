@@ -388,6 +388,19 @@
         "title": "AndamentoDasLivesResponse",
         "type": "object"
       },
+      "AnotarPassagemRequest": {
+        "properties": {
+          "anotacao": {
+            "title": "Anotacao",
+            "type": "string"
+          }
+        },
+        "required": [
+          "anotacao"
+        ],
+        "title": "AnotarPassagemRequest",
+        "type": "object"
+      },
       "ApontamentoResponse": {
         "description": "Uma ressalva do avaliador. As chaves são as que o domínio reconstrói.",
         "properties": {
@@ -9095,6 +9108,59 @@
         "title": "ParteDoPrompt",
         "type": "object"
       },
+      "PassagemComOrigemResponse": {
+        "properties": {
+          "anotacao": {
+            "title": "Anotacao",
+            "type": "string"
+          },
+          "data_da_live": {
+            "title": "Data Da Live",
+            "type": "string"
+          },
+          "fala": {
+            "title": "Fala",
+            "type": "string"
+          },
+          "fim_seg": {
+            "title": "Fim Seg",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "inicio_seg": {
+            "title": "Inicio Seg",
+            "type": "number"
+          },
+          "tema": {
+            "title": "Tema",
+            "type": "string"
+          },
+          "tema_id": {
+            "title": "Tema Id",
+            "type": "string"
+          },
+          "url_da_live": {
+            "title": "Url Da Live",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tema",
+          "inicio_seg",
+          "fim_seg",
+          "fala",
+          "anotacao",
+          "tema_id",
+          "url_da_live",
+          "data_da_live"
+        ],
+        "title": "PassagemComOrigemResponse",
+        "type": "object"
+      },
       "PassagemGuardadaResponse": {
         "properties": {
           "ja_guardada": {
@@ -9164,6 +9230,22 @@
           "passagens"
         ],
         "title": "PassagensDoCorteResponse",
+        "type": "object"
+      },
+      "PassagensGuardadasResponse": {
+        "properties": {
+          "passagens": {
+            "items": {
+              "$ref": "#/components/schemas/PassagemComOrigemResponse"
+            },
+            "title": "Passagens",
+            "type": "array"
+          }
+        },
+        "required": [
+          "passagens"
+        ],
+        "title": "PassagensGuardadasResponse",
         "type": "object"
       },
       "PassoDoBruto": {
@@ -28139,6 +28221,28 @@
         ]
       }
     },
+    "/api/temas/passagens": {
+      "get": {
+        "description": "As passagens de todos os temas, a guardada por último primeiro.",
+        "operationId": "listar_passagens_guardadas_api_temas_passagens_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassagensGuardadasResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Listar Passagens Guardadas",
+        "tags": [
+          "Temas"
+        ]
+      }
+    },
     "/api/temas/passagens-do-corte/{corte_id}": {
       "get": {
         "description": "As passagens já guardadas que passam por este corte.",
@@ -28264,6 +28368,52 @@
           }
         },
         "summary": "Desfazer Passagem",
+        "tags": [
+          "Temas"
+        ]
+      }
+    },
+    "/api/temas/passagens/{passagem_id}/anotacao": {
+      "put": {
+        "description": "Troca a anotação da passagem.",
+        "operationId": "anotar_passagem_api_temas_passagens__passagem_id__anotacao_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "passagem_id",
+            "required": true,
+            "schema": {
+              "title": "Passagem Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnotarPassagemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Anotar Passagem",
         "tags": [
           "Temas"
         ]
