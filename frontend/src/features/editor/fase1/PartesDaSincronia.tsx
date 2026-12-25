@@ -30,7 +30,7 @@ import type { PartesDoSom } from './usePartesDaSincronia';
 
 /** Quanto antes da parte o "Ver" começa: dá para comparar o certo com o ajustado. */
 const ANTES_DA_PARTE_SEG = 2;
-const PASSOS = [-100, -10, 10, 100];
+const PASSOS = [-1000, -100, -10, 10, 100, 1000];
 const ALVOS = (Object.keys(NOME_DO_ALVO) as AlvoDaParte[]).map((valor) => ({ valor, rotulo: NOME_DO_ALVO[valor] }));
 
 interface Props extends PartesDoSom {
@@ -40,7 +40,7 @@ interface Props extends PartesDoSom {
 }
 
 export function PartesDaSincronia(props: Props) {
-  const { corte, lista, mudar, medida, falhou, currentTime, irPara, ajusteInteiroMs, onVer } = props;
+  const { corte, lista, mudar, medida, falhou, currentTime, tocarDe, ajusteInteiroMs, onVer } = props;
   const [emEdicao, setEmEdicao] = useState<number | null>(null);
   const noCursor = criarParteNoCursor(corte, lista, currentTime, ajusteInteiroMs);
   const cheio = lista.length >= PARTES_MAXIMAS;
@@ -52,7 +52,7 @@ export function PartesDaSincronia(props: Props) {
   }
   function ver(parte: ParteDaSincronia) {
     onVer?.();
-    irPara(Math.max(corte.inicio_seg, parte.inicio_seg - ANTES_DA_PARTE_SEG));
+    tocarDe(Math.max(corte.inicio_seg, parte.inicio_seg - ANTES_DA_PARTE_SEG));
   }
 
   return (
@@ -137,11 +137,11 @@ function CabecalhoDaParte({ parte, aberta, foraDoCorte, onVer, onMudar, onRemove
           {inicio} → {segParaHms(parte.fim_seg)}
         </span>{' '}
         <span className="text-fg-2">
-          {parte.atraso_ms ? `${NOME_DO_ALVO[parte.alvo]} ${formatarComSinal(parte.atraso_ms)} ms` : 'como está na live'}
+          {parte.atraso_ms ? `${NOME_DO_ALVO[parte.alvo]} ${formatarComSinal(parte.atraso_ms)}\u00a0ms` : 'como está na live'}
           {foraDoCorte ? ' (fora do corte)' : ''}
         </span>
       </span>
-      <button type="button" className={FERRAMENTA_ICONE} title="Ver a parte com o ajuste" aria-label={`Ver a parte de ${inicio} com o ajuste`} onClick={onVer}>
+      <button type="button" className={FERRAMENTA_ICONE} title="Tocar 2 s antes, com o ajuste" aria-label={`Tocar a parte de ${inicio} com o ajuste`} onClick={onVer}>
         <Icon name="play" />
       </button>
       <button type="button" className={FERRAMENTA_ICONE} title="Mudar" aria-label={`Mudar a parte de ${inicio}`} aria-expanded={aberta} onClick={onMudar}>
@@ -206,18 +206,23 @@ function AjusteDaParte({ parte, outras, currentTime, ajusteInteiroMs, onGuardar 
         opcoes={ALVOS}
         onValueChange={(alvo) => tentar({}, alvo)}
       />
-      <div className="flex flex-wrap items-center gap-1.5">
+      <p className="m-0 text-pequeno text-fg-3">
+        Quase sempre é a webcam. Use imagem toda quando a webcam e a tela atrasam juntas.
+      </p>
+      <div className="grid grid-cols-6 gap-1">
         {PASSOS.map((passo) => (
           <button
             key={passo}
             type="button"
             aria-label={`${passo > 0 ? 'Somar' : 'Tirar'} ${Math.abs(passo)} ms nesta parte`}
             onClick={() => andar(passo)}
-            className={`h-8 min-w-[44px] flex-1 rounded-pilula border border-fio-2 bg-transparent font-mono text-pequeno tabular-nums text-fg transition-colors duration-150 hover:bg-vidro-2 motion-reduce:transition-none ${FOCO}`}
+            className={`h-8 min-w-0 rounded-pilula border border-fio-2 bg-transparent font-mono text-pequeno tabular-nums text-fg transition-colors duration-150 hover:bg-vidro-2 motion-reduce:transition-none ${FOCO}`}
           >
             {passo > 0 ? `+${passo}` : `−${-passo}`}
           </button>
         ))}
+      </div>
+      <div className="flex items-center gap-1.5">
         <input
           name="atraso_ms"
           type="text"

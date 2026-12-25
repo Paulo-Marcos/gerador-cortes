@@ -14,7 +14,8 @@ export interface PartesDoSom {
   medida?: SincroniaMedida;
   falhou: boolean;
   currentTime: number;
-  irPara: (seg: number) => void;
+  /** Toca o player a partir deste ponto da live. */
+  tocarDe: (seg: number) => void;
 }
 
 interface Entrada {
@@ -23,12 +24,12 @@ interface Entrada {
   ajusteInteiroMs: number;
   currentTime: number;
   onMudar: (partes: ParteDaSincronia[]) => void;
-  onSeek: (seg: number) => void;
+  onTocarDe: (seg: number) => void;
 }
 
 const VAZIA: ParteDaSincronia[] = [];
 
-export function usePartesDaSincronia({ corte, statusDoBruto, ajusteInteiroMs, currentTime, onMudar, onSeek }: Entrada): SincroniaPorParte {
+export function usePartesDaSincronia({ corte, statusDoBruto, ajusteInteiroMs, currentTime, onMudar, onTocarDe }: Entrada): SincroniaPorParte {
   // A versão do corte e o status do bruto na chave: bordas e trechos mudam onde a
   // automática age, e o bruto pronto muda o "já corrige".
   const { dataUpdatedAt } = useCorte(corte.id);
@@ -51,7 +52,7 @@ export function usePartesDaSincronia({ corte, statusDoBruto, ajusteInteiroMs, cu
     medida,
     falhou: consulta.isError,
     currentTime,
-    irPara: onSeek,
+    tocarDe: onTocarDe,
   };
   return { partes, naPrevia: { pedacos, caixas: medida?.caixas } };
 }

@@ -15,7 +15,10 @@ export function EditorComPartes({ onPartesDaSincroniaChange, ...props }: Props) 
     ajusteInteiroMs: props.audioOffsetMs ?? 0,
     currentTime: props.currentTime,
     onMudar: onPartesDaSincroniaChange,
-    onSeek: props.onSeek,
+    onTocarDe: (seg) => {
+      props.onSeek(seg);
+      props.playerRef.current?.play();
+    },
   });
   return <EditorFase1 {...props} porParte={porParte} />;
 }

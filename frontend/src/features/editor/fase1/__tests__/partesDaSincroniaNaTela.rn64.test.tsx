@@ -24,7 +24,7 @@ const BASE: Props = {
   mudar: vi.fn(),
   falhou: false,
   currentTime: 5,
-  irPara: vi.fn(),
+  tocarDe: vi.fn(),
   ajusteInteiroMs: 0,
 };
 const desenhar = (props: Partial<Props> = {}) => renderToStaticMarkup(<PartesDaSincronia {...BASE} {...props} />);
@@ -38,8 +38,9 @@ describe('RN-64: as partes na pergunta do som', () => {
       ],
     });
     expect(html).toContain('00:00:10 → 00:00:20');
-    expect(html).toContain('webcam +700 ms');
+    expect(html).toContain('webcam +700\u00a0ms');
     expect(html).toContain('como está na live');
+    expect(html).toContain('aria-label="Tocar a parte de 00:00:10 com o ajuste"');
     expect(html).toContain('aria-label="Mudar a parte de 00:00:10"');
     expect(html).toContain('aria-label="Remover a parte de 00:00:30"');
   });
