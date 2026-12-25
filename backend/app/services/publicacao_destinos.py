@@ -27,6 +27,7 @@ from pathlib import Path
 from app.core.channel_paths import projetos_dir, resolver_do_projeto
 from app.database import AsyncSessionLocal
 from app.domain.corte.metadado_corte import titulo_de_publicacao
+from app.domain.publicacao.envio import EnvioIncerto, EnvioNaoLiberado
 from app.domain.publicacao.publicacao import (
     LIMITES,
     MetadadosBase,
@@ -38,7 +39,7 @@ from app.domain.publicacao.publicacao import (
 )
 from app.domain.short import segmentos_short
 from app.models import Corte, MetadadoCorte, MetadadoShort, Short
-from app.services import erros_do_robo, registro_do_lote, trava_de_capa
+from app.services import envio_unico, erros_do_robo, registro_do_lote, trava_de_capa
 from app.services.depois_do_envio import gravar_o_link
 
 logger = logging.getLogger(__name__)
@@ -61,6 +62,8 @@ class ContextoPublicacao:
     # O caminho gravado, mesmo que o arquivo já não exista: é o que separa "nunca teve
     # capa" de "a capa sumiu".
     capa_gravada: Path | None = None
+    # RN-67: a senha do pedido, tirada antes de ler o banco.
+    senha: int = field(default_factory=envio_unico.pedido)
 
 
 @dataclass(frozen=True)
@@ -204,30 +207,43 @@ async def publicar_avulso(
     destino = obter_destino(plataforma)
     pacote = await preparar_envio(destino, contexto, sem_capa=sem_capa)
     alvo_tipo = "short" if contexto.vertical else "corte"
-    no_ar = partial(
-        registro_do_lote.gravar_no_ar,
-        str(uuid.uuid4()),
+    envio = (str(uuid.uuid4()), alvo_tipo, contexto.short_id, plataforma)
+    no_ar = partial(registro_do_lote.gravar_no_ar, *envio, destino.modo.value)
+    subir = partial(
+        _subir_e_gravar_o_link,
+        lambda: destino.publicar(replace(pacote, ao_subir=no_ar)),
         alvo_tipo,
-        contexto.short_id,
-        plataforma,
-        destino.modo.value,
+        no_ar if destino.modo is ModoPublicacao.API else None,
     )
 
     try:
-        resultado = await destino.publicar(replace(pacote, ao_subir=no_ar))
+        return await envio_unico.do_item(*envio, destino.modo, subir, contexto.senha)
+    except (EnvioNaoLiberado, EnvioIncerto):  # RN-67: é o operador que confere, não um erro
+        raise
     except Exception as exc:
-        envio = erros_do_robo.Envio(
+        com_erro = erros_do_robo.Envio(
             alvo_tipo, contexto.short_id, plataforma.value, destino.modo.value
         )
-        await erros_do_robo.registrar(envio, exc)
+        await erros_do_robo.registrar(com_erro, exc)
         raise
-    if destino.modo is ModoPublicacao.API:
-        # RN-51: sem a linha, o lote ofereceria como novo um vídeo que já está no ar.
-        falhou = await gravar_o_link(
-            alvo_tipo, str(resultado.get("url", "")), "Deixe-o desmarcado no próximo lote.", no_ar
-        )
-        resultado = {**resultado, "avisos": [*(resultado.get("avisos") or []), *falhou]}
-    return resultado
+
+
+async def _subir_e_gravar_o_link(
+    subir: Callable[[], Awaitable[dict]],
+    alvo_tipo: str,
+    no_ar: Callable[[str], Awaitable[None]] | None,
+) -> dict:
+    """Sem a linha, o lote ofereceria como novo um vídeo que já está no ar (RN-51).
+
+    Roda dentro da vez (RN-67): para quem pede de novo, este envio ainda não terminou.
+    """
+    resultado = await subir()
+    if no_ar is None:  # o pacote manual não põe nada no ar
+        return resultado
+    falhou = await gravar_o_link(
+        alvo_tipo, str(resultado.get("url", "")), 'Na Fila, marque "Publiquei".', no_ar
+    )
+    return {**resultado, "avisos": [*(resultado.get("avisos") or []), *falhou]}
 
 
 async def montar_contexto_do_alvo(alvo_tipo: str, alvo_id: str) -> ContextoPublicacao:
@@ -243,6 +259,7 @@ async def montar_contexto(short_id: str) -> ContextoPublicacao:
     Levanta `LookupError` (short inexistente) e `ValueError` (short ainda não
     renderizado — sem arquivo não há o que publicar).
     """
+    senha = envio_unico.pedido()
     async with AsyncSessionLocal() as db:
         short = await db.get(Short, short_id)
         if not short:
@@ -260,6 +277,7 @@ async def montar_contexto(short_id: str) -> ContextoPublicacao:
         gravada = await _capa_gravada_do_short(db, short, corte)
         return ContextoPublicacao(
             short_id=short.id,
+            senha=senha,
             arquivo=arquivo,
             # D-604: a LIQUIDA. E ela que vai para o cartao da plataforma e para
             # o gate de duracao do Shorts/Reels; o span mentiria em qualquer
@@ -359,6 +377,7 @@ async def montar_contexto_do_corte(corte_id: str) -> ContextoPublicacao:
     Reusa o MESMO contrato do short: muda a origem do arquivo e o `vertical`.
     Levanta `LookupError`/`ValueError` como o caminho do short.
     """
+    senha = envio_unico.pedido()
     async with AsyncSessionLocal() as db:
         corte = await db.get(Corte, corte_id)
         if not corte:
@@ -374,6 +393,7 @@ async def montar_contexto_do_corte(corte_id: str) -> ContextoPublicacao:
 
         return ContextoPublicacao(
             short_id=corte.id,
+            senha=senha,
             arquivo=arquivo,
             duracao_seg=round(float(corte.duracao_clip_seg or 0.0), 2),
             vertical=False,

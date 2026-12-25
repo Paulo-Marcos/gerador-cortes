@@ -169,6 +169,9 @@ class Corte(Base):
     youtube_video_id: Mapped[str] = mapped_column(String(50), default="")
     youtube_url_publicado: Mapped[str] = mapped_column(String(200), default="")
     youtube_scheduled_at: Mapped[str] = mapped_column(String(30), default="")
+    # RN-67: gravado antes de o vídeo subir e apagado se a API recusa. Preenchido sem um envio
+    # rodando e sem `youtube_video_id`, é um envio interrompido: o YouTube pode ter o vídeo.
+    youtube_envio_iniciado_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     # D-512: quando o operador confirmou que subiu ESTE corte para o TikTok.
     # O TikTok e publicacao MANUAL (a API so posta em modo privado sem
     # auditoria), entao ninguem alem dele sabe que aconteceu. A marca existe

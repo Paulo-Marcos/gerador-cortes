@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
+from app.domain.publicacao.envio import EnvioIncerto
 
 logger = logging.getLogger(__name__)
 
@@ -133,11 +134,20 @@ def status_do_container(token: str, container_id: str) -> tuple[str, str]:
 
 
 def publicar(token: str, conta: str, container_id: str) -> str:
-    """Transforma o container pronto em post; devolve o id da mídia publicada."""
-    with _cliente(token) as http:
-        corpo = _resposta(
-            http.post(_api(token, f"{conta}/media_publish"), data={"creation_id": container_id})
-        )
+    """Transforma o container pronto em post; devolve o id da mídia publicada.
+
+    Só aqui o post nasce: sem resposta da Meta, ele pode ter saído ou não (RN-67).
+    """
+    try:
+        with _cliente(token) as http:
+            resposta = http.post(
+                _api(token, f"{conta}/media_publish"), data={"creation_id": container_id}
+            )
+    except httpx.HTTPError as exc:
+        raise EnvioIncerto("Instagram", exc) from exc
+    if resposta.is_server_error:
+        raise EnvioIncerto("Instagram", f"erro {resposta.status_code} da Meta")
+    corpo = _resposta(resposta)
     return str(corpo.get("id") or "")
 
 

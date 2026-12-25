@@ -122,7 +122,7 @@ export function marcacaoAMao(estado: EstadoItemLote): { rotulo: string; titulo: 
   if (estado === 'conferir') {
     return {
       rotulo: 'saiu no ar',
-      titulo: 'o robô clicou em Publicar: confira no perfil e marque se o post saiu',
+      titulo: 'pode ter saído, sem confirmação: confira no perfil e marque se o post está lá',
     };
   }
   return { rotulo: 'já publiquei', titulo: 'já publiquei este à mão, fora do app' };

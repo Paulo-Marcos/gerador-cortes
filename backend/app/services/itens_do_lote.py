@@ -15,6 +15,7 @@ from pathlib import Path
 
 from app.core.channel_paths import active_channel_root
 from app.domain.publicacao.agendamento import Agendamento
+from app.domain.publicacao.envio import EnvioIncerto, EnvioNaoLiberado
 from app.domain.publicacao.publicacao import LIMITES, Plataforma
 from app.domain.publicacao.ritmo_publicacao import (
     ESTADOS_FORA_DA_RAIA,
@@ -90,6 +91,8 @@ class ItemDoLote:
     agendamento: Agendamento | None = None
     # D-1281: por que este item saiu na hora apesar da data (o Reels longo, RN-46).
     na_hora_porque: str = ""
+    senha: int | None = None
+    """RN-67: só no vídeo que já subia quando o lote foi criado; os outros a tiram na vez."""
 
     def agendamento_efetivo(self, do_lote: Agendamento | None) -> Agendamento | None:
         """A data que vale para este item: a dele, a do lote inteiro, ou nenhuma se a largou."""
@@ -227,8 +230,13 @@ def escolher_recado_da_aba(agendamento: Agendamento | None) -> str:
 
 
 def estado_da_falha(exc: Exception) -> EstadoItem:
-    """Sem capa (RN-51) o item é pulado; o resto é erro, e erro do robô para a raia."""
-    return EstadoItem.PULADO if isinstance(exc, SemCapa) else EstadoItem.ERRO
+    """O recusado sem enviar é pulado (RN-51, RN-67); o incerto, o operador confere; o resto é erro.
+
+    O erro do robô para a raia.
+    """
+    if isinstance(exc, SemCapa | EnvioNaoLiberado):
+        return EstadoItem.PULADO
+    return EstadoItem.CONFERIR if isinstance(exc, EnvioIncerto) else EstadoItem.ERRO
 
 
 def recado_do_pacote(resultado: dict, ritmo: Cadencia) -> str:

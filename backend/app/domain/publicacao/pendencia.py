@@ -47,11 +47,14 @@ def situacao_da_pendencia(
     agendado_para: datetime | None = None,
     retomada_em: datetime | None = None,
     dispensada_em: datetime | None = None,
+    interrompida: bool = False,
 ) -> SituacaoDaPendencia:
     """Onde a pendência aparece: na fila, ou fora dela por prazo ou por escolha (RN-54).
 
     O prazo conta do instante mais tarde entre a entrada no lote, a data marcada e a
     retomada: um item agendado para o mês que vem não venceu, por mais velho que seja.
+    O envio por API que parou no meio não vence (RN-67): ele impede repetir o vídeo, e
+    fora da fila o operador não veria por quê.
 
     >>> from datetime import timedelta
     >>> entrou = datetime(2026, 12, 1, 10)
@@ -63,6 +66,6 @@ def situacao_da_pendencia(
     if dispensada_em is not None:
         return SituacaoDaPendencia.DISPENSADA
     referencia = max(m for m in (criado_em, agendado_para, retomada_em) if m is not None)
-    if idade_em_dias(referencia, agora) > PRAZO_EM_DIAS:
+    if not interrompida and idade_em_dias(referencia, agora) > PRAZO_EM_DIAS:
         return SituacaoDaPendencia.VENCIDA
     return SituacaoDaPendencia.VIVA

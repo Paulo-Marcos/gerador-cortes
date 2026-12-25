@@ -42,6 +42,7 @@ from app.domain.publicacao.conta_do_destino import Conta
 from app.domain.publicacao.publicacao import ModoPublicacao, Plataforma, legenda_unica
 from app.infrastructure import instagram_graph
 from app.services.conta_do_destino import conferir_conta
+from app.services.depois_do_envio import gravar_o_link
 from app.services.publicacao_destinos import Destino, PacotePublicacao
 
 logger = logging.getLogger(__name__)
@@ -187,6 +188,8 @@ class DestinoInstagramReelsApi(Destino):
             )
         legenda = legenda_unica(pacote.metadados.titulo, pacote.metadados.descricao)
         resultado = await asyncio.to_thread(publicar_reel, pacote.arquivo, legenda, pacote.capa)
+        if pacote.ao_subir:  # RN-67: o link se grava antes de a vez passar para outro envio
+            await gravar_o_link("short", resultado["url"], "", pacote.ao_subir)
         return {"plataforma": self.plataforma.value, **resultado, "avisos": []}
 
 

@@ -22,7 +22,7 @@ from app.domain.publicacao.pendencia import (
 )
 from app.domain.publicacao.publicacao import LIMITES, Plataforma
 from app.models import Corte, PublicacaoShort
-from app.services import publicacao_lote, registro_do_lote
+from app.services import envio_unico, publicacao_lote, registro_do_lote
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -39,7 +39,7 @@ async def listar() -> dict:
     """As pendências vivas e as que saíram da fila, cada uma com a idade."""
     agora = _agora()
     async with AsyncSessionLocal() as db:
-        candidatas = await _mais_nova_por_envio(db)
+        candidatas = await _uma_por_envio(db)
         publicadas = await _ultima_publicacao(db, [p.alvo_id for p in candidatas])
     rotulos = await registro_do_lote.rotulos_dos_alvos(
         [(p.alvo_tipo, p.alvo_id) for p in candidatas]
@@ -51,7 +51,8 @@ async def listar() -> dict:
         publicada_em = publicadas.get((pendencia.alvo_id, pendencia.plataforma))
         ja_saiu = publicada_em is not None and publicada_em >= pendencia.criado_em
         # Sem rótulo, o short ou o corte foi apagado: não há mais o que publicar.
-        if ja_saiu or pendencia.lote_id == em_curso or pendencia.alvo_id not in rotulos:
+        subindo = envio_unico.esta_subindo(pendencia.alvo_id, pendencia.plataforma)
+        if ja_saiu or subindo or pendencia.lote_id == em_curso or pendencia.alvo_id not in rotulos:
             continue
         descrita = _descrever(pendencia, rotulos[pendencia.alvo_id], agora)
         viva = descrita["situacao"] is SituacaoDaPendencia.VIVA
@@ -86,18 +87,21 @@ async def _pendencia_parada(db: AsyncSession, pendencia_id: str) -> PublicacaoSh
         raise NaoEncontrado("Esta publicação não está mais na fila.")
     if pendencia.estado not in ESTADOS_PENDENTES:
         raise PedidoInvalido("Esta publicação já terminou: não há o que dispensar ou retomar.")
+    if envio_unico.esta_subindo(pendencia.alvo_id, pendencia.plataforma):
+        raise PedidoInvalido("Este vídeo está subindo agora. Espere o envio terminar.")
     if pendencia.lote_id == _lote_em_curso():
         raise PedidoInvalido("Este envio está em andamento. Espere o lote terminar ou cancele-o.")
     return pendencia
 
 
-async def _mais_nova_por_envio(db: AsyncSession) -> list[PublicacaoShort]:
-    """Uma pendência por envio, a mais nova, na ordem em que entraram.
+async def _uma_por_envio(db: AsyncSession) -> list[PublicacaoShort]:
+    """Uma pendência por envio, na ordem em que entraram: a interrompida, ou a mais nova.
 
     Dois lotes com o mesmo vídeo deixam duas linhas; mostrar as duas pediria ao
-    operador para resolver a mesma coisa duas vezes.
+    operador para resolver a mesma coisa duas vezes. A interrompida passa na frente
+    (RN-67): a mais nova diria "publique de novo" de um vídeo que pode já estar no ar.
     """
-    linhas = await db.scalars(
+    consulta = await db.scalars(
         select(PublicacaoShort)
         .where(
             PublicacaoShort.estado.in_([e.value for e in ESTADOS_PENDENTES]),
@@ -105,7 +109,11 @@ async def _mais_nova_por_envio(db: AsyncSession) -> list[PublicacaoShort]:
         )
         .order_by(PublicacaoShort.criado_em)
     )
+    linhas = list(consulta)
     por_envio = {(linha.alvo_id, linha.plataforma): linha for linha in linhas}
+    for linha in filter(registro_do_lote.parou_no_meio, linhas):
+        if await registro_do_lote.envio_sem_desfecho(linha.alvo_id, Plataforma(linha.plataforma)):
+            por_envio[(linha.alvo_id, linha.plataforma)] = linha
     return sorted(por_envio.values(), key=lambda linha: linha.criado_em)
 
 
@@ -154,5 +162,6 @@ def _descrever(pendencia: PublicacaoShort, rotulo: str, agora: datetime) -> dict
             agendado_para=agendado,
             retomada_em=pendencia.retomada_em,
             dispensada_em=pendencia.dispensada_em,
+            interrompida=registro_do_lote.parou_no_meio(pendencia),
         ),
     }

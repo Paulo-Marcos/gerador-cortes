@@ -48,6 +48,8 @@ class StatusExportCorte(RespostaApi):
     youtube_video_id: str
     youtube_url_publicado: str
     youtube_scheduled_at: str
+    # RN-67: o envio parou no meio; o YouTube pode ter o vídeo, e o operador precisa conferir.
+    youtube_envio_interrompido: bool = False
     cenas_geradas: bool
     # D-1037: rodando agora, pelo clique ou pela cadeia do bruto.
     cenas_em_geracao: bool = False

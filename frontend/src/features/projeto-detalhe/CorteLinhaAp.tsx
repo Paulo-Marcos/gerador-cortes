@@ -26,6 +26,7 @@ import { PorQueDoCorteModal } from '@/features/porque-do-corte/PorQueDoCorteModa
 import { SugestoesNaLinha } from '@/features/porque-do-corte/SugestoesDasIas';
 import { mensagemErro } from '@/lib/mensagemErro';
 import { faltaSoACapa } from './envioSemCapa';
+import { AVISO_DO_INTERROMPIDO, lerInterrupcao, primarioDoInterrompido } from './envioInterrompido';
 
 // ─────────────────────────────────────────────────────────────────
 // D-599 · A linha do corte no Workspace.
@@ -192,7 +193,7 @@ export function CorteLinhaAp({
   const fecharMeta = useCallback(() => setMetaAberto(false), []);
   const tira = montarTira(status, corte?.status);
   const durSeg = corte?.duracao_clip_seg || (corte ? corte.fim_seg - corte.inicio_seg : 0);
-  const selo = seloDoCorte(estado);
+  const { interrompido, selo } = lerInterrupcao(status, seloDoCorte(estado));
 
   const irEditor = () => navigate(`/projetos/${projetoId}/cortes/${status.corte_id}`);
   // D-1149: o diálogo devolve o foco a quem o abriu, e o item do ⋯ some junto com o menu
@@ -202,7 +203,7 @@ export function CorteLinhaAp({
     abrir();
   };
 
-  const primario = primarioDaLinha(estado, {
+  const primario = interrompido ? primarioDoInterrompido(pelaLinha(onInformarUrl)) : primarioDaLinha(estado, {
     editar: irEditor,
     voltar: () => atualizar.mutate({ status: 'proposto' }, { onError: avisarFalha('voltar') }),
     enviarYoutube: onEnviarYoutube,
@@ -235,12 +236,12 @@ export function CorteLinhaAp({
     explicar: () => setPorQueAberto(true),
   });
   const enviandoEste = enviando && estado === 'pronto';
-  const espera = esperaVoce(estado, tira.proxima?.verbo);
+  const espera = interrompido || esperaVoce(estado, tira.proxima?.verbo);
   // Os quadros em cima e a frase embaixo: lado a lado roubariam o título. Ela segue no `aria-label`.
   const medidor = (
     <span className="flex min-w-0 flex-col gap-1.5">
       <MedidorDeEtapas tira={tira} comFrase={false} />
-      <span className="text-pequeno">{resumoDaLinha(tira)}</span>
+      <span className="text-pequeno">{interrompido ? AVISO_DO_INTERROMPIDO : resumoDaLinha(tira)}</span>
     </span>
   );
 

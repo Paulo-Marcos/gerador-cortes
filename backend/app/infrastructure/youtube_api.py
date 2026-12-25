@@ -12,13 +12,16 @@ da chamada, e não importados por nome: é por ali que os testes trocam o Google
 from __future__ import annotations
 
 from collections.abc import Callable
+from http import HTTPStatus
 from pathlib import Path
 
+from app.domain.publicacao.envio import EnvioIncerto
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow, WSGITimeoutError
 from googleapiclient import discovery
 from googleapiclient import http as google_http
+from googleapiclient.errors import HttpError
 from oauthlib.oauth2 import AccessDeniedError
 
 Credenciais = Credentials
@@ -113,6 +116,34 @@ def canal_da_conta(creds) -> tuple[str, str]:
     return str(items[0].get("id") or ""), str(items[0].get("snippet", {}).get("title") or "")
 
 
+# O servidor desistiu no meio, sem dizer o que fez com o vídeo.
+_SEM_RESPOSTA = HTTPStatus.REQUEST_TIMEOUT
+
+
+def proxima_parte(requisicao):
+    """A próxima parte do vídeo. A queda no meio dele é dúvida, e não recusa (RN-67).
+
+    Antes de a sessão de envio abrir (`resumable_uri`), nada do vídeo saiu daqui: a falha é
+    comum, e dá para repetir.
+    """
+    try:
+        return requisicao.next_chunk()
+    except HttpError as exc:
+        status = exc.resp.status
+        sem_resposta = status >= HTTPStatus.INTERNAL_SERVER_ERROR or status == _SEM_RESPOSTA
+        if sem_resposta and _comecou(requisicao):
+            raise EnvioIncerto("YouTube", exc.reason or exc) from exc
+        raise
+    except Exception as exc:
+        if _comecou(requisicao):
+            raise EnvioIncerto("YouTube", exc) from exc
+        raise
+
+
+def _comecou(requisicao) -> bool:
+    return getattr(requisicao, "resumable_uri", None) is not None
+
+
 def enviar_video(creds, arquivo: Path, corpo: dict, ao_progredir: Callable[[int], None]) -> str:
     """Envia o vídeo em partes de 8 MB e devolve o id; `ao_progredir` recebe o %."""
     media = google_http.MediaFileUpload(
@@ -123,7 +154,7 @@ def enviar_video(creds, arquivo: Path, corpo: dict, ao_progredir: Callable[[int]
     )
     resposta = None
     while resposta is None:
-        progresso, resposta = requisicao.next_chunk()
+        progresso, resposta = proxima_parte(requisicao)
         if progresso:
             ao_progredir(int(progresso.progress() * 100))
     return resposta["id"]

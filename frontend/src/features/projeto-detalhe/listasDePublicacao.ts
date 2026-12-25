@@ -14,10 +14,12 @@ import type { DestinoPublicacao, StatusExportCorte } from '@/types/models';
  * O que pode ir para o YouTube: pronto e AINDA NÃO publicado.
  *
  * O `!publicado` é a regra do destino — o YouTube não republica o mesmo corte,
- * e oferecê-lo de novo só cria duplicata.
+ * e oferecê-lo de novo só cria duplicata. O interrompido pode já estar lá (RN-67).
  */
 export function cortesParaYoutube(cortes: StatusExportCorte[]): StatusExportCorte[] {
-  return cortes.filter((corte) => corte.pronto_publicar && !corte.youtube_url_publicado);
+  return cortes.filter(
+    (corte) => corte.pronto_publicar && !corte.youtube_url_publicado && !corte.youtube_envio_interrompido,
+  );
 }
 
 /**
@@ -73,6 +75,10 @@ export function destinosPublicados(corte: StatusExportCorte): DestinoMarcado[] {
       rotulo: 'YouTube',
       detalhe: corte.youtube_url_publicado || `vídeo ${corte.youtube_video_id}`,
     });
+  }
+
+  if (corte.youtube_envio_interrompido) {
+    marcados.push({ destino: 'youtube', rotulo: 'YouTube', detalhe: 'envio interrompido' });
   }
 
   if (corte.tiktok_publicado_em) {

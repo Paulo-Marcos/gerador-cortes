@@ -20,12 +20,15 @@ from __future__ import annotations
 from app.core.channel_paths import projetos_dir
 from app.core.logging import operational_info
 from app.database import AsyncSessionLocal
+from app.domain.publicacao.envio import JA_SUBINDO
 from app.domain.publicacao.liberacao_publicacao import (
     MarcaDePublicacao,
     destinos_conhecidos,
     marca_do_destino,
 )
+from app.domain.publicacao.trava_de_capa import YOUTUBE_LONGO
 from app.models import Corte
+from app.services import envio_unico
 
 
 async def liberar_publicacao(corte_id: str, destino: str) -> dict:
@@ -47,7 +50,14 @@ async def liberar_publicacao(corte_id: str, destino: str) -> dict:
         if not corte:
             return {"status": "erro", "mensagem": "Corte não encontrado"}
 
+        # RN-67: sem a marca, o app que fecha agora esqueceria o envio que está rodando.
+        if marca.destino == "youtube" and envio_unico.esta_subindo(corte_id, YOUTUBE_LONGO):
+            return {"status": "erro", "mensagem": JA_SUBINDO}
+
         campos_limpos = _apagar_marcas(corte, marca)
+        if marca.destino == "youtube" and corte.youtube_envio_iniciado_em is not None:
+            corte.youtube_envio_iniciado_em = None  # RN-67: o envio que ninguém sabe se chegou
+            campos_limpos.append("youtube_envio_iniciado_em")
         video_pronto = _video_final_existe(corte)
         await db.commit()
 

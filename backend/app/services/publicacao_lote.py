@@ -50,6 +50,7 @@ from app.services import (
     abas_do_robo,
     destinos_assistidos,
     destinos_shorts,  # noqa: F401 — registra os destinos
+    envio_unico,
     erros_do_robo,
     publicacao_destinos,
     publicacao_no_tiktok,
@@ -128,11 +129,8 @@ async def criar(
     if _lote_atual is not None and not _lote_atual.terminou:
         raise LoteEmAndamento("Ja existe um lote em andamento. Espere ele terminar ou cancele.")
 
-    lote = Lote(
-        id=str(uuid.uuid4()),
-        criado_em=datetime.utcnow(),
-        opcoes=opcoes or OpcoesDoLote(),
-    )
+    senhas = envio_unico.senhas_dos_que_sobem()  # RN-67: antes de ler o banco
+    lote = Lote(str(uuid.uuid4()), datetime.utcnow(), opcoes=opcoes or OpcoesDoLote())
     publicados = {} if lote.opcoes.republicar else await _ja_publicados([a for _, a in alvos])
     rotulos = await _rotulos_dos_alvos(alvos)
 
@@ -160,6 +158,7 @@ async def criar(
                 estado=EstadoItem.PULADO if pulado else EstadoItem.AGUARDANDO,
                 detalhe=pulado,
                 agendamento=agendamento or lote.opcoes.agendamento,
+                senha=senhas.get((alvo_id, plataforma.value)),
             )
             lote.itens.append(item)
 
@@ -322,24 +321,28 @@ async def _publicar_item(
     Chamar os três de "concluído" seria dizer que o Reels está no ar quando ele
     está numa pasta esperando o celular.
     """
-    # RN-51: o botão do short pode tê-lo enviado enquanto ele esperava a vez.
+    # RN-51, RN-67: o botão do short pode tê-lo enviado enquanto ele esperava a vez.
+    senha = envio_unico.pedido() if item.senha is None else item.senha
     if not opcoes.republicar and await registro_do_lote.ja_saiu(item):
         await _mudar(item, EstadoItem.PULADO, detalhe=JA_PUBLICADO)
         return EstadoItem.PULADO
 
-    item.modo = destino.modo.value
-    # RN-51: só o banco sabe antes da capa. O item termina no fim, senão a tela para de
-    # consultar e perde o aviso.
-    envio = (item.registro_id, item.alvo_tipo, item.alvo_id, item.plataforma, item.modo)
-    no_ar = partial(registro_do_lote.gravar_no_ar, *envio)
+    # RN-67: o modo vai à linha quando o envio começa; preparar ainda não é enviar.
     await _mudar(item, EstadoItem.PREPARANDO)
+    item.modo = destino.modo.value
+    # RN-51: só o banco sabe antes da capa; terminado já, o item perderia o aviso na tela.
+    envio = (item.registro_id, item.alvo_tipo, item.alvo_id, item.plataforma)
+    no_ar = partial(registro_do_lote.gravar_no_ar, *envio, item.modo)
     try:
         contexto = await publicacao_destinos.montar_contexto_do_alvo(item.alvo_tipo, item.alvo_id)
         pacote = await publicacao_destinos.preparar_envio(
             destino, contexto, sem_capa=opcoes.sem_capa
         )
         item.publicar_na_hora(destino.na_hora_porque)  # D-1281: largou a data (RN-46)
-        resultado = await destino.publicar(replace(pacote, ao_subir=no_ar))
+        pacote = replace(pacote, ao_subir=no_ar)
+        resultado = await envio_unico.do_item(
+            *envio, destino.modo, lambda: destino.publicar(pacote), senha
+        )
     except destinos_assistidos.ConferirNaAba as exc:
         _conferindo.add((item.alvo_id, item.plataforma))  # antes: CONFERIR já termina o lote
         await _mudar(item, EstadoItem.CONFERIR, detalhe=str(exc))

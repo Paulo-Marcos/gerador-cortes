@@ -193,8 +193,9 @@ export function LiberarPublicacaoDialog({
       }
     >
       <p className="text-corpo text-fg-2">
-        Isto não apaga nada lá fora: é o app aceitando ser informado de que o vídeo saiu do ar. Depois disso o
-        botão de enviar reaparece sozinho.
+        {corte?.youtube_envio_interrompido && atual === 'youtube'
+          ? 'O último envio parou no meio, e o YouTube pode ter recebido o vídeo. Só libere se ele não estiver no canal: se estiver, enviar de novo publica em dobro.'
+          : 'Isto não apaga nada lá fora: é o app aceitando ser informado de que o vídeo saiu do ar. Depois disso o botão de enviar reaparece sozinho.'}
       </p>
       {destinos.length <= 1 ? (
         <dl className="mt-3 grid gap-1">

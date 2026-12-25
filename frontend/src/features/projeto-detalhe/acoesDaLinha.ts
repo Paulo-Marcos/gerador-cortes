@@ -111,7 +111,8 @@ export function montarProximoDaLinha(
  */
 export function ondeJaSubiu(status: StatusExportCorte): { publicado: boolean; noYoutube: boolean } {
   return {
-    publicado: Boolean(status.youtube_url_publicado || status.tiktok_publicado_em),
+    // RN-67: o envio interrompido também se libera, porque ele trava o próximo.
+    publicado: Boolean(status.youtube_url_publicado || status.tiktok_publicado_em || status.youtube_envio_interrompido),
     noYoutube: Boolean(status.youtube_url_publicado),
   };
 }

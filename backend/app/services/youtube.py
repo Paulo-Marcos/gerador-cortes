@@ -13,7 +13,7 @@ from app.database import AsyncSessionLocal
 from app.domain.publicacao.youtube_urls import extract_youtube_video_id
 from app.infrastructure import youtube_api
 from app.models import Corte, MetadadoCorte, Projeto
-from app.services import capa_do_envio, conta_do_destino, studio_youtube, trava_de_capa
+from app.services import capa_do_envio, conta_do_destino, envio_unico, studio_youtube, trava_de_capa
 from app.services import depois_do_envio as passos
 from app.services.media_retention import MediaRetentionService
 from app.services.validacao_publicacao import ValidacaoPublicacaoService
@@ -483,7 +483,7 @@ class YouTubeService:
 
                 response = None
                 while response is None:
-                    status, response = request.next_chunk()
+                    status, response = youtube_api.proxima_parte(request)
                     if status:
                         operational_info(
                             "YouTube", f"Upload progresso: {int(status.progress() * 100)}%"
@@ -494,8 +494,8 @@ class YouTubeService:
 
                 return {"status": "ok", "video_id": video_id, "url": f"https://youtu.be/{video_id}"}
 
-            loop = asyncio.get_running_loop()
-            enviado = await loop.run_in_executor(None, _run_upload)
+            executar = asyncio.get_running_loop().run_in_executor
+            enviado = await envio_unico.do_corte(AsyncSessionLocal, corte_id, executar, _run_upload)
         except HttpError as e:
             is_quota = _is_quota_error(e)
             msg = _quota_message(e) if is_quota else str(e)
@@ -506,7 +506,7 @@ class YouTubeService:
             return result
         except Exception as e:  # noqa: BLE001 — upload que falha vira resposta de erro
             operational_error("YouTube", f"Erro fatal durante upload: {e}")
-            return {"status": "erro", "mensagem": str(e)}
+            return {"status": "erro", "mensagem": str(e), **envio_unico.pede_conferencia(e)}
 
         # RN-51: o vídeo está no canal. Daqui em diante nada devolve erro, que faria repeti-lo.
         resultado = {**enviado, "scheduled_at": scheduled_at}
