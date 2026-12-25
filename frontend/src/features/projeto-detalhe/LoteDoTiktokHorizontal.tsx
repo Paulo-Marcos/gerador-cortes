@@ -7,6 +7,8 @@ import { exportStatusKey } from '@/shared/chavesDeCache';
 import { PainelDoLote } from '@/features/shorts/PainelDoLote';
 import { paraEnvio } from '@/features/shorts/agendaDoLote';
 import { notasDeAgendamento } from '@/features/shorts/agendamentoDoLote';
+import { CanalDeDestino } from '@/features/channels/CanalDeDestino';
+import type { DestinoVisto } from '@/features/channels/canalVisto';
 import { QuandoDoLote } from '@/features/shorts/QuandoDoLote';
 import { useQuandoDoLote } from '@/features/shorts/useQuandoDoLote';
 import { motivoDoErro, type EnvioAssistido } from '@/features/shorts/shortsApi';
@@ -50,12 +52,14 @@ interface Props {
   pendentes: StatusExportCorte[];
   /** D-834: o "publicar sozinho" vem do modal; a data do lote, do Quando dele (D-934). */
   envio: EnvioAssistido;
+  /** RN-31: o canal que o modal mostra, conferido no clique. */
+  destino?: DestinoVisto;
   onPreparado: (corteId: string) => void;
   /** D-897: o lote começou — quem abriu o modal fecha e leva o operador à gaveta da fila. */
   onDisparado?: () => void;
 }
 
-export function LoteDoTiktokHorizontal({ projetoId, pendentes, envio, onPreparado, onDisparado }: Props) {
+export function LoteDoTiktokHorizontal({ projetoId, pendentes, envio, destino, onPreparado, onDisparado }: Props) {
   const [quantidade, setQuantidade] = useState(0);
   const [semCapa, setSemCapa] = useState(false);
   const alvos = alvosDoLoteNoTiktok(pendentes, quantidade);
@@ -92,11 +96,13 @@ export function LoteDoTiktokHorizontal({ projetoId, pendentes, envio, onPreparad
         republicar: false,
         semCapa,
       },
+      destino,
     }, { onSuccess: onDisparado });
   }
 
   return (
     <div className="space-y-2 rounded-ladrilho border border-fio-2 bg-painel-solido px-2.5 py-2">
+      {destino && <CanalDeDestino canal={destino.canal} />}
       <QuandoDoLote {...quando.secao} rotuloDoAlvo={rotuloDoAlvo} />
       <SemCapaNoLote ligado={semCapa} onChange={setSemCapa} />
       <div className="flex flex-wrap items-center gap-2">
