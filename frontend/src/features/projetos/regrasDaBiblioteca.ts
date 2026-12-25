@@ -1,4 +1,5 @@
 import { SEM_BACKEND, mensagemErro } from '@/lib/mensagemErro';
+import { contarAgendados } from '@/features/projetos/contarAgendados';
 import { aindaPedeAlgo } from '@/features/projetos/limpezaDoProjeto';
 import { passoEsperaVoce, proximoPasso } from '@/features/projetos/proximoPasso';
 import { estadoDoProjeto } from '@/features/projetos/statusMaps';
@@ -59,7 +60,8 @@ function leituraDaCasa(todas: Projeto[]): { frase: string; espera: boolean } {
   if (comFire.length > 0)
     return { frase: resumoDasLives(falhas, comFire.length, 'tem Fire pendente', 'têm Fire pendente'), espera: temDecisao(comFire) };
   if (falhas > 0) return semPressa(resumoDasLives(falhas, 0, '', ''));
-  return semPressa(todas.every(estaProntoPraYoutube) ? 'Tudo no ar.' : 'Nenhuma live espera você.');
+  if (!todas.every(estaProntoPraYoutube)) return semPressa('Nenhuma live espera você.');
+  return semPressa(todas.some((p) => contarAgendados(p) > 0) ? 'Tudo no ar ou agendado.' : 'Tudo no ar.');
 }
 
 /** A segunda linha da saudação: o que a casa pede agora, com número (nunca decorativa). */

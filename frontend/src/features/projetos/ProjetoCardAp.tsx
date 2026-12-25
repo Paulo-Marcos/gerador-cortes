@@ -11,6 +11,7 @@ import { limpezaDoProjeto } from '@/features/projetos/limpezaDoProjeto';
 import { construirEtapas } from '@/features/projetos/PipelineProgress';
 import { passoEsperaVoce, proximoPasso } from '@/features/projetos/proximoPasso';
 import { RedesDoProjeto } from '@/features/projetos/RedesDoProjeto';
+import { contarAgendados } from '@/features/projetos/contarAgendados';
 import { estadoDoProjeto, ROTULO_DO_SELO, TOM_DO_ESTADO } from '@/features/projetos/statusMaps';
 import { useLimparArquivos, useRebaixarVideo, useRemoverProjeto } from '@/features/projetos/useProjetos';
 import { useItemReiniciar } from '@/features/projetos/useReiniciarLive';
@@ -129,6 +130,7 @@ export function ProjetoCardAp({ projeto }: { projeto: Projeto }) {
   const itens = reiniciar ? [reiniciar, ...itensDeMidia] : itensDeMidia;
   const estado = estadoDoProjeto(projeto).key;
   const passo = proximoPasso(projeto);
+  const agendados = contarAgendados(projeto);
   // D-1289: a fita só convida se o passo é decisão sua: live analisada sem corte não tem o que rever.
   const tom = TOM_DO_ESTADO[estado] === 'convite' && !passoEsperaVoce(passo) ? 'neutro' : TOM_DO_ESTADO[estado];
   const baixando = projeto.status === 'baixando';
@@ -160,11 +162,12 @@ export function ProjetoCardAp({ projeto }: { projeto: Projeto }) {
           {meta && <p className="truncate text-pequeno text-fg-3">{meta}</p>}
           <div className="flex flex-wrap items-center gap-2">
             <Selo tom={tom}>
-              {ROTULO_DO_SELO[estado]}
+              {agendados > 0 && estado === 'publicado' ? 'Agendada' : ROTULO_DO_SELO[estado]}
               {baixando ? ` ${Math.round(projeto.progresso_download)}%` : ''}
             </Selo>
             <span className="num text-pequeno text-fg-3">
-              {projeto.total_cortes} cortes · {projeto.total_publicados} no ar
+              {projeto.total_cortes} cortes · {projeto.total_publicados - agendados} no ar
+              {agendados > 0 ? ` · ${agendados} ${agendados === 1 ? 'agendado' : 'agendados'}` : ''}
             </span>
           </div>
           {baixando && <Progresso valor={projeto.progresso_download} rotulo="Download da live" mostrarValor={false} />}
