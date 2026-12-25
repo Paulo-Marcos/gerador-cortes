@@ -102,16 +102,20 @@ class Recorte:
     slot: Slot
     escala: tuple[int, int]
     """Tamanho após escalar, ANTES de qualquer corte pelo slot."""
+    inicio_x: int | None = None
+    """Onde a janela começa no conteúdo escalado (RN-62). `None` centraliza."""
 
     @property
     def desloca(self) -> tuple[int, int]:
         """Quanto tirar de cada lado quando o conteúdo é maior que o slot.
 
         Centraliza o excesso: cortar só de um lado jogaria o rosto para a borda
-        justamente no modelo que existe para dar destaque a ele.
+        justamente no modelo que existe para dar destaque a ele. Com o rosto
+        achado, quem diz onde a janela começa é `rosto_no_recorte`.
         """
+        centro_x = max(0, (self.escala[0] - self.slot.w) // 2)
         return (
-            max(0, (self.escala[0] - self.slot.w) // 2),
+            centro_x if self.inicio_x is None else self.inicio_x,
             max(0, (self.escala[1] - self.slot.h) // 2),
         )
 

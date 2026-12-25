@@ -62,6 +62,15 @@ class Short(Base):
     # do layout do corte (a facecam), que e o default certo na maioria das lives;
     # valor gravado = o operador discordou depois de ver o enquadramento.
     foco_x: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    # RN-62: com palco, a janela da câmera se centra no rosto de quem fala.
+    #
+    # O default é DESLIGADO porque é o que a coluna nova escreve em todo short que
+    # já existia, e nenhum deles pode mudar de enquadramento sozinho. Quem cria
+    # short (`proposta_do_short.para_modelo`, `shorts.criar_manual`) o liga.
+    #
+    # Não reusa o `foco_x`: aquele é fração do quadro inteiro, só age sem palco, e
+    # há short com ele gravado que mudaria de lugar.
+    acompanhar_rosto: Mapped[bool] = mapped_column(Boolean, default=False)
     cenas_remotion: Mapped[str] = mapped_column(Text, default="[]")
     # D-565: o titulo-gancho que aparece na ABERTURA do short. Vazio = sem
     # gancho, que e o comportamento de antes desta demanda.

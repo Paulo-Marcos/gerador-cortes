@@ -4,6 +4,7 @@ import type { PalcoShortPreset } from '@/types/presets';
 import { temPalcoProprio } from './aplicarPalco';
 import { temColagem } from './segmentosDoShort';
 import type { ShortSugerido } from './shortsApi';
+import { RostoNoTrecho } from './RostoNoTrecho';
 import { Icon } from '@/upgrade/Icon';
 
 // D-542: dois assuntos no painel do candidato, e não seis.
@@ -32,7 +33,9 @@ interface Props {
   short: ShortSugerido;
   ocupado: boolean;
   onBorda: (campo: 'inicio_seg' | 'fim_seg') => void;
-  /** D-477: acha o rosto no trecho e centra a janela nele. */
+  /** RN-62: com palco, liga ou desliga o "acompanhar o rosto". */
+  onAcompanharRosto: (ligado: boolean) => void;
+  /** D-477: sem palco, acha o rosto no trecho e centra a janela nele. */
   onEnquadrarPeloRosto: () => void;
   enquadrando: boolean;
   /** O veredito da ultima deteccao — inclusive "nao achei", que e resposta. */
@@ -54,6 +57,7 @@ export function LinhaDeAjuste({
   short,
   ocupado,
   onBorda,
+  onAcompanharRosto,
   onEnquadrarPeloRosto,
   enquadrando,
   vereditoDoRosto,
@@ -157,25 +161,24 @@ export function LinhaDeAjuste({
         )}
       </Grupo>
 
-      <Grupo rotulo="rosto" dica="Procura quem fala neste trecho e centra a janela 9:16 nele">
-        <Button
-          variant="secundario"
-          size="pq"
-          disabled={ocupado || enquadrando}
-          onClick={onEnquadrarPeloRosto}
-        >
-          <Icon name="scan-face" />
-          {enquadrando ? 'olhando…' : 'enquadrar pelo rosto'}
-        </Button>
-      </Grupo>
+      {/* Dois gestos, e só um age de cada vez: com palco, a janela da câmera
+          acompanha o rosto (RN-62); sem palco, o botão centra o 9:16 no quadro
+          cru (D-477). Mostrar o que não age ensinaria uma mecânica errada, que
+          é o que a D-558 tirou do modal do palco.
 
-      {/* O veredito precisa aparecer mesmo quando é "não achei": sem isso, um
-          clique sem efeito visível fica indistinguível de um botão quebrado. */}
-      {vereditoDoRosto && (
-        <p className="w-full font-code text-micro leading-relaxed text-fg-2">
-          {vereditoDoRosto}
-        </p>
-      )}
+          O componente lê o PLANO do trecho para saber qual dos dois é, e traz a
+          frase do resultado: "não achei" precisa de texto tanto quanto "achei",
+          senão um clique sem efeito visível parece um botão quebrado. */}
+      <Grupo rotulo="rosto" dica="Procura quem fala neste trecho e centra a janela nele">
+        <RostoNoTrecho
+          short={short}
+          ocupado={ocupado}
+          onAcompanhar={onAcompanharRosto}
+          onEnquadrar={onEnquadrarPeloRosto}
+          enquadrando={enquadrando}
+          veredito={vereditoDoRosto}
+        />
+      </Grupo>
     </div>
   );
 }

@@ -142,6 +142,6 @@ export function rotuloDaMudanca(mudanca: MudancaDoShort): string {
     return 'o gancho';
   }
   if (chaves.has('legenda_cor') || chaves.has('legenda_fonte')) return 'a legenda';
-  if (chaves.has('foco_x')) return 'o enquadramento';
+  if (chaves.has('foco_x') || chaves.has('acompanhar_rosto')) return 'o enquadramento';
   return 'o palco';
 }

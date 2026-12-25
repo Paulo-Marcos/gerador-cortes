@@ -20,20 +20,16 @@ from __future__ import annotations
 import logging
 
 from app.database import AsyncSessionLocal
-from app.domain.short import segmentos_short
-from app.domain.short.enquadramento_rosto import Enquadramento, decidir, instantes
+from app.domain.short.enquadramento_rosto import (
+    QUADROS_AMOSTRADOS,
+    Enquadramento,
+    decidir,
+    momentos_do_trecho,
+)
 from app.infrastructure.detector_rosto import DeteccaoIndisponivel, detectar_nos_instantes
 from app.models import Corte, Short
 
 logger = logging.getLogger(__name__)
-
-# Quantos quadros amostrar da janela do short.
-#
-# Doze é o ponto em que a mediana já é estável e o custo ainda é de um clique:
-# medido em ~160ms por quadro num bruto 1080p, dá menos de dois segundos. Vinte
-# e quatro não moveram a resposta nos testes; seis deixaram a mediana pular
-# quando a pessoa gesticulava na frente do rosto.
-QUADROS_AMOSTRADOS = 12
 
 
 async def enquadrar_pelo_rosto(short_id: str) -> dict:
@@ -67,23 +63,7 @@ async def enquadrar_pelo_rosto(short_id: str) -> dict:
                 "O bruto deste corte nao esta mais em disco — sem ele nao da para olhar o rosto."
             )
 
-    # D-604: os instantes saem do tempo do SHORT e sao traduzidos para o bruto.
-    #
-    # Amostrar ao longo de `[inicio, fim]` cairia DENTRO DO BURACO num short
-    # colado — quadros do material que o operador tirou fora, onde a pessoa pode
-    # estar noutro lugar do enquadramento ou nem aparecer. O foco sairia
-    # enviesado por um trecho que o arquivo nao contem.
-    #
-    # Sem colagem a conta e identica a de antes: `no_bruto(t)` vira
-    # `inicio + t`, e `instantes(0, fim - inicio, N)` mapeado da exatamente os
-    # mesmos numeros que `instantes(inicio, fim, N)` dava.
-    fatias = segmentos_short.de_json(segmentos_json)
-    duracao = segmentos_short.duracao_liquida(fatias, inicio_seg=inicio, fim_seg=fim)
-    momentos = [
-        segmentos_short.no_bruto(instante, fatias, inicio_seg=inicio, fim_seg=fim)
-        for instante in instantes(0.0, duracao, QUADROS_AMOSTRADOS)
-    ]
-    quadros = await detectar_nos_instantes(bruto, momentos)
+    quadros = await detectar_nos_instantes(bruto, momentos_do_trecho(segmentos_json, inicio, fim))
     veredito = decidir(quadros)
 
     if veredito.achou:
