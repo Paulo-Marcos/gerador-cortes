@@ -6,7 +6,7 @@ Duas famílias de trabalho não apareciam em lugar nenhum:
    devolve só quando o Claude termina), então não passam por `fire_and_forget`
    nem têm store de progresso. A análise da transcrição é o caso mais visível:
    minutos de espera sem nada na fila.
-2. **Tasks de background genéricas** — ingestão, render multi-versão, palco.
+2. **Tasks de background genéricas** — ingestão, palco.
 
 Este módulo é o ponto único onde ambas se anunciam. Escrevem nele
 `claude_cli_client`/`gemini_client` (IA) e `services.tasks` (background); lê
@@ -65,9 +65,7 @@ ETAPAS_IA: dict[str, tuple[str, str]] = {
     "resumo": ("metadados", "Regerando resumo"),
     "padroes-thumbnail": ("thumbnail", "Analisando padrões de capa"),
     "sentimento-ranking": ("ranking", "Avaliando sentimento das lives"),
-    "desvios": ("trechos", "Detectando desvios"),
     "thumbnail-imagem": ("thumbnail", "Gerando imagem da capa"),
-    "cenas-gemini": ("cenas", "Gerando cenas"),
     "ajuste-de-cena": ("cenas", "Ajustando uma cena"),
 }
 
@@ -90,7 +88,6 @@ TAREFAS_BACKGROUND: tuple[tuple[str, str, str, str], ...] = (
     ("prompt-thumb-", "thumbnail", "corte", "Montando prompt da capa"),
     ("thumbnail-", "thumbnail", "corte", "Gerando imagem da capa"),
     ("metadados-", "metadados", "corte", "Gerando metadados"),
-    ("multiversion-", "render", "corte", "Render multi-versão"),
     ("palco-png-", "render", "projeto", "Renderizando palco"),
     # D-435: é o PySceneDetect varrendo o bruto atrás de mudanças de cena, não a
     # detecção de silêncios do gerar-bruto. Como roda MUITO depois do bruto ficar

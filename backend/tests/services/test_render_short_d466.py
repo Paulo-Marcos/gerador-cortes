@@ -229,12 +229,10 @@ async def test_a_cor_e_a_fonte_da_legenda_chegam_na_camada(ambiente, jobs):
 
 @pytest.mark.asyncio
 async def test_short_com_cenas_gravadas_nao_renderiza_texto_nenhum(ambiente, jobs):
-    """D-560: as cenas estao desligadas, e o dado gravado nao ressuscita.
+    """D-560: as cenas do short sairam do app, e o dado gravado nao ressuscita.
 
-    Esconder so a UI deixaria um short antigo — o `s1` deste ambiente tem uma
-    cena `hook` gravada — renderizando o texto dela para sempre, e sem lugar
-    nenhum onde apaga-la. O interruptor tem de estar no caminho que ESCREVE o
-    arquivo.
+    O `s1` deste ambiente tem uma cena `hook` gravada na coluna antiga; nada dela
+    pode chegar ao arquivo.
     """
     _, raiz = ambiente
     await render_short.renderizar_short("s1")
@@ -244,7 +242,7 @@ async def test_short_com_cenas_gravadas_nao_renderiza_texto_nenhum(ambiente, job
             encoding="utf-8"
         )
     )
-    assert props["cenas"] == []
+    assert "cenas" not in props
 
 
 class TestGanchoDaAbertura:
@@ -305,12 +303,8 @@ class TestGanchoDaAbertura:
 
     @pytest.mark.asyncio
     async def test_o_gancho_nao_entra_pela_porta_das_cenas(self, ambiente, jobs):
-        """A separacao e estrutural, nao combinada.
-
-        O `s1` do fixture TEM uma cena `hook` gravada. Se o gancho viajasse no
-        array de cenas, religa-lo religaria aquele texto antigo junto — que e
-        exatamente o que a D-560 mandou desligar. Os dois canais sao
-        independentes, e `CENAS_LIGADAS` continua valendo so para um deles.
+        """O `s1` do fixture TEM uma cena `hook` gravada na coluna antiga: o gancho
+        chega sozinho, sem trazer aquele texto junto.
         """
         factory, raiz = ambiente
         async with factory() as db:
@@ -325,7 +319,7 @@ class TestGanchoDaAbertura:
                 encoding="utf-8"
             )
         )
-        assert props["cenas"] == []
+        assert "cenas" not in props
         assert props["gancho"]["texto"] == "Quatro palavras aqui agora"
 
     @pytest.mark.asyncio

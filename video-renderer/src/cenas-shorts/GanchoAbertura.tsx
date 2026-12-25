@@ -10,19 +10,11 @@ import { TextoComDestaque } from "./destaqueDoGancho";
 // Nos primeiros três segundos o espectador decide ficar ou passar, e mais de
 // 60% assiste sem som — então quem faz o gancho chegar é o TEXTO, não a fala.
 //
-// ## Por que não é o `CenaHook`
-//
-// O desenho é primo, mas o papel é outro, e o `CenaHook` foi desligado junto
-// com as demais cenas (D-560) justamente por ser texto no MEIO do short, por
-// cima de uma fala que a legenda já estava escrevendo. Este componente tem um
-// caminho de dados próprio (`gancho`, não `cenas`) para que religar um nunca
-// mexa no outro.
-//
 // ## Por que ancorado no topo, e por que o véu é só de cima
 //
 // O gancho e a legenda coexistem: ele no terço superior, ela no rodapé, cada um
-// dentro da sua safe zone. É por isso que o véu NÃO é de quadro cheio como o
-// das cenas — escurecer a tela inteira por 2,5s enquanto a legenda também está
+// dentro da sua safe zone. É por isso que o véu NÃO é de quadro
+// cheio — escurecer a tela inteira por 2,5s enquanto a legenda também está
 // lá transformaria a coexistência em poluição, e o vídeo é o que segura o dedo.
 //
 // ## D-581: por que ele deixou de ser sempre branco
@@ -108,9 +100,8 @@ export const GanchoAbertura: React.FC<GanchoAberturaProps> = ({
   // esforço. Curto: 22px em 7 frames é percebido como firmeza, não animação.
   const subida = interpolate(entrada, [0, 1], [22, 0]);
 
-  // O corpo sai da ALTURA do quadro. Menor que o do `CenaHook` (0.062): lá o
-  // texto ERA o conteúdo com o quadro parado atrás; aqui ele divide a tela com
-  // o vídeo tocando e com a legenda embaixo.
+  // O corpo sai da ALTURA do quadro. Contido (0.05) porque ele
+  // divide a tela com o vídeo tocando e com a legenda embaixo.
   const corpo = Math.round(height * 0.05 * (tamanho > 0 ? tamanho : 1));
   const estilo = estiloDoRealce(realce, corpo);
 

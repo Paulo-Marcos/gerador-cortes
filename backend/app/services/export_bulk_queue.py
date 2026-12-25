@@ -14,7 +14,7 @@ from app.services.linha_do_tempo import cronometrar_envio_ao_youtube
 from app.services.tasks import fire_and_forget
 
 # D-364: o render final em lote roda SEQUENCIAL (1 corte por vez). Cada corte
-# dispara ffmpeg pesado (normalização + filtro + intro/outro); rodar vários em
+# dispara ffmpeg pesado (normalização + filtro); rodar vários em
 # paralelo estoura CPU/RAM da máquina do editor. A fila (`_fila_processamento`)
 # continua mostrando o progresso — só um fica "processando" de cada vez.
 

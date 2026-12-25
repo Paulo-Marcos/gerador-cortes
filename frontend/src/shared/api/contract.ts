@@ -1071,8 +1071,7 @@ export interface paths {
          * @description Cria um corte manualmente a partir de [inicio_hms, fim_hms] (F-056).
          *
          *     Sincroniza a transcrição automaticamente para popular `transcricao_corte`
-         *     e `transcricao_final`. A busca de trechos a remover (Gemini) fica a cargo
-         *     do frontend, chamando POST /cortes/{id}/analisar-desvios-ia em seguida.
+         *     e `transcricao_final`.
          */
         post: operations["criar_corte_manual_api_cortes_projeto__projeto_id__manual_post"];
         delete?: never;
@@ -1199,26 +1198,6 @@ export interface paths {
          * @description Análise Técnica: Usa FFmpeg para detectar silêncios e recalcular a transcrição.
          */
         post: operations["analisar_desvios_corte_api_cortes__corte_id__analisar_desvios_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/cortes/{corte_id}/analisar-desvios-ia": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Analisar Desvios Ia
-         * @description Analisa desvios (repetições, erros) via Gemini IA.
-         */
-        post: operations["analisar_desvios_ia_api_cortes__corte_id__analisar_desvios_ia_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1717,26 +1696,6 @@ export interface paths {
          *     além do bruto (D-160).
          */
         post: operations["gerar_bruto_api_cortes__corte_id__gerar_bruto_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/cortes/{corte_id}/gerar-cenas-remotion": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Gerar Cenas Remotion
-         * @description Gera cenas visuais via Gemini AI a partir da transcrição final do corte.
-         */
-        post: operations["gerar_cenas_remotion_api_cortes__corte_id__gerar_cenas_remotion_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2519,23 +2478,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/export/corte/{corte_id}/processar-multiversion": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Processar Multiversion */
-        post: operations["processar_multiversion_api_export_corte__corte_id__processar_multiversion_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/export/corte/{corte_id}/publicacao/liberar": {
         parameters: {
             query?: never;
@@ -2558,23 +2500,6 @@ export interface paths {
          *     Não apaga nada na plataforma nem no disco: só a memória do app.
          */
         post: operations["liberar_publicacao_do_corte_api_export_corte__corte_id__publicacao_liberar_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/export/corte/{corte_id}/versoes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Listar Versoes */
-        get: operations["listar_versoes_api_export_corte__corte_id__versoes_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5068,51 +4993,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/shorts/{short_id}/cenas": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Definir Cenas
-         * @description Grava as cenas do short — hook, número, citação, CTA (D-494).
-         */
-        put: operations["definir_cenas_api_shorts__short_id__cenas_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/shorts/{short_id}/cenas/sugerir": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Sugerir Cenas
-         * @description A IA propõe os cartões deste trecho e já os grava (D-497).
-         *
-         *     Síncrono de propósito: o operador está olhando para o painel de cenas quando
-         *     pede, e um fire-and-forget o obrigaria a ficar recarregando para saber se
-         *     chegou. A chamada leva alguns segundos — menos que a de propor os shorts,
-         *     porque a transcrição é a de um trecho, não a do bruto inteiro.
-         */
-        post: operations["sugerir_cenas_api_shorts__short_id__cenas_sugerir_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/shorts/{short_id}/enquadrar": {
         parameters: {
             query?: never;
@@ -5150,13 +5030,12 @@ export interface paths {
          * Sugerir Ganchos
          * @description A IA propoe variacoes do gancho da abertura — e NAO grava (D-565).
          *
-         *     Diferente do `cenas/sugerir`, que persiste o resultado. Aqui o retorno e uma
-         *     lista para o operador comparar: as variacoes so viram gancho quando ele
+         *     O retorno e uma lista para o operador comparar: as variacoes so viram gancho quando ele
          *     clica numa, pelo PATCH normal. Gravar por conta propria escolheria por ele,
          *     e o gancho e a promessa do short — a decisao mais editorial que existe nesta
          *     tela.
          *
-         *     Sincrono pelo mesmo motivo do `cenas/sugerir`: o operador esta com o modal
+         *     Sincrono de proposito: o operador esta com o modal
          *     aberto olhando para o campo, e um fire-and-forget o obrigaria a recarregar
          *     para saber se chegou.
          */
@@ -5299,7 +5178,7 @@ export interface paths {
         put?: never;
         /**
          * Renderizar Previa
-         * @description Produz a PRÉVIA: vertical com legenda e cenas, sem o filtro (D-483).
+         * @description Produz a PRÉVIA: vertical com legenda e gancho, sem o filtro (D-483).
          *
          *     Serve para julgar antes de gastar a passada boa. Não é um passo do final —
          *     finalizar reprocessa do zero, porque o filtro tem de rodar junto com o
@@ -5407,7 +5286,7 @@ export interface paths {
         put?: never;
         /**
          * Renderizar
-         * @description Produz o MP4 vertical do short (recorte 9:16 + legenda + cenas).
+         * @description Produz o MP4 vertical do short (recorte 9:16 + legenda + gancho).
          */
         post: operations["renderizar_api_shorts__short_id__renderizar_post"];
         delete?: never;
@@ -6789,12 +6668,6 @@ export interface components {
             /** Total Cenas */
             total_cenas: number;
         };
-        /** CenasSugeridasResponse */
-        CenasSugeridasResponse: {
-            /** Descartes */
-            descartes: string[];
-            short: components["schemas"]["ShortResponse"];
-        };
         /**
          * ClaridadeDaCapa
          * @description A medida da capa publicada e a meta do canal (D-909).
@@ -7225,16 +7098,6 @@ export interface components {
         DecisaoSegmentoRequest: {
             /** Decisao */
             decisao: string;
-        };
-        /**
-         * DefinirCenasRequest
-         * @description As cenas do short, na timeline dele (que comeca no zero).
-         */
-        DefinirCenasRequest: {
-            /** Cenas */
-            cenas: {
-                [key: string]: unknown;
-            }[];
         };
         /** DefinirNomeDoOperador */
         DefinirNomeDoOperador: {
@@ -8903,16 +8766,6 @@ export interface components {
             /** Para Indice */
             para_indice: number;
         };
-        /**
-         * MultiversionResponse
-         * @description A geração roda em segundo plano; a resposta só confirma o disparo.
-         */
-        MultiversionResponse: {
-            /** Filtros */
-            filtros: string[];
-            /** Message */
-            message: string;
-        };
         /** NavegadorDoRobo */
         NavegadorDoRobo: {
             /**
@@ -9591,11 +9444,6 @@ export interface components {
             alvos: string[];
             /** Plataformas */
             plataformas: string[];
-        };
-        /** ProcessarMultiversionRequest */
-        ProcessarMultiversionRequest: {
-            /** Filtros */
-            filtros?: string[] | null;
         };
         /**
          * ProgressoDoBrutoResponse
@@ -10541,10 +10389,6 @@ export interface components {
             arquivo_short_path: string;
             /** Arranjo Palco */
             arranjo_palco: string;
-            /** Cenas */
-            cenas: {
-                [key: string]: unknown;
-            }[];
             /** Corte Id */
             corte_id: string;
             /** Duracao Seg */
@@ -11415,29 +11259,6 @@ export interface components {
             /** Variacoes */
             variacoes: string[];
         };
-        /**
-         * VersaoExport
-         * @description Uma versão do corte com um filtro aplicado (multiversão).
-         *
-         *     Os campos vêm da pasta da versão; `preview` vem do `meta.json` que o
-         *     processamento grava ao lado do vídeo, e só existe quando o arquivo existe.
-         */
-        VersaoExport: {
-            /** Completo Disponivel */
-            completo_disponivel: boolean;
-            /** Descricao */
-            descricao: string;
-            /** E Preview */
-            e_preview: boolean;
-            /** Filtro */
-            filtro: string;
-            /** Nome */
-            nome: string;
-            /** Preview */
-            preview?: boolean | null;
-            /** Tamanho Mb */
-            tamanho_mb: number;
-        };
         /** VersaoResponse */
         VersaoResponse: {
             /** Data */
@@ -11446,13 +11267,6 @@ export interface components {
             novidades: components["schemas"]["NovidadeResponse"][];
             /** Versao */
             versao: string;
-        };
-        /** VersoesResponse */
-        VersoesResponse: {
-            /** Corte Id */
-            corte_id: string;
-            /** Versoes */
-            versoes: components["schemas"]["VersaoExport"][];
         };
         /** VoltarABordaDaIaRequest */
         VoltarABordaDaIaRequest: {
@@ -13990,37 +13804,6 @@ export interface operations {
             };
         };
     };
-    analisar_desvios_ia_api_cortes__corte_id__analisar_desvios_ia_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                corte_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CorteResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     aprovar_corte_api_cortes__corte_id__aprovar_post: {
         parameters: {
             query?: never;
@@ -14800,37 +14583,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MensagemDoCorteResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    gerar_cenas_remotion_api_cortes__corte_id__gerar_cenas_remotion_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                corte_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CenasDoCorteResponse"];
                 };
             };
             /** @description Validation Error */
@@ -16153,44 +15905,6 @@ export interface operations {
             };
         };
     };
-    processar_multiversion_api_export_corte__corte_id__processar_multiversion_post: {
-        parameters: {
-            query?: {
-                preview?: boolean;
-                preview_segundos?: number;
-            };
-            header?: never;
-            path: {
-                corte_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ProcessarMultiversionRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MultiversionResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     liberar_publicacao_do_corte_api_export_corte__corte_id__publicacao_liberar_post: {
         parameters: {
             query?: never;
@@ -16213,37 +15927,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LiberarPublicacaoResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    listar_versoes_api_export_corte__corte_id__versoes_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                corte_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VersoesResponse"];
                 };
             };
             /** @description Validation Error */
@@ -20271,74 +19954,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PromptDaCapaResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    definir_cenas_api_shorts__short_id__cenas_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                short_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DefinirCenasRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShortEditadoResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    sugerir_cenas_api_shorts__short_id__cenas_sugerir_post: {
-        parameters: {
-            query?: {
-                provider?: "claude" | "gemini";
-            };
-            header?: never;
-            path: {
-                short_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CenasSugeridasResponse"];
                 };
             };
             /** @description Validation Error */

@@ -71,6 +71,9 @@ class Short(Base):
     # Não reusa o `foco_x`: aquele é fração do quadro inteiro, só age sem palco, e
     # há short com ele gravado que mudaria de lugar.
     acompanhar_rosto: Mapped[bool] = mapped_column(Boolean, default=False)
+    # As cenas do short sairam do app (D-560): nada as cria nem desenha, e so a
+    # juncao de cortes ainda desloca os tempos das antigas. A coluna fica porque
+    # os bancos existentes a tem, com NOT NULL.
     cenas_remotion: Mapped[str] = mapped_column(Text, default="[]")
     # D-565: o titulo-gancho que aparece na ABERTURA do short. Vazio = sem
     # gancho, que e o comportamento de antes desta demanda.
@@ -85,9 +88,8 @@ class Short(Base):
     # 4 a 7 palavras que segura o dedo no feed. O primeiro alimenta o gerador do
     # segundo; nao sao a mesma frase.
     #
-    # E NAO e uma cena (`cenas_remotion`, hoje desligada em `CENAS_LIGADAS`):
-    # cena era texto em qualquer momento, N vezes; o gancho e um so, ancorado no
-    # zero. Campos separados para que religar um nunca mexa no outro.
+    # E NAO e uma cena: cena era texto em qualquer momento, N vezes; o gancho e um
+    # so, ancorado no zero.
     gancho_tela: Mapped[str] = mapped_column(String(200), default="")
     # Quanto tempo o gancho fica em tela. 0 = o padrao de `domain/gancho_short`.
     gancho_ate_seg: Mapped[float] = mapped_column(Float, default=0.0)
@@ -140,7 +142,7 @@ class Short(Base):
     # proxima vez que alguem clicasse em gerar shorts.
     origem: Mapped[str] = mapped_column(String(20), default="ia")
     arquivo_short_path: Mapped[str] = mapped_column(String(1000), default="")
-    # D-483: o MP4 de PREVIA — vertical com legenda e cenas, sem o filtro. Serve
+    # D-483: o MP4 de PREVIA — vertical com legenda e gancho, sem o filtro. Serve
     # para julgar antes de gastar a passada boa, e e descartavel: finalizar
     # reprocessa do zero, nao incrementa este arquivo.
     #

@@ -31,7 +31,6 @@ from app.services.export import ExportService
 from app.services.jobs_globais import JobsGlobais
 from app.services.liberacao_publicacao import liberar_publicacao
 from app.services.linha_do_tempo import cronometrar_envio_ao_youtube
-from app.services.tasks import fire_and_forget
 from app.services.youtube import YouTubeService
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -198,80 +197,6 @@ async def listar_filtros():
         for k, v in FILTROS_CINEMA.items()
     ]
     return {"filtros": filtros}
-
-
-@router.get(
-    "/corte/{corte_id}/versoes",
-    response_model=export_schemas.VersoesResponse,
-    response_model_exclude_unset=True,
-)
-async def listar_versoes(corte_id: str, db: AsyncSession = Depends(get_db)):
-    corte = await db.get(Corte, corte_id)
-    if not corte:
-        raise HTTPException(status_code=404, detail="Corte não encontrado")
-
-    base_dir = projetos_dir() / corte.projeto_id / "cortes" / corte_id / "versoes"
-    versoes = []
-    if base_dir.exists():
-        for pasta in sorted(base_dir.iterdir()):
-            if pasta.is_dir():
-                preview_file = pasta / "preview.mp4"
-                video_file = pasta / "video.mp4"
-                meta = pasta / "meta.json"
-
-                arquivo = (
-                    preview_file
-                    if preview_file.exists()
-                    else (video_file if video_file.exists() else None)
-                )
-                if arquivo:
-                    info: dict = {
-                        "filtro": pasta.name,
-                        "nome": pasta.name,
-                        "descricao": "",
-                        "e_preview": preview_file.exists(),
-                        "completo_disponivel": video_file.exists(),
-                    }
-                    if meta.exists():
-                        try:
-                            info.update(json.loads(meta.read_text()))
-                        except (OSError, ValueError, TypeError):
-                            pass
-                    info["tamanho_mb"] = round(arquivo.stat().st_size / 1_000_000, 1)
-                    versoes.append(info)
-    return {"corte_id": corte_id, "versoes": versoes}
-
-
-class ProcessarMultiversionRequest(BaseModel):
-    filtros: list[str] | None = None
-
-
-@router.post(
-    "/corte/{corte_id}/processar-multiversion", response_model=export_schemas.MultiversionResponse
-)
-async def processar_multiversion(
-    corte_id: str,
-    body: ProcessarMultiversionRequest = None,
-    preview: bool = True,
-    preview_segundos: int = 10,
-    db: AsyncSession = Depends(get_db),
-):
-    if body and body.filtros:
-        filtros = body.filtros
-    else:
-        filtros = list(FILTROS_CINEMA.keys())
-
-    fire_and_forget(
-        ExportService.processar_multiversion(
-            corte_id, filtros=filtros, preview=preview, preview_segundos=preview_segundos
-        ),
-        name=f"multiversion-{corte_id[:8]}",
-    )
-    modo = f"preview ({preview_segundos}s)" if preview else "completo"
-    return {
-        "message": f"{len(filtros)} versões [{modo}] sendo geradas em paralelo",
-        "filtros": filtros,
-    }
 
 
 @router.post(
