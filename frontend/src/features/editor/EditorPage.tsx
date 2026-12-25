@@ -1,7 +1,7 @@
 import { Navigate } from 'react-router-dom';
 import { audioProxyUrl, waveformPeaksUrl } from '@/lib/api';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { EditorFase1 } from './fase1/EditorFase1';
+import { EditorComPartes } from './fase1/EditorComPartes';
 import { TrechosManualModal } from './fase1/TrechosManualModal';
 import { BrutoContextStrip } from './fase1/BrutoContextStrip';
 import { ShortcutsHelpModal } from './ShortcutsHelpModal';
@@ -198,7 +198,7 @@ export function EditorPage() {
         />
 
         <div className="min-h-0 flex-1">
-          <EditorFase1
+          <EditorComPartes
             videoSrc={videoOriginal}
             audioSrc={waveformAudio}
             waveformPeaksSrc={waveformPeaks}
@@ -214,7 +214,7 @@ export function EditorPage() {
             audioPreviewSrc={waveformAudio}
             audioPreviewStartSec={waveformOffsetSec}
             audioOffsetMs={corteUI.audio_offset_ms ?? 0}
-            onAudioOffsetChange={(ms) => patchDirty({ audio_offset_ms: ms })}
+            onAudioOffsetChange={(ms) => patchDirty({ audio_offset_ms: ms })} onPartesDaSincroniaChange={(partes) => patchDirty({ sincronia_por_parte: partes })}
             onTimeUpdate={setCurrentTime}
             onSeek={onSeekTimeline}
             onChangeSpeed={onChangeSpeed}
