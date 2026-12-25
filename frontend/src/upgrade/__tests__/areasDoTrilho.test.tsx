@@ -64,12 +64,16 @@ describe.each([true, false])('a cor de cada bloco (expandido: %s)', (expandido) 
     expect(vistos.filter((i) => i.discoEmNeutro).map((i) => i.nome)).toEqual([FILA.titulo]);
   });
 
-  it('a cor do bloco mora só no ladrilho: nem texto, nem item, nem título, nem ponto de aviso', () => {
-    const html = trilho({ expandido, telaAtual: 'erro', filaComErro: true, avisos: { novidades: '2 novidades' } });
+  // Sem item atual e com ele: a borda do atual também não leva a cor do bloco.
+  it.each([
+    ['sem item atual', 'erro', '/', 0],
+    ['com item atual', 'biblioteca', '/projetos', 1],
+  ] as const)('a cor do bloco mora só no ladrilho: nem texto, nem item, nem título, nem ponto de aviso (%s)', (_caso, telaAtual, rota, atuais) => {
+    const html = trilho({ expandido, telaAtual, filaComErro: true, avisos: { novidades: '2 novidades' } }, rota);
     const pintados = [...html.matchAll(/<\w+ [^>]*class="([^"]*)"/g)].map((m) => m[1]).filter((c) => DE_AREA.test(c));
     const ladrilhos = icones(html).map(ladrilhoDe).filter((c) => DE_AREA.test(c));
     expect(pintados).toEqual(ladrilhos);
-    expect(ladrilhos).toHaveLength(AREAS.flatMap((a) => menu[a]).length);
+    expect(ladrilhos).toHaveLength(AREAS.flatMap((a) => menu[a]).length - atuais);
     for (const c of ladrilhos) expect(c.split(' ').filter((k) => DE_AREA.test(k))).toHaveLength(2);
     expect(textosDo(html).filter((x) => DE_AREA.test(x.pais.flat().join(' '))).map((x) => x.texto)).toEqual([]);
   });
