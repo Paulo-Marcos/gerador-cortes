@@ -3,9 +3,9 @@
 O portão do ship passou a rodar só os testes envolvidos, e o CI é o juiz do PR. O
 combinado com o dono: "quando for subir uma release, aí sim a gente roda tudo".
 Quem promete isso é o `rodar_portao` do `bin/release.py`, e estes testes o prendem:
-a lista inteira de comandos, com o pytest sem filtro (os `integration` entram), o
-frontend e o renderer; nenhum caminho passa pelo `bin/portao.py`; e nada da release
-é escrito antes de ele passar.
+a lista inteira de comandos, com o pytest em duas partes que somam a suíte (os
+`integration` entram), o frontend e o renderer; nenhum caminho passa pelo
+`bin/portao.py`; e nada da release é escrito antes de ele passar.
 """
 
 import configparser
@@ -26,7 +26,8 @@ PORTAO_DA_RELEASE = [
         "backend",
         "python -c from importlinter.cli import lint_imports_command; lint_imports_command()",
     ),
-    ("backend", "python -m pytest -q -p no:randomly"),
+    ("backend", "python -m pytest -q -p no:randomly -m not integration -n 6"),
+    ("backend", "python -m pytest -q -p no:randomly -m integration -n 4"),
     ("frontend", "npm run lint"),
     ("frontend", "npx tsc --noEmit"),
     ("frontend", "npx vitest run"),
@@ -65,7 +66,7 @@ def test_a_release_roda_o_portao_inteiro_em_qualquer_modo_do_guia(comandos, monk
 
 
 def test_o_pytest_da_release_nao_perde_os_integration_por_configuracao():
-    """Sem `-m` na chamada, só o `addopts` poderia filtrar a suíte em silêncio."""
+    """Em duas partes que somam a suíte, só o `addopts` poderia filtrá-la em silêncio."""
     config = configparser.ConfigParser()
     config.read(_RAIZ / "backend" / "pytest.ini", encoding="utf-8")
 
