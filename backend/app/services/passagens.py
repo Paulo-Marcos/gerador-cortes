@@ -1,0 +1,166 @@
+"""Guardar passagens da live para um tema, ver as de um corte e desfazer (RN-60)."""
+
+from __future__ import annotations
+
+import json
+import uuid
+from dataclasses import dataclass
+
+from app.database import AsyncSessionLocal
+from app.domain.compartilhado.erros import NaoEncontrado
+from app.domain.compartilhado.url_do_youtube import id_do_video, url_canonica_do_video
+from app.domain.passagem.passagem_guardada import (
+    Intervalo,
+    chave_do_tema,
+    intervalo_da_passagem,
+    nome_do_tema,
+)
+from app.domain.projeto.fala_do_intervalo import fala_do_intervalo
+from app.models import Corte, PassagemGuardada, Projeto, Tema
+from sqlalchemy import delete, select
+from sqlalchemy.dialects.sqlite import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+
+@dataclass(frozen=True)
+class PassagemNoTema:
+    """Uma passagem guardada, como a tela do corte a mostra."""
+
+    id: str
+    tema: str
+    inicio_seg: float
+    fim_seg: float
+    fala: str
+    anotacao: str
+
+
+@dataclass(frozen=True)
+class ResultadoDeGuardar:
+    passagem: PassagemNoTema
+    ja_guardada: bool
+
+
+async def listar_temas() -> list[Tema]:
+    """Os temas do canal, em ordem alfabética."""
+    async with AsyncSessionLocal() as db:
+        return list((await db.execute(select(Tema).order_by(Tema.chave))).scalars())
+
+
+async def listar_do_corte(corte_id: str) -> list[PassagemNoTema]:
+    """As passagens da live que passam por este corte, inclusive as guardadas noutro.
+
+    Pelo tempo, e não por um id de corte guardado: depois do Reanalisar os cortes são
+    outros, e o operador ainda precisa ver o que já guardou daquele pedaço.
+    """
+    async with AsyncSessionLocal() as db:
+        corte, projeto = await _corte_e_projeto(db, corte_id)
+        do_corte = Intervalo(corte.inicio_seg, corte.fim_seg)
+        linhas = await db.execute(
+            select(PassagemGuardada, Tema.nome)
+            .join(Tema, Tema.id == PassagemGuardada.tema_id)
+            .where(PassagemGuardada.video_id == id_do_video(projeto.youtube_url))
+            .order_by(PassagemGuardada.inicio_seg, PassagemGuardada.fim_seg, Tema.chave)
+        )
+        return [
+            _para_a_tela(passagem, tema)
+            for passagem, tema in linhas.all()
+            if Intervalo(passagem.inicio_seg, passagem.fim_seg).cruza(do_corte)
+        ]
+
+
+async def guardar(
+    corte_id: str, *, tema: str, inicio_seg: float, fim_seg: float, anotacao: str = ""
+) -> ResultadoDeGuardar:
+    """Guarda o intervalo no tema, que nasce aqui se ainda não existir. RN-60.
+
+    O mesmo intervalo no mesmo tema não duplica: a anotação nova, se vier, troca a de antes.
+    """
+    nome, anotacao = nome_do_tema(tema), anotacao.strip()
+    async with AsyncSessionLocal() as db:
+        corte, projeto = await _corte_e_projeto(db, corte_id)
+    intervalo = intervalo_da_passagem(
+        inicio_seg,
+        fim_seg,
+        corte=Intervalo(corte.inicio_seg, corte.fim_seg),
+        duracao_da_live_seg=projeto.duracao_segundos,
+    )
+    transcricao = json.loads(projeto.transcricao_raw or "[]")
+    copia = {
+        "video_id": id_do_video(projeto.youtube_url),
+        "inicio_seg": intervalo.inicio_seg,
+        "fim_seg": intervalo.fim_seg,
+    }
+
+    async with AsyncSessionLocal() as db, db.begin():
+        # A escrita vem primeiro: dois pedidos juntos entram em fila no banco em vez de
+        # os dois lerem "não existe" e gravarem duas vezes.
+        await db.execute(
+            insert(Tema)
+            .values(id=str(uuid.uuid4()), nome=nome, chave=chave_do_tema(nome))
+            .on_conflict_do_nothing(index_elements=[Tema.chave])
+        )
+        do_banco = (
+            await db.execute(select(Tema).where(Tema.chave == chave_do_tema(nome)))
+        ).scalar_one()
+        novo_id = str(uuid.uuid4())
+        await db.execute(
+            insert(PassagemGuardada)
+            .values(
+                id=novo_id,
+                tema_id=do_banco.id,
+                url_da_live=url_canonica_do_video(projeto.youtube_url),
+                data_da_live=projeto.data_live,
+                fala=fala_do_intervalo(transcricao, intervalo.inicio_seg, intervalo.fim_seg),
+                anotacao=anotacao,
+                **copia,
+            )
+            .on_conflict_do_nothing()
+        )
+        passagem = (
+            await db.execute(select(PassagemGuardada).filter_by(tema_id=do_banco.id, **copia))
+        ).scalar_one()
+        ja_guardada = passagem.id != novo_id
+        if ja_guardada and anotacao:
+            passagem.anotacao = anotacao
+        return ResultadoDeGuardar(_para_a_tela(passagem, do_banco.nome), ja_guardada)
+
+
+async def desfazer(passagem_id: str) -> None:
+    """Tira a passagem do tema. O tema que ficou sem nenhuma sai junto. RN-60."""
+    async with AsyncSessionLocal() as db, db.begin():
+        passagem = await db.get(PassagemGuardada, passagem_id)
+        if passagem is None:
+            raise NaoEncontrado("Esta passagem já não está guardada.")
+        tema_id = passagem.tema_id
+        await db.delete(passagem)
+        await db.flush()
+        await db.execute(
+            delete(Tema).where(
+                Tema.id == tema_id,
+                ~select(PassagemGuardada.id).where(PassagemGuardada.tema_id == tema_id).exists(),
+            )
+        )
+
+
+async def _corte_e_projeto(db: AsyncSession, corte_id: str) -> tuple[Corte, Projeto]:
+    linha = (
+        await db.execute(
+            select(Corte, Projeto)
+            .join(Projeto, Projeto.id == Corte.projeto_id)
+            .where(Corte.id == corte_id)
+        )
+    ).first()
+    if linha is None:
+        raise NaoEncontrado("Corte não encontrado")
+    return linha.Corte, linha.Projeto
+
+
+def _para_a_tela(passagem: PassagemGuardada, tema: str) -> PassagemNoTema:
+    return PassagemNoTema(
+        id=passagem.id,
+        tema=tema,
+        inicio_seg=passagem.inicio_seg,
+        fim_seg=passagem.fim_seg,
+        fala=passagem.fala,
+        anotacao=passagem.anotacao,
+    )

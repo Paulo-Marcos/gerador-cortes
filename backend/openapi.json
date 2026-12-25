@@ -5880,6 +5880,34 @@
         "title": "GerarCapaRequest",
         "type": "object"
       },
+      "GuardarPassagemRequest": {
+        "properties": {
+          "anotacao": {
+            "default": "",
+            "title": "Anotacao",
+            "type": "string"
+          },
+          "fim_seg": {
+            "title": "Fim Seg",
+            "type": "number"
+          },
+          "inicio_seg": {
+            "title": "Inicio Seg",
+            "type": "number"
+          },
+          "tema": {
+            "title": "Tema",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tema",
+          "inicio_seg",
+          "fim_seg"
+        ],
+        "title": "GuardarPassagemRequest",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -9065,6 +9093,77 @@
           "texto"
         ],
         "title": "ParteDoPrompt",
+        "type": "object"
+      },
+      "PassagemGuardadaResponse": {
+        "properties": {
+          "ja_guardada": {
+            "title": "Ja Guardada",
+            "type": "boolean"
+          },
+          "passagem": {
+            "$ref": "#/components/schemas/PassagemResponse"
+          }
+        },
+        "required": [
+          "passagem",
+          "ja_guardada"
+        ],
+        "title": "PassagemGuardadaResponse",
+        "type": "object"
+      },
+      "PassagemResponse": {
+        "properties": {
+          "anotacao": {
+            "title": "Anotacao",
+            "type": "string"
+          },
+          "fala": {
+            "title": "Fala",
+            "type": "string"
+          },
+          "fim_seg": {
+            "title": "Fim Seg",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "inicio_seg": {
+            "title": "Inicio Seg",
+            "type": "number"
+          },
+          "tema": {
+            "title": "Tema",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tema",
+          "inicio_seg",
+          "fim_seg",
+          "fala",
+          "anotacao"
+        ],
+        "title": "PassagemResponse",
+        "type": "object"
+      },
+      "PassagensDoCorteResponse": {
+        "properties": {
+          "passagens": {
+            "items": {
+              "$ref": "#/components/schemas/PassagemResponse"
+            },
+            "title": "Passagens",
+            "type": "array"
+          }
+        },
+        "required": [
+          "passagens"
+        ],
+        "title": "PassagensDoCorteResponse",
         "type": "object"
       },
       "PassoDoBruto": {
@@ -13624,6 +13723,24 @@
         "title": "TemaModel",
         "type": "object"
       },
+      "TemaResponse": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "nome": {
+            "title": "Nome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nome"
+        ],
+        "title": "TemaResponse",
+        "type": "object"
+      },
       "TemaSelecionadoResponse": {
         "properties": {
           "canal_id": {
@@ -13645,6 +13762,22 @@
           "selecionado"
         ],
         "title": "TemaSelecionadoResponse",
+        "type": "object"
+      },
+      "TemasResponse": {
+        "properties": {
+          "temas": {
+            "items": {
+              "$ref": "#/components/schemas/TemaResponse"
+            },
+            "title": "Temas",
+            "type": "array"
+          }
+        },
+        "required": [
+          "temas"
+        ],
+        "title": "TemasResponse",
         "type": "object"
       },
       "ThumbnailEnviadaResponse": {
@@ -27982,6 +28115,157 @@
         "summary": "Pre Requisitos Da Maquina",
         "tags": [
           "Sincronizacao"
+        ]
+      }
+    },
+    "/api/temas": {
+      "get": {
+        "operationId": "listar_temas_api_temas_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemasResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Listar Temas",
+        "tags": [
+          "Temas"
+        ]
+      }
+    },
+    "/api/temas/passagens-do-corte/{corte_id}": {
+      "get": {
+        "description": "As passagens já guardadas que passam por este corte.",
+        "operationId": "listar_passagens_do_corte_api_temas_passagens_do_corte__corte_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "corte_id",
+            "required": true,
+            "schema": {
+              "title": "Corte Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassagensDoCorteResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Listar Passagens Do Corte",
+        "tags": [
+          "Temas"
+        ]
+      },
+      "post": {
+        "description": "Guarda um intervalo da live para um tema; repetido, não duplica.",
+        "operationId": "guardar_passagem_api_temas_passagens_do_corte__corte_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "corte_id",
+            "required": true,
+            "schema": {
+              "title": "Corte Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuardarPassagemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassagemGuardadaResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Guardar Passagem",
+        "tags": [
+          "Temas"
+        ]
+      }
+    },
+    "/api/temas/passagens/{passagem_id}": {
+      "delete": {
+        "description": "Tira a passagem do tema.",
+        "operationId": "desfazer_passagem_api_temas_passagens__passagem_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "passagem_id",
+            "required": true,
+            "schema": {
+              "title": "Passagem Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Desfazer Passagem",
+        "tags": [
+          "Temas"
         ]
       }
     },
