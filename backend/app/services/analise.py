@@ -24,7 +24,7 @@ from app.domain.projeto.transcricao_utils import motivo_transcricao_inutilizavel
 from app.models import Corte, CorteSnapshot, Projeto, StatusProjeto
 from app.services import depois_da_analise, juncao_das_analises, registro_da_cadeia
 from app.services.canal import editorial_skills
-from app.services.ciclo_de_vida import mudar_projeto
+from app.services.ciclo_de_vida import exigir_a_live, mudar_projeto
 from app.services.claude_ia import SKILL_CORTES, ClaudeIaService, _carregar_transcricao_raw
 from app.services.pedidos_por_fora import como_analise
 from app.services.tasks import fire_and_forget
@@ -507,16 +507,14 @@ class AnaliseService:
                 criados.append(corte.id)
                 db.add(_snapshot_da_proposta(corte, origem))
 
-            projeto = await db.get(Projeto, projeto_id)
-            if projeto:
-                mudar_projeto(projeto, StatusProjeto.ANALISADO, origem="analise")
-                projeto.ultima_analise_em = datetime.utcnow()
-                # descartados: sobrescreve com o valor recebido (None preserva o
-                # anterior; lista vazia zera). Callers que querem MESCLAR com a
-                # auditoria anterior (análise aditiva via Claude, D-298) passam a
-                # lista já mesclada.
-                if descartados is not None:
-                    projeto.descartados_analise = json.dumps(descartados, ensure_ascii=False)
+            projeto = await exigir_a_live(db, projeto_id)
+            mudar_projeto(projeto, StatusProjeto.ANALISADO, origem="analise")
+            projeto.ultima_analise_em = datetime.utcnow()
+            # descartados: sobrescreve com o valor recebido (None preserva o anterior;
+            # lista vazia zera). Quem quer MESCLAR com a auditoria anterior (análise
+            # aditiva, D-298) passa a lista já mesclada.
+            if descartados is not None:
+                projeto.descartados_analise = json.dumps(descartados, ensure_ascii=False)
             await db.commit()
 
             # D-448: a numeração acima é só um lugar provisório na fila. Numa
@@ -542,6 +540,7 @@ class AnaliseService:
             motivo = (resultado or {}).get("aviso_transcricao")
         except Exception as e:  # noqa: BLE001 — tarefa de fundo: a falha vai para o status do projeto
             motivo = str(e)
+            logger.warning("[Reanálise] falhou na live %s: %s", projeto_id[:8], motivo)
         if motivo:
             async with AsyncSessionLocal() as db:
                 projeto = await db.get(Projeto, projeto_id)
@@ -566,8 +565,7 @@ class AnaliseService:
             result = await db.execute(
                 sa_select(Corte).where(Corte.projeto_id == projeto_id).order_by(Corte.numero)
             )
-            cortes_existentes = result.scalars().all()
-            proximo_numero = max((c.numero for c in cortes_existentes), default=0) + 1
+            proximo_numero = max((c.numero for c in result.scalars()), default=0) + 1
 
         transcricao_completa = json.loads(projeto.transcricao_raw)
         transcricao_intervalo = [
@@ -654,6 +652,8 @@ class AnaliseService:
                 db.add(corte)
                 # D-303: intervalo também é proposta de IA (via Claude) — congela.
                 db.add(_snapshot_da_proposta(corte, origem="claude"))
+            # Removida enquanto a IA respondia, a live deixaria os cortes sem dono.
+            await exigir_a_live(db, projeto_id)
             await db.commit()
 
         operational_info(
