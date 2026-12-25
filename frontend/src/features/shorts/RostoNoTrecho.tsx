@@ -45,10 +45,13 @@ export function RostoNoTrecho({ short, ocupado, onAcompanhar, onEnquadrar, enqua
 
   return (
     <>
+      {/* `aria-disabled`, e não `disabled`: o navegador tira o foco do botão desabilitado,
+          e quem usa o teclado o perderia a cada gravação. O clique repetido não passa. */}
       <Switch
         checked={short.acompanhar_rosto}
-        onCheckedChange={onAcompanhar}
-        disabled={ocupado}
+        onCheckedChange={(ligado) => !ocupado && onAcompanhar(ligado)}
+        aria-disabled={ocupado || undefined}
+        className="aria-disabled:cursor-progress"
         aria-label="Acompanhar o rosto neste trecho"
       />
       <span className="text-micro text-fg">acompanhar o rosto</span>
