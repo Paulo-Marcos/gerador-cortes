@@ -47,7 +47,10 @@ def _cascata():
 
 
 def medir_janela(
-    video: Path, inicio_seg: float, caixa_px: tuple[int, int, int, int]
+    video: Path,
+    inicio_seg: float,
+    caixa_px: tuple[int, int, int, int],
+    lag_max: int = LAG_MAX_QUADROS,
 ) -> tuple[float, ...] | None:
     """A curva da janela, ou `None` quando não há rosto ou a decodificação falha.
 
@@ -63,15 +66,17 @@ def medir_janela(
         logger.warning("sincronia: janela %.0fs ilegível (%s)", inicio_seg, exc)
         return None
     movimento = np.abs(np.diff(boca, axis=0)).mean(axis=(1, 2))
-    return calcular_curva_de_correlacao(movimento, np.abs(np.diff(voz))[: len(movimento)])
+    return calcular_curva_de_correlacao(movimento, np.abs(np.diff(voz))[: len(movimento)], lag_max)
 
 
-def calcular_curva_de_correlacao(movimento: np.ndarray, voz: np.ndarray) -> tuple[float, ...]:
-    """Correlação normalizada de `movimento[n]` com `voz[n + k]`, k de -45 a +45."""
+def calcular_curva_de_correlacao(
+    movimento: np.ndarray, voz: np.ndarray, lag_max: int = LAG_MAX_QUADROS
+) -> tuple[float, ...]:
+    """Correlação normalizada de `movimento[n]` com `voz[n + k]`, k de -lag_max a +lag_max."""
     n = min(len(movimento), len(voz))
     mov, vz = _z(movimento[:n]), _z(voz[:n])
     curva = []
-    for k in range(-LAG_MAX_QUADROS, LAG_MAX_QUADROS + 1):
+    for k in range(-lag_max, lag_max + 1):
         a = vz[k:] if k >= 0 else vz[:k]
         v = mov[: len(a)] if k >= 0 else mov[-len(a) :]
         curva.append(float(np.dot(_z(v), _z(a)) / len(a)) if len(a) else 0.0)
