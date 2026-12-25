@@ -1,4 +1,5 @@
 import { formatarMb } from '@/features/editor/riscarCorte';
+import type { PrevisaoDasPassagens } from '@/features/editor/api/temas';
 import type { LimparArquivosResponse } from '@/features/projetos/api';
 import type { Projeto } from '@/types/models';
 
@@ -70,6 +71,23 @@ export function mensagemDaLimpeza(resultado: LimparArquivosResponse): string {
   if (sem) {
     const ficou = sem === 1 ? '1 passagem guardada ficou' : `${sem} passagens guardadas ficaram`;
     frases.push(`${ficou} só com a fala: o vídeo da live já não estava no disco.`);
+  }
+  return frases.join(' ');
+}
+
+/** RN-15: o que "Remover projeto" diz antes de agir. Sem passagem guardada, só o aviso de sempre.
+ *  `null` é a previsão que não veio: a cópia é feita do mesmo jeito, só não se sabe o tamanho. */
+export function avisoAoRemover(previsao: PrevisaoDasPassagens | null): string {
+  const frases = ['Esta ação não pode ser desfeita: o projeto e tudo o que ele carrega saem do app.'];
+  if (!previsao) frases.push('O que você guardou para um tema fica com uma cópia do vídeo.');
+  const { com_video: com, sem_video: sem, espaco_mb } = previsao ?? { com_video: 0, sem_video: 0, espaco_mb: 0 };
+  if (com) {
+    const ficam = com === 1 ? '1 passagem guardada para um tema fica' : `${com} passagens guardadas para temas ficam`;
+    frases.push(`${ficam} com o vídeo: cerca de ${formatarMb(espaco_mb)} no disco.`);
+  }
+  if (sem) {
+    const ficam = sem === 1 ? '1 passagem guardada fica' : `${sem} passagens guardadas ficam`;
+    frases.push(`${ficam} só com a fala: o vídeo da live já não está no disco.`);
   }
   return frases.join(' ');
 }

@@ -296,8 +296,8 @@ function AnaliseIaModalDaLive({
                 ponto de um atual é pulado. Nada é apagado.
               </p>
               <p className="mt-1 text-fg-3">
-                <strong>As duas</strong> roda o Claude e depois o Gemini: os cortes das duas somam,
-                e na avaliação você remove o que não servir.
+                <strong>As duas</strong> roda o Claude, o Gemini e os trechos, e a tela pode fechar.
+                Os cortes das duas somam, e na avaliação você remove o que não servir.
               </p>
             </div>
             <DiarizacaoPanel

@@ -45,6 +45,7 @@ from app.migrations import (
     migration_009_snapshot_sobrevive_ao_corte,
     migration_010_sinal_do_video_final,
     migration_011_marca_da_nota_de_sentimento,
+    migration_012_titulo_da_live_na_passagem,
     reconciliacao,
 )
 from app.models import Base
@@ -118,6 +119,11 @@ MIGRATIONS: tuple[Migration, ...] = (
         version=11,
         description="D-1270 — marca as notas de sentimento que o Claude já deu",
         upgrade=migration_011_marca_da_nota_de_sentimento.upgrade,
+    ),
+    Migration(
+        version=12,
+        description="RN-60 — copia o título da live para as passagens já guardadas",
+        upgrade=migration_012_titulo_da_live_na_passagem.upgrade,
     ),
 )
 

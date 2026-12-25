@@ -38,6 +38,7 @@ import {
   useUploadYouTube,
 } from '@/features/projeto-detalhe/useProjetoDetalhe';
 import { useAnaliseClaudeEmAndamento } from '@/features/diarizacao/useDiarizacao';
+import { emAnalise } from '@/features/projetos/statusMaps';
 import { useWarmupWaveforms } from '@/hooks/useWarmupWaveforms';
 import type { ProviderIA } from '@/lib/providerIa';
 import { ESCRITA_DA_TELA, useParametrosDaUrl } from '@/shared/url/useParametrosDaUrl';
@@ -56,7 +57,6 @@ import { avisoDoRefazerTranscricao } from './avisoDoProgresso';
 import { tratarFalhaDoEnvio } from './envioSemCapa';
 import { useChegadaNoRiscado } from './useFocoDaLinhaNaUrl';
 import { useHorarioSugerido } from './useHorarioSugerido';
-
 
 // D-729: o container de WorkspaceProjetoPage — estado, efeitos e ações. A view, em
 // WorkspaceProjetoPage.tsx, só desenha o que este hook devolve.
@@ -372,7 +372,7 @@ export function useWorkspaceProjeto() {
   const dados = projeto.data;
   // Pela mutação desta aba OU pelo status do projeto: a análise disparada em
   // outra aba (ou antes de um F5) também tem de aparecer.
-  const analisando = analiseEmVoo || dados?.status === 'analisando';
+  const analisando = analiseEmVoo || emAnalise(dados);
   const duracao = dados?.duracao_segundos ? formatarDuracao(dados.duracao_segundos) : '—';
 
   // O resumo da live: o subtítulo da linha do topo e a linha embaixo do título da tela.

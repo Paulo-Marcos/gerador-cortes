@@ -14,6 +14,7 @@
 | **Corte** | Um trecho proposto ou aprovado da live, definido por `inicio_seg`/`fim_seg` em tempo de **live**. | `models.Corte`; ciclo em `domain/corte/ciclo_corte.py` (RN-04) |
 | **Metadado** | O texto e a capa de publicação de um corte (título, descrição, tags, thumbnail). Um por corte. | `models.MetadadoCorte` |
 | **Short** | Um vídeo vertical tirado de um corte. Seus tempos estão no espaço do **bruto**, não da live (RN-08). | `models.Short` |
+| **Cadeia da análise** | O que a live baixada percorre sozinha: Claude, Gemini e os trechos dos cortes novos (RN-61). A tela a chama só de "análise". | `Projeto.cadeia_da_analise`; `domain/projeto/cadeia_da_analise.py` |
 | **Bruto** | O clip do corte já cortado da live, sem filtro nem cenas (`clip_raw_*.mkv`). É a base do render final e dos shorts. | `services/export_bruto.py`; `Corte.arquivo_clip_path` |
 | **Conferência da legenda** | A comparação entre o tempo da legenda queimada no short e o da **voz** (RN-58). Não fala da voz contra a imagem, que é o ajuste de áudio do corte. | `ConferenciaDaLegenda`; `domain/short/conferencia_da_legenda.py` |
 | **Tema** | O assunto de um vídeo futuro, que junta passagens de lives diferentes. É do canal e nasce quando a primeira passagem é guardada (RN-60). **Não** é o tema visual do canal (cores e fontes do render) nem o tema claro ou escuro do app. | `models.Tema`; `domain/passagem/passagem_guardada.py` |

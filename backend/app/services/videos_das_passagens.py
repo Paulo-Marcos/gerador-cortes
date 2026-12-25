@@ -12,6 +12,7 @@ from app.domain.compartilhado.erros import PedidoInvalido
 from app.domain.compartilhado.time_convert import seg_to_hms_short
 from app.domain.compartilhado.url_do_youtube import id_do_video
 from app.infrastructure import video_da_passagem
+from app.infrastructure.ffmpeg_runner import probe_duracao
 from app.models import PassagemGuardada, Projeto
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -59,7 +60,7 @@ async def copiar(pedacos: Iterable[PedacoDaLive], original: Path) -> None:
             tempos = f"{seg_to_hms_short(p.inicio_seg)} → {seg_to_hms_short(p.fim_seg)}"
             causa = (
                 "O vídeo da live no disco não tem esse pedaço inteiro, com imagem e som. "
-                "Para limpar mesmo assim, tire a passagem do tema."
+                "Para seguir mesmo assim, tire a passagem do tema."
                 if isinstance(erro, video_da_passagem.CopiaIncompleta)
                 else "Confira o espaço em disco e tente de novo, ou tire a passagem do tema."
             )
@@ -77,6 +78,28 @@ async def bytes_ocupados(pedacos: Iterable[PedacoDaLive]) -> tuple[int, int]:
 
     tamanhos = await asyncio.to_thread(medir)
     return len(tamanhos), sum(tamanhos)
+
+
+@dataclass(frozen=True)
+class PrevisaoDasPassagens:
+    """O que ficaria de uma live removida agora. O espaço é estimado para o que falta copiar."""
+
+    com_video: int
+    sem_video: int
+    espaco_mb: float
+
+
+async def prever(pedacos: set[PedacoDaLive], original: Path | None) -> PrevisaoDasPassagens:
+    copiados = {p for p in pedacos if p.arquivo.is_file()}
+    _, ocupados = await bytes_ocupados(copiados)
+    faltam = pedacos - copiados
+    if original is None or not faltam:
+        return PrevisaoDasPassagens(len(copiados), len(faltam), round(ocupados / 1_000_000, 1))
+    # Sem recodificar, a cópia pesa o mesmo por segundo que a live.
+    duracao = await probe_duracao(original)
+    por_segundo = original.stat().st_size / duracao if duracao else 0
+    ocupados += por_segundo * sum(p.fim_seg - p.inicio_seg for p in faltam)
+    return PrevisaoDasPassagens(len(pedacos), 0, round(ocupados / 1_000_000, 1))
 
 
 async def bytes_do_canal(db: AsyncSession) -> int:

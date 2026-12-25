@@ -15,7 +15,7 @@ from app.routers.projetos_schemas import (
     ProjetoResponse,
 )
 from app.routers.resposta_api import MensagemResponse, PromptEmPartesResponse
-from app.services import abrir_no_sistema, listagem_de_projetos
+from app.services import abrir_no_sistema, cadeia_da_analise, listagem_de_projetos
 from app.services.analise import AnaliseService
 from app.services.app_settings import AppSettingsService
 from app.services.ingestao import IngestaoService
@@ -398,7 +398,7 @@ async def video_proxy(projeto_id: str, db: AsyncSession = Depends(get_db)):
 
 @router.delete("/{projeto_id}", response_model=MensagemResponse)
 async def deletar_projeto(projeto_id: str, db: AsyncSession = Depends(get_db)):
-    sucesso = await ProjetoService.deletar_projeto(projeto_id, db)
+    sucesso = await ProjetoService.remover_projeto(projeto_id, db)
     if not sucesso:
         raise HTTPException(status_code=404, detail="Projeto não encontrado")
 
@@ -502,10 +502,10 @@ async def importar_analise(
 
 @router.post("/{projeto_id}/reanalisar", response_model=projetos_schemas.ReanaliseResponse)
 async def reanalisar_projeto(projeto_id: str):
-    """Apaga todos os cortes existentes e reinicia a análise da transcrição do zero.
+    """Apaga todos os cortes e refaz a análise do zero, para quando o guia mudou.
 
-    Útil quando se quer gerar novos cortes com o guia atualizado.
-    """
+    Recusada enquanto a cadeia automática roda na live (RN-61)."""
+    cadeia_da_analise.recusar_se_em_curso(projeto_id)
     cortes_removidos = await AnaliseService.reanalisar(projeto_id)
     return {
         "message": "Reanálise iniciada",
@@ -527,10 +527,10 @@ async def analisar_intervalo(
     body: AnalisarIntervaloRequest,
     db: AsyncSession = Depends(get_db),
 ):
-    """
-    Gera novos cortes para um intervalo de tempo específico da transcrição
-    e os adiciona ao projeto sem remover os cortes existentes.
-    """
+    """Gera cortes para um intervalo da transcrição, somando aos que existem.
+
+    Recusada enquanto a cadeia automática roda na live (RN-61)."""
+    cadeia_da_analise.recusar_se_em_curso(projeto_id)
     projeto = await db.get(Projeto, projeto_id)
     if not projeto:
         raise HTTPException(status_code=404, detail="Projeto não encontrado")

@@ -26,12 +26,14 @@ export function CartaoDaPassagem({ passagem, tirando, onTirar }: CartaoDaPassage
   // Dos segundos à vista: 00:01:20 → 00:01:40 tem de dar 0:20, e não 0:19 pelos décimos.
   const duracao = Math.floor(passagem.fim_seg) - Math.floor(passagem.inicio_seg);
   const data = formatarDataLive(passagem.data_da_live);
+  const semTitulo = data ? `Live de ${data}` : 'Live sem data';
+  const origem = passagem.titulo_da_live ? [passagem.titulo_da_live, data].filter(Boolean).join(' · ') : semTitulo;
   return (
     <li className="flex flex-col gap-3 rounded-cartao border border-fio bg-vidro px-5 py-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 className="min-w-0 break-words text-corpo font-semibold text-fg">{passagem.tema}</h2>
-        <p className="text-pequeno text-fg-2">
-          {data ? `Live de ${data}` : 'Live sem data'} · <span className="font-mono tabular-nums">{tempos}</span> ·{' '}
+        <p className="min-w-0 break-words text-pequeno text-fg-2">
+          {origem} · <span className="font-mono tabular-nums">{tempos}</span> ·{' '}
           <span className="font-mono tabular-nums">{formatarDuracao(duracao)}</span>
         </p>
         <div className="ml-auto flex items-center gap-2">
