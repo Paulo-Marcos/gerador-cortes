@@ -3,7 +3,7 @@
 Três passos, despachados ao Native Worker pela mesma fila do pipeline horizontal:
 
   1. **recorte** — extrai o trecho do bruto já em 9:16 e com o filtro aplicado;
-  2. **camada** — o Remotion desenha cenas + legenda em ProRes 4444 com alpha;
+  2. **camada** — o Remotion desenha gancho + legenda em ProRes 4444 com alpha;
   3. **composição** — a camada entra por cima e sai o MP4 de publicação.
 
 Por que o vídeo NÃO é montado dentro do Remotion, numa composição só: a grade
@@ -86,9 +86,9 @@ class ResultadoRender:
 
 
 async def renderizar_previa(short_id: str) -> dict:
-    """Produz a PRÉVIA do short: vertical com legenda e cenas, SEM o filtro (D-483).
+    """Produz a PRÉVIA do short: vertical com legenda e gancho, SEM o filtro (D-483).
 
-    Existe para o operador julgar enquadramento, legenda e cenas antes de gastar
+    Existe para o operador julgar enquadramento, legenda e gancho antes de gastar
     a passada boa. O que ela NÃO é: um passo intermediário do final. O filtro
     roda junto com o recorte e antes do overlay de propósito — aplicado depois,
     mexeria na cor da legenda já desenhada. Então finalizar reprocessa do zero,
@@ -108,7 +108,7 @@ async def renderizar_previa(short_id: str) -> dict:
 async def renderizar_short(short_id: str) -> dict:
     """Produz o MP4 final do short e marca o candidato como renderizado.
 
-    É o que a publicação leva: recorte + filtro + legenda + cenas. Roda direto,
+    É o que a publicação leva: recorte + filtro + legenda + gancho. Roda direto,
     sem exigir prévia — quem confia no candidato não precisa passar por ela.
 
     Levanta `LookupError` (short/corte inexistente) e `ValueError` (sem bruto em
@@ -271,10 +271,7 @@ class _ContextoRender:
     fim_seg: float
     foco_x: float
     filtro: str | None
-    cenas: list[dict]
     # D-565: o titulo-gancho da abertura, ou None quando este short nao tem.
-    # Campo PROPRIO, fora de `cenas`: as cenas estao desligadas (`CENAS_LIGADAS`)
-    # e o gancho nao pode depender daquele interruptor — nem ser religado por ele.
     gancho: dict | None
     # D-563: hex da palavra corrente da legenda, ou "" para o acento do canal.
     legenda_cor: str
@@ -371,7 +368,6 @@ async def _montar_contexto(short_id: str) -> _ContextoRender:
             fim_seg=float(short.fim_seg),
             foco_x=foco_efetivo(short, corte),
             filtro=filtro,
-            cenas=[] if not CENAS_LIGADAS else _json_lista(short.cenas_remotion),
             # D-604: a colagem cortada no fim do bruto de HOJE. A escrita ja
             # recusou segmento fora do bruto; este corte cobre o bruto REGERADO
             # mais curto depois — sem ele, o `-ss` de um pedaco apontaria para
@@ -418,19 +414,6 @@ async def _montar_contexto(short_id: str) -> _ContextoRender:
             palco_png=await palco_em_png(palco),
             moldes=moldes_do_short(palco),
         )
-
-
-# D-560: as cenas estao DESLIGADAS.
-#
-# "E tudo texto, e jogar texto no shorts acho que e ruim. Ja tem a legenda,
-# ficar adicionando mais texto polui demais." A legenda ja ocupa a faixa de
-# leitura do short, e as cenas empilhavam um segundo bloco de texto por cima.
-#
-# Desligar aqui, e nao so esconder a UI: um short gravado com cenas continuaria
-# renderizando o texto delas para sempre, e o operador nao teria mais onde
-# apaga-las. O dado fica no banco — nada e destruido, e religar e mudar esta
-# constante de volta.
-CENAS_LIGADAS = False
 
 
 def faixas_do_canal(moldura: str) -> list:

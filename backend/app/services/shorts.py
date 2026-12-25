@@ -31,7 +31,6 @@ from app.domain.compartilhado.provider_ia import ProviderIA
 from app.domain.compartilhado.time_convert import seg_to_hms_short, seg_to_mmss
 from app.domain.short import gancho_short, legenda_short, segmentos_short
 from app.domain.short.arranjo_short import de_chave as arranjo_de_chave
-from app.domain.short.cenas_short import normalizar_lista as normalizar_lista_de_cenas
 from app.domain.short.cenas_short_ia import recortar_transcricao_varios
 from app.domain.short.formato_video import foco_de_regiao
 from app.domain.short.moldura_short import Moldura
@@ -46,7 +45,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 logger = logging.getLogger(__name__)
 
 _SKILL_SHORTS = "shorts-expert"
-_SKILL_CENAS_SHORT = "cenas-short-expert"
 _SKILL_GANCHO_SHORT = "gancho-short-expert"
 
 ORIGEM_IA = "ia"
@@ -202,95 +200,6 @@ async def criar_manual(
         fim_seg,
     )
     return serializado
-
-
-async def definir_cenas(short_id: str, cenas: list[dict]) -> dict:
-    """Grava as cenas de um short, validadas contra a duração DELE (D-494).
-
-    A duração vem do próprio short e não do corte: a cena vive na timeline do
-    short, que começa no zero. Validar contra o bruto deixaria passar uma cena
-    que só aparece depois do fim do arquivo.
-
-    Levanta `LookupError` (short inexistente) e `CenaInvalida` — que é um
-    `ValueError`, então o router já o traduz em 422 com o motivo dentro.
-    """
-    async with AsyncSessionLocal() as db:
-        short = await db.get(Short, short_id)
-        if not short:
-            raise LookupError(f"Short {short_id!r} nao encontrado")
-
-        # D-604: a duracao LIQUIDA, e nao o span. Uma cena aos 50s num short de
-        # 0-30 + 45-60 e valida contra o envelope (60s) e invalida contra o video
-        # (45s) — e o Remotion receberia uma cena depois do fim da composicao.
-        duracao = segmentos_short.duracao_liquida(
-            segmentos_short.de_json(short.segmentos),
-            inicio_seg=float(short.inicio_seg),
-            fim_seg=float(short.fim_seg),
-        )
-        validadas = normalizar_lista_de_cenas(cenas, duracao)
-
-        short.cenas_remotion = json.dumps(
-            [cena.para_json() for cena in validadas], ensure_ascii=False
-        )
-        await db.commit()
-        serializado = _serializar(short)
-
-    logger.info("[Shorts] short=%s cenas=%d", short_id[:8], len(validadas))
-    return serializado
-
-
-@dataclass(frozen=True)
-class ContextoCenasDoShort:
-    """O material que o proponente de cenas precisa ver — e só ele.
-
-    A transcrição aqui é a do TRECHO, já rebaseada no relógio do short. Mandar a
-    do bruto inteiro faria o modelo propor cenas para falas que o short não
-    contém, e os tempos voltariam no relógio errado.
-    """
-
-    short_id: str
-    corte_id: str
-    projeto_id: str
-    titulo: str
-    gancho: str
-    duracao_seg: float
-    texto_transcricao: str
-
-
-async def montar_contexto_de_cenas(short_id: str) -> ContextoCenasDoShort:
-    """Reúne a janela do short com a transcrição recortada e zerada nela.
-
-    Levanta `LookupError` (short ou corte inexistente) e `ValueError` quando o
-    trecho não tem fala nenhuma — sem transcrição o modelo só teria o título
-    para trabalhar, e cena inventada em cima de título é exatamente o cartão que
-    repete o que o vídeo já diz.
-    """
-    async with AsyncSessionLocal() as db:
-        short = await db.get(Short, short_id)
-        if not short:
-            raise LookupError(f"Short {short_id!r} nao encontrado")
-        corte = await db.get(Corte, short.corte_id)
-        if not corte:
-            raise LookupError(f"Corte {short.corte_id!r} nao encontrado")
-
-        transcricao = _json_lista(corte.transcricao_final)
-        inicio = float(short.inicio_seg)
-        fim = float(short.fim_seg)
-        janela = _fala_do_short(short, transcricao)
-        if not janela:
-            raise ValueError(
-                "Este trecho não tem fala transcrita — sem ela não há o que apoiar com cenas."
-            )
-
-        return ContextoCenasDoShort(
-            short_id=short.id,
-            corte_id=corte.id,
-            projeto_id=corte.projeto_id,
-            titulo=short.titulo_sugerido or corte.titulo_proposto or "",
-            gancho=short.gancho or "",
-            duracao_seg=round(fim - inicio, 2),
-            texto_transcricao=montar_texto_transcricao(janela),
-        )
 
 
 # D-565: quantos ganchos ja usados vao no prompt. Poucos nao mostram o padrao do
@@ -806,7 +715,7 @@ def _aplicar_arranjo(
 def _fala_do_short(short: Short, transcricao: list[dict]) -> list[dict]:
     """A fala que o short REALMENTE contem, na ordem em que ela toca (D-604).
 
-    Um lugar so, usado pelas cenas, pelo gancho, pelo post e pela etiqueta da
+    Um lugar so, usado pelo gancho, pelo post e pela etiqueta da
     capa. Sem isto cada consumidor recortaria `[inicio, fim]` por conta propria e
     levaria a fala do BURACO — o material que o operador tirou fora. O sintoma
     nao seria erro: seria o modelo prometendo um assunto que o video nao contem.
@@ -984,60 +893,6 @@ async def sugerir_shorts(corte_id: str, provider: ProviderIA = "claude") -> dict
     origem = proposta_do_short.origem_da(skill, provider)
     shorts = await registrar_sugestoes(contexto, resultado, origem)
     return {"shorts": shorts, "descartes": resultado.descartes}
-
-
-async def sugerir_cenas(short_id: str, provider: ProviderIA = "claude") -> dict:
-    """Propõe os cartões que entram por cima de UM trecho vertical (D-497).
-
-    No horizontal a IA propõe as cenas desde sempre; aqui o painel da D-494
-    só sabia criar à mão. A skill é OUTRA (`cenas-short-expert`) porque o
-    repertório é outro: lá são fichas e ênfases num vídeo de dez minutos,
-    aqui são quatro cartões disputando trinta segundos de tela vertical, com
-    a legenda queimada embaixo.
-
-    As cenas voltam GRAVADAS, substituindo as que existiam. Propor sem
-    gravar deixaria o operador com uma lista que ele teria de reescrever à
-    mão para usar; e o que existia antes é ou vazio (o caso comum) ou um
-    palpite anterior da própria IA. Um short com cenas escritas à mão só
-    chega aqui se o operador pedir de novo — e aí ele pediu.
-
-    Levanta `LookupError` (short inexistente) ou `ValueError` (trecho sem
-    transcrição). Devolve o short atualizado e os descartes, que são o que
-    explica por que a IA falou em cinco cenas e a tela mostra três.
-    """
-    from app.domain.short.cenas_short import TipoCenaShort
-    from app.domain.short.cenas_short_ia import normalizar_sugestoes as normalizar_cenas
-
-    contexto = await montar_contexto_de_cenas(short_id)
-
-    skill = editorial_skills.resolver_skill(_SKILL_CENAS_SHORT)
-    scaffold = editorial_scaffolds.resolver_scaffold("cenas-short")
-    prompt = scaffold.format(
-        titulo=contexto.titulo,
-        gancho=contexto.gancho,
-        duracao_humana=f"{contexto.duracao_seg:.0f} segundos",
-        tipos_disponiveis=", ".join(t.value for t in TipoCenaShort),
-        texto_transcricao=contexto.texto_transcricao,
-    )
-    registrar_skill_usada(_SKILL_CENAS_SHORT, skill, scaffold)
-    resposta = await gerar_json(
-        provider,
-        prompt,
-        skill,
-        _SKILL_CENAS_SHORT,
-        projeto_id=contexto.projeto_id,
-        corte_id=contexto.corte_id,
-        short_id=short_id,
-    )
-    resultado = normalizar_cenas(resposta, duracao_short=contexto.duracao_seg)
-    short = await definir_cenas(short_id, [cena.para_json() for cena in resultado.cenas])
-    logger.info(
-        "[Shorts] cenas IA short=%s aceitas=%d descartadas=%d",
-        short_id[:8],
-        len(resultado.cenas),
-        len(resultado.descartes),
-    )
-    return {"short": short, "descartes": resultado.descartes}
 
 
 async def sugerir_ganchos(short_id: str, provider: ProviderIA = "claude") -> list[str]:
@@ -1363,7 +1218,6 @@ def _serializar(short: Short, corte: Corte | None = None) -> dict:
         "legenda_largura": short.legenda_largura or 0.0,
         "palco_short_preset": short.palco_short_preset,
         "origem": short.origem,
-        "cenas": _json_lista(short.cenas_remotion),
     }
 
 

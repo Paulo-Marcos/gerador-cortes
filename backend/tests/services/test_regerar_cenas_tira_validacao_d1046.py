@@ -81,7 +81,7 @@ async def fabrica(monkeypatch):
 
 @pytest.fixture
 def ia(monkeypatch, tmp_path):
-    """A IA dos dois provedores, com o que a geração lê do canal fora do `instance/`."""
+    """A IA, com o que a geração lê do canal fora do `instance/`."""
     resposta = AsyncMock(return_value={"cenas": [_CENA_DA_IA]})
     monkeypatch.setattr(abertura_do_corte, "projetos_dir", lambda: tmp_path)
     monkeypatch.setattr(
@@ -96,8 +96,6 @@ def ia(monkeypatch, tmp_path):
     )
     monkeypatch.setattr(cenas_remotion, "registrar_skill_usada", MagicMock())
     monkeypatch.setattr(cenas_remotion, "gerar_json", resposta)
-    monkeypatch.setattr(cenas_remotion.gemini_client, "generate_json", resposta)
-    monkeypatch.setattr(cenas_remotion.modelos_ia, "ler_modelos", MagicMock())
     return resposta
 
 
@@ -121,10 +119,6 @@ async def _pelo_botao(cliente):
     return await cliente.post("/api/claude/corte/c1/gerar-cenas")
 
 
-async def _pelo_gemini(cliente):
-    return await cliente.post("/api/cortes/c1/gerar-cenas-remotion")
-
-
 async def _pelo_import_manual(cliente):
     return await cliente.post(
         "/api/cortes/c1/cenas-remotion/importar", json={"cenas": [_CENA_DA_IA]}
@@ -143,9 +137,7 @@ async def _estado(fabrica) -> tuple[list[str], int, datetime | None]:
         return textos, corte.cenas_validadas, corte.cenas_validadas_em
 
 
-@pytest.mark.parametrize(
-    "substituir", [_pelo_botao, _pelo_gemini, _pelo_import_manual, _pela_cadeia_do_bruto]
-)
+@pytest.mark.parametrize("substituir", [_pelo_botao, _pelo_import_manual, _pela_cadeia_do_bruto])
 @pytest.mark.asyncio
 async def test_cenas_substituidas_perdem_a_marca(cliente, fabrica, ia, substituir):
     resposta = await substituir(cliente)

@@ -23,10 +23,7 @@ class RespostaSemJson(json.JSONDecodeError):
 
 
 def extract_json(text: str) -> dict:
-    """Extrai JSON de uma resposta que pode conter markdown fences ou texto extra.
-
-    Mesma estratégia do gemini_client._extract_json (consistência de contrato).
-    """
+    """Extrai JSON de uma resposta que pode conter markdown fences ou texto extra."""
     json_match = re.search(r"```(?:json)?\s*(.*?)\s*```", text, re.DOTALL)
     if json_match:
         return _parse_objeto_json(json_match.group(1).strip())

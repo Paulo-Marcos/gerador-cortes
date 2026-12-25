@@ -1,5 +1,5 @@
 """
-Serviço de Export — CSV LosslessCut + corte lossless com ffmpeg + processamento (áudio + intro/outro)
+Serviço de Export — CSV LosslessCut + corte lossless com ffmpeg + metadados do vídeo pronto
 
 FACHADA (E-006): a lógica foi fatiada por responsabilidade em mixins
 (`export_bulk_queue`, `export_bruto`, `export_processamento`).

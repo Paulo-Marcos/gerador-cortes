@@ -33,10 +33,6 @@ class Settings(BaseSettings):
     video_renderer_dir: str = os.path.join(_PROJECT_ROOT, "video-renderer")
 
     gemini_api_key: str = ""
-    # D-376: sem timeout, uma chamada Gemini lenta/travada (medido: 71s num
-    # prompt de 20s de transcrição) prende a criação manual de corte
-    # indefinidamente — o usuário via o corte "criando" para sempre.
-    gemini_timeout_seg: float = 120.0
     youtube_api_key: str = ""
     ytdlp_format: str = "bestvideo+bestaudio/best"
 
@@ -84,7 +80,6 @@ class Settings(BaseSettings):
     # raciocinio que avaliar o bruto (que segue um roteiro fixo) e bem menos que
     # propor cortes (que le a live inteira).
     claude_cli_thinking_tokens_shorts: int = 6000
-    claude_cli_thinking_tokens_cenas_short: int = 3000
     # D-520: a etiqueta da capa do TikTok sao 2-3 palavras. O trabalho e de
     # ESCOLHA, nao de redacao: ler o tema e nomear o assunto. Thinking alto aqui
     # so produziria justificativa para um texto de tres palavras.

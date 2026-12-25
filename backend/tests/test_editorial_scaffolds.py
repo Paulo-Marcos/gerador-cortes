@@ -141,7 +141,6 @@ def test_descrever_scaffolds_traz_todos_na_ordem(tmp_path: Path):
         # (o sistema desenha a etiqueta por cima), aqui o texto nasce dentro
         # dela, porque a capa do short nao e montada em faixas.
         "capa-short-imagem",
-        "cenas-short",
         "gancho-short",
         "metadados-short",
     ]

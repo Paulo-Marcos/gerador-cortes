@@ -14,3 +14,5 @@ out
 .bundle-cache-palco/
 # Pacote do palco do short (D-964), montado pelo gen-short-palco.mjs.
 .bundle-cache-short/
+# Pacote da capa do TikTok, montado pelo gen-capa-tiktok.mjs.
+.bundle-cache-capa/

@@ -26,34 +26,6 @@ class FiltrosResponse(RespostaApi):
     filtros: list[FiltroExport]
 
 
-class VersaoExport(RespostaComCamposOpcionais):
-    """Uma versão do corte com um filtro aplicado (multiversão).
-
-    Os campos vêm da pasta da versão; `preview` vem do `meta.json` que o
-    processamento grava ao lado do vídeo, e só existe quando o arquivo existe.
-    """
-
-    filtro: str
-    nome: str
-    descricao: str
-    e_preview: bool
-    completo_disponivel: bool
-    tamanho_mb: float
-    preview: bool | None = None
-
-
-class VersoesResponse(RespostaApi):
-    corte_id: str
-    versoes: list[VersaoExport]
-
-
-class MultiversionResponse(RespostaApi):
-    """A geração roda em segundo plano; a resposta só confirma o disparo."""
-
-    message: str
-    filtros: list[str]
-
-
 # ─── Status de exportação do projeto ─────────────────────────────────────────
 
 

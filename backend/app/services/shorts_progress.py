@@ -29,7 +29,7 @@ from app.models import Corte, Short
 # Os três passos do `render_short._produzir`, na ordem em que ele os despacha.
 PASSOS_RENDER: list[tuple[str, str]] = [
     ("recorte", "Recortar 9:16"),
-    ("camada", "Desenhar legenda e cenas"),
+    ("camada", "Desenhar legenda e gancho"),
     ("composicao", "Compor o vídeo final"),
 ]
 

@@ -4,7 +4,7 @@ Três passos, e a ordem entre eles não é arbitrária:
 
   1. **recorte + reenquadramento + grade** — extrai o trecho do bruto, corta o
      9:16 e aplica o filtro cinematográfico numa passada só;
-  2. o Remotion desenha a camada de cenas e legenda (ProRes 4444 com alpha);
+  2. o Remotion desenha a camada de gancho e legenda (ProRes 4444 com alpha);
   3. **composição** — a camada entra por cima do vídeo e o áudio é normalizado
      (loudnorm, -14 LUFS; só aqui — RN-32).
 

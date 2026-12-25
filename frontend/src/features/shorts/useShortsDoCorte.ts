@@ -12,7 +12,7 @@ import type {
   LayoutPresetTipo,
   PalcoShortPreset,
 } from '@/types/presets';
-import { type AtualizarPostBody, type CapaDoShortApi, type GerarCapaBody, shortsApi, type AtualizarShortBody, type CenaShort } from './shortsApi';
+import { type AtualizarPostBody, type CapaDoShortApi, type GerarCapaBody, shortsApi, type AtualizarShortBody } from './shortsApi';
 import { FIRES_KEY } from './useFires';
 import { transcricaoDoCorteKey } from './legendasDoCorte';
 import type { ProviderIA } from '@/lib/providerIa';
@@ -498,24 +498,6 @@ export function useCriarShortManual(corteId: string) {
   });
 }
 
-// D-494: as cenas mudam o que o render desenha por cima, entao invalidam a lista
-// (de onde vem `cenas`) — nao o plano do palco, que so descreve o recorte.
-/**
- * D-497: pede o palpite da IA para as cenas de um trecho.
- *
- * Sincrono e sem otimismo: a resposta traz o short JA gravado, entao invalidar
- * a lista basta. Os `descartes` ficam no resultado da mutation e a tela os
- * mostra — sao eles que explicam por que a IA propos cinco e a lista tem tres.
- */
-export function useSugerirCenas(corteId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ shortId, provider }: { shortId: string; provider: ProviderIA }) =>
-      shortsApi.sugerirCenas(shortId, provider),
-    onSuccess: () => qc.invalidateQueries({ queryKey: shortsDoCorteKey(corteId) }),
-  });
-}
-
 /**
  * D-565: pede as variacoes do gancho da abertura.
  *
@@ -645,14 +627,5 @@ export function useEnquadrarPeloRosto(corteId: string) {
       void qc.invalidateQueries({ queryKey: shortsDoCorteKey(corteId) });
       void qc.invalidateQueries({ queryKey: [...PALCO_KEY, 'desenho'] });
     },
-  });
-}
-
-export function useDefinirCenas(corteId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ shortId, cenas }: { shortId: string; cenas: CenaShort[] }) =>
-      shortsApi.definirCenas(shortId, cenas),
-    onSuccess: () => qc.invalidateQueries({ queryKey: shortsDoCorteKey(corteId) }),
   });
 }

@@ -8,7 +8,6 @@ export function usePassagensGuardadas() {
   return useQuery({
     queryKey: [...TEMAS_KEY, 'passagens'],
     queryFn: temasApi.listarGuardadas,
-    select: (resposta) => resposta.passagens,
   });
 }
 

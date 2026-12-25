@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import threading
 from functools import lru_cache
 from pathlib import Path
 
@@ -48,6 +49,10 @@ _LARGURA_DE_ANALISE = 640
 _ROSTO_MINIMO = 0.06
 
 _CASCADE = "haarcascade_frontalface_alt2.xml"
+
+# Enquanto carrega, o cv2 sai do `sys.modules` por um instante: outra thread que o
+# importe nessa hora recebe o módulo pela metade, sem `cv2.data`.
+_importando = threading.Lock()
 
 
 class DeteccaoIndisponivel(RuntimeError):
@@ -136,7 +141,8 @@ def rostos_no_quadro(cv2, cascata, quadro) -> list[RostoDetectado]:
 
 def _importar_cv2():
     try:
-        import cv2  # noqa: PLC0415 — import tardio: o cv2 custa ~1s para carregar
+        with _importando:
+            import cv2  # noqa: PLC0415 — import tardio: o cv2 custa ~1s para carregar
     except ImportError as exc:  # pragma: no cover — o cv2 vem com o projeto
         raise DeteccaoIndisponivel("OpenCV nao esta instalado") from exc
     return cv2

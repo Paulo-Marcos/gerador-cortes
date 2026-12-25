@@ -20,7 +20,6 @@ import pytest
 import pytest_asyncio
 from app.database import get_db
 from app.domain.corte.ancora_da_cena import levar_cenas_geradas
-from app.infrastructure import gemini_client
 from app.models import Base, Corte, Projeto
 from app.routers import claude_ia, cortes, riscados
 from app.routers.errors import registrar_tratadores
@@ -31,11 +30,10 @@ from app.services import corte as corte_module
 from app.services import desvios as desvios_module
 from app.services import diarizacao as diarizacao_module
 from app.services import riscados as riscados_module
-from app.services.canal import editorial_scaffolds, editorial_skills, modelos_ia
+from app.services.canal import editorial_scaffolds, editorial_skills
 from app.services.cenas_em_geracao import esta_gerando, reservar
 from app.services.claude_ia import ClaudeIaService
 from app.services.corte import CorteService
-from app.services.export import ExportService
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
@@ -98,12 +96,8 @@ def ia(monkeypatch):
     async def gerar_json(_provider, prompt, *_a, **_k):
         return await presa.responder(prompt)
 
-    async def gemini(_modelo, prompt, **_k):
-        return await presa.responder(prompt)
-
     monkeypatch.setattr(cenas_module, "gerar_json", gerar_json)
     monkeypatch.setattr(cenas_module, "registrar_skill_usada", lambda *_a, **_k: None)
-    monkeypatch.setattr(gemini_client, "generate_json", gemini)
     monkeypatch.setattr(
         editorial_skills, "resolver_skill", lambda *_a, **_k: type("S", (), {"lentes": []})()
     )
@@ -111,9 +105,6 @@ def ia(monkeypatch):
         editorial_scaffolds, "resolver_scaffold", lambda *_a, **_k: "{legendas_numeradas}"
     )
     monkeypatch.setattr(cenas_module, "CONTRATO_DA_ORIGEM", "")
-    monkeypatch.setattr(
-        modelos_ia, "ler_modelos", lambda: type("M", (), {"gemini_api_texto": "falso"})()
-    )
     yield presa
     presa.solta.set()
 
@@ -641,83 +632,6 @@ async def test_o_bruto_sem_cenas_nao_recusa_dividir(cliente, fabrica):
         reserva.liberar()
 
     assert resposta.status_code == 200, resposta.text
-
-
-# ─── o Gemini reserva a marca e também leva a cena ───────────────────────────
-
-
-@pytest.mark.asyncio
-async def test_o_gemini_reserva_a_marca_e_leva_a_cena(cliente, ia, fabrica):
-    gemini = asyncio.create_task(cliente.post("/api/cortes/c1/gerar-cenas-remotion"))
-    await _no_limite(ia.comecou.wait())
-    assert esta_gerando("c1"), "o Gemini não segurou a marca"
-
-    outro = await _no_limite(cliente.post("/api/claude/corte/c1/gerar-cenas"))
-    segundo = await _no_limite(cliente.post("/api/cortes/c1/gerar-cenas-remotion"))
-    edicao = await _no_limite(cliente.post("/api/cortes/c1/adicionar-desvio", json=_TRECHO))
-
-    assert outro.status_code == 400 and segundo.status_code == 400
-    assert "já estão sendo geradas" in segundo.json()["detail"]
-    assert edicao.status_code == 200, edicao.text
-    assert ia.chamadas == 1
-    await _terminar(ia, gemini)
-    assert not esta_gerando("c1"), "a marca ficou presa"
-    await _conferir_na_frase(fabrica)
-
-
-@pytest.mark.asyncio
-async def test_o_gemini_registra_que_salvou_e_devolve_as_cenas(cliente, ia, fabrica, monkeypatch):
-    registros = []
-    monkeypatch.setattr(
-        cenas_module, "operational_info", lambda _origem, texto: registros.append(texto)
-    )
-    gemini = asyncio.create_task(cliente.post("/api/cortes/c1/gerar-cenas-remotion"))
-    await _no_limite(ia.comecou.wait())
-
-    ia.solta.set()
-    resposta = await _no_limite(gemini)
-
-    assert resposta.status_code == 200, resposta.text
-    assert any("Cenas salvas" in texto for texto in registros), registros
-    assert resposta.json()["cenas"] == json.loads((await _ler(fabrica)).cenas_remotion)["cenas"]
-
-
-@pytest.mark.asyncio
-async def test_o_gemini_recusado_nao_chama_a_ia_e_nao_prende_a_marca(cliente, ia):
-    geracao = await _gerar_presa(cliente, ia)
-
-    resposta = await _no_limite(cliente.post("/api/cortes/c1/gerar-cenas-remotion"))
-
-    assert resposta.status_code == 400
-    assert ia.chamadas == 1
-    await _terminar(ia, geracao)
-    assert not esta_gerando("c1")
-
-
-@pytest.mark.asyncio
-async def test_o_gemini_que_falha_solta_a_marca(cliente, monkeypatch, ia):
-    async def falha(*_a, **_k):
-        raise RuntimeError("Gemini fora")
-
-    monkeypatch.setattr(gemini_client, "generate_json", falha)
-
-    resposta = await _no_limite(cliente.post("/api/cortes/c1/gerar-cenas-remotion"))
-
-    assert resposta.status_code == 500
-    assert not esta_gerando("c1")
-
-
-@pytest.mark.asyncio
-async def test_o_gemini_espera_o_bruto_da_tela(cliente, ia):
-    ExportService.set_tarefa_corte_status("c1", "cortando")
-    try:
-        resposta = await _no_limite(cliente.post("/api/cortes/c1/gerar-cenas-remotion"))
-    finally:
-        ExportService.set_tarefa_corte_status("c1", "pronto")
-
-    assert resposta.status_code == 400
-    assert resposta.json()["detail"] == bruto_do_corte.CENAS_ESPERAM_O_BRUTO
-    assert ia.chamadas == 0
 
 
 # ─── o import manual recusa com a marca ocupada ──────────────────────────────

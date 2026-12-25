@@ -250,7 +250,7 @@ export const RemotionRoot: React.FC = () => {
       />
 
       {/* ─── Camada do short (1080×1920, fundo transparente) ─── */}
-      {/* D-466: só cenas + legenda. O vídeo entra depois, no FFmpeg — a grade
+      {/* D-466: só gancho + legenda. O vídeo entra depois, no FFmpeg — a grade
           precisa rodar ANTES do texto, senão o filtro mexe na cor da legenda. */}
       <Composition
         id="CamadaShort"
@@ -265,7 +265,6 @@ export const RemotionRoot: React.FC = () => {
         // mas `defaultProps` e tipado pela saida do zod (ja com defaults
         // aplicados), entao omitir aqui deixa o Studio vermelho.
         defaultProps={{
-          cenas: [],
           captions: [],
           gancho: null,
           legendaCor: "",
