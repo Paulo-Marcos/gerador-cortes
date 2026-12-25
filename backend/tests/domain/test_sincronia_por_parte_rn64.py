@@ -103,6 +103,8 @@ def test_o_pedido_vira_partes_em_ordem_e_volta_igual_do_banco():
         ([_pedido(20.0, 10.0)], "meio segundo"),
         ([_pedido(10.0, 20.0, 10_001)], "10 segundos"),
         ([_pedido(10.0, 20.0, 100, "voz")], "ilegível"),
+        ([_pedido(float("nan"), 20.0)], "ilegível"),
+        ([_pedido(10.0, float("inf"))], "ilegível"),
         ([_pedido(n * 10.0, n * 10.0 + 5) for n in range(PARTES_MAXIMAS + 1)], "até 20"),
     ],
 )

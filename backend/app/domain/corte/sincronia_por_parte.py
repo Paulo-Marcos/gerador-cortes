@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict, dataclass
+from math import isfinite
 from typing import Any, Literal, get_args
 
 from app.domain.compartilhado.erros import PedidoInvalido
@@ -151,6 +152,8 @@ def planejar_trecho(
 def _ler_parte(dados: dict[str, Any]) -> ParteDaSincronia:
     if dados["alvo"] not in get_args(Alvo):
         raise ValueError(f"alvo desconhecido: {dados['alvo']!r}")
+    if not (isfinite(float(dados["inicio_seg"])) and isfinite(float(dados["fim_seg"]))):
+        raise ValueError("tempo que não é número")
     return ParteDaSincronia(
         round(float(dados["inicio_seg"]), 3),
         round(float(dados["fim_seg"]), 3),
