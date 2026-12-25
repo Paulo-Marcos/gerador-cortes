@@ -361,6 +361,16 @@ def test_os_pesos_do_ranking_abrem_a_vista(pagina: Page) -> None:
     expect(pagina.get_by_role("heading", name="Pesos do ranking")).to_be_in_viewport()
 
 
+def test_a_pagina_temas_filtra_as_passagens_guardadas(pagina: Page) -> None:
+    _abrir(pagina, TELAS["temas"])
+    passagens = pagina.locator("main li h2")
+    expect(passagens).to_have_count(2)
+
+    pagina.get_by_role("button", name=re.compile("^Platão")).click()
+
+    expect(passagens).to_have_text(["Platão"])
+
+
 def test_a_revisao_mostra_o_tamanho_do_arquivo(pagina: Page) -> None:
     """O vídeo inventado é 640x360 (`dados.py`)."""
     _abrir(pagina, TELAS["revisao"])
