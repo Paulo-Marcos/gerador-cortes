@@ -104,7 +104,6 @@ EXCECOES = {
     "app/services/shorts_prontos.py::reportOptionalMemberAccess": 1,
     "app/services/validacao_publicacao.py::reportArgumentType": 4,
     "app/services/youtube.py::reportArgumentType": 1,
-    "app/services/youtube.py::reportOptionalMemberAccess": 1,
 }
 
 

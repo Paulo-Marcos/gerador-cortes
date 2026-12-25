@@ -149,13 +149,13 @@ describe('o canal de destino na janela do lote', () => {
 describe('a capa na janela do lote', () => {
   const capa = () => dosTipo(arvore, Miniatura)[0]?.props as (Props & { src: string; alt: string; onError: () => void }) | undefined;
 
-  it('mostra a do pacote de upload, que é a enviada, com texto alternativo', async () => {
+  it('mostra a atual do corte, que é a enviada, com texto alternativo', async () => {
     await desenhar(() => CapaDoEnvio({ projetoId: 'p1', corte }));
-    expect(capa()?.src).toMatch(/\/p1\/cortes\/c1\/upload_ready\/thumbnail\.jpg$/);
+    expect(capa()?.src).toMatch(/\/p1\/thumbnails\/nova\.png$/);
     expect(capa()?.alt).toBe('Capa do corte 4');
   });
 
-  it('segue a ordem do envio, e sem nenhuma diz "Sem capa" em vez de imagem quebrada', async () => {
+  it('não procura outra, e se ela não carrega diz "Sem capa" em vez de imagem quebrada', async () => {
     await desenhar(() => CapaDoEnvio({ projetoId: 'p1', corte }));
     const tentadas: string[] = [];
     for (let atual = capa(); atual && tentadas.length < 9; atual = capa()) {
@@ -163,12 +163,7 @@ describe('a capa na janela do lote', () => {
       atual.onError();
       await assentar();
     }
-    expect(tentadas).toEqual([
-      'cortes/c1/upload_ready/thumbnail.jpg',
-      'cortes/c1/upload_ready/thumbnail.png',
-      'cortes/c1/upload_ready/thumbnail.webp',
-      'thumbnails/nova.png',
-    ]);
+    expect(tentadas).toEqual(['thumbnails/nova.png']);
     expect(elementos(arvore).some((e) => e.props.children === 'Sem capa')).toBe(true);
   });
 });
