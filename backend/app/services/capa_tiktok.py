@@ -31,6 +31,7 @@ import logging
 import os
 import tempfile
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
 from app.core.channel_paths import para_relativo_ao_projeto, projetos_dir
@@ -54,8 +55,11 @@ _SKILL_CAPA_TIKTOK_IMAGEM = "capa-tiktok-imagem-expert"
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _GEN_SCRIPT = _REPO_ROOT / "scripts" / "gen-capa-tiktok.mjs"
+# Os pacotes da capa (webpack do capa-tiktok-entry), um por versão do renderer.
+_PASTA_DOS_PACOTES = ".bundle-cache-capa"
 # D-750: ~3x o pior caso medido (101 s, na primeira execução, a frio; o normal é
 # 11-38 s). Só existe para um Chromium travado não prender o render para sempre.
+# Vale também para a vez que empacota: há um operador esperando a capa na tela.
 _TIMEOUT_DO_GERADOR_SEG = 300
 
 # Quantos bytes do fim da saída do gerador entram no log quando ele falha.
@@ -469,12 +473,22 @@ async def _extrair_frame(
 
 
 async def _rasterizar(destino: Path, props: dict) -> None:
+    """Escreve o PNG da capa a partir do pacote do Remotion já montado.
+
+    Timeout cai no caminho de falha de um gerador que quebrou (D-750), e o Chrome
+    que não atende em 25 s ganha outra tentativa (D-949)."""
     fd, props_path = tempfile.mkstemp(suffix=".capa-tiktok.json")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             json.dump(props, handle)
 
-        returncode, saida = await _rodar_node(destino, props_path)
+        returncode, saida = await remotion_still.rodar_do_pacote(
+            ["node", str(_GEN_SCRIPT), str(destino), props_path],
+            achar_pacote=partial(remotion_still.pacote_da_versao_atual, _PASTA_DOS_PACOTES),
+            cwd=_REPO_ROOT,
+            timeout=_TIMEOUT_DO_GERADOR_SEG,
+            timeout_empacotando=_TIMEOUT_DO_GERADOR_SEG,
+        )
         if returncode != 0:
             logger.warning(
                 "[CapaTikTok] gerador falhou (rc=%s): %s", returncode, saida[-_SAIDA_TAIL:]
@@ -482,20 +496,6 @@ async def _rasterizar(destino: Path, props: dict) -> None:
             raise CapaTikTokError("O gerador da capa falhou. O detalhe esta no log do backend.")
     finally:
         Path(props_path).unlink(missing_ok=True)
-
-
-async def _rodar_node(destino: Path, props_path: str) -> tuple[int, str]:
-    """Roda o gerador pelo runner único de processo externo (D-750).
-
-    O runner guarda o fallback síncrono do event loop Selector do Windows (D-369).
-    Timeout vira código -1: cai no mesmo caminho de falha de um gerador que
-    quebrou. O Chrome que não atende em 25 s ganha outra tentativa (D-949).
-    """
-    return await remotion_still.rodar_gerador(
-        ["node", str(_GEN_SCRIPT), str(destino), props_path],
-        cwd=_REPO_ROOT,
-        timeout=_TIMEOUT_DO_GERADOR_SEG,
-    )
 
 
 async def _gravar_caminho(
