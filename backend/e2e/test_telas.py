@@ -70,6 +70,8 @@ JANELAS = {"notebook": (1366, 768), "monitor": (1920, 1080)}
 _PRECISA_DA_INTERNET = ("/api/youtube/lives", "/api/ranking-lives", "/api/novidades/traduzir")
 # O navegador repete no console, sem a URL, a resposta que `_vigiar` já conferiu com ela.
 _ECO_DA_RESPOSTA = "Failed to load resource"
+# A 404 mantém o endereço, tem título e não dá erro no console: sem procurá-la, passa por tela boa.
+_TITULO_DA_404 = "Esta página não existe"
 
 
 def _porta_livre() -> int:
@@ -202,6 +204,7 @@ def test_tela_abre_e_recarrega_no_mesmo_lugar_sem_erro_nem_rolagem_aninhada(
 ) -> None:
     erros = _vigiar(pagina)
     _abrir(pagina, TELAS[tela])
+    expect(pagina.get_by_role("heading", name=_TITULO_DA_404)).to_have_count(0)
     endereco, titulo = pagina.url, pagina.locator("h1").first.inner_text()
     assert endereco.endswith(TELAS[tela])
     assert rolagem_indevida(pagina) == []
@@ -212,6 +215,21 @@ def test_tela_abre_e_recarrega_no_mesmo_lugar_sem_erro_nem_rolagem_aninhada(
     assert pagina.url == endereco
     expect(pagina.locator("h1").first).to_have_text(titulo)
     assert erros == []
+
+
+def test_endereco_que_nao_existe_mostra_a_404(pagina: Page) -> None:
+    _abrir(pagina, "/tela-que-nao-existe")
+
+    expect(pagina.get_by_role("heading", name=_TITULO_DA_404)).to_be_visible()
+
+
+def test_corte_riscado_so_aparece_com_os_riscados_a_vista(pagina: Page) -> None:
+    menu_do_riscado = pagina.get_by_role("button", name="Mais ações do corte 7")
+    _abrir(pagina, TELAS["cortes-da-live"])
+    expect(menu_do_riscado).to_have_count(0)
+
+    _abrir(pagina, TELAS["riscados-a-vista"])
+    expect(menu_do_riscado).to_be_visible()
 
 
 @pytest.mark.parametrize(
