@@ -13,8 +13,11 @@ recusados com 400, porque quem pediu está olhando e pode corrigir.
 
 import logging
 
+from app.domain.compartilhado.erros import NaoEncontrado
 from app.domain.corte import ciclo_corte
 from app.domain.projeto import ciclo_projeto
+from app.models import Projeto
+from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +40,18 @@ def marcar_corte(corte, novo, *, origem: str) -> None:
             origem,
         )
     corte.status = novo
+
+
+async def exigir_a_live(db: AsyncSession, projeto_id: str) -> Projeto:
+    """A live em que a resposta da IA vai ser gravada; levanta se foi removida na espera.
+
+    Chamar com os cortes já na sessão: esta leitura os descarrega antes, o que toma a escrita
+    do SQLite, e a live não pode sumir entre a conferência e o commit.
+    """
+    projeto = await db.get(Projeto, projeto_id, populate_existing=True)
+    if projeto is None:
+        raise NaoEncontrado("A live foi removida enquanto a IA respondia. Nada foi gravado.")
+    return projeto
 
 
 def mudar_projeto(projeto, novo, *, origem: str) -> None:
