@@ -12,6 +12,8 @@ locks:
   operations: [modify, delete, rename]
   files:
   - 'backend/tests/*'
+  # A suite de ponta a ponta barra o merge: afrouxar um caso dela pede o dono.
+  - 'backend/e2e/*.py'
   - '*/__tests__/*'
   - '*.test.ts'
   - '*.test.tsx'

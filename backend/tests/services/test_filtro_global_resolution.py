@@ -57,6 +57,7 @@ def test_iniciar_render_resolve_filtro_global_quando_nao_especificado():
         patch.object(rr, "renderizar_pipeline_otimizado", new=fake_pipeline),
         patch.object(rr.RenderProgressStore, "is_running", return_value=False),
         patch.object(rr.RenderProgressStore, "start"),
+        patch.dict(rr.RenderProgressStore._progress),
         patch.object(rr.asyncio, "get_event_loop") as mock_loop,
         patch("app.services.app_settings.AppSettingsService", _FakeService),
     ):
@@ -99,6 +100,7 @@ def test_iniciar_render_respeita_filtro_explicito_de_teste():
         patch.object(rr, "renderizar_pipeline_otimizado", new=fake_pipeline),
         patch.object(rr.RenderProgressStore, "is_running", return_value=False),
         patch.object(rr.RenderProgressStore, "start"),
+        patch.dict(rr.RenderProgressStore._progress),
         patch.object(rr.asyncio, "get_event_loop") as mock_loop,
     ):
         # create_task tem que retornar algo com add_done_callback (mock de Task).

@@ -83,7 +83,7 @@ Locks antigos sem `operations` continuam como lock total.
 
 Arquivos em `.guia/locks/lock-ignore.txt` nunca devem ser travados. O projeto tem quatro travas. Duas deixam criar arquivo (`operations: [modify, delete, rename]`):
 
-- `testes-sao-contrato` (D-925): modificar, apagar ou renomear teste existente pede `[unlock:testes-sao-contrato]`; teste novo e livre;
+- `testes-sao-contrato` (D-925): modificar, apagar ou renomear teste existente, inclusive o código da suíte de ponta a ponta (`backend/e2e/*.py`), pede `[unlock:testes-sao-contrato]`; teste novo e livre;
 - `regras-das-travas` (D-1227): mexer no `bin/check-lock.py`, no `registry.yaml` ou no `lock-ignore.txt` pede `[unlock:regras-das-travas]`.
 
 E duas pedem a marca ate para criar (`add`), porque o arquivo novo ja faz efeito:
