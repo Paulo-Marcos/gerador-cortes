@@ -110,3 +110,16 @@ def test_lista_com_linhas_em_branco_entre_os_capitulos():
     texto = "00:00 A\n\n01:00 B\n\n02:00 C\n\nfim"
     novo = trocar_capitulos(texto, [Capitulo(0, "A"), Capitulo(50, "B")])
     assert novo == "00:00 A\n\n00:50 B\n\nfim"
+
+
+# ── O cabeçalho "Capítulos:" ────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("cabecalho", ["Capítulos:", "CAPITULOS", "## 📌 Capítulos"])
+def test_lista_sob_o_cabecalho_que_nao_comeca_em_zero_avisa(cabecalho):
+    lista = capitulos_da_descricao(f"Texto\n\n{cabecalho}\n00:05 A\n00:40 B\n01:20 C")
+    assert problemas_da_lista(lista, 200) == ["o primeiro precisa começar em 00:00"]
+
+
+def test_frase_que_cita_capitulos_nao_e_cabecalho():
+    assert capitulos_da_descricao("Capítulos do livro\n20:00 Debate") == []
