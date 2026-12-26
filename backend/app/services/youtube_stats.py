@@ -224,6 +224,9 @@ async def sincronizar_periodicamente(
     await asyncio.sleep(espera_inicial_seg)
     while True:
         await _rodada_em_fundo(timeout_seg)
+        # Cancelada no meio de um erro do banco, a rodada devolve o erro, e não o cancelamento.
+        if (tarefa := asyncio.current_task()) and tarefa.cancelling():
+            raise asyncio.CancelledError
         await asyncio.sleep(intervalo_seg)
 
 

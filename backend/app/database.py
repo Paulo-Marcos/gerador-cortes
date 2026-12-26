@@ -1,3 +1,4 @@
+import aiosqlite
 from app.core.channel_paths import database_url
 from app.migrations import migrar_schema
 from sqlalchemy import event
@@ -10,10 +11,36 @@ _ESPERA_PELO_BANCO_MS = 30_000
 # Multi-canal. Hoje resolve para a mesma string de sempre (PROJETOS_DIR/projetos.db).
 DATABASE_URL = database_url()
 
+
+def abrir_conexao(*args, **opcoes) -> aiosqlite.Connection:
+    """Conexão que aceita ser parada mais de uma vez.
+
+    Cancelada duas vezes enquanto fecha, ela recebe um pedido de parada do SQLAlchemy e
+    outro do próprio aiosqlite. A thread sai no primeiro e nunca responde ao segundo: quem
+    o esperava prendia o encerramento.
+    """
+    conexao = aiosqlite.connect(*args, **opcoes)
+    parar = conexao.stop
+    pedida = False
+
+    def parar_uma_vez():
+        nonlocal pedida
+        if pedida:
+            return None
+        pedida = True
+        return parar()
+
+    conexao.stop = parar_uma_vez
+    # O SQLAlchemy só faz isto na conexão que ele mesmo abre.
+    conexao._thread.daemon = True
+    return conexao
+
+
 engine = create_async_engine(
     DATABASE_URL,
     echo=False,
     connect_args={
+        "async_creator_fn": abrir_conexao,
         "check_same_thread": False,
         "timeout": 30,  # aguarda até 30s antes de lançar "database is locked"
     },
