@@ -12,7 +12,6 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Iterable
 from datetime import datetime
-from typing import TypeVar
 
 from app.core.logging import operational_error, operational_info
 from app.database import AsyncSessionLocal
@@ -32,8 +31,6 @@ from app.models.medidas import FALHOU, MEDIDO
 from app.services import sincronizacao
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-
-_Consulta = TypeVar("_Consulta")
 
 # Teto de consultas de uma rodada: um canal com anos de vídeos se completa em alguns
 # dias, sem tomar a cota nem segurar a rede.
@@ -93,7 +90,7 @@ async def _medir(
 ) -> int:
     aceitas = 0
     recusadas: list[tuple[ConsultaDaMedida, str]] = []
-    for consulta in fila_da_rodada(consultas, agora):
+    for consulta in _fila_da_rodada(consultas, agora):
         try:
             numeros = await asyncio.to_thread(cliente.numeros, consulta)
         except ConsultaRecusada as exc:
@@ -115,8 +112,8 @@ async def _medir(
     return aceitas
 
 
-def fila_da_rodada(consultas: list[_Consulta], agora: datetime) -> list[_Consulta]:
-    """As duas consultas mais novas e, depois delas, as outras a partir de um ponto que muda a cada dia.
+def _fila_da_rodada(consultas: list[ConsultaDaMedida], agora: datetime) -> list[ConsultaDaMedida]:
+    """As duas janelas mais novas e, depois delas, as outras a partir de um ponto que muda a cada dia.
 
     Sem mudar o ponto, três recusas no topo parariam toda rodada no mesmo lugar, e os
     vídeos antigos nunca seriam medidos.

@@ -1,6 +1,6 @@
 // RN-70: a curva do vídeo e a do canal, com o tempo do vídeo no eixo. SVG próprio: são
 // duas linhas, e não valem uma biblioteca de gráficos.
-import { useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { cn } from '@/lib/utils';
 import { formatarSeg } from './analisesFormat';
 import type { LeituraDaCurva, MarcaDaCurva } from './api';
@@ -38,11 +38,20 @@ export function GraficoDaCurva({ leitura, duracaoSeg }: Props) {
   const { pontos } = leitura;
   const normal = leitura.normal.pontos;
   const [lido, setLido] = useState<number | null>(null);
+  const focado = useRef(false);
   const topo = topoDoGrafico(pontos, normal ?? []);
 
   const apontar = (e: PointerEvent<HTMLDivElement>) => {
     const { left, width } = e.currentTarget.getBoundingClientRect();
     setLido(pontoSob((e.clientX - left) / width, pontos.length));
+  };
+  // No toque, soltar o dedo também é "sair", e o ponto tocado tem de ficar na tela.
+  const sair = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && !focado.current) setLido(null);
+  };
+  const focar = (agora: boolean) => {
+    focado.current = agora;
+    setLido((i) => (agora ? (i ?? 0) : null));
   };
   const andar = (e: KeyboardEvent<HTMLDivElement>) => {
     const passo = PASSO_DA_TECLA[e.key];
@@ -87,10 +96,10 @@ export function GraficoDaCurva({ leitura, duracaoSeg }: Props) {
           aria-valuetext={falar(lido ?? 0)}
           onPointerMove={apontar}
           onPointerDown={apontar}
-          onPointerLeave={() => setLido(null)}
+          onPointerLeave={sair}
           onKeyDown={andar}
-          onFocus={() => setLido((i) => i ?? 0)}
-          onBlur={() => setLido(null)}
+          onFocus={() => focar(true)}
+          onBlur={() => focar(false)}
           className="touch-pan-y rounded-etiqueta focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco"
         >
           <svg

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections import deque
 from datetime import date, datetime, timedelta
 
 from app.core.logging import operational_error, operational_info
@@ -22,9 +23,8 @@ from app.infrastructure.youtube_analytics import YoutubeAnalyticsError
 from app.infrastructure.youtube_medida import ClienteDaMedida, ConsultaRecusada
 from app.models import CurvaDeRetencao, MedidaDos28Dias, YoutubeVideoStat
 from app.models.medidas import FALHOU, MEDIDO
-from app.services import sincronizacao
+from app.services import medida_28_dias, sincronizacao
 from app.services.frente_ao_canal import tipo_do_video, tipos_sabidos, video_medido
-from app.services.medida_28_dias import RECUSAS_ATE_PARAR, fila_da_rodada
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -64,14 +64,18 @@ async def buscar_as_que_faltam(agora: datetime | None = None) -> int:
     cliente = await asyncio.to_thread(ClienteDaMedida, creds)
     aceitas = 0
     recusadas: list[tuple[str, str]] = []
-    for medida in fila_da_rodada(faltam, agora):
+    fila = deque(faltam)
+    for _ in range(min(len(fila), medida_28_dias.CONSULTAS_POR_RODADA)):
+        # Recusado o primeiro, prova com um do outro extremo: se for aceito, o defeito era
+        # daquele vídeo, e os do topo não prendem a fila para sempre.
+        medida = fila.pop() if recusadas and not aceitas else fila.popleft()
         try:
             pontos = await asyncio.to_thread(
                 cliente.curva, medida.video_id, medida.inicio, medida.fim
             )
         except ConsultaRecusada as exc:
             recusadas.append((medida.video_id, str(exc)))
-            if not aceitas and len(recusadas) >= RECUSAS_ATE_PARAR:
+            if not aceitas and len(recusadas) >= medida_28_dias.RECUSAS_ATE_PARAR:
                 break
             continue
         aceitas += 1

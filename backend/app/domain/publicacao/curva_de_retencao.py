@@ -65,6 +65,9 @@ class CurvaNormal:
     base: int
     base_desde: date | None
     faltam: int
+    # Quanto a base tinha no fim da abertura. Sem ela, vale a curva: a mesma coisa quando
+    # todos têm a duração do vídeo.
+    abertura: float | None = None
 
 
 @dataclass(frozen=True)
@@ -100,31 +103,34 @@ def tem_publico_para_ler(views: int) -> bool:
 def curva_normal(video: VideoMedido, canal: Iterable[CurvaDoVideo]) -> CurvaNormal:
     """A mediana, ponto a ponto, das curvas parecidas da época do vídeo (a base da RN-68)."""
     parecidas = [
-        (c.video.inicio, c.pontos)
+        (c.video.inicio, c)
         for c in canal
         if tem_publico_para_ler(c.video.views)
         and faixa_de_duracao(c.video) == faixa_de_duracao(video)
     ]
     base = base_da_epoca(video.inicio, parecidas)
     faltam = max(0, MINIMO_DA_BASE - len(base))
+    curvas = [c for _, c in base]
     return CurvaNormal(
         pontos=None
         if faltam
-        else tuple(median(ponto) for ponto in zip(*(p for _, p in base), strict=True)),
+        else tuple(median(ponto) for ponto in zip(*(c.pontos for c in curvas), strict=True)),
         base=len(base),
         base_desde=min((dia for dia, _ in base), default=None),
         faltam=faltam,
+        # Cada curva no ponto dela: 3 segundos são 15% de um short de 20 s e 2% de um de 150 s.
+        abertura=None if faltam else median(c.pontos[_ponto_da_abertura(c.video)] for c in curvas),
     )
 
 
 def ler_abertura(curva: CurvaDoVideo, normal: CurvaNormal) -> Abertura:
     """Quanto do público passou da abertura, no vídeo e no normal do canal."""
-    segundo = ABERTURA_SEG[curva.video.tipo]
     ponto = _ponto_da_abertura(curva.video)
+    normal_ali = normal.abertura
+    if normal_ali is None and normal.pontos:
+        normal_ali = normal.pontos[ponto]
     return Abertura(
-        segundo=segundo,
-        ficaram=curva.pontos[ponto],
-        normal=normal.pontos[ponto] if normal.pontos else None,
+        segundo=ABERTURA_SEG[curva.video.tipo], ficaram=curva.pontos[ponto], normal=normal_ali
     )
 
 
@@ -170,7 +176,9 @@ class _Ritmo:
 
     @classmethod
     def medir(cls, pontos: Sequence[float], publico: int) -> _Ritmo:
-        ficou = pontos[-1] / pontos[0] if pontos[0] > 0 else 1.0
+        # Uma pessoa, no mínimo: com o fim em zero, o ritmo esperado seria perder todo mundo.
+        fim = max(pontos[-1], 1 / publico)
+        ficou = fim / pontos[0] if pontos[0] > 0 else 1.0
         saem = 1 - min(max(ficou, 0.0), 1.0) ** (1 / (len(pontos) - 1))
         return cls(saem_por_ponto=saem, publico=publico)
 
@@ -182,22 +190,40 @@ class _Ritmo:
 
 
 def _quedas(pontos: Sequence[float], ritmo: _Ritmo) -> list[_Trecho]:
-    trechos = []
+    """Os trechos em que o público cai mais que o ritmo; a queda longa é um trecho só."""
+    juntos: list[_Trecho] = []
     for de in range(len(pontos) - _PASSOS_DA_QUEDA):
         ate = de + _PASSOS_DA_QUEDA
         esperada = ritmo.perda_esperada(pontos[de], _PASSOS_DA_QUEDA)
         minimo = max(_QUEDA_MINIMA, _VEZES_O_RITMO * esperada, esperada + ritmo.acaso(esperada))
-        # O arredondamento é o do ponto flutuante: 0,60 - 0,57 dá 0,0299...
-        if round(pontos[de] - pontos[ate], 6) >= minimo:
-            trechos.append(_sem_as_pontas_paradas(pontos, de, ate))
-    return trechos
+        if _perda(pontos, de, ate) < minimo:
+            continue
+        if juntos and de <= juntos[-1][1]:
+            juntos[-1] = (juntos[-1][0], ate)
+        else:
+            juntos.append((de, ate))
+    return [_so_a_queda(pontos, ritmo, *trecho) for trecho in juntos]
 
 
-def _sem_as_pontas_paradas(pontos: Sequence[float], de: int, ate: int) -> _Trecho:
+def _perda(pontos: Sequence[float], de: int, ate: int) -> float:
+    """Arredondada por causa do ponto flutuante: 0,60 - 0,57 dá 0,0299..."""
+    return round(pontos[de] - pontos[ate], 6)
+
+
+def _so_a_queda(pontos: Sequence[float], ritmo: _Ritmo, inicio: int, fim: int) -> _Trecho:
+    """Tira das pontas os passos no ritmo normal, sem ficar menor que a janela da medida."""
+
+    def no_ritmo(passo: int) -> bool:
+        return _perda(pontos, passo, passo + 1) <= ritmo.perda_esperada(pontos[passo], 1)
+
+    de, ate = inicio, fim
+    while ate - de > 1 and no_ritmo(ate - 1):
+        ate -= 1
+    while ate - de > 1 and no_ritmo(de):
+        de += 1
+    de = max(inicio, min(de, ate - _PASSOS_DA_QUEDA))
     while pontos[de] <= pontos[de + 1]:
         de += 1
-    while pontos[ate] >= pontos[ate - 1]:
-        ate -= 1
     return de, ate
 
 
@@ -207,7 +233,7 @@ def _que_seguram(pontos: Sequence[float], ritmo: _Ritmo) -> list[_Trecho]:
     trechos = []
     for de in range(len(pontos)):
         ate = de
-        while ate + 1 < len(pontos) and pontos[de] - pontos[ate + 1] <= _PERDA_DE_QUEM_SEGURA:
+        while ate + 1 < len(pontos) and _perda(pontos, de, ate + 1) <= _PERDA_DE_QUEM_SEGURA:
             ate += 1
         passos = ate - de
         esperada = ritmo.perda_esperada(pontos[de], passos)
@@ -223,6 +249,6 @@ def _maiores(trechos: list[_Trecho], *, tamanho: Callable[[int, int], float]) ->
     for de, ate in sorted(trechos, key=lambda t: tamanho(*t), reverse=True):
         if len(escolhidos) == MAXIMO_DE_MARCAS:
             break
-        if all(ate <= outro_de or de >= outro_ate for outro_de, outro_ate in escolhidos):
+        if all(ate < outro_de or de > outro_ate for outro_de, outro_ate in escolhidos):
             escolhidos.append((de, ate))
     return sorted(escolhidos)
