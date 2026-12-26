@@ -49,7 +49,7 @@ from app.infrastructure.worker_queue import (
 )
 from app.models import Corte, Projeto
 from app.services.app_settings import AppSettingsService, RenderSettings
-from app.services.render.origem_dos_artefatos import OrigemDoRender, esquecer
+from app.services.render.origem_dos_artefatos import OrigemDoRender, comecar_troca
 from app.services.render.pipeline_corte_fields import (
     _campo_corte,
     _duracao_layout_corte,
@@ -744,7 +744,7 @@ async def _fase_render_final(ctx: _RenderCtx) -> None:
                 filtro=ctx.filtro,
                 ffmpeg_log_path=ctx.ffmpeg_log_path,
             )
-            esquecer(ctx.video_final)
+            comecar_troca(ctx.video_final)
             await _publicar_video_final(video_temporario, ctx.video_final)
             ctx.origem.registrar_final(ctx.video_final, ctx.overlay_chunks, ctx.overlays_dir)
             _dur_render = time.time() - inicio_render

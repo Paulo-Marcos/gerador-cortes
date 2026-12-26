@@ -18,10 +18,11 @@ from pathlib import Path
 from typing import Any
 
 from app.core.channel_paths import PALCO_DO_CORTE_NO_RENDER, projetos_dir
-from app.domain.corte.youtube_layout import resolver_layout_em_cascata
+from app.domain.corte.youtube_layout import regioes_compartilhadas, resolver_layout_em_cascata
 from app.infrastructure import trechos_do_bruto
 from app.infrastructure.worker_queue import escrever_json_atomico
 from app.models import Corte, Projeto
+from app.services import palco_componentes
 from app.services.app_settings import AppSettingsService
 from app.services.render.pipeline_corte_fields import (
     _duracao_layout_corte,
@@ -37,6 +38,8 @@ from app.services.render.pipeline_render_config import ProjetoRenderConfig
 
 # Os tempos vêm de contas com float: abaixo do milissegundo é ruído, não mudança.
 _CASAS_DO_TEMPO = 3
+# Nunca é igual a uma identidade, que é um hash.
+_EM_TROCA = "em troca"
 
 
 def _identidade(conteudo: Any) -> str:
@@ -80,6 +83,17 @@ def _veio_antes(artefato: Path | None, insumo: Path | None) -> bool:
     return do_artefato is not None and do_insumo is not None and do_artefato < do_insumo
 
 
+def _componentes_do_palco(layout: dict, duracao: float) -> dict[str, Any] | None:
+    """Cabeçalho, placa e imagem do canal, só no corte que mostra o palco: mudá-los na tela
+    de Canais não refaz o corte em tela cheia, que não os tem."""
+    if not regioes_compartilhadas(layout, duracao):
+        return None
+    imagem = palco_componentes.imagem_para_servir(palco_componentes.ler())
+    # A imagem trocada na tela de Canais mantém o nome do arquivo: o que muda é o conteúdo.
+    digital = hashlib.sha256(imagem.read_bytes()).hexdigest() if imagem else None
+    return {**palco_componentes.props_para_palco(), "imagem_digital": digital}
+
+
 class OrigemDoRender:
     """O que entra em cada artefato deste render, fotografado no início dele.
 
@@ -101,17 +115,20 @@ class OrigemDoRender:
         self._props = props_dos_overlays
         self._trechos = trechos_do_bruto.ler_trechos(bruto) if bruto else None
         self._refez_algo = False
+        layout = resolver_layout_em_cascata(
+            _layout_youtube_cru_do_corte(corte),
+            getattr(projeto, "layout_youtube_padrao", None),
+            global_padrao,
+        )
+        duracao = _duracao_layout_corte(corte)
         self._grade = _identidade(
             {
                 "bruto": bruto.name if bruto else None,
                 "filtro": filtro,
-                "layout": resolver_layout_em_cascata(
-                    _layout_youtube_cru_do_corte(corte),
-                    getattr(projeto, "layout_youtube_padrao", None),
-                    global_padrao,
-                ),
-                "duracao": _duracao_layout_corte(corte),
+                "layout": layout,
+                "duracao": duracao,
                 "palco": PALCO_DO_CORTE_NO_RENDER.get(),
+                "componentes": _componentes_do_palco(layout, duracao),
             }
         )
 
@@ -233,6 +250,8 @@ class OrigemDoRender:
         return True
 
     def _gravar(self, artefato: Path, identidade: str) -> None:
+        """`trechos` é o que o vídeo mostra da live. O bruto antigo é apagado na troca, e sem
+        isto não há como saber depois a que fala corresponde um segundo do `video.mp4`."""
         escrever_json_atomico(
             _registro(artefato),
             {
@@ -243,9 +262,14 @@ class OrigemDoRender:
         )
 
 
-def esquecer(artefato: Path) -> None:
-    """Antes de trocar o arquivo: sem registro, uma queda no meio cai na regra das datas."""
-    _registro(artefato).unlink(missing_ok=True)
+def comecar_troca(final: Path) -> None:
+    """Antes de trocar o vídeo: até `registrar_final`, ele não é o de ninguém.
+
+    A troca falha com o vídeo aberto num player, e o app pode cair logo depois dela. Nos dois
+    casos o próximo "continuar" tem de refazer. Apagar o registro não serve: sem ele vale a
+    regra das datas, e o vídeo antigo, mais novo que os insumos, passaria por atual.
+    """
+    escrever_json_atomico(_registro(final), {"identidade": _EM_TROCA})
 
 
 def final_ficou_para_tras(corte: Corte) -> bool:
@@ -256,7 +280,7 @@ def final_ficou_para_tras(corte: Corte) -> bool:
     if bruto is None or not final.exists():
         return False
     registro = _ler(final)
-    if registro:
+    if registro and registro["identidade"] != _EM_TROCA:
         return registro.get("bruto") != bruto.name
     # Sem registro, a grade velha denuncia o final que nasceu depois do bruto novo.
     grade = pasta / "graded" / "clip_graded.mp4"
