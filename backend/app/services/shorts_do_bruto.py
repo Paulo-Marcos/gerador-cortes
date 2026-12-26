@@ -74,11 +74,14 @@ class ShortNaLive:
     # A fala que a prévia mostra.
     previa: list[Trecho] = field(default_factory=list)
     previa_tem_removido: bool = False
-    # De que ponto da live saiu o quadro da capa; vazio = arte desenhada, ou não se sabe.
+    # De que ponto da live saiu o quadro da capa; vazio = arte desenhada.
     capa: float | None = None
-    # Não se sabe de que fala saiu a janela (até remarcar) nem o vídeo (até renderizar).
+    # Não se sabe de que fala saiu a janela, até remarcar; nem o que mostram os arquivos,
+    # até serem refeitos.
     sem_registro: bool = False
     video_sem_registro: bool = False
+    previa_sem_registro: bool = False
+    capa_sem_registro: bool = False
 
 
 async def levar_os_shorts(db: AsyncSession, corte: Corte) -> None:
@@ -100,8 +103,7 @@ def _levar(short: Short, troca: TrocaDoBruto) -> None:
     estado = _ler(short.na_live)
     janelas = janelas_de(short)
     estado.bruto, estado.anteriores = troca.bruto, janelas
-    sabidos = [] if troca.anterior_comeca_suposto and not short.na_live else troca.antigos
-    _anotar_a_origem(estado, short, sabidos)
+    _anotar_a_origem(estado, short, troca.antigos)
     if troca.antigos:
         levada = levar_ao_novo_bruto(janelas, estado.fatias, troca.antigos, troca.novos)
         if levada.janelas != janelas:
@@ -114,6 +116,19 @@ def _levar(short: Short, troca: TrocaDoBruto) -> None:
     short.na_live = _para_json(estado)
     # A troca do bruto não é edição do short: a data ordena o que o operador mexeu.
     flag_modified(short, "atualizado_em")
+
+
+async def guardar_os_novos(db: AsyncSession, corte_id: str, novos: Sequence[Short]) -> None:
+    """Grava os shorts recém-criados, à mão ou pela IA.
+
+    Entre a junção com um corte de bruto antigo e o bruto novo, a tela ainda mostra o de
+    antes: o short nasce em dúvida, e só conferir em cima do bruto novo a tira.
+    """
+    corte = await db.get(Corte, corte_id)
+    if corte and ultima_troca(corte).comeca_suposto:
+        for short in novos:
+            short.na_live = _para_json(ShortNaLive(sem_registro=True))
+    db.add_all(novos)
 
 
 async def marcar_a_juncao(db: AsyncSession, conhecidos: dict[str, list[Trecho]]) -> None:
@@ -138,9 +153,11 @@ def _anotar_a_origem(estado: ShortNaLive, short: Short, trechos: Sequence[Trecho
 
 
 def _anotar_o_video_antigo(estado: ShortNaLive, short: Short, trechos: Sequence[Trecho]) -> None:
-    """O vídeo de antes desta coluna mostra o que a janela cobre, enquanto ela não muda."""
-    if short.arquivo_previa_path and not estado.previa and not estado.sem_registro:
-        estado.previa = _fala_de(janelas_de(short), trechos)
+    """O vídeo e a prévia de antes desta coluna mostram o que a janela cobre, enquanto ela
+    não muda."""
+    if short.arquivo_previa_path and not estado.previa and not estado.previa_sem_registro:
+        estado.previa = [] if estado.sem_registro else _fala_de(janelas_de(short), trechos)
+        estado.previa_sem_registro = not estado.previa
     if not short.arquivo_short_path or estado.video or estado.video_sem_registro:
         return
     janelas = janelas_de(short)
@@ -198,10 +215,8 @@ async def levar_a_marcada(
         _anotar_o_video_antigo(estado, short, troca.novos)
     elif short.arquivo_short_path:
         estado.video_seg = estado.video_seg or duracao_da_janela(short)
-    # Quem remarcou já conferiu, se havia bruto para olhar. O short sem anotação nasceu
-    # depois da junção, que anota todos.
-    em_duvida = estado.sem_registro or (troca.comeca_suposto and not short.na_live)
-    estado.sem_registro = troca.suposto and em_duvida
+    # Quem remarcou já conferiu, se havia bruto para olhar.
+    estado.sem_registro = estado.sem_registro and troca.suposto
     short.na_live = _para_json(estado)
     if _e_o_de_agora(bruto, corte, troca):
         return marcada
@@ -308,28 +323,38 @@ async def gravar_o_que_mostra(
 ) -> None:
     """Anota que fala mostra o arquivo que acabou de sair; `cortes` = o que o render recortou."""
     corte = await db.get(Corte, short.corte_id)
+    if corte:
+        # A capa pode ter sido trocada enquanto o render terminava.
+        await prender_e_reler(db, corte)
+        await db.refresh(short, ["na_live"])
     fala = _fala_de(cortes, trechos_de_agora(corte) if corte else [])
     estado = _ler(short.na_live)
     if final:
-        if estado.capa is None:
-            # O quadro de antes desta coluna, enquanto se sabe de que vídeo ele saiu.
-            estado.capa = await _ponto_da_capa_antiga(db, short, estado)
+        await _situar_a_capa_antiga(db, short, estado)
         estado.video, estado.video_seg = fala, _soma(cortes)
         estado.video_tem_removido = estado.video_sem_registro = False
     elif fala or estado.previa:
         estado.previa, estado.previa_tem_removido = fala, False
+        estado.previa_sem_registro = not fala
     else:
         return
     short.na_live = _para_json(estado)
 
 
-async def _ponto_da_capa_antiga(
-    db: AsyncSession, short: Short, estado: ShortNaLive
-) -> float | None:
-    capa = await db.scalar(select(MetadadoShort).where(MetadadoShort.short_id == short.id))
+async def _situar_a_capa_antiga(db: AsyncSession, short: Short, estado: ShortNaLive) -> None:
+    """O quadro de antes desta coluna, enquanto se sabe de que vídeo ele saiu.
+
+    A chance é uma só: do vídeo seguinte em diante, a conta cairia no vídeo errado.
+    """
+    if estado.capa is not None or estado.capa_sem_registro:
+        return
+    consulta = select(MetadadoShort).where(MetadadoShort.short_id == short.id)
+    # Os metadados vieram com o short, lido antes de prender a escrita.
+    capa = await db.scalar(consulta.execution_options(populate_existing=True))
     if capa is None or Path(capa.capa_path or "").name != QUADRO_DA_CAPA:
-        return None
-    return instante_na_live(float(capa.capa_instante_seg or 0.0), estado.video)
+        return
+    estado.capa = instante_na_live(float(capa.capa_instante_seg or 0.0), estado.video)
+    estado.capa_sem_registro = estado.capa is None
 
 
 def ponto_da_capa(short: Short, instante: float) -> float | None:
@@ -346,7 +371,7 @@ async def gravar_a_capa(db: AsyncSession, short_id: str, ponto: float | None) ->
     await prender_e_reler(db, corte)
     await db.refresh(short, ["na_live", "atualizado_em"])
     estado = _ler(short.na_live)
-    estado.capa = ponto
+    estado.capa, estado.capa_sem_registro = ponto, False
     short.na_live = _para_json(estado)
     # Escolher a capa não é editar o short.
     flag_modified(short, "atualizado_em")
@@ -445,6 +470,8 @@ def _ler(coluna: str | None) -> ShortNaLive:
             capa=None if dados.get("capa") is None else float(dados["capa"]),
             sem_registro=bool(dados.get("sem_registro")),
             video_sem_registro=bool(dados.get("video_sem_registro")),
+            previa_sem_registro=bool(dados.get("previa_sem_registro")),
+            capa_sem_registro=bool(dados.get("capa_sem_registro")),
         )
     except (ValueError, KeyError, TypeError, AttributeError):
         return ShortNaLive()

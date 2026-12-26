@@ -100,7 +100,6 @@ async def levar_as_regioes(
             anterior={
                 "bruto": str(corte.arquivo_clip_path or ""),
                 "trechos": antigos,
-                "comeco_suposto": estado.comeco_suposto,
                 "regioes": [asdict(r) for r in estado.regioes],
             },
             aviso=aviso,
@@ -173,7 +172,10 @@ def juntar_as_regioes(primeiro: Corte, segundo: Corte) -> RegioesJuntas:
     suposto = any(
         _ler(c.layout_na_live).suposto or not conhecidos[c.id] for c in (primeiro, segundo)
     )
-    comeco = _ler(primeiro.layout_na_live).comeco_suposto or not conhecidos[primeiro.id]
+    # Sem bruto nenhum não há suposição a conferir: nada foi marcado em cima dele.
+    comeco = _ler(primeiro.layout_na_live).comeco_suposto or (
+        bool(primeiro.arquivo_clip_path) and not conhecidos[primeiro.id]
+    )
     na_live = _para_json(
         LayoutNaLive(
             trechos=trechos, regioes=ancoradas, aviso=aviso, suposto=suposto, comeco_suposto=comeco
@@ -192,8 +194,7 @@ class TrocaDoBruto:
     novos: list[Trecho]
     # `novos` é suposição da junção: o bruto juntado ainda não foi gerado.
     suposto: bool = False
-    # O começo do bruto em que o short novo foi marcado é suposição: o anterior e o de agora.
-    anterior_comeca_suposto: bool = False
+    # Idem, no começo: é nele que o short novo é marcado.
     comeca_suposto: bool = False
 
 
@@ -207,7 +208,6 @@ def ultima_troca(corte: Corte) -> TrocaDoBruto:
         bruto=estado.bruto,
         novos=trechos_de_agora(corte),
         suposto=estado.suposto,
-        anterior_comeca_suposto=antes.comeco_suposto,
         comeca_suposto=estado.comeco_suposto,
     )
 
