@@ -41,7 +41,7 @@ def _itens(perguntas) -> list[ItemDaMontagem]:
 def montado(corte, monkeypatch):  # noqa: F811
     monkeypatch.setattr(capitulos_do_roteiro, "AsyncSessionLocal", corte.sessoes)
 
-    async def _montar(perguntas=_PERGUNTAS, roteiro_de_agora=None):
+    async def _montar(perguntas=_PERGUNTAS, roteiro_de_agora=None, com_bruto=True):
         async with corte.sessoes() as db:
             projeto = await db.get(Projeto, "p1")
             projeto.montagem = VideoMontado("t1", "Tema", _itens(perguntas)).para_json()
@@ -49,7 +49,8 @@ def montado(corte, monkeypatch):  # noqa: F811
                 db.add(Tema(id="t1", nome="Tema", chave="tema"))
                 db.add(Montagem(id="m1", tema_id="t1", itens=itens_para_json(roteiro_de_agora)))
             await db.commit()
-        await corte.gerar_bruto()
+        if com_bruto:
+            await corte.gerar_bruto()
 
     corte.montar = _montar
     return corte
@@ -82,6 +83,38 @@ async def test_no_modo_manual_tambem_e_depois_de_o_corte_mudar(montado):
     await montado.gerar_bruto()
     await MetadadosService.substituir_resultado_meta("c1", dict(_DA_IA))
     assert _linhas(await _descricao(montado))[1:] == ["00:25 Por quê?", "00:50 E daí?"]
+
+
+@pytest.mark.asyncio
+async def test_colado_a_mao_segue_o_corte_depois(montado):
+    await montado.montar()
+    await MetadadosService.substituir_resultado_meta("c1", dict(_DA_IA))
+    await montado.remover_trecho((1010, 1030))
+    await montado.gerar_bruto()
+    assert _linhas(await _descricao(montado))[1:] == ["00:25 Por quê?", "00:50 E daí?"]
+
+
+@pytest.mark.asyncio
+async def test_o_bruto_que_sai_enquanto_a_ia_pensa_nao_conta_duas_vezes(montado, monkeypatch):
+    await montado.montar()
+
+    async def _tirar_um_trecho():
+        await montado.remover_trecho((1010, 1030))
+        await montado.gerar_bruto()
+
+    await _gerar_metadados(monkeypatch, _tirar_um_trecho)
+    assert _linhas(await _descricao(montado))[1:] == ["00:25 Por quê?", "00:50 E daí?"]
+
+
+@pytest.mark.asyncio
+async def test_metadados_antes_do_primeiro_bruto(montado, monkeypatch):
+    await montado.montar(com_bruto=False)
+    await montado.remover_trecho((1010, 1030))
+    await _gerar_metadados(monkeypatch)
+    esperado = ["00:00 O que é?", "00:25 Por quê?", "00:50 E daí?"]
+    assert _linhas(await _descricao(montado)) == esperado
+    await montado.gerar_bruto()
+    assert _linhas(await _descricao(montado)) == esperado
 
 
 @pytest.mark.asyncio

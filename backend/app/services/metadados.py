@@ -541,8 +541,8 @@ class MetadadosService:
         O padrão é o seguro: o gesto do bruto pede sozinho, e o texto do operador fica.
         Quem quer reescrever (Regerar, colar o resultado) usa `substituir_resultado_meta`.
 
-        RN-74: os capítulos vêm no tempo da fala que a IA leu e ficam presos à live. Se o
-        bruto saiu com outros trechos enquanto ela pensava, entram já no tempo dele.
+        RN-74: os capítulos vêm no tempo da fala que a IA leu e entram no do bruto de agora.
+        A descrição que não foi trocada mantém o registro que tinha.
         """
         async with AsyncSessionLocal() as db:
             corte = await db.get(Corte, corte_id)

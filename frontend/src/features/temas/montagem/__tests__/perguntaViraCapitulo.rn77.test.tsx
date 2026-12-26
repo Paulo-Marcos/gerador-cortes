@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest';
 import { ItemDoVideo } from '../ItemDoVideo';
 import type { ItemDaMontagem } from '../montagensApi';
 
-it('RN-77: o campo da pergunta diz que ela vira capítulo, e o leitor de tela também ouve', () => {
+it('RN-77: o campo vazio da pergunta diz que ela vira capítulo', () => {
   const item: ItemDaMontagem = {
     passagem_id: 'a', inicio_seg: 60, fim_seg: 90, fala: 'fala', titulo_da_live: '', pergunta: '', papel: null,
     url_da_live: 'https://www.youtube.com/watch?v=abcdefghijk', data_da_live: '20261020',
@@ -15,7 +15,6 @@ it('RN-77: o campo da pergunta diz que ela vira capítulo, e o leitor de tela ta
       onMudar={nada} onAndar={nada} onTirar={nada} onPegar={nada} onPassarPorCima={nada} onSoltarAqui={nada} onLargar={nada}
     />,
   );
-  const campo = html.match(/<textarea[^>]*aria-describedby="([^"]+)"/);
-  expect(html).toContain(`id="${campo?.[1]}"`);
-  expect(html).toContain('Vira capítulo do vídeo no YouTube.');
+  // Dentro do campo: uma linha a mais em cada cartão tirava o terceiro da vista e quebrava o arrasto.
+  expect(html).toMatch(/<textarea[^>]*placeholder="Vira capítulo no YouTube"/);
 });
