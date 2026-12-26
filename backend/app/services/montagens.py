@@ -20,6 +20,7 @@ from app.domain.passagem.montagem import (
 from app.models import Montagem, PassagemGuardada, Projeto, Tema
 from app.services import passagens
 from app.services.projeto import ProjetoService
+from app.services.projeto_do_roteiro import VideoDoTema, video_do_tema
 from app.services.videos_das_passagens import PedacoDaLive, pedaco_de, soltar_se_ninguem_usa
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -32,6 +33,8 @@ class MontagemDoTema:
     itens: list[ItemDaMontagem]
     # Das passagens do tema e das da montagem, as que hoje não têm vídeo no disco.
     sem_video: list[str]
+    # O vídeo já gerado, se algum (RN-69).
+    video: VideoDoTema | None
 
 
 @dataclass(frozen=True)
@@ -145,6 +148,7 @@ async def _para_a_tela(
         tema=tema.nome,
         itens=itens,
         sem_video=[id_ for id_, pedaco in por_id.items() if pedaco in ausentes],
+        video=await video_do_tema(db, tema.id, itens),
     )
 
 

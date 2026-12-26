@@ -37,6 +37,16 @@ class RedeDoProjeto(RespostaApi):
     completa: bool
 
 
+class VideoMontadoResponse(RespostaApi):
+    """O projeto que nasceu de um roteiro, e não de uma live (RN-69)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    tema_id: str
+    # Ids das passagens sem a medida da webcam: saíram como estavam na live (RN-56).
+    sem_correcao: list[str]
+
+
 class ProjetoResponse(RespostaApi):
     model_config = ConfigDict(from_attributes=True)
 
@@ -58,6 +68,8 @@ class ProjetoResponse(RespostaApi):
     ultima_analise_em: datetime | None = None
     # RN-61: a análise automática vem sozinha; a live em `pronto` não espera o operador.
     analise_pedida: bool = False
+    # RN-69: preenchido, não há live: a tela não oferece analisar nem baixar de novo.
+    video_montado: VideoMontadoResponse | None = None
     # Renderer V1 desativado — projetos sempre operam em V2.
     versao_renderer: Literal[VERSOES_RENDERER] = "v2"
     sombra_nivel_padrao: Literal[SOMBRAS_VALIDAS] = "nenhuma"

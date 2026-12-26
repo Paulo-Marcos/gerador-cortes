@@ -82,6 +82,7 @@ async def listar_projetos() -> list[dict]:
         situacao = publicacao.get(p.id) or _SituacaoDoProjeto()
         item = {c: getattr(p, c) for c in _COLUNAS_DA_LISTAGEM}
         item["analise_pedida"] = p.analise_pedida
+        item["video_montado"] = p.video_montado
         item["total_cortes"] = stats.total if stats else 0
         item["total_publicados"] = situacao.publicados
         item["total_aprovados"] = stats.aprovados if stats else 0

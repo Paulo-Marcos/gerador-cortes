@@ -99,8 +99,11 @@ function dataPublicacaoMs(dataLive: string): number {
   return Number.isNaN(parsed) ? 0 : parsed;
 }
 
+/** RN-69: o vídeo montado não tem live. Vale o dia em que foi gerado; sem data, iria para o fim. */
+const dataNaBiblioteca = (p: Projeto) => p.data_live || (p.video_montado ? p.criado_em : '');
+
 export function sortProjetosPorPublicacao(a: Projeto, b: Projeto) {
-  const dataDiff = dataPublicacaoMs(b.data_live || '') - dataPublicacaoMs(a.data_live || '');
+  const dataDiff = dataPublicacaoMs(dataNaBiblioteca(b)) - dataPublicacaoMs(dataNaBiblioteca(a));
   if (dataDiff !== 0) return dataDiff;
 
   return (b.criado_em || '').localeCompare(a.criado_em || '');

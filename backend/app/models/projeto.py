@@ -3,6 +3,7 @@
 from datetime import datetime
 from typing import TYPE_CHECKING
 
+from app.domain.passagem.video_montado import VideoMontado
 from app.domain.projeto import cadeia_da_analise as dominio_da_cadeia
 from app.models.base import Base, StatusCorte, StatusProjeto
 from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text
@@ -100,6 +101,11 @@ class Projeto(Base):
         É o que separa, entre as lives em `pronto`, a que espera a vez da que espera você."""
         cadeia = dominio_da_cadeia.ler(self.cadeia_da_analise)
         return cadeia is not None and cadeia.aberta
+
+    @property
+    def video_montado(self) -> VideoMontado | None:
+        """RN-69: o roteiro de que este projeto nasceu; `None` na live do YouTube."""
+        return VideoMontado.do_json(self.montagem) if self.montagem else None
 
 
 class Corte(Base):

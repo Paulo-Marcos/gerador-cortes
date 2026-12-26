@@ -18,9 +18,11 @@ import type { ChromeBarra, ChromeEstado } from '@/upgrade/UpgradeChrome';
 
 export type ProximaAcao =
   | { tipo: 'carregando' }
-  | { tipo: 'preparando' }
+  | { tipo: 'preparando'; montando?: boolean }
   | { tipo: 'analisando' }
   | { tipo: 'analisar' }
+  /** RN-69: o vídeo montado que ficou sem corte. Não há live para analisar. */
+  | { tipo: 'sem-corte' }
   | { tipo: 'erro' }
   | { tipo: 'aprovar'; quantos: number }
   | { tipo: 'renderizar'; corteId: string; numero: number }
@@ -42,6 +44,8 @@ export type DadosDoRodape = {
   /** A IA está analisando a live agora. */
   analisando: boolean;
   statusDoProjeto?: StatusProjeto;
+  /** RN-69: nasceu de um roteiro, e não de uma live. */
+  montado?: boolean;
 };
 
 /** Antes da transcrição pronta, a análise não tem o que ler. */
@@ -68,7 +72,8 @@ export function proximaAcaoDaLive(d: DadosDoRodape): ProximaAcao {
   if (d.cortes.length === 0) {
     // A live que falhou se retoma pelo Reiniciar, que sabe a etapa em que ela parou.
     if (d.statusDoProjeto === 'erro') return { tipo: 'erro' };
-    return PREPARANDO.has(d.statusDoProjeto) ? { tipo: 'preparando' } : { tipo: 'analisar' };
+    if (PREPARANDO.has(d.statusDoProjeto)) return d.montado ? { tipo: 'preparando', montando: true } : { tipo: 'preparando' };
+    return { tipo: d.montado ? 'sem-corte' : 'analisar' };
   }
 
   const propostos = d.cortes.filter((c) => c.status === 'proposto').length;
@@ -114,11 +119,13 @@ export function barraDoWorkspace(
   },
 ): ChromeBarra | undefined {
   switch (acao.tipo) {
-    // Carregando: sem botão — qualquer verbo agora seria chute.
+    // Carregando: sem botão — qualquer verbo agora seria chute. Sem corte: o "Novo corte"
+    // já está no topo da tela.
     case 'carregando':
+    case 'sem-corte':
       return undefined;
     case 'preparando':
-      return { primario: { texto: 'Preparando a live…', icone: 'loader', desabilitado: true } };
+      return { primario: { texto: acao.montando ? 'Montando o vídeo…' : 'Preparando a live…', icone: 'loader', desabilitado: true } };
     case 'analisando':
       return { primario: { texto: 'Analisando a live…', icone: 'loader', desabilitado: true } };
     case 'analisar':

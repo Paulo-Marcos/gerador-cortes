@@ -1,4 +1,5 @@
 import { ICONE_DO_CONCEITO } from '@/upgrade/Icon';
+import type { OverflowMenuItem } from '@/components/ui/overflow-menu';
 import type { ScreenAction } from '@/upgrade/ScreenHeader';
 
 // ─────────────────────────────────────────────────────────────────
@@ -15,6 +16,8 @@ import type { ScreenAction } from '@/upgrade/ScreenHeader';
 type Parametros = {
   youtubeUrl?: string | null;
   temCortes: boolean;
+  /** RN-69: o vídeo montado não tem live para analisar nem legenda para baixar. */
+  montado?: boolean;
   /** D-1032: a lista de cortes não carregou; "0 cortes" seria mentira. */
   listaIndisponivel?: boolean;
   abrindoPasta: boolean;
@@ -42,29 +45,7 @@ export function acoesDoWorkspace(p: Parametros): ScreenAction[] {
       icone: 'more-horizontal',
       texto: 'Mais',
       menu: [
-        {
-          icon: 'brain',
-          label: 'Reanalisar',
-          title: p.listaIndisponivel ? 'A lista de cortes ainda não carregou: espere ou tente de novo antes de analisar.' : undefined,
-          disabled: p.listaIndisponivel,
-          onClick: p.reanalisar,
-        },
-        {
-          icon: 'rotate-ccw',
-          label: 'Refazer transcrição',
-          title: 'Re-baixa as legendas em json3 e re-sincroniza todos os cortes.',
-          disabled: p.refazendoTranscricao,
-          onClick: p.refazerTranscricao,
-        },
-        {
-          icon: ICONE_DO_CONCEITO.auditar,
-          label: 'Auditar análise',
-          title: p.temCortes
-            ? 'Ver por que a IA escolheu cada corte e o que foi descartado.'
-            : 'A live está sem cortes: não há análise para auditar.',
-          disabled: !p.temCortes,
-          onClick: p.auditar,
-        },
+        ...(p.montado ? [] : daLive(p)),
         {
           icon: 'hard-drive',
           label: 'Abrir a pasta do projeto',
@@ -72,6 +53,35 @@ export function acoesDoWorkspace(p: Parametros): ScreenAction[] {
           onClick: p.abrirPasta,
         },
       ],
+    },
+  ];
+}
+
+/** O que só faz sentido numa live do YouTube. */
+function daLive(p: Parametros): OverflowMenuItem[] {
+  return [
+    {
+      icon: 'brain',
+      label: 'Reanalisar',
+      title: p.listaIndisponivel ? 'A lista de cortes ainda não carregou: espere ou tente de novo antes de analisar.' : undefined,
+      disabled: p.listaIndisponivel,
+      onClick: p.reanalisar,
+    },
+    {
+      icon: 'rotate-ccw',
+      label: 'Refazer transcrição',
+      title: 'Re-baixa as legendas em json3 e re-sincroniza todos os cortes.',
+      disabled: p.refazendoTranscricao,
+      onClick: p.refazerTranscricao,
+    },
+    {
+      icon: ICONE_DO_CONCEITO.auditar,
+      label: 'Auditar análise',
+      title: p.temCortes
+        ? 'Ver por que a IA escolheu cada corte e o que foi descartado.'
+        : 'A live está sem cortes: não há análise para auditar.',
+      disabled: !p.temCortes,
+      onClick: p.auditar,
     },
   ];
 }

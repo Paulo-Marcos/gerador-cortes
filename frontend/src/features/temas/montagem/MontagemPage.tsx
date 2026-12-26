@@ -17,9 +17,10 @@ import { ItemDoVideo, type Sentido } from './ItemDoVideo';
 import type { ItemDaMontagem, Montagem } from './montagensApi';
 import { PassagensParaEscolher } from './PassagensParaEscolher';
 import { mesmoPedaco, duracaoTotal, itemDaPassagem, moverItem, passagensParaEscolher } from './regrasDaMontagem';
-import { useMontagem, useRoteiro } from './useMontagem';
+import { useGerarVideo, useMontagem, useRoteiro } from './useMontagem';
+import { VideoDoRoteiro } from './VideoDoRoteiro';
 
-/** RN-66: escolher e ordenar as passagens de um tema para um vídeo. */
+/** RN-66: escolher e ordenar as passagens de um tema para um vídeo, e gerá-lo (RN-69). */
 export function MontagemPage() {
   const { temaId = '' } = useParams();
   const montagem = useMontagem(temaId);
@@ -65,11 +66,12 @@ function Conteudo({ temaId, montagem, guardadas }: ConteudoProps) {
 }
 
 function Roteiro({ montagem, passagens }: { montagem: Montagem; passagens: PassagemComOrigem[] }) {
-  const { itens, gravacao, saida, mudar, tentarDeNovo } = useRoteiro(montagem.tema_id, montagem.itens);
+  const { itens, gravacao, saida, mudar, tentarDeNovo, gravarJa } = useRoteiro(montagem.tema_id, montagem.itens);
   const [arrasto, setArrasto] = useState<{ de: number; sobre: number } | null>(null);
   const [andou, setAndou] = useState<{ id: string; sentido: Sentido; para: number } | null>(null);
   const confirmacao = useConfirmacao();
   const semVideo = new Set(montagem.sem_video);
+  const gerar = useGerarVideo(montagem.tema_id, gravarJa);
 
   const mover = (de: number, para: number) => {
     if (de !== para) mudar(moverItem(itens, de, para));
@@ -103,9 +105,14 @@ function Roteiro({ montagem, passagens }: { montagem: Montagem; passagens: Passa
           </p>
           <Gravacao estado={gravacao} aoTentar={tentarDeNovo} />
         </div>
-        <p className="text-pequeno text-fg-3">
-          Aqui você planeja a ordem e as perguntas. Gerar o vídeo a partir deste roteiro é a próxima etapa do app.
-        </p>
+        {itens.length > 0 ? (
+          <VideoDoRoteiro
+            video={montagem.video}
+            semVideo={itens.filter((i) => semVideo.has(i.passagem_id)).length}
+            gerando={gerar.isPending}
+            onGerar={() => gerar.mutate()}
+          />
+        ) : null}
         {/* Quem não vê a lista se mexer ouve onde a passagem parou. */}
         <p role="status" className="sr-only">
           {andou ? `Passagem na posição ${andou.para} de ${itens.length}` : ''}

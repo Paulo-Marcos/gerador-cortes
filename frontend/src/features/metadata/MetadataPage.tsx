@@ -7,6 +7,7 @@ import { useCanais } from '@/features/channels/useChannels';
 import { useCortesProjeto } from '@/features/editor/useCortes';
 import { useExportStatus, useProjeto } from '@/features/projeto-detalhe/useProjetoDetalhe';
 import { cortesParaYoutube } from '@/features/projeto-detalhe/listasDePublicacao';
+import { AvisoDoVideoMontado } from '@/features/projetos/AvisoDoVideoMontado';
 import { resolveThumbUrl } from '@/lib/api';
 import { thumbnailUrl } from '@/lib/utils';
 import { mensagemErro } from '@/lib/mensagemErro';
@@ -213,7 +214,8 @@ export function MetadataPage() {
 
   return (
     <div className="flex min-h-0 text-fg">
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col gap-4">
+        <AvisoDoVideoMontado montado={projetoQuery.data?.video_montado} />
         {cortesQuery.isLoading ? (
           <EstadoCarregando frase="Buscando os cortes aprovados…" linhas={2} />
         ) : cortesQuery.isError ? (
@@ -224,8 +226,7 @@ export function MetadataPage() {
           />
         ) : cuts.length === 0 ? (
           <EstadoVazio
-            icone="check"
-            titulo="Nenhum corte aprovado"
+            icone="check" titulo="Nenhum corte aprovado"
             descricao="Aprove cortes no editor antes de gerar metadados."
             acao="Ir para o editor"
             aoAgir={() => navigate(`/projetos/${projetoId}/cortes`)}
