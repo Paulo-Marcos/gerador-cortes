@@ -1,4 +1,4 @@
-"""D-1343 (RN-75): Fire e Leitura escolhem a cor do palco limpo, dos cards e da capa."""
+"""D-1343 (RN-79): Fire e Leitura escolhem a cor do palco limpo, dos cards e da capa."""
 
 from __future__ import annotations
 
