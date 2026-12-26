@@ -56,10 +56,10 @@ quote-style = "double"
 #
 # A regra "domain puro, setas para dentro" vivia só no AGENTS.md — e as
 # violações entraram sem alarme. Aqui ela vira catraca: a dívida que já existe
-# entra em `ignore_imports`, com nome e a demanda que vai quitá-la; qualquer
+# entra em `ignored_imports`, com nome e a demanda que vai quitá-la; qualquer
 # import NOVO na direção errada quebra o `lint-imports` (CI e pytest).
 #
-# Apertar é apagar uma linha de `ignore_imports` quando a demanda dela fechar.
+# Apertar é apagar uma linha de `ignored_imports` quando a demanda dela fechar.
 # Afrouxar (acrescentar uma) é decisão de arquitetura, não atalho de PR.
 #
 # Windows: com a saída descartada (`> NUL`, `> /dev/null`) o relatório do `rich`
@@ -137,7 +137,7 @@ source_modules = ["app.routers", "app.services", "app.domain"]
 forbidden_modules = ["httpx", "sqlite3", "google", "googleapiclient", "google_auth_oauthlib"]
 # Direto só: chamar a infraestrutura, que fala com o cliente, é o caminho certo.
 allow_indirect_imports = true
-ignore_imports = [
+ignored_imports = [
     # D-756: o envio de vídeo do corte ainda fala com o Google direto (youtube.py, travado).
     "app.services.youtube -> google",
     "app.services.youtube -> googleapiclient",
