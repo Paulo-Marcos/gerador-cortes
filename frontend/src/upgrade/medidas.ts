@@ -17,8 +17,9 @@ export const CONTEXTO_MIN_PX = 1241;
 
 /** D-868: a partir daqui a barra da linha do corte tem coluna própria;
  *  abaixo, ela desce para baixo do título — a coluna de 190 px tirava o
- *  espaço do título, que a 1024 px chegava a 0 (medido na pr-audit). */
-export const BARRA_EM_COLUNA_MIN_PX = 1200;
+ *  espaço do título, que a 1024 px chegava a 0 (medido na pr-audit). Era 1200,
+ *  onde sobravam 86 px para o título e o intervalo do corte; a 1280 são 166. */
+export const BARRA_EM_COLUNA_MIN_PX = 1280;
 
 /** Abaixo daqui a busca da barra superior vira só o ícone: a trilha e o
  *  seletor valem mais que o rótulo "Buscar live, tela ou ação…". */
