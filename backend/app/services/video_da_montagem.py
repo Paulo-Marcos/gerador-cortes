@@ -28,6 +28,7 @@ from app.services import materia_da_montagem as materia
 from app.services import montagens, progresso_do_projeto, videos_das_passagens
 from app.services.ciclo_de_vida import mudar_projeto
 from app.services.corte import CorteService
+from app.services.layout_do_video_montado import layout_do_video
 from app.services.progresso_do_projeto import CanalDeProgresso
 from app.services.projeto_do_roteiro import EM_ANDAMENTO, falta_montar, projeto_do_roteiro
 from app.services.render.remotion_render import vaga_de_render
@@ -64,7 +65,8 @@ async def gerar(tema_id: str) -> VideoPedido:
     # Antes de criar: sem o vídeo de uma passagem, não nasce um projeto que não termina.
     lives = await materia.lives_no_app(itens)
     await materia.achar_videos(itens, lives)
-    layout = await materia.layout_em_comum(lives)
+    async with AsyncSessionLocal() as db:
+        layout = (await layout_do_video(db, itens)).layout
 
     async with AsyncSessionLocal() as db, db.begin():
         # Uma escrita que não muda nada, antes de ler: o clique duplo entra em fila no banco,
@@ -179,9 +181,16 @@ async def _fazer_o_video(projeto_id: str, canal: CanalDeProgresso) -> Path:
         avancar(0, "Conferindo a sincronia da webcam nas lives")
         medidas = await materia.medir_a_webcam(montado.itens, lives)
         pedacos = materia.pedacos_da_emenda(montado.itens, videos, medidas)
-        # Medir leva minutos: o projeto removido nesse meio-tempo não começa a ser montado.
-        async with AsyncSessionLocal() as db:
-            await _exigir(db, projeto_id)
+        com_medida = list(zip(montado.itens, medidas, strict=True))
+        montado = replace(
+            montado,
+            itens=[replace(i, sincronia=medida) for i, medida in com_medida],
+            sem_correcao=[i.passagem_id for i, medida in com_medida if medida is None],
+        )
+        # Já aqui: se a emenda falhar, a próxima tentativa não mede de novo. E medir leva
+        # minutos: o projeto removido nesse meio-tempo não começa a ser montado.
+        async with AsyncSessionLocal() as db, db.begin():
+            (await _exigir(db, projeto_id)).montagem = montado.para_json()
         destino = projetos_dir() / projeto_id / "video.mkv"
         try:
             await emenda_das_passagens.emendar(pedacos, destino, avancar)
@@ -189,15 +198,11 @@ async def _fazer_o_video(projeto_id: str, canal: CanalDeProgresso) -> Path:
             qual = materia.descrever(montado.itens[erro.posicao])
             raise RuntimeError(f"Não deu para ler a passagem {qual}: {erro}") from erro
 
-    sem_correcao = [
-        i.passagem_id for i, medida in zip(montado.itens, medidas, strict=True) if medida is None
-    ]
     async with AsyncSessionLocal() as db, db.begin():
         projeto = await _exigir(db, projeto_id)
         projeto.arquivo_video_path = para_relativo_ao_projeto(destino, projeto_id)
         projeto.arquivos_limpos = False
         projeto.progresso_download = 100
-        projeto.montagem = replace(montado, sem_correcao=sem_correcao).para_json()
     return destino
 
 

@@ -36,6 +36,9 @@ class VideoDoTemaResponse(_DoServico):
     motivo: str
     # Falso quando o roteiro mudou depois de este vídeo ser gerado.
     do_roteiro_atual: bool
+    # Enquanto monta: de 0 a 100, e o que está fazendo.
+    progresso: float
+    passo: str
 
 
 class MontagemResponse(_DoServico):
@@ -47,6 +50,11 @@ class MontagemResponse(_DoServico):
     sem_video: list[str]
     # O vídeo deste roteiro ou, se ele ainda não tem um, o último que o tema gerou (RN-69).
     video: VideoDoTemaResponse | None = None
+    # Ids das passagens de live com recorte de imagem diferente do que o vídeo recebe.
+    outro_layout: list[str]
+    # Quantos bytes a montagem pede livres no disco, e se hoje faltam.
+    espaco_preciso: int
+    falta_espaco: bool
 
 
 class MontagemComecadaResponse(_DoServico):

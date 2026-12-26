@@ -3,27 +3,29 @@ import { Button } from '@/components/ui/button';
 import { LinkDeAcao } from '@/components/ui/link-de-acao';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/upgrade/Icon';
-import type { VideoDoTema } from './montagensApi';
+import type { Montagem, VideoDoTema } from './montagensApi';
+import { emGb, faltaParaGerar, passagensComOutroLayout } from './regrasDoVideo';
 
 interface VideoDoRoteiroProps {
-  /** O vídeo que o tema já gerou, se algum. */
-  video: VideoDoTema | null | undefined;
-  /** Quantas passagens do roteiro não têm vídeo no disco. */
-  semVideo: number;
+  montagem: Montagem;
+  /** As passagens na ordem da tela. */
+  ids: string[];
   gerando: boolean;
   onGerar: () => void;
 }
 
 /**
- * RN-69: gerar o vídeo do roteiro, ou abrir o que já existe. A única primária da tela. Uma linha
- * só, com uma mensagem por vez: mais alta que isso, empurra para fora da janela de notebook a
- * passagem para onde se arrasta.
+ * RN-69: gerar o vídeo do roteiro, ou abrir o que já existe. A única primária da tela. Uma
+ * mensagem por vez, sem moldura: mais alta que isso, empurra para fora da janela de notebook a
+ * passagem para onde se arrasta. A segunda linha só existe se houver passagem de outro layout.
  */
-export function VideoDoRoteiro({ video, semVideo, gerando, onGerar }: VideoDoRoteiroProps) {
+export function VideoDoRoteiro({ montagem, ids, gerando, onGerar }: VideoDoRoteiroProps) {
+  const { video } = montagem;
   const atual = video?.do_roteiro_atual ? video : null;
   const anterior = video && !atual ? video : null;
   const seGera = atual?.situacao !== 'montando' && atual?.situacao !== 'pronto';
-  const bloqueado = seGera && semVideo > 0;
+  const falta = seGera ? faltaParaGerar(montagem, ids) : null;
+  const outroLayout = passagensComOutroLayout(montagem.outro_layout, ids);
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -31,10 +33,10 @@ export function VideoDoRoteiro({ video, semVideo, gerando, onGerar }: VideoDoRot
         role={atual?.situacao === 'falhou' ? 'alert' : 'status'}
         className={cn(
           'min-w-0 flex-1 basis-64 text-pequeno [overflow-wrap:anywhere]',
-          bloqueado || atual?.situacao === 'falhou' ? 'text-aviso' : 'text-fg-2',
+          falta || atual?.situacao === 'falhou' ? 'text-aviso' : 'text-fg-2',
         )}
       >
-        {bloqueado ? faltaOVideo(semVideo) : mensagem(atual, anterior)}
+        {falta ?? mensagem(montagem, atual, anterior)}
       </p>
       {anterior ? (
         <LinkDeAcao asChild>
@@ -55,11 +57,12 @@ export function VideoDoRoteiro({ video, semVideo, gerando, onGerar }: VideoDoRot
         </Button>
       ) : null}
       {seGera ? (
-        <Button variant="primario" carregando={gerando} disabled={bloqueado} onClick={onGerar}>
+        <Button variant="primario" carregando={gerando} disabled={falta !== null} onClick={onGerar}>
           <Icon name="film" size={16} />
           {gerando ? 'Começando…' : verbo(atual, anterior)}
         </Button>
       ) : null}
+      {outroLayout ? <p className="basis-full text-pequeno text-aviso">{outroLayout}</p> : null}
     </div>
   );
 }
@@ -69,15 +72,14 @@ function verbo(atual: VideoDoTema | null, anterior: VideoDoTema | null) {
   return anterior ? 'Gerar outro vídeo' : 'Gerar vídeo';
 }
 
-const faltaOVideo = (quantas: number) =>
-  quantas === 1
-    ? 'Falta o vídeo de uma passagem, marcada abaixo. Baixe a live de novo ou tire a passagem.'
-    : `Falta o vídeo de ${quantas} passagens, marcadas abaixo. Baixe as lives de novo ou tire as passagens.`;
+/** "Montando o vídeo" já abre a frase; só o que foge dele, como a fila, se acrescenta. */
+const passo = (video: VideoDoTema) =>
+  video.passo && video.passo !== 'Montando o vídeo' ? ` · ${video.passo}` : '';
 
-function mensagem(atual: VideoDoTema | null, anterior: VideoDoTema | null) {
+function mensagem(montagem: Montagem, atual: VideoDoTema | null, anterior: VideoDoTema | null) {
   switch (atual?.situacao) {
     case 'montando':
-      return 'Montando o vídeo… Pode seguir usando o app.';
+      return `Montando o vídeo… ${Math.round(atual.progresso)}%${passo(atual)}. Pode seguir usando o app.`;
     case 'pronto':
       return 'O vídeo deste roteiro está pronto.';
     case 'falhou':
@@ -85,6 +87,7 @@ function mensagem(atual: VideoDoTema | null, anterior: VideoDoTema | null) {
     case 'sem_arquivo':
       return 'O vídeo deste roteiro já saiu do disco. Os cortes e os textos dele continuam.';
   }
-  if (anterior) return 'O roteiro mudou desde o último vídeo. Gerar cria outro, e o anterior fica.';
-  return 'Junta as passagens num vídeo novo, com um corte pronto para editar. As lives não mudam.';
+  const espaco = montagem.espaco_preciso ? ` Pede ${emGb(montagem.espaco_preciso)} livres no disco enquanto monta.` : '';
+  if (anterior) return `O roteiro mudou desde o último vídeo. Gerar cria outro, e o anterior fica.${espaco}`;
+  return `Junta as passagens num vídeo novo, com um corte pronto para editar.${espaco}`;
 }

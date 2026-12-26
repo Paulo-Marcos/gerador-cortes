@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import shutil
 import uuid
 from collections.abc import Callable, Sequence
@@ -37,6 +38,7 @@ _SOBRA_NO_DISCO = 1_000_000_000
 _PRAZO_MINIMO_SEG, _PRAZO_POR_SEGUNDO = 600, 20
 _DIFERENCA_ACEITA_SEG = 0.2
 _PASTA_DAS_PARTES = "_montando_"
+_OLHAR_A_CADA_SEG = 1.0
 
 
 class SemEspaco(Exception):
@@ -53,6 +55,14 @@ class PassagemIlegivel(Exception):
     def __init__(self, posicao: int, causa: str) -> None:
         super().__init__(causa)
         self.posicao = posicao
+
+
+@dataclass(frozen=True)
+class Espaco:
+    """Em bytes: o que a montagem pede livre no disco, e o que há."""
+
+    preciso: int
+    livre: int
 
 
 @dataclass(frozen=True)
@@ -85,12 +95,16 @@ async def emendar(
         for i, pedaco in enumerate(pedacos):
             parte = pasta / f"parte_{i:03d}.mkv"
             try:
-                await _rodar(_comando_da_parte(pedaco, parte), pedaco.duracao_seg)
+                await _rodar(
+                    _comando_da_parte(pedaco, parte),
+                    pedaco.duracao_seg,
+                    # A junção, no fim, é quase só cópia.
+                    lambda seg, antes=feito: ao_avancar(0.95 * (antes + seg) / total),
+                )
             except RuntimeError as erro:
                 raise PassagemIlegivel(i, str(erro)) from erro
             partes.append(parte)
             feito += pedaco.duracao_seg
-            # A junção, no fim, é quase só cópia.
             ao_avancar(0.95 * feito / total)
         lista, inteiro = pasta / "lista.txt", pasta / "inteiro.mkv"
         lista.write_text("".join(f"file '{p.name}'\n" for p in partes), encoding="utf-8")
@@ -109,13 +123,16 @@ def _recolher_sobras(pasta: Path) -> None:
 
 
 def _exigir_espaco(pasta: Path, segundos: float) -> None:
-    precisa = segundos * _BYTES_POR_SEGUNDO + _SOBRA_NO_DISCO
-    livre = _livre_no_disco(pasta)
-    if livre < precisa:
+    espaco = conferir_espaco(pasta, segundos)
+    if espaco.livre < espaco.preciso:
         raise SemEspaco(
-            f"Falta espaço em disco para montar o vídeo: precisa de {_em_gb(precisa)} GB livres "
-            f"enquanto monta, e há {_em_gb(livre)} GB."
+            f"Falta espaço em disco para montar o vídeo: precisa de {_em_gb(espaco.preciso)} GB livres "
+            f"enquanto monta, e há {_em_gb(espaco.livre)} GB."
         )
+
+
+def conferir_espaco(pasta: Path, segundos: float) -> Espaco:
+    return Espaco(int(segundos * _BYTES_POR_SEGUNDO) + _SOBRA_NO_DISCO, _livre_no_disco(pasta))
 
 
 def _livre_no_disco(pasta: Path) -> int:
@@ -126,9 +143,35 @@ def _em_gb(tamanho: float) -> str:
     return f"{tamanho / 1_000_000_000:.1f}".replace(".", ",")
 
 
-async def _rodar(cmd: list[str], segundos: float) -> None:
+async def _rodar(
+    cmd: list[str], segundos: float, ao_avancar: Callable[[float], None] | None = None
+) -> None:
+    """`cmd` termina no arquivo de saída; `ao_avancar` recebe os segundos já gravados."""
     prazo = max(_PRAZO_MINIMO_SEG, segundos * _PRAZO_POR_SEGUNDO)
-    await run_ffmpeg_simple(cmd, label="montagem", timeout=prazo)
+    if ao_avancar is None:
+        await run_ffmpeg_simple(cmd, label="montagem", timeout=prazo)
+        return
+    andamento = Path(f"{cmd[-1]}.andamento")
+    acompanhar = asyncio.create_task(_acompanhar(andamento, segundos, ao_avancar))
+    try:
+        await run_ffmpeg_simple(
+            [cmd[0], "-progress", str(andamento), *cmd[1:]], label="montagem", timeout=prazo
+        )
+    finally:
+        acompanhar.cancel()
+
+
+async def _acompanhar(
+    andamento: Path, segundos: float, ao_avancar: Callable[[float], None]
+) -> None:
+    while True:
+        await asyncio.sleep(_OLHAR_A_CADA_SEG)
+        try:
+            escrito = andamento.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue  # o ffmpeg ainda não o criou
+        if instantes := re.findall(r"out_time_us=(\d+)", escrito):
+            ao_avancar(min(int(instantes[-1]) / 1_000_000, segundos))
 
 
 def _comando_da_parte(pedaco: Pedaco, saida: Path) -> list[str]:

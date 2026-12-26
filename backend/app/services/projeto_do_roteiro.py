@@ -10,6 +10,7 @@ from app.core.channel_paths import resolver_do_projeto
 from app.domain.passagem.montagem import ItemDaMontagem
 from app.domain.passagem.video_montado import VideoMontado
 from app.models import Projeto, StatusProjeto
+from app.services.progresso_do_projeto import ultimo_do_projeto
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -32,6 +33,9 @@ class VideoDoTema:
     motivo: str
     # Se é o vídeo do roteiro como está agora, ou de um anterior.
     do_roteiro_atual: bool
+    # Enquanto monta: de 0 a 100, e o que está fazendo.
+    progresso: float
+    passo: str
 
 
 def situacao_do_video(projeto: Projeto) -> SituacaoDoVideo:
@@ -67,11 +71,14 @@ async def video_do_tema(
     atual = next((p for p, montado in do_tema if montado.e_de(tema_id, itens)), None)
     projeto = atual or do_tema[0][0]
     situacao = situacao_do_video(projeto)
+    agora = ultimo_do_projeto(projeto.id) if situacao is SituacaoDoVideo.MONTANDO else {}
     return VideoDoTema(
         projeto_id=projeto.id,
         situacao=situacao,
         motivo=projeto.erro_msg if situacao is SituacaoDoVideo.FALHOU else "",
         do_roteiro_atual=atual is not None,
+        progresso=agora.get("progresso", 0),
+        passo=agora.get("mensagem", ""),
     )
 
 

@@ -9015,8 +9015,14 @@ export interface components {
         };
         /** MontagemResponse */
         MontagemResponse: {
+            /** Espaco Preciso */
+            espaco_preciso: number;
+            /** Falta Espaco */
+            falta_espaco: boolean;
             /** Itens */
             itens: components["schemas"]["ItemDaMontagemResponse"][];
+            /** Outro Layout */
+            outro_layout: string[];
             /** Sem Video */
             sem_video: string[];
             /** Tema */
@@ -11697,6 +11703,10 @@ export interface components {
             do_roteiro_atual: boolean;
             /** Motivo */
             motivo: string;
+            /** Passo */
+            passo: string;
+            /** Progresso */
+            progresso: number;
             /** Projeto Id */
             projeto_id: string;
             situacao: components["schemas"]["SituacaoDoVideo"];

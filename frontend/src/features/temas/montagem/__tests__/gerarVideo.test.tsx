@@ -24,11 +24,13 @@ const item = (id: string, inicio: number): ItemDaMontagem => ({
   url_da_live: 'https://www.youtube.com/watch?v=abcdefghijk', data_da_live: '20261020',
 });
 const video = (campos: Partial<VideoDoTema> = {}): VideoDoTema => ({
-  projeto_id: 'v1', situacao: 'pronto', motivo: '', do_roteiro_atual: true, ...campos,
+  projeto_id: 'v1', situacao: 'pronto', motivo: '', do_roteiro_atual: true, progresso: 0, passo: '', ...campos,
 });
 
 let itens: ItemDaMontagem[];
 let semVideo: string[];
+let disco: { espaco_preciso: number; falta_espaco: boolean };
+let outroLayout: string[];
 let doTema: VideoDoTema | null;
 let pedidos: string[];
 let aoGerar: () => Response;
@@ -50,7 +52,7 @@ async function backend(req: Request): Promise<Response> {
     return aoGerar();
   }
   if (pathname.startsWith('/api/montagens/'))
-    return json({ tema_id: 't1', tema: 'Platão', itens, sem_video: semVideo, video: doTema });
+    return json({ tema_id: 't1', tema: 'Platão', itens, sem_video: semVideo, video: doTema, ...disco, outro_layout: outroLayout });
   return json({ passagens: [], montagens: [], espaco_dos_videos_mb: 0 });
 }
 
@@ -84,10 +86,12 @@ const clicar = async (no: ReturnType<typeof tela.botao>) => {
 beforeEach(() => {
   itens = [item('um', 60), item('dois', 120)];
   semVideo = [];
+  disco = { espaco_preciso: 2_375_000_000, falta_espaco: false };
+  outroLayout = [];
   doTema = null;
   pedidos = [];
   aoGerar = () => {
-    doTema = video({ situacao: 'montando' });
+    doTema = video({ situacao: 'montando', progresso: 0, passo: 'Conferindo a sincronia da webcam nas lives' });
     return json({ projeto_id: 'v1', ja_existia: false });
   };
   vi.stubGlobal('fetch', backend);
@@ -106,13 +110,17 @@ describe('gerar o vídeo do roteiro', () => {
     expect(botoes()).toEqual([]);
   });
 
-  it('pede uma vez, mostra que está montando e chega sozinha ao vídeo pronto', async () => {
+  it('pede uma vez, mostra que está montando e chega sozinha ao vídeo pronto', { timeout: 15_000 }, async () => {
     await abrir();
     await clicar(tela.botao('Gerar vídeo'));
     expect(pedidos).toEqual(['gerar /api/montagens/t1/gerar']);
-    expect(tela.texto()).toContain('Montando o vídeo…');
+    expect(tela.texto()).toContain('Montando o vídeo… 0% · Conferindo a sincronia da webcam nas lives.');
     expect(botoes()).toEqual([]);
     expect(links()).toContainEqual(['Acompanhar', '/projetos/v1']);
+
+    doTema = video({ situacao: 'montando', progresso: 42.4, passo: 'Montando o vídeo' });
+    await esperar(3_100);
+    expect(tela.texto()).toContain('Montando o vídeo… 42%. Pode seguir');
 
     doTema = video();
     await esperar(3_100);
@@ -140,6 +148,32 @@ describe('gerar o vídeo do roteiro', () => {
     await abrir();
     expect(tela.botao('Gerar vídeo').props.disabled).toBe(true);
     expect(tela.texto()).toContain('Falta o vídeo de uma passagem');
+  });
+});
+
+describe('o que a tela diz antes de gerar', () => {
+  it('quanto espaço a montagem pede, e se falta não deixa começar', async () => {
+    await abrir();
+    expect(tela.texto()).toContain('Pede 2,4 GB livres no disco enquanto monta.');
+    await tela.limpar();
+    disco.falta_espaco = true;
+    await abrir();
+    expect(tela.texto()).toContain('Falta espaço no disco: a montagem pede 2,4 GB livres.');
+    expect(tela.botao('Gerar vídeo').props.disabled).toBe(true);
+  });
+
+  it('que passagens são de live com outro layout, pela posição na lista', async () => {
+    await abrir();
+    expect(tela.texto()).not.toContain('outro layout');
+    await tela.limpar();
+    outroLayout = ['dois'];
+    await abrir();
+    expect(tela.texto()).toContain('A passagem 2 é de uma live com outro layout.');
+    await tela.limpar();
+    outroLayout = ['um', 'dois'];
+    await abrir();
+    expect(tela.texto()).toContain('As passagens 1 e 2 são de lives com outro layout.');
+    expect(tela.botao('Gerar vídeo').props.disabled).toBeFalsy();
   });
 });
 

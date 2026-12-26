@@ -32,6 +32,8 @@ def test_gerar_acompanha_ate_o_video_e_ele_nao_se_analisa(pagina: Page, api: str
                 "situacao": situacoes.pop(0) if len(situacoes) > 1 else situacoes[0],
                 "motivo": "",
                 "do_roteiro_atual": True,
+                "progresso": 30,
+                "passo": "Montando o vídeo",
             }
         rota.fulfill(response=resposta, json=dados)
 
@@ -51,7 +53,7 @@ def test_gerar_acompanha_ate_o_video_e_ele_nao_se_analisa(pagina: Page, api: str
 
     _abrir(pagina, TELAS["montar-video"])
     pagina.get_by_role("button", name="Gerar vídeo").click()
-    expect(pagina.get_by_text("Montando o vídeo…")).to_be_visible()
+    expect(pagina.get_by_text("Montando o vídeo… 30%")).to_be_visible()
     expect(pagina.get_by_role("button", name=re.compile("^Gerar"))).to_have_count(0)
     abrir = pagina.get_by_role("link", name="Abrir o vídeo")
     expect(abrir).to_be_visible(timeout=15_000)

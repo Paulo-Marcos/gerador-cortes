@@ -107,8 +107,8 @@ function Roteiro({ montagem, passagens }: { montagem: Montagem; passagens: Passa
         </div>
         {itens.length > 0 ? (
           <VideoDoRoteiro
-            video={montagem.video}
-            semVideo={itens.filter((i) => semVideo.has(i.passagem_id)).length}
+            montagem={montagem}
+            ids={itens.map((i) => i.passagem_id)}
             gerando={gerar.isPending}
             onGerar={() => gerar.mutate()}
           />

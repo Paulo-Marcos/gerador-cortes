@@ -7,6 +7,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from app.core.channel_paths import projetos_dir
 from app.database import AsyncSessionLocal
 from app.domain.compartilhado.erros import NaoEncontrado, PedidoInvalido
 from app.domain.compartilhado.url_do_youtube import id_do_video
@@ -17,8 +18,11 @@ from app.domain.passagem.montagem import (
     itens_para_json,
     montar_itens,
 )
+from app.domain.passagem.video_montado import VideoMontado
+from app.infrastructure.emenda_das_passagens import conferir_espaco
 from app.models import Montagem, PassagemGuardada, Projeto, Tema
 from app.services import passagens
+from app.services.layout_do_video_montado import layout_do_video
 from app.services.projeto import ProjetoService
 from app.services.projeto_do_roteiro import VideoDoTema, video_do_tema
 from app.services.videos_das_passagens import PedacoDaLive, pedaco_de, soltar_se_ninguem_usa
@@ -35,6 +39,11 @@ class MontagemDoTema:
     sem_video: list[str]
     # O vídeo já gerado, se algum (RN-69).
     video: VideoDoTema | None
+    # Ids das passagens de live com recorte de imagem diferente do que o vídeo recebe.
+    outro_layout: list[str]
+    # Quantos bytes a montagem pede livres no disco, e se hoje faltam.
+    espaco_preciso: int
+    falta_espaco: bool
 
 
 @dataclass(frozen=True)
@@ -143,12 +152,16 @@ async def _para_a_tela(
 ) -> MontagemDoTema:
     por_id = {i.passagem_id: pedaco_de(i) for i in [*do_tema, *itens]}
     ausentes = await _sem_video(set(por_id.values()), db)
+    espaco = conferir_espaco(projetos_dir(), VideoMontado(tema.id, tema.nome, itens).duracao_seg)
     return MontagemDoTema(
         tema_id=tema.id,
         tema=tema.nome,
         itens=itens,
         sem_video=[id_ for id_, pedaco in por_id.items() if pedaco in ausentes],
         video=await video_do_tema(db, tema.id, itens),
+        outro_layout=(await layout_do_video(db, itens)).destoam,
+        espaco_preciso=espaco.preciso,
+        falta_espaco=espaco.livre < espaco.preciso,
     )
 
 

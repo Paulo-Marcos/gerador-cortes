@@ -8383,11 +8383,26 @@
       },
       "MontagemResponse": {
         "properties": {
+          "espaco_preciso": {
+            "title": "Espaco Preciso",
+            "type": "integer"
+          },
+          "falta_espaco": {
+            "title": "Falta Espaco",
+            "type": "boolean"
+          },
           "itens": {
             "items": {
               "$ref": "#/components/schemas/ItemDaMontagemResponse"
             },
             "title": "Itens",
+            "type": "array"
+          },
+          "outro_layout": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Outro Layout",
             "type": "array"
           },
           "sem_video": {
@@ -8421,7 +8436,10 @@
           "tema",
           "itens",
           "sem_video",
-          "video"
+          "video",
+          "outro_layout",
+          "espaco_preciso",
+          "falta_espaco"
         ],
         "title": "MontagemResponse",
         "type": "object"
@@ -15200,6 +15218,14 @@
             "title": "Motivo",
             "type": "string"
           },
+          "passo": {
+            "title": "Passo",
+            "type": "string"
+          },
+          "progresso": {
+            "title": "Progresso",
+            "type": "number"
+          },
           "projeto_id": {
             "title": "Projeto Id",
             "type": "string"
@@ -15212,7 +15238,9 @@
           "projeto_id",
           "situacao",
           "motivo",
-          "do_roteiro_atual"
+          "do_roteiro_atual",
+          "progresso",
+          "passo"
         ],
         "title": "VideoDoTemaResponse",
         "type": "object"
