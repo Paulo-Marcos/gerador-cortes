@@ -15,7 +15,7 @@ from app.core.channel_paths import resolver_do_projeto
 from app.database import AsyncSessionLocal
 from app.domain.compartilhado.erros import NaoEncontrado
 from app.domain.corte.segment_calculator import mesclar_desvios_sobrepostos
-from app.domain.projeto.sincronia_da_live import ler_degraus
+from app.domain.projeto.sincronia_da_live import ler_atraso_da_live_inteira, ler_degraus
 from app.infrastructure import trechos_do_bruto
 from app.models import Corte, Projeto
 from app.services.export import (
@@ -47,7 +47,28 @@ async def obter_sincronia_do_corte(corte_id: str) -> dict[str, Any]:
                 for nome, recorte in obter_recortes_das_camadas(corte, projeto).items()
             },
             "automaticas": _listar_automaticas(corte, projeto, medida) if medida else [],
+            "webcam_atrasada": _listar_webcam_atrasada(corte, projeto, medida),
         }
+
+
+def _listar_webcam_atrasada(
+    corte: Corte, projeto: Projeto, medida: dict[str, Any] | None
+) -> list[dict[str, Any]]:
+    """Onde o corte vem de uma live com a webcam atrasada do começo ao fim (RN-56).
+
+    No vídeo montado, uma por passagem: cada live tem o seu atraso.
+    """
+    inicio, fim = _intervalo_dentro_do_video(corte, projeto)
+    if projeto.video_montado:
+        atrasadas = projeto.video_montado.webcam_atrasada
+    else:
+        atraso_ms = ler_atraso_da_live_inteira(medida["camadas"]["webcam"]) if medida else 0
+        atrasadas = [(inicio, fim, atraso_ms)] if atraso_ms else []
+    return [
+        {"inicio_seg": max(de, inicio), "fim_seg": min(ate, fim), "atraso_ms": atraso_ms}
+        for de, ate, atraso_ms in atrasadas
+        if de < fim and ate > inicio
+    ]
 
 
 def _ler_medida(projeto: Projeto) -> dict[str, Any] | None:

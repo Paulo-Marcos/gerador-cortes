@@ -157,6 +157,16 @@ def passa_do_vies(atraso_ms: int | None) -> bool:
     return atraso_ms is not None and abs(atraso_ms) > _VIES_MAXIMO_MS
 
 
+def ler_atraso_da_live_inteira(camada: dict[str, Any]) -> int:
+    """O atraso da camada que nunca esteve certa, da medida gravada; 0 quando não é o caso.
+
+    É aproximado: sem trecho bom com que comparar, o viés do método não se desconta. Por
+    isso a RN-56 não o corrige, e a tela só avisa.
+    """
+    atraso_ms = camada.get("atraso_normal_ms") if camada.get("conclusiva") else None
+    return atraso_ms if atraso_ms is not None and passa_do_vies(atraso_ms) else 0
+
+
 def listar_instantes_das_janelas(duracao_seg: float, espaco_seg: float = 60.0) -> list[float]:
     """Onde começam as janelas de 20 s: uma por minuto, sem passar do fim."""
     ultimo = duracao_seg - DURACAO_DA_JANELA_SEG

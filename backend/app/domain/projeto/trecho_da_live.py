@@ -5,7 +5,11 @@ from __future__ import annotations
 from typing import Any
 
 from app.domain.projeto.fala_do_intervalo import palavras_com_tempo
-from app.domain.projeto.sincronia_da_live import converter_degraus_em_json, ler_degraus
+from app.domain.projeto.sincronia_da_live import (
+    converter_degraus_em_json,
+    ler_atraso_da_live_inteira,
+    ler_degraus,
+)
 from app.domain.projeto.transcricao_utils import limpar_e_ordenar_transcricao
 
 
@@ -54,6 +58,7 @@ def recortar_medida(
 
     `None` é "não se sabe"; sem degraus é "medida, e não há o que corrigir". `sem_sinal`
     marca a que foi medida e não respondeu: não se mede de novo, mas também não se sabe.
+    `atraso_da_live_ms` só existe quando a webcam atrasou a live inteira: não se corrige, avisa-se.
     """
     try:
         webcam = medida["camadas"]["webcam"]  # type: ignore[index]
@@ -71,7 +76,9 @@ def recortar_medida(
     ]
     if not conclusiva:
         return {"caixa": caixa, "degraus": [], "sem_sinal": True}
-    return {"caixa": caixa, "degraus": degraus}
+    recorte = {"caixa": caixa, "degraus": degraus}
+    atraso_ms = ler_atraso_da_live_inteira(webcam)
+    return {**recorte, "atraso_da_live_ms": atraso_ms} if atraso_ms else recorte
 
 
 def sabe_o_atraso(medida: dict[str, Any] | None) -> bool:

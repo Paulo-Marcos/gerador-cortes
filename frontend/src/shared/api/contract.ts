@@ -10935,6 +10935,8 @@ export interface components {
              * @enum {string}
              */
             medida: "sem_medida" | "sem_sinal" | "medida";
+            /** Webcam Atrasada */
+            webcam_atrasada?: components["schemas"]["WebcamAtrasada"][] | null;
         };
         /** SincroniaLegendaRequest */
         SincroniaLegendaRequest: {
@@ -11805,6 +11807,18 @@ export interface components {
             lra_lu: number;
             /** Pico Dbtp */
             pico_dbtp: number;
+        };
+        /**
+         * WebcamAtrasada
+         * @description A live inteira com a webcam atrasada. O valor é aproximado, e o bruto não o corrige.
+         */
+        WebcamAtrasada: {
+            /** Atraso Ms */
+            atraso_ms: number;
+            /** Fim Seg */
+            fim_seg: number;
+            /** Inicio Seg */
+            inicio_seg: number;
         };
         /** YouTubeUploadRequest */
         YouTubeUploadRequest: {
