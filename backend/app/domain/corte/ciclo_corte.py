@@ -95,13 +95,22 @@ def validar_pedido_do_operador(atual: str, novo: str) -> None:
         raise TransicaoDeCorteInvalida(f"Um corte '{atual}' não pode passar para '{novo}'.")
 
 
-def validar_riscar(atual: str, *, no_youtube: bool) -> None:
+# RN-67: o que riscar e juntar respondem enquanto ninguém sabe se o vídeo chegou ao canal.
+ENVIO_SEM_DESFECHO = (
+    "o envio ao YouTube está em andamento ou parou no meio, e o vídeo pode estar no canal. "
+    'Se ele parou, confira lá e use "Informar a URL publicada" ou "Liberar publicação".'
+)
+
+
+def validar_riscar(atual: str, *, no_youtube: bool, envio_sem_desfecho: bool = False) -> None:
     """Levanta erro se o operador não pode riscar este corte (D-1088, RN-04).
 
     Riscar de novo um corte já riscado é permitido, como repetir um clique.
     """
     if no_youtube:
         raise CorteNoYouTube("Já está no YouTube: um corte publicado não se risca.")
+    if envio_sem_desfecho:
+        raise PedidoInvalido(f"Este corte não se risca agora: {ENVIO_SEM_DESFECHO}")
     if atual != REJEITADO and atual not in RISCAVEIS:
         raise TransicaoDeCorteInvalida(f"Um corte '{atual}' não pode ser riscado.")
 

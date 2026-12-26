@@ -27,7 +27,11 @@ def marcar_riscado(corte: Corte, motivo: str | None, *, conta_como_apagado: bool
     o snapshot do juntado ficava sem `apagado_em`, e continua assim).
     """
     anterior = getattr(corte.status, "value", corte.status)
-    ciclo_corte.validar_riscar(anterior, no_youtube=bool(corte.youtube_video_id))
+    ciclo_corte.validar_riscar(
+        anterior,
+        no_youtube=bool(corte.youtube_video_id),
+        envio_sem_desfecho=corte.youtube_envio_iniciado_em is not None,
+    )
     if anterior != ciclo_corte.REJEITADO:
         # Riscar de novo (o chip do motivo) não apaga a etapa de onde ele saiu.
         corte.status_antes_de_riscar = anterior

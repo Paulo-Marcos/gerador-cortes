@@ -145,7 +145,7 @@ def publicar(token: str, conta: str, container_id: str) -> str:
             )
     except httpx.HTTPError as exc:
         raise EnvioIncerto("Instagram", exc) from exc
-    if resposta.is_server_error:
+    if resposta.is_server_error or resposta.status_code == httpx.codes.REQUEST_TIMEOUT:
         raise EnvioIncerto("Instagram", f"erro {resposta.status_code} da Meta")
     corpo = _resposta(resposta)
     return str(corpo.get("id") or "")

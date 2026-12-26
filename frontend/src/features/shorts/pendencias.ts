@@ -47,6 +47,13 @@ export function falaDaPendencia(pendencia: PendenciaDePublicacao): FalaDaPendenc
   return FALAS[pendencia.estado] ?? { tom: 'inerte', selo: pendencia.estado, publiquei: 'Publiquei', recado: '' };
 }
 
+/** A dica do "Dispensar". No envio que pode ter saído, ela diz que dispensar libera a repetição (RN-67). */
+export function dicaDoDispensar(estado: PendenciaDePublicacao['estado']): string {
+  return estado === 'conferir' || estado === 'preparando'
+    ? 'Só se o vídeo não saiu no perfil: tira da fila e deixa enviar de novo'
+    : 'Tirar da fila. Não apaga nem cancela o post; dá para retomar';
+}
+
 /**
  * O lote terminado que já tem item fora da fila sai do cartão: os itens dele passam a
  * aparecer um a um na lista de pendências, que separa o vivo do vencido.

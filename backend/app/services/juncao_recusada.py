@@ -20,6 +20,7 @@ async def recusar_juncao_invalida(db: AsyncSession, primeiro: Corte, segundo: Co
     - **Projetos diferentes**: os tempos medem lives distintas; somar não
       significa nada.
     - **Já publicado**: juntar reescreveria um vídeo que está no ar.
+    - **Envio sem desfecho** (RN-67): o vídeo pode já estar no ar, sem o app saber.
     - **Corte no meio**: o vão entre os dois vira trecho removido, e esse vão
       engoliria inteiro o corte do meio — que continuaria existindo, agora
       sobreposto ao mesclado. O riscado não conta: ele não vai para o vídeo (D-1097).
@@ -35,6 +36,12 @@ async def recusar_juncao_invalida(db: AsyncSession, primeiro: Corte, segundo: Co
         raise ValueError(
             f"O corte #{publicado.numero} já foi publicado no YouTube; "
             "juntar mudaria um vídeo que já está no ar."
+        )
+
+    parado = next((c for c in (primeiro, segundo) if c.youtube_envio_iniciado_em), None)
+    if parado is not None:
+        raise ValueError(
+            f"O corte #{parado.numero} não se junta agora: {ciclo_corte.ENVIO_SEM_DESFECHO}"
         )
 
     entre = await db.execute(
