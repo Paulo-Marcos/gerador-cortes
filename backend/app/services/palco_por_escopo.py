@@ -12,7 +12,8 @@ canal, então a chave não precisa dizer o canal.
 Render: `fixar_para_render` põe as escolhas do corte no contexto do render em
 curso (`channel_paths.PALCO_DO_CORTE_NO_RENDER`). Daí em diante quem lê os
 componentes (`palco_componentes.ler`) vê o palco do corte, e o cache do PNG do
-palco vai para a pasta daquela escolha.
+palco vai para a pasta daquela escolha. As marcas do corte (Fire, Leitura) vão
+junto: são elas que dão a cor do palco limpo (RN-75).
 """
 
 from __future__ import annotations
@@ -24,8 +25,9 @@ from typing import Any
 from app.core import channel_paths
 from app.domain.canal import palco_do_escopo
 from app.domain.canal.palco_componentes import PalcoComponentes, mesclar
+from app.domain.corte.marcas_do_corte import SEM_MARCAS, marcas_para_renderer
 from app.infrastructure import palco_componentes_store
-from app.services import palco_componentes
+from app.services import palco_componentes, youtube_palco
 
 
 def _chave(escopo: str, alvo_id: str) -> str:
@@ -106,9 +108,14 @@ def resolver(
 
 
 def fixar_para_render(
-    projeto_id: str | None, corte_id: str | None, tipo: str, *, db_path: Path | None = None
+    projeto_id: str | None,
+    corte_id: str | None,
+    tipo: str,
+    *,
+    marcas: dict[str, bool] = SEM_MARCAS,
+    db_path: Path | None = None,
 ) -> list[dict[str, Any]]:
-    """Põe as escolhas do corte (sobre as do projeto) no contexto do render em curso.
+    """Põe as escolhas do corte (sobre as do projeto) e as marcas dele no contexto do render.
 
     Sempre fixa, mesmo vazio: um worker que renderiza um corte depois do outro
     na mesma tarefa não pode herdar o palco do corte anterior.
@@ -124,12 +131,32 @@ def fixar_para_render(
     channel_paths.PALCO_DO_CORTE_NO_RENDER.set(
         json.dumps(escolhas, sort_keys=True) if escolhas else ""
     )
+    # Só o limpo usa as marcas: no estilo atual elas só separariam PNGs iguais.
+    limpo = palco_componentes.ler(db_path=db_path).estilo == "limpo"
+    channel_paths.MARCAS_DO_CORTE_NO_RENDER.set(json.dumps(marcas, sort_keys=True) if limpo else "")
     return escolhas
+
+
+def fixar_do_corte(projeto_id: str | None, corte: Any, tipo: str) -> None:
+    """Fixa o palco e as marcas de um corte para o render dele (RN-75)."""
+    marcas = marcas_para_renderer(
+        getattr(corte, "is_fire", False), getattr(corte, "is_leitura", False)
+    )
+    fixar_para_render(projeto_id, corte.id, tipo, marcas=marcas)
+
+
+async def pre_gerar_do_projeto(projeto_id: str, layout_youtube: dict) -> Path | None:
+    """O PNG do palco do layout padrão do projeto, onde o render de um corte normal o procura.
+
+    Roda em tarefa própria: o que fixa no contexto não vaza para quem a disparou.
+    """
+    fixar_para_render(projeto_id, None, "horizontal")
+    return await youtube_palco.ensure_palco_png(layout_youtube)
 
 
 async def resolver_palco_do_short(short_id: str, corte: Any) -> dict:
     """O plano de palco do short, já com o palco do short do corte (D-923)."""
     from app.services import palco_shorts
 
-    fixar_para_render(corte.projeto_id, corte.id, "short")
+    fixar_do_corte(corte.projeto_id, corte, "short")
     return await palco_shorts.resolver_para_render(short_id)

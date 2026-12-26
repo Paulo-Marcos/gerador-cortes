@@ -1,4 +1,5 @@
 import { createContext, useContext, type ReactNode } from "react";
+import { luzesDoCorte } from "../youtube-bg/luzes-do-palco";
 import { ESTILO_DAS_CENAS_PADRAO, estiloDasCenasSchema, type EstiloDasCenas } from "./estilo-das-cenas-schema";
 
 export { ESTILO_DAS_CENAS_PADRAO, estiloDasCenasSchema, posicaoDosCardsSchema, type EstiloDasCenas } from "./estilo-das-cenas-schema";
@@ -15,6 +16,9 @@ export { ESTILO_DAS_CENAS_PADRAO, estiloDasCenasSchema, posicaoDosCardsSchema, t
 const EstiloDasCenasContext = createContext<EstiloDasCenas>(ESTILO_DAS_CENAS_PADRAO);
 
 export const useEstiloDasCenas = (): EstiloDasCenas => useContext(EstiloDasCenasContext);
+
+/** D-1343: o acento dos cards — o mesmo das luzes do palco deste corte. */
+export const useAcento = (): string => luzesDoCorte(useEstiloDasCenas().marcas).acento;
 
 export const EstiloDasCenasProvider = ({
   valor,

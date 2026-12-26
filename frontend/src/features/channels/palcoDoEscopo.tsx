@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, type ReactNode } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useCorte } from '@/features/editor/useCortes';
+import { MarcasDoCorteContext, marcasDoCorte } from '@/shared/palco/marcasDoCorte';
 import { presetsDoEstilo } from '@/shared/palco/presetsPorEstilo';
 import { useLayoutPresets } from '@/shared/palco/useLayoutPresets';
 import type { LayoutPreset, LayoutPresetTipo } from '@/types/presets';
@@ -43,7 +44,8 @@ export function useGravarPalcoDoEscopo() {
 
 /**
  * Põe o palco do corte (no tipo da página) por cima do canal para tudo o que a
- * página desenha. O corte vem de `?corte=` (pós) ou de `:corteId` (shorts).
+ * página desenha, com as marcas dele (D-1343: Fire e Leitura dão a cor do
+ * limpo). O corte vem de `?corte=` (pós) ou de `:corteId` (shorts).
  */
 export function PalcoDoCortePelaRota({ tipo, children }: { tipo: TipoDoPalco; children: ReactNode }) {
   const params = useParams();
@@ -52,8 +54,13 @@ export function PalcoDoCortePelaRota({ tipo, children }: { tipo: TipoDoPalco; ch
   const corte = useCorte(corteId || undefined).data;
   const projetoId = params.id ?? corte?.projeto_id;
   const { data } = usePalcoDoEscopo(tipo, projetoId, corteId || undefined);
-  const palco = useMemo(() => (data ? paraComponentesDoPalco(data.efetivo) : null), [data]);
-  return <PalcoDoCorteContext.Provider value={palco}>{children}</PalcoDoCorteContext.Provider>;
+  const marcas = useMemo(() => marcasDoCorte(corte), [corte]);
+  const palco = useMemo(() => (data ? { ...paraComponentesDoPalco(data.efetivo), marcas } : null), [data, marcas]);
+  return (
+    <MarcasDoCorteContext.Provider value={marcas}>
+      <PalcoDoCorteContext.Provider value={palco}>{children}</PalcoDoCorteContext.Provider>
+    </MarcasDoCorteContext.Provider>
+  );
 }
 
 /** Só os presets do estilo que vale aqui (o do corte em foco, senão o do canal). */

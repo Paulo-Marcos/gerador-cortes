@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { MarcasDoCorteContext } from '@/shared/palco/marcasDoCorte';
 import type { PalcoComponentes, PalcoComponentesEdicao, TipoDoPalco } from './api/canais';
 import { componentesDoRascunho } from './EdicaoDoPalco';
 import { edicaoDe, rascunhoDe, type RascunhoDoPalco } from './PalcoComponentesSection';
@@ -65,6 +66,8 @@ export function usePalcoDoModal({
   const gravarNoCanal = useGravarNoCanal();
   const [rascunho, setRascunho] = useState<RascunhoDoPalco | null>(null);
   const efetivo = doCanal ? doPalcoDoCanal : vigente?.efetivo;
+  // D-1343: a cor do limpo é do corte em foco, não do palco em rascunho.
+  const marcas = useContext(MarcasDoCorteContext);
   // O rascunho nasce ao abrir e não é reescrito pelas releituras: gravar no meio
   // da digitação (o short grava sozinho) não pode devolver o texto de antes.
   useEffect(() => {
@@ -77,7 +80,7 @@ export function usePalcoDoModal({
     origem: doCanal ? ('canal' as const) : vigente?.origem,
     estilo: rascunho?.estilo ?? (efetivo?.estilo === 'limpo' ? 'limpo' : 'atual'),
     /** O que a prévia desenha (null enquanto carrega). */
-    componentes: efetivo && rascunho ? componentesDoRascunho(efetivo, rascunho) : null,
+    componentes: efetivo && rascunho ? { ...componentesDoRascunho(efetivo, rascunho), marcas } : null,
     mudar: setRascunho,
     setEstilo: (estilo: 'atual' | 'limpo') => rascunho && setRascunho({ ...rascunho, estilo }),
     /** O palco que o preset salvo leva junto. */

@@ -22,6 +22,7 @@ from app.domain.canal.palco_componentes import FUNDOS
 from app.domain.compartilhado.erros import NaoEncontrado
 from app.domain.corte import capa_tiktok as geometria
 from app.domain.corte import estilo_da_capa as dominio
+from app.domain.corte.marcas_do_corte import SEM_MARCAS
 from app.domain.corte.youtube_layout import FUNDO_PADRAO as FUNDO_DO_ATUAL
 from app.infrastructure import palco_componentes_store
 from app.models import Corte
@@ -157,11 +158,13 @@ def _no_vocabulario_do_editor(layout) -> dict[str, dict[str, int]]:
     return faixas
 
 
-def props_da_capa(resolvido: dominio.EstiloResolvido) -> dict:
-    """Os props de desenho do entry: estilo, visibilidade, faixas e cabeçalho."""
-    return dominio.props_para_renderer(
-        resolvido, _cabecalho() if resolvido.visiveis["cabecalho"] else {}
-    )
+def props_da_capa(resolvido: dominio.EstiloResolvido, marcas: dict | None = None) -> dict:
+    """Os props de desenho do entry: estilo, visibilidade, faixas, cabeçalho e as marcas.
+
+    No limpo, Fire e Leitura dão à capa a cor do vídeo do corte (RN-75).
+    """
+    cabecalho = _cabecalho() if resolvido.visiveis["cabecalho"] else {}
+    return {**dominio.props_para_renderer(resolvido, cabecalho), "marcas": marcas or SEM_MARCAS}
 
 
 def _cabecalho() -> dict[str, str]:

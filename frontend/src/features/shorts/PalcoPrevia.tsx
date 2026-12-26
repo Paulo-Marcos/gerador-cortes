@@ -283,7 +283,7 @@ function CamadaDoPalcoLimpo({
     >
       <foreignObject x={0} y={0} width={largura} height={altura}>
         <div style={{ position: 'relative', width: largura, height: altura }}>
-          {eco ? null : <FundoLimpo fundo={componentes.fundo} />}
+          {eco ? null : <FundoLimpo fundo={componentes.fundo} marcas={componentes.marcas} />}
           {todas.map((janela) => {
             const buraco = janelaComContorno(janela, todas, largura, altura, componentes.contorno_short);
             return (

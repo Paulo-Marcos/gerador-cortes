@@ -10,8 +10,8 @@ import {
   type Faixa,
   visivel,
 } from "./capa-tiktok-texto";
+import { luzesDoCorte, type MarcasDoCorte } from "./luzes-do-palco";
 import {
-  COR_DO_ACENTO,
   COR_DO_TEXTO,
   FundoLimpo,
   SOMBRA_DA_JANELA,
@@ -32,6 +32,7 @@ import {
 
 export type CapaLimpaProps = {
   fundoLimpo?: string;
+  marcas?: MarcasDoCorte;
   etiqueta: string;
   selo: string;
   frameDataUri: string;
@@ -132,6 +133,7 @@ const CabecalhoDaCapaLimpa: FC<{ faixa: Faixa; dados: CabecalhoDaCapa }> = ({
 
 export const CapaTikTokLimpa: FC<CapaLimpaProps> = ({
   fundoLimpo,
+  marcas,
   etiqueta,
   selo,
   frameDataUri,
@@ -141,6 +143,7 @@ export const CapaTikTokLimpa: FC<CapaLimpaProps> = ({
 }) => {
   const carregar = useCallback(carregarInter, []);
   useEsperarFontes("Fonte da capa limpa", carregar);
+  const { acento } = luzesDoCorte(marcas);
   const corpo = corpoQueCabe(etiqueta, faixas.etiqueta);
   const mostra = (componente: ComponenteDaCapa) =>
     visivel(visiveis, componente);
@@ -151,7 +154,7 @@ export const CapaTikTokLimpa: FC<CapaLimpaProps> = ({
 
   return (
     <AbsoluteFill>
-      <FundoLimpo fundo={fundoLimpo} />
+      <FundoLimpo fundo={fundoLimpo} marcas={marcas} />
 
       {comCabecalho ? (
         <CabecalhoDaCapaLimpa faixa={faixas.cabecalho!} dados={cabecalho!} />
@@ -164,7 +167,7 @@ export const CapaTikTokLimpa: FC<CapaLimpaProps> = ({
               width: "100%",
               height: ESPESSURA_DO_ACENTO,
               borderRadius: ESPESSURA_DO_ACENTO,
-              background: COR_DO_ACENTO,
+              background: acento,
             }}
           />
         </div>
@@ -226,7 +229,7 @@ export const CapaTikTokLimpa: FC<CapaLimpaProps> = ({
               fontWeight: 700,
               fontSize: 44,
               letterSpacing: "0.04em",
-              color: COR_DO_ACENTO,
+              color: acento,
             }}
           >
             {selo}

@@ -1,4 +1,5 @@
 import { type FC, type ReactNode } from "react";
+import { luzesDoCorte, type MarcasDoCorte } from "./luzes-do-palco";
 
 /**
  * O palco "limpo" (D-911): fundo chapado, janelas com cantos arredondados e
@@ -19,7 +20,6 @@ import { type FC, type ReactNode } from "react";
 
 export const COR_DO_FUNDO = "#121417";
 export const COR_DO_TEXTO = "#F3F2EE";
-export const COR_DO_ACENTO = "#FF6E5A";
 
 /** Cantos das janelas, em px do quadro. */
 export const RAIO_DA_TELA = 20;
@@ -83,6 +83,8 @@ export interface ComponentesDoPalco {
    * é o vídeo desfocado que o FFmpeg põe por baixo.
    */
   eco_no_short?: boolean;
+  /** D-1343: as marcas do corte, que escolhem a cor das luzes e do acento. */
+  marcas?: MarcasDoCorte;
 }
 
 /**
@@ -113,24 +115,31 @@ const Grao: FC<{ opacidade: number }> = ({ opacidade }) => (
   </svg>
 );
 
-/** A luz do palco: coral no canto inferior esquerdo, petróleo no superior direito. */
-const Aurora: FC = () => (
-  <div
-    style={{
-      position: "absolute",
-      inset: 0,
-      background:
-        "radial-gradient(ellipse 55% 60% at 4% 96%, rgba(255,110,90,0.30) 0%, transparent 65%)," +
-        "radial-gradient(ellipse 55% 60% at 98% 4%, rgba(40,110,120,0.36) 0%, transparent 65%)",
-    }}
-  />
-);
+/**
+ * A luz do palco: uma no canto inferior esquerdo, outra no superior direito, na
+ * cor que as marcas do corte pedem. D-1343: cada uma alcança perto de metade do
+ * quadro (antes, pouco mais de um terço), para a cor aparecer em volta das janelas.
+ */
+const Aurora: FC<{ marcas?: MarcasDoCorte }> = ({ marcas }) => {
+  const { embaixo, emCima } = luzesDoCorte(marcas);
+  return (
+    <div
+      style={{
+        position: "absolute",
+        inset: 0,
+        background:
+          `radial-gradient(ellipse 70% 76% at 4% 96%, rgba(${embaixo},0.44) 0%, transparent 70%),` +
+          `radial-gradient(ellipse 70% 76% at 98% 4%, rgba(${emCima},0.40) 0%, transparent 70%)`,
+      }}
+    />
+  );
+};
 
 /**
  * A retícula: dois aglomerados de pontos, um no canto inferior esquerdo e outro
  * no superior direito, e o meio limpo — onde ficam as janelas. Cada aglomerado
  * é halftone de verdade: o ponto é maior no canto e encolhe até sumir. O de
- * baixo pesa um pouco mais, porque é onde a aurora coral também está.
+ * baixo pesa um pouco mais, porque é onde a luz da aurora também está.
  */
 const CANTOS_DA_RETICULA = [
   { canto: "0% 100%", raio: 2.6, alcance: "55% 70%", alfa: 0.24 },
@@ -173,13 +182,16 @@ const Linho: FC = () => (
 );
 
 /** O fundo do palco limpo. Fundo desconhecido cai no padrão: render antigo não quebra. */
-export const FundoLimpo: FC<{ fundo?: string }> = ({ fundo = FUNDO_PADRAO_DO_LIMPO }) => {
+export const FundoLimpo: FC<{ fundo?: string; marcas?: MarcasDoCorte }> = ({
+  fundo = FUNDO_PADRAO_DO_LIMPO,
+  marcas,
+}) => {
   const escolhido = (FUNDOS_DO_LIMPO as readonly string[]).includes(fundo) ? fundo : FUNDO_PADRAO_DO_LIMPO;
   const base = { position: "absolute" as const, inset: 0, background: COR_DO_FUNDO };
   if (escolhido === "chapado") return <div style={base} />;
   return (
     <div style={base}>
-      {escolhido === "reticula-aurora" || escolhido === "aurora" ? <Aurora /> : null}
+      {escolhido === "reticula-aurora" || escolhido === "aurora" ? <Aurora marcas={marcas} /> : null}
       <Grao opacidade={escolhido === "linho" ? 0.05 : 0.12} />
       {escolhido === "reticula-aurora" || escolhido === "reticula" ? <Reticula /> : null}
       {escolhido === "linho" ? <Linho /> : null}
@@ -297,7 +309,9 @@ export const PlacaLimpa: FC<{
   sobreVideo?: boolean;
   /** Tamanho: escala a partir do canto superior esquerdo (1 = o de sempre). */
   escala?: number;
-}> = ({ x, y, nome, papel, sobreVideo = false, escala = 1 }) => {
+  /** D-1343: o papel sai no acento das marcas do corte. */
+  marcas?: MarcasDoCorte;
+}> = ({ x, y, nome, papel, sobreVideo = false, escala = 1, marcas }) => {
   if (!nome && !papel) return null;
   return (
     <div
@@ -321,7 +335,7 @@ export const PlacaLimpa: FC<{
         <div style={{ fontSize: 28, fontWeight: 800, color: COR_DO_TEXTO, lineHeight: 1 }}>{nome}</div>
       ) : null}
       {papel ? (
-        <div style={{ fontSize: 20, fontWeight: 600, color: COR_DO_ACENTO, lineHeight: 1 }}>{papel}</div>
+        <div style={{ fontSize: 20, fontWeight: 600, color: luzesDoCorte(marcas).acento, lineHeight: 1 }}>{papel}</div>
       ) : null}
     </div>
   );

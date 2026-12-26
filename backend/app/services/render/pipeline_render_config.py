@@ -58,7 +58,7 @@ class ProjetoRenderConfig:
         """A config do render de um corte, com o estilo do palco dele no contexto (D-923)."""
         from app.services import palco_por_escopo
 
-        palco_por_escopo.fixar_para_render(getattr(projeto, "id", None), corte.id, "horizontal")
+        palco_por_escopo.fixar_do_corte(getattr(projeto, "id", None), corte, "horizontal")
         return cls.from_projeto(projeto)
 
     @property
@@ -88,7 +88,10 @@ class ProjetoRenderConfig:
         from app.services import palco_componentes
 
         componentes = palco_componentes.ler()
-        return cards_do_canal.props_para_renderer(componentes.estilo, componentes.cards)
+        return {
+            **cards_do_canal.props_para_renderer(componentes.estilo, componentes.cards),
+            **palco_componentes.marcas_do_render(componentes),
+        }
 
     def _preset_efetivo(self) -> str:
         """Preset tipográfico do render: o do projeto quando escolhido explicitamente,
