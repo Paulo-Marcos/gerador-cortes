@@ -49,6 +49,11 @@ Para olhar o canal inventado à mão, com o frontend que você quiser apontado p
 python -m e2e.servidor --porta 8297 --pasta <pasta vazia> [--sem-dados]
 ```
 
+## Mudar a suíte
+
+Os `.py` daqui são travados (`testes-sao-contrato`): mudar um caso, um dado ou uma sonda, e até
+acrescentar uma tela a `TELAS`, pede autorização do dono. Caso novo em arquivo novo é livre.
+
 ## Arquivos
 
 | Arquivo | O que tem |
