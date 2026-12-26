@@ -33,7 +33,7 @@ def test_o_trecho_longo_que_segura_e_uma_marca_so():
 def test_uma_queda_no_meio_separa_dois_trechos_que_seguram():
     parado = dict.fromkeys(range(1, 95), 0.0)
     seguram = _marcar({**parado, 50: 0.3}, ritmo=0.0).seguram
-    assert [(s.inicio_seg, s.fim_seg, s.variacao) for s in seguram] == [(30, 500, 0), (500, 950, 0)]
+    assert [(s.inicio_seg, s.fim_seg, s.variacao) for s in seguram] == [(30, 490, 0), (510, 950, 0)]
 
 
 def test_um_passo_de_acaso_no_meio_nao_parte_o_trecho():
