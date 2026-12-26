@@ -181,7 +181,7 @@ function Chave({ rotulo, className, tracejada }: { rotulo: string; className: st
 function Faixa({ rotulo, className }: { rotulo: string; className: string }) {
   return (
     <span className="flex items-center gap-1.5">
-      <span aria-hidden className={cn('h-3 w-3 rounded-[3px]', className)} />
+      <span aria-hidden className={cn('h-3 w-3', className)} />
       {rotulo}
     </span>
   );
