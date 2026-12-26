@@ -8,6 +8,7 @@ import { Miniatura } from '@/components/ui/miniatura';
 import { GrupoDeRadio, Radio } from '@/components/ui/radio';
 import type { DestinoPublicacao, StatusExportCorte } from '@/types/models';
 import { ICONE_DO_CONCEITO } from '@/upgrade/Icon';
+import { AvisoDoFinalAntigo } from './AvisoDoFinalAntigo';
 import { faltaSoACapa } from './envioSemCapa';
 import { destinosPublicados } from './listasDePublicacao';
 import { useCapaQueCarrega } from './PartesDaLinha';
@@ -89,6 +90,7 @@ export function EnviarAoYoutubeDialog({
           Este corte está sem capa: o YouTube vai mostrar um quadro qualquer do vídeo.
         </p>
       ) : null}
+      {corte ? <AvisoDoFinalAntigo cortes={[corte]} /> : null}
       {/* A nota mora no corpo: no rodapé, ao lado dos dois botões, ela os empurrava para baixo. */}
       <p className="mt-3 text-pequeno text-fg-3">Público e sem desfazer pelo app.</p>
     </Dialog>

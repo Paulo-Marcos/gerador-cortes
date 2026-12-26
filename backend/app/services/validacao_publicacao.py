@@ -28,6 +28,7 @@ from app.domain.corte.corte_mapper import cenas_fora_do_corte, extrair_cenas_rem
 from app.infrastructure.ffmpeg_runner import probe_duracao
 from app.models import Corte, MetadadoCorte
 from app.services import capa_do_envio
+from app.services.render.origem_dos_artefatos import final_ficou_para_tras
 from app.services.render.pipeline_corte_fields import _duracao_layout_corte
 from app.services.trava_de_capa import SEM_CAPA_GRAVADA, THUMBNAIL
 from sqlalchemy import select
@@ -235,6 +236,21 @@ def _checar_duracao(duracao_final: float | None, duracao_esperada: float) -> Che
     )
 
 
+def _checar_origem_do_final(defasado: bool) -> Checagem:
+    """AVISO (RN-76): o vídeo que vai subir saiu de um bruto que não é o de hoje."""
+    return Checagem(
+        "video_final_atual",
+        "Vídeo final do bruto atual",
+        ok=not defasado,
+        detalhe=(
+            "o bruto foi regerado depois; renderize de novo para o vídeo ter os trechos de agora"
+            if defasado
+            else ""
+        ),
+        bloqueante=False,
+    )
+
+
 class ValidacaoPublicacaoService:
     @classmethod
     async def validar(cls, corte_id: str) -> dict:
@@ -254,6 +270,7 @@ class ValidacaoPublicacaoService:
             projeto_id = corte.projeto_id
             duracao_esperada = _duracao_layout_corte(corte)
             cenas_raw = corte.cenas_remotion
+            final_defasado = await asyncio.to_thread(final_ficou_para_tras, corte)
             meta_snapshot = (
                 {
                     "titulo_youtube": meta.titulo_youtube,
@@ -279,6 +296,8 @@ class ValidacaoPublicacaoService:
                 detalhe="" if video_existe else "upload_ready/video.mp4 ausente",
             )
         )
+
+        checagens.append(_checar_origem_do_final(final_defasado))
 
         duracao_final = await probe_duracao(video_path) if video_existe else None
         checagens.append(_checar_duracao(duracao_final, duracao_esperada))

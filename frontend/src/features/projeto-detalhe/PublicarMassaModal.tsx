@@ -14,6 +14,7 @@ import { useQuandoDoLote } from '@/features/shorts/useQuandoDoLote';
 import { Icon, ICONE_DO_CONCEITO } from '@/upgrade/Icon';
 import { pedirGavetaDaFila } from '@/upgrade/useGavetaDaFila';
 import { mensagemErro } from '@/lib/mensagemErro';
+import { AvisoDoFinalAntigo } from './AvisoDoFinalAntigo';
 import { DestinoDoLote, useCanalDoEnvio } from './canalDoEnvio';
 import { CapaDoEnvio } from './CapaDoEnvio';
 import { pedidoDoLoteYoutube } from './pedidoDoLoteYoutube';
@@ -133,7 +134,7 @@ export function PublicarMassaModal({ open, onClose, projetoId, cortesProntos }: 
           erro={erro}
           enviando={enviando}
           enviado={loteEnviado}
-          vazio={totalProntos === 0}
+          cortes={escolhidos}
           total={total}
           pronto={quando.pronto}
           onClose={onClose}
@@ -201,14 +202,14 @@ function CortesDoLote({ projetoId, cortes }: { projetoId: string; cortes: Status
   );
 }
 
-/** Fora do miolo que rola: com muitos cortes, o erro e os botões seguem à vista. */
+/** Fora do miolo que rola: com muitos cortes, os avisos e os botões seguem à vista. */
 function RodapeDoLote({
-  erro, enviando, enviado, vazio, total, pronto, onClose, onPublicar,
+  erro, enviando, enviado, cortes, total, pronto, onClose, onPublicar,
 }: {
   erro: string | null;
   enviando: boolean;
   enviado: boolean;
-  vazio: boolean;
+  cortes: StatusExportCorte[];
   total: number;
   pronto: boolean;
   onClose: () => void;
@@ -216,6 +217,7 @@ function RodapeDoLote({
 }) {
   return (
     <>
+      <AvisoDoFinalAntigo cortes={cortes} className="basis-full" />
       {erro && (
         <p role="alert" className="flex basis-full items-center gap-1 text-pequeno text-erro">
           <Icon name="x-circle" className="shrink-0" /> {erro}
@@ -224,7 +226,7 @@ function RodapeDoLote({
       <Button type="button" variant={enviado ? 'secundario' : 'fantasma'} onClick={onClose} disabled={enviando}>
         {enviando ? 'Aguarde...' : 'Fechar'}
       </Button>
-      {!vazio && !enviado && (
+      {cortes.length > 0 && !enviado && (
         <Button variant="secundario" type="button" onClick={onPublicar} disabled={enviando || !pronto || total === 0}>
           {enviando ? <Icon name="loader-2" size={16} className="animate-spin" /> : <Icon name={ICONE_DO_CONCEITO.publicar} size={16} />}
           Publicar {total} {total === 1 ? 'corte' : 'cortes'}

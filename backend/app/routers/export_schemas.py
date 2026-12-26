@@ -39,6 +39,8 @@ class StatusExportCorte(RespostaApi):
     grade_pronta: bool
     overlays_prontos: bool
     video_pronto: bool
+    # RN-76: o vídeo pronto saiu de um bruto que não é o de hoje.
+    final_defasado: bool = False
     thumbnail_pronta: bool
     metadados_completos: bool
     pronto_publicar: bool
@@ -73,6 +75,8 @@ class StatusCorteBrutoResponse(RespostaApi):
     bruto_defasado: bool = False
     # RN-64: o que mudou depois do bruto foi a sincronia (a dos trechos fica no de cima).
     sincronia_mudou: bool = False
+    # RN-76: o `video.mp4` pronto saiu de outro bruto. Só avisa.
+    final_defasado: bool = False
 
 
 # ─── Publicação ──────────────────────────────────────────────────────────────

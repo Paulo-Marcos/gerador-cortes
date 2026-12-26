@@ -115,6 +115,20 @@ def _limpar_a_partir_de(
     _remover_arquivo_temporario(_video_final_temporario(video_final))
 
 
+# Faixa que a Fase 2 ocupa na barra de progresso: 35 ao entrar, 55 ao concluir.
+# Os chunks se distribuem no meio para a fila mostrar avanço enquanto renderiza.
+_OVERLAYS_PROGRESSO_INICIO = 35
+_OVERLAYS_PROGRESSO_FIM = 55
+
+
+def _progresso_overlays(concluidos: int, total: int) -> int:
+    """Posição na barra depois de `concluidos` de `total` chunks renderizados."""
+    if total <= 0:
+        return _OVERLAYS_PROGRESSO_FIM
+    faixa = _OVERLAYS_PROGRESSO_FIM - _OVERLAYS_PROGRESSO_INICIO
+    return _OVERLAYS_PROGRESSO_INICIO + round(faixa * min(concluidos, total) / total)
+
+
 def _video_final_temporario(video_final: Path) -> Path:
     return video_final.with_name(f"{video_final.stem}.rendering{video_final.suffix}")
 
