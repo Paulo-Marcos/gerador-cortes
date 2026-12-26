@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/components/ui/toaster';
+import { statusBrutoKey } from '@/shared/chavesDeCache';
 import type { StatusBrutoResponse } from '@/types/models';
 import { brutoApi, type GerarBrutoOpcoes } from './api/bruto';
 import { invalidaCorte, useCorte } from './useCortes';
@@ -9,7 +10,7 @@ import { mensagemErro } from '@/lib/mensagemErro';
 
 // O vídeo bruto do corte: o status, os passos e a geração. D-723: saiu do useEditor.
 
-export const statusBrutoKey = (id: string) => ['corte', id, 'status-bruto'] as const;
+export { statusBrutoKey };
 
 const emAndamento = (status?: string) => status === 'processando' || status === 'cortando';
 
@@ -92,6 +93,7 @@ export function useGerarBruto(corteId: string, projetoId?: string) {
         clip_gerado: false,
         bruto_defasado: false,
         sincronia_mudou: false,
+        final_defasado: false,
         clip_path: previous?.clip_path ?? '',
       });
       return { previous };

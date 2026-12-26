@@ -11089,6 +11089,11 @@ export interface components {
             /** Corte Id */
             corte_id: string;
             /**
+             * Final Defasado
+             * @default false
+             */
+            final_defasado: boolean;
+            /**
              * Sincronia Mudou
              * @default false
              */
@@ -11114,6 +11119,11 @@ export interface components {
             corte_id: string;
             /** Descricao Youtube */
             descricao_youtube: string | null;
+            /**
+             * Final Defasado
+             * @default false
+             */
+            final_defasado: boolean;
             /** Grade Pronta */
             grade_pronta: boolean;
             /** Metadados Completos */
