@@ -205,3 +205,35 @@ export function rascunhoDiz(r: Rascunho, parte: ParteDaSincronia): boolean {
     lida.atraso_ms === parte.atraso_ms
   );
 }
+
+export type WebcamAtrasada = Schema<'WebcamAtrasada'>;
+
+/**
+ * Onde a webcam atrasou a live inteira e ninguém disse o que fazer. Ajustar ou deixar como
+ * está cria uma parte, e o que ela cobre sai daqui; o ajuste do corte inteiro também responde.
+ */
+export function webcamSemResposta(
+  medida: Pick<SincroniaMedida, 'webcam_atrasada'> | undefined,
+  partes: ParteDaSincronia[],
+  ajusteInteiroMs: number,
+): WebcamAtrasada[] {
+  if (ajusteInteiroMs) return [];
+  return (medida?.webcam_atrasada ?? [])
+    .flatMap((atrasada) => tirarPartes(atrasada, partes).map((livre) => ({ ...atrasada, ...livre })))
+    .filter((a) => a.fim_seg - a.inicio_seg >= DURACAO_MINIMA_SEG);
+}
+
+/** As partes da resposta: com o atraso corrigido, ou com o que o bruto já faz hoje. */
+export const partesDaWebcam = (atrasadas: WebcamAtrasada[], corrigir: boolean): ParteDaSincronia[] =>
+  atrasadas.map((a) => ({
+    inicio_seg: arredondar(a.inicio_seg),
+    fim_seg: arredondar(a.fim_seg),
+    atraso_ms: a.ja_corrige_ms + (corrigir ? a.atraso_ms : 0),
+    alvo: 'webcam',
+  }));
+
+/** "cerca de 0,7 s atrasada": o décimo é o que a medida aguenta dizer. */
+export function dizerAtrasoDaWebcam(ms: number): string {
+  const segundos = (Math.abs(ms) / 1000).toFixed(1).replace('.', ',');
+  return `cerca de ${segundos} s ${ms > 0 ? 'atrasada' : 'adiantada'}`;
+}
