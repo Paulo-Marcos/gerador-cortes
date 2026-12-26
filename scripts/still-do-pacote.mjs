@@ -35,6 +35,8 @@ const PACOTES_ANTERIORES_GUARDADOS = 1;
 // Folga sobre o prazo do backend para empacotar; mais velha, é de um node morto.
 const IDADE_DE_SOBRA_MS = 60 * 60 * 1000;
 
+const TENTATIVAS_DE_PUBLICAR = 5;
+
 // `usaPublic: false` monta o pacote sem a cópia de `video-renderer/public/` (o
 // mascote do canal, ~160 MB). Só para composição que não chama `staticFile`.
 export function gerarStill({ entry, composicao, saidaDeTeste, usaPublic = true }) {
@@ -102,21 +104,37 @@ function estaPronto(pacote) {
 // Pacote pronto nunca é trocado: outro processo pode estar lendo dele agora. Por
 // isso o `rename` vem primeiro, sem conferir nem apagar antes: ele não passa por
 // cima de pasta com conteúdo, e entre conferir e apagar o outro publicaria.
+//
+// A repetição é para quando o outro mexe no destino entre um passo e o seguinte.
 function publicar(temporario, destino) {
+  let falha;
+  for (let tentativa = 0; tentativa < TENTATIVAS_DE_PUBLICAR; tentativa++) {
+    try {
+      renameSync(temporario, destino);
+      return;
+    } catch (erro) {
+      falha = erro;
+    }
+    if (estaPronto(destino)) {
+      apagarSemDerrubar(temporario);
+      return;
+    }
+    tirarQuebradoDaFrente(destino);
+  }
+  throw falha;
+}
+
+// Move em vez de apagar no lugar, e confere o que moveu: se o outro publicou
+// nesse meio-tempo, o pacote é bom e volta.
+function tirarQuebradoDaFrente(destino) {
+  const retirado = `${destino}.tmp-${process.pid}-retirado`;
   try {
-    renameSync(temporario, destino);
-    return;
-  } catch (erro) {
-    if (!existsSync(destino)) throw erro;
+    renameSync(destino, retirado);
+    if (estaPronto(retirado)) renameSync(retirado, destino);
+  } catch {
+    // Outro processo tirou, ou publicou, antes. A próxima tentativa vê como ficou.
   }
-  if (!estaPronto(destino)) {
-    // Pacote quebrado, de uma limpeza interrompida: sai da frente inteiro.
-    renameSync(destino, `${temporario}-quebrado`);
-    renameSync(temporario, destino);
-    apagarSemDerrubar(`${temporario}-quebrado`);
-    return;
-  }
-  apagarSemDerrubar(temporario);
+  apagarSemDerrubar(retirado);
 }
 
 function apagarPacotesAntigos(destino) {
@@ -131,13 +149,33 @@ function apagarPacotesAntigos(destino) {
   for (const item of antigos) {
     if (guardados.includes(item)) continue;
     if (item.temporario && Date.now() - item.data < IDADE_DE_SOBRA_MS) continue;
-    apagarSemDerrubar(item.caminho);
+    if (item.temporario) apagarSemDerrubar(item.caminho);
+    else apagarPacoteInteiro(item.caminho);
   }
 }
 
-// `null` quando a pasta sumiu depois de listada: outro processo a publicou ou apagou.
+// Sai do lugar antes de ser apagado: uma limpeza interrompida no meio deixaria o
+// `index.html` sem o resto, e esse pacote passaria por pronto para sempre. No
+// Windows, pasta em uso não se move, e então fica como está.
+function apagarPacoteInteiro(pacote) {
+  const retirado = `${pacote}.tmp-${process.pid}-retirado`;
+  try {
+    renameSync(pacote, retirado);
+  } catch (erro) {
+    console.warn(`pacote antigo nao apagado (${pacote}): ${erro.message}`);
+    return;
+  }
+  apagarSemDerrubar(retirado);
+}
+
+// `null` quando não dá para ler: a pasta sumiu depois de listada ou, no Windows,
+// está sendo excluída por outro processo.
 function dataDaPasta(caminho) {
-  return statSync(caminho, { throwIfNoEntry: false })?.mtimeMs ?? null;
+  try {
+    return statSync(caminho).mtimeMs;
+  } catch {
+    return null;
+  }
 }
 
 // Limpeza é faxina: arquivo preso no Windows não pode derrubar o PNG que acabou
