@@ -4,11 +4,12 @@ import { COR_DO_ACENTO } from "../youtube-bg/palco-limpo";
 import { Bloco, COLUNA, LarguraNaCaixaContext, GIZ_35, GIZ_55, Kicker, TIPO, Traco, linhasDoBloco } from "./Bloco";
 import { Enquadramento, estaNaZona } from "./Enquadramento";
 import { useEstiloDasCenas } from "./estilo-das-cenas";
+import { VAO_ENTRE_MARCOS, desenhoDaLinhaDoTempo } from "./orientacao-da-linha-do-tempo";
 
 // D-916: as cenas LARGAS, de quadro e de rodapé no estilo limpo (canvas
 // "Catálogo B"). Na coluna do palco compartilhado elas encolhem para 440 —
 // comparativo empilhado, linha do tempo em lista — porque a zona do corte é
-// estreita; sobre o vídeo cheio usam a largura do catálogo.
+// estreita; sobre o vídeo cheio usam a largura do catálogo, ou a da caixa do canal.
 
 type Cena = { cena: CenaRemotion };
 
@@ -115,31 +116,41 @@ export const CenaListaLimpo: FC<Cena> = ({ cena }) => (
 );
 
 /** Linha do tempo: o traço vira trilho de 2 px com pontos no acento (o último em giz). */
-export const CenaLinhaTempoLimpo: FC<Cena> = ({ cena }) => {
-  const naZona = estaNaZona(cena);
+export const CenaLinhaTempoLimpo: FC<Cena> = ({ cena }) => (
+  <Enquadramento cena={cena}>
+    <LinhaDoTempoDoCard cena={cena} />
+  </Enquadramento>
+);
+
+// Filho do Enquadramento, como o comparativo: só aqui existe a largura da caixa.
+const LinhaDoTempoDoCard: FC<Cena> = ({ cena }) => {
+  const { zona_no_cheio: caixa, escala } = useEstiloDasCenas();
+  const larguraPedida = useContext(LarguraNaCaixaContext);
   const marcos = (cena.marcos ?? []).slice(0, 5);
+  const naZona = estaNaZona(cena);
+  // Na zona da compartilhada a escala do canal não entra: ela é só do vídeo cheio.
+  const espaco = naZona ? (cena.layout_card_zone ?? null) : caixa;
+  const { emPe, largura } = desenhoDaLinhaDoTempo(Math.max(1, marcos.length), espaco, naZona ? 1 : escala, larguraPedida);
   return (
-    <Enquadramento cena={cena}>
-      <div style={{ width: naZona ? COLUNA : 1100, display: "flex", flexDirection: "column", gap: 24 }}>
-        {cena.texto ? <Kicker>{cena.texto}</Kicker> : null}
-        <div style={{ position: "relative", paddingTop: naZona ? 0 : 24, paddingLeft: naZona ? 24 : 0 }}>
-          <div style={{ position: "absolute", background: "rgba(243,242,238,0.25)", ...(naZona ? { left: 5, top: 0, bottom: 0, width: 2 } : { left: 0, right: 0, top: 10, height: 2 }) }} />
-          <div style={{ display: "grid", gap: 24, gridTemplateColumns: naZona ? "1fr" : `repeat(${Math.max(1, marcos.length)}, minmax(0, 1fr))` }}>
-            {marcos.map((marco, i) => {
-              const ultimo = i === marcos.length - 1 && marcos.length > 2;
-              return (
-                <div key={`${i}-${marco.data}`} style={{ position: "relative", color: ultimo ? GIZ_55 : undefined }}>
-                  <div style={{ position: "absolute", width: 12, height: 12, borderRadius: "50%", background: ultimo ? GIZ_35 : COR_DO_ACENTO, ...(naZona ? { left: -24, top: 10 } : { left: 0, top: -20 }) }} />
-                  <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: "-0.02em" }}>{marco.data}</div>
-                  <div style={{ fontSize: 20, fontWeight: 700, lineHeight: 1.2, marginTop: 4 }}>{marco.titulo}</div>
-                  {marco.detalhe ? <div style={{ fontSize: 16, color: GIZ_55, marginTop: 4 }}>{marco.detalhe}</div> : null}
-                </div>
-              );
-            })}
-          </div>
+    <div style={{ width: largura, display: "flex", flexDirection: "column", gap: 24 }}>
+      {cena.texto ? <Kicker>{cena.texto}</Kicker> : null}
+      <div style={{ position: "relative", paddingTop: emPe ? 0 : 24, paddingLeft: emPe ? 24 : 0 }}>
+        <div style={{ position: "absolute", background: "rgba(243,242,238,0.25)", ...(emPe ? { left: 5, top: 0, bottom: 0, width: 2 } : { left: 0, right: 0, top: 10, height: 2 }) }} />
+        <div style={{ display: "grid", gap: VAO_ENTRE_MARCOS, gridTemplateColumns: `repeat(${emPe ? 1 : Math.max(1, marcos.length)}, minmax(0, 1fr))` }}>
+          {marcos.map((marco, i) => {
+            const ultimo = i === marcos.length - 1 && marcos.length > 2;
+            return (
+              <div key={`${i}-${marco.data}`} style={{ position: "relative", overflowWrap: "break-word", color: ultimo ? GIZ_55 : undefined }}>
+                <div style={{ position: "absolute", width: 12, height: 12, borderRadius: "50%", background: ultimo ? GIZ_35 : COR_DO_ACENTO, ...(emPe ? { left: -24, top: 10 } : { left: 0, top: -20 }) }} />
+                <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: "-0.02em" }}>{marco.data}</div>
+                <div style={{ fontSize: 20, fontWeight: 700, lineHeight: 1.2, marginTop: 4 }}>{marco.titulo}</div>
+                {marco.detalhe ? <div style={{ fontSize: 16, color: GIZ_55, marginTop: 4 }}>{marco.detalhe}</div> : null}
+              </div>
+            );
+          })}
         </div>
       </div>
-    </Enquadramento>
+    </div>
   );
 };
 
