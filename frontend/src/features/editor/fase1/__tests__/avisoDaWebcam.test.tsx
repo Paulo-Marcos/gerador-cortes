@@ -18,7 +18,7 @@ const MEDIDA: SincroniaMedida = {
   medida: 'medida',
   caixas: { webcam: CAIXA, tela: CAIXA },
   automaticas: [],
-  webcam_atrasada: [{ inicio_seg: 0, fim_seg: 100, atraso_ms: 700 }],
+  webcam_atrasada: [{ inicio_seg: 0, fim_seg: 100, atraso_ms: 700, ja_corrige_ms: 0 }],
 };
 const parte = (inicio_seg: number, fim_seg: number, atraso_ms: number): ParteDaSincronia => ({
   inicio_seg, fim_seg, atraso_ms, alvo: 'webcam',
@@ -70,12 +70,8 @@ describe('o que falta responder', () => {
   });
 
   it('soma o atraso geral ao degrau que o bruto já corrige, e deixar mantém o degrau', () => {
-    const medida: SincroniaMedida = {
-      ...MEDIDA,
-      automaticas: [
-        { camada: 'webcam', inicio_seg: 40, fim_seg: 60, atraso_ms: 300, trechos: [{ inicio_seg: 40, fim_seg: 60 }], no_bruto: true },
-      ],
-    };
+    const pedaco = (inicio_seg: number, fim_seg: number, ja_corrige_ms: number) => ({ inicio_seg, fim_seg, atraso_ms: 700, ja_corrige_ms });
+    const medida = { webcam_atrasada: [pedaco(0, 40, 0), pedaco(40, 60, 300), pedaco(60, 100, 0)] };
     const atrasadas = webcamSemResposta(medida, [], 0);
     expect(partesDaWebcam(atrasadas, true)).toEqual([parte(0, 40, 700), parte(40, 60, 1000), parte(60, 100, 700)]);
     expect(partesDaWebcam(atrasadas, false)).toEqual([parte(0, 40, 0), parte(40, 60, 300), parte(60, 100, 0)]);

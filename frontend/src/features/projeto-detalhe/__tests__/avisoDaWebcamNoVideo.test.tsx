@@ -15,7 +15,7 @@ function desenhar(corte: Partial<Corte> = {}) {
   const client = new QueryClient();
   client.setQueryData(['sincronia-por-parte', c.id, c.inicio_seg, c.fim_seg], {
     medida: 'sem_medida', caixas: { webcam: CAIXA, tela: CAIXA }, automaticas: [],
-    webcam_atrasada: [{ inicio_seg: 10, fim_seg: 40, atraso_ms: 700 }, { inicio_seg: 40, fim_seg: 60, atraso_ms: -400 }],
+    webcam_atrasada: [{ inicio_seg: 10, fim_seg: 40, atraso_ms: 700, ja_corrige_ms: 0 }, { inicio_seg: 40, fim_seg: 60, atraso_ms: -400, ja_corrige_ms: 0 }],
   });
   return renderToStaticMarkup(
     <QueryClientProvider client={client}><MemoryRouter><AvisoDaWebcamNoVideo cortes={[c]} /></MemoryRouter></QueryClientProvider>,

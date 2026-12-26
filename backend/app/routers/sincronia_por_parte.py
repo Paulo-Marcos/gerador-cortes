@@ -45,12 +45,15 @@ class WebcamAtrasada(IntervaloDaLive):
     """A live inteira com a webcam atrasada. O valor é aproximado, e o bruto não o corrige."""
 
     atraso_ms: int
+    # O degrau que o bruto corrige ali, por cima do atraso geral (RN-56).
+    ja_corrige_ms: int
 
 
 class SincroniaDoCorteResponse(RespostaComCamposOpcionais):
     medida: Literal["sem_medida", "sem_sinal", "medida"]
     caixas: CaixasDasCamadas
     automaticas: list[ParteAutomatica]
+    # Vem sempre; opcional no contrato porque as medidas dos testes travados não o trazem.
     webcam_atrasada: list[WebcamAtrasada] | None = None
 
 

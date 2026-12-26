@@ -40,7 +40,7 @@ export function AvisoDaWebcam({ medida, partes, ajusteInteiroMs, onAcrescentar }
             <span className="whitespace-nowrap font-mono tabular-nums text-fg">
               {segParaHms(a.inicio_seg)} → {segParaHms(a.fim_seg)}
             </span>{' '}
-            {dizerAtrasoDaWebcam(a.atrasoMs)}
+            {dizerAtrasoDaWebcam(a.atraso_ms)}
           </li>
         ))}
       </ul>

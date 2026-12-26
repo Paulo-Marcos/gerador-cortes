@@ -11819,6 +11819,8 @@ export interface components {
             fim_seg: number;
             /** Inicio Seg */
             inicio_seg: number;
+            /** Ja Corrige Ms */
+            ja_corrige_ms: number;
         };
         /** YouTubeUploadRequest */
         YouTubeUploadRequest: {

@@ -40,7 +40,7 @@ async def test_a_passagem_da_live_atrasada_avisa_no_corte(
     async with sessoes() as db, db.begin():
         p2 = await db.get_one(Projeto, "p2")
         medida = json.loads(p2.sincronia_da_live)
-        medida["camadas"]["webcam"] |= {"degraus": [], "atraso_normal_ms": 700}
+        medida["camadas"]["webcam"] |= {"degraus": [], "atraso_da_live_ms": 700}
         p2.sincronia_da_live = json.dumps(medida)
     if live_removida:
         assert (await cliente.delete("/api/projetos/p2")).status_code == 200
@@ -48,4 +48,6 @@ async def test_a_passagem_da_live_atrasada_avisa_no_corte(
     (corte,) = await _cortes(sessoes, await _gerar(cliente))
     lido = await cliente.get(f"/api/sincronia-por-parte/{corte.id}")
     # A primeira passagem, da outra live, ocupa os 4 s iniciais do vídeo.
-    assert lido.json()["webcam_atrasada"] == [{"inicio_seg": 4.0, "fim_seg": 8.0, "atraso_ms": 700}]
+    assert lido.json()["webcam_atrasada"] == [
+        {"inicio_seg": 4.0, "fim_seg": 8.0, "atraso_ms": 700, "ja_corrige_ms": 0}
+    ]

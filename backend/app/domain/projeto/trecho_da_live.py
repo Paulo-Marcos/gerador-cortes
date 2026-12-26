@@ -5,11 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.domain.projeto.fala_do_intervalo import palavras_com_tempo
-from app.domain.projeto.sincronia_da_live import (
-    converter_degraus_em_json,
-    ler_atraso_da_live_inteira,
-    ler_degraus,
-)
+from app.domain.projeto.sincronia_da_live import converter_degraus_em_json, ler_degraus
 from app.domain.projeto.transcricao_utils import limpar_e_ordenar_transcricao
 
 
@@ -77,7 +73,7 @@ def recortar_medida(
     if not conclusiva:
         return {"caixa": caixa, "degraus": [], "sem_sinal": True}
     recorte = {"caixa": caixa, "degraus": degraus}
-    atraso_ms = ler_atraso_da_live_inteira(webcam)
+    atraso_ms = webcam.get("atraso_da_live_ms")
     return {**recorte, "atraso_da_live_ms": atraso_ms} if atraso_ms else recorte
 
 

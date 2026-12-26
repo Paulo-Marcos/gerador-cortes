@@ -8,6 +8,7 @@ operador vê: onde a câmera ou a tela saiu de sincronia e o que o bruto faz a r
 from __future__ import annotations
 
 import json
+from itertools import groupby
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +16,7 @@ from app.core.channel_paths import resolver_do_projeto
 from app.database import AsyncSessionLocal
 from app.domain.compartilhado.erros import NaoEncontrado
 from app.domain.corte.segment_calculator import mesclar_desvios_sobrepostos
-from app.domain.projeto.sincronia_da_live import ler_atraso_da_live_inteira, ler_degraus
+from app.domain.projeto.sincronia_da_live import ler_degraus
 from app.infrastructure import trechos_do_bruto
 from app.models import Corte, Projeto
 from app.services.export import (
@@ -56,19 +57,37 @@ def _listar_webcam_atrasada(
 ) -> list[dict[str, Any]]:
     """Onde o corte vem de uma live com a webcam atrasada do começo ao fim (RN-56).
 
-    No vídeo montado, uma por passagem: cada live tem o seu atraso.
+    No vídeo montado, uma por passagem: cada live tem o seu atraso, e a emenda já gravou a
+    correção dos degraus. Na live, uma por correção: `ja_corrige_ms` é o que o bruto faz ali.
     """
     inicio, fim = _intervalo_dentro_do_video(corte, projeto)
     if projeto.video_montado:
-        atrasadas = projeto.video_montado.webcam_atrasada
-    else:
-        atraso_ms = ler_atraso_da_live_inteira(medida["camadas"]["webcam"]) if medida else 0
-        atrasadas = [(inicio, fim, atraso_ms)] if atraso_ms else []
-    return [
-        {"inicio_seg": max(de, inicio), "fim_seg": min(ate, fim), "atraso_ms": atraso_ms}
-        for de, ate, atraso_ms in atrasadas
-        if de < fim and ate > inicio
+        return [
+            _atrasada(max(de, inicio), min(ate, fim), atraso_ms, 0)
+            for de, ate, atraso_ms in projeto.video_montado.webcam_atrasada
+            if de < fim and ate > inicio
+        ]
+    if medida is None or not (atraso_ms := medida["camadas"]["webcam"].get("atraso_da_live_ms")):
+        return []
+    desvios = mesclar_desvios_sobrepostos(_desvios_do_corte(corte, corte.id))
+    segmentos = sorted(_segmentos_do_bruto(corte, inicio, fim, desvios))
+    corrigidos = zip(segmentos, listar_atrasos_da_webcam(medida, segmentos), strict=True)
+    # Os trechos vizinhos com a mesma correção são um só: o que sai do bruto entre eles não
+    # precisa de parte, e um corte aceita poucas.
+    vizinhos = [
+        (ja_corrige_ms, [segmento for segmento, _ in grupo])
+        for ja_corrige_ms, grupo in groupby(corrigidos, key=lambda par: par[1])
     ]
+    return [_atrasada(g[0][0], g[-1][1], atraso_ms, ja) for ja, g in vizinhos]
+
+
+def _atrasada(inicio: float, fim: float, atraso_ms: int, ja_corrige_ms: int) -> dict[str, Any]:
+    return {
+        "inicio_seg": inicio,
+        "fim_seg": fim,
+        "atraso_ms": atraso_ms,
+        "ja_corrige_ms": ja_corrige_ms,
+    }
 
 
 def _ler_medida(projeto: Projeto) -> dict[str, Any] | None:

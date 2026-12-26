@@ -15530,12 +15530,17 @@
           "inicio_seg": {
             "title": "Inicio Seg",
             "type": "number"
+          },
+          "ja_corrige_ms": {
+            "title": "Ja Corrige Ms",
+            "type": "integer"
           }
         },
         "required": [
           "inicio_seg",
           "fim_seg",
-          "atraso_ms"
+          "atraso_ms",
+          "ja_corrige_ms"
         ],
         "title": "WebcamAtrasada",
         "type": "object"

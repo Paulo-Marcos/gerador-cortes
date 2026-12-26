@@ -39,7 +39,7 @@ export function AvisoDaWebcamNoVideo({ cortes }: { cortes: Corte[] }) {
           <p className="min-w-0 flex-1 basis-64">
             A webcam parece fora da voz e saiu sem correção:{' '}
             {atrasadas
-              .map((a) => `${segParaHms(a.inicio_seg)} → ${segParaHms(a.fim_seg)}, ${dizerAtrasoDaWebcam(a.atrasoMs)}`)
+              .map((a) => `${segParaHms(a.inicio_seg)} → ${segParaHms(a.fim_seg)}, ${dizerAtrasoDaWebcam(a.atraso_ms)}`)
               .join('; ')}
             .
           </p>

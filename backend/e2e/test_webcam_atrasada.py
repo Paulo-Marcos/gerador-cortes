@@ -22,7 +22,7 @@ _AVISO = "A webcam parece fora da voz"
 def _com_a_webcam_atrasada(pagina: Page, api: str) -> None:
     def sincronia(rota: Route) -> None:
         resposta = rota.fetch()
-        atrasada = {"inicio_seg": 0, "fim_seg": 3600, "atraso_ms": 700}
+        atrasada = {"inicio_seg": 0, "fim_seg": 3600, "atraso_ms": 700, "ja_corrige_ms": 0}
         dados = {**resposta.json(), "medida": "medida", "automaticas": []}
         rota.fulfill(response=resposta, json={**dados, "webcam_atrasada": [atrasada]})
 

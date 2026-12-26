@@ -93,7 +93,7 @@ export function pedacosDaPrevia(
   return emOrdem([...aMao, ...daMedida].filter((p) => p.atrasoMs !== 0));
 }
 
-function tirarPartes(trecho: Intervalo, partes: Intervalo[]): Intervalo[] {
+function tirarPartes(trecho: Intervalo, partes: ParteDaSincronia[]): Intervalo[] {
   const sobras: Intervalo[] = [];
   let cursor = trecho.inicio_seg;
   for (const parte of emOrdem(partes).filter((p) => cruzam(p, trecho))) {
@@ -206,34 +206,21 @@ export function rascunhoDiz(r: Rascunho, parte: ParteDaSincronia): boolean {
   );
 }
 
-export interface WebcamAtrasada extends Intervalo {
-  /** Quanto falta corrigir. Aproximado: a live não tem trecho bom com que comparar (RN-56). */
-  atrasoMs: number;
-  /** O que o bruto já corrige ali: o degrau que a medida achou por cima do atraso geral. */
-  jaCorrigeMs: number;
-}
+export type WebcamAtrasada = Schema<'WebcamAtrasada'>;
 
 /**
  * Onde a webcam atrasou a live inteira e ninguém disse o que fazer. Ajustar ou deixar como
  * está cria uma parte, e o que ela cobre sai daqui; o ajuste do corte inteiro também responde.
  */
 export function webcamSemResposta(
-  medida: Pick<SincroniaMedida, 'automaticas' | 'webcam_atrasada'> | undefined,
+  medida: Pick<SincroniaMedida, 'webcam_atrasada'> | undefined,
   partes: ParteDaSincronia[],
   ajusteInteiroMs: number,
 ): WebcamAtrasada[] {
-  if (!medida || ajusteInteiroMs) return [];
-  const corrigidos = medida.automaticas.flatMap((a) => a.trechos.map((t) => ({ ...t, jaCorrigeMs: a.atraso_ms })));
-  const achados = (medida.webcam_atrasada ?? []).flatMap((atrasada) => [
-    ...tirarPartes(atrasada, emOrdem(corrigidos)).map((t) => ({ ...t, jaCorrigeMs: 0 })),
-    ...corrigidos.filter((c) => cruzam(c, atrasada)).map((c) => ({
-      inicio_seg: Math.max(c.inicio_seg, atrasada.inicio_seg),
-      fim_seg: Math.min(c.fim_seg, atrasada.fim_seg),
-      jaCorrigeMs: c.jaCorrigeMs,
-    })),
-  ].map((t) => ({ ...t, atrasoMs: atrasada.atraso_ms })));
-  const livres = achados.flatMap((a) => tirarPartes(a, partes).map((t) => ({ ...a, ...t })));
-  return emOrdem(livres.filter((a) => a.fim_seg - a.inicio_seg >= DURACAO_MINIMA_SEG));
+  if (ajusteInteiroMs) return [];
+  return (medida?.webcam_atrasada ?? [])
+    .flatMap((atrasada) => tirarPartes(atrasada, partes).map((livre) => ({ ...atrasada, ...livre })))
+    .filter((a) => a.fim_seg - a.inicio_seg >= DURACAO_MINIMA_SEG);
 }
 
 /** As partes da resposta: com o atraso corrigido, ou com o que o bruto já faz hoje. */
@@ -241,7 +228,7 @@ export const partesDaWebcam = (atrasadas: WebcamAtrasada[], corrigir: boolean): 
   atrasadas.map((a) => ({
     inicio_seg: arredondar(a.inicio_seg),
     fim_seg: arredondar(a.fim_seg),
-    atraso_ms: a.jaCorrigeMs + (corrigir ? a.atrasoMs : 0),
+    atraso_ms: a.ja_corrige_ms + (corrigir ? a.atraso_ms : 0),
     alvo: 'webcam',
   }));
 

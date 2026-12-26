@@ -32,7 +32,9 @@ from app.domain.projeto.sincronia_da_live import (
     converter_caixa_em_pixels,
     converter_degraus_em_json,
     deu_para_medir,
+    falta_confirmar_o_atraso,
     listar_instantes_das_janelas,
+    medir_atraso_da_live_inteira,
     medir_atraso_normal,
     passa_do_vies,
 )
@@ -157,7 +159,8 @@ async def _ler_live(projeto_id: str) -> _Live | None:
 
 
 async def _esta_em_dia(medida: dict, layout: dict[str, Any], video: Path) -> bool:
-    if medida.get("versao") != VERSAO:
+    # Só a que parece atrasada é medida de novo: subir a versão refaria todas as lives.
+    if medida.get("versao") != VERSAO or falta_confirmar_o_atraso(medida["camadas"]["webcam"]):
         return False
     atual = await _caixa_da_webcam(layout, video)
     return atual is None or medida["camadas"]["webcam"]["caixa"] == atual
@@ -214,6 +217,7 @@ async def _medir(video: Path, layout: dict[str, Any]) -> dict | None:
             "janelas_com_rosto": len(janelas),
             "conclusiva": deu_para_medir(janelas),
             "atraso_normal_ms": medir_atraso_normal(janelas),
+            "atraso_da_live_ms": medir_atraso_da_live_inteira(janelas),
             "degraus": converter_degraus_em_json(achar_degraus(janelas)),
         }
     return {"versao": VERSAO, "medida_em": datetime.now(UTC).isoformat(), "camadas": camadas}
