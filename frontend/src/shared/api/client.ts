@@ -1,6 +1,7 @@
 import createClient from 'openapi-fetch';
 import { ORIGEM_API } from '@/lib/apiBase';
 import type { paths } from './contract';
+import { contarEscrita } from './escritasEmVoo';
 import { rejeitarErros } from './problem';
 
 // O cliente HTTP da API, gerado do contrato (D-721).
@@ -14,7 +15,7 @@ export function criarCliente(baseUrl: string) {
     baseUrl,
     // Resolvido a cada chamada, e não guardado na criação: os testes trocam o
     // `fetch` global depois que este módulo já foi importado.
-    fetch: (requisicao) => globalThis.fetch(requisicao),
+    fetch: (requisicao) => contarEscrita(requisicao.method, () => globalThis.fetch(requisicao)),
   });
   cliente.use(rejeitarErros);
   return cliente;
