@@ -167,6 +167,7 @@ function BlocoDeDescricao({ card }: { card: EstadoDoCard }) {
           ))}
         </span>
       </button>
+      <AvisoDosCapitulos avisos={card.meta?.avisos_dos_capitulos ?? []} />
       {aberto && (
         <div className="grid gap-3 border-t border-fio p-3">
           <div>
@@ -194,6 +195,17 @@ function BlocoDeDescricao({ card }: { card: EstadoDoCard }) {
         </div>
       )}
     </section>
+  );
+}
+
+/** RN-74: à vista mesmo com o bloco fechado; o YouTube ignora a lista inteira sem dizer nada. */
+function AvisoDosCapitulos({ avisos }: { avisos: string[] }) {
+  if (avisos.length === 0) return null;
+  return (
+    <p role="status" className="flex items-start gap-1.5 px-3 pb-2.5 text-pequeno text-aviso">
+      <Icon name="triangle-alert" className="mt-0.5 shrink-0" />
+      <span>O YouTube não vai mostrar os capítulos: {avisos.join('; ')}.</span>
+    </p>
   );
 }
 

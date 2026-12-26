@@ -8579,6 +8579,13 @@
             "title": "Atualizado Em",
             "type": "string"
           },
+          "avisos_dos_capitulos": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Avisos Dos Capitulos",
+            "type": "array"
+          },
           "canal_credito": {
             "title": "Canal Credito",
             "type": "string"
@@ -13868,6 +13875,14 @@
       "StatusExportCorte": {
         "description": "Onde cada corte aprovado está no caminho até a publicação.",
         "properties": {
+          "avisos_do_envio": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Avisos Do Envio",
+            "type": "array"
+          },
           "cenas_em_geracao": {
             "default": false,
             "title": "Cenas Em Geracao",
@@ -13997,6 +14012,7 @@
           "overlays_prontos",
           "video_pronto",
           "final_defasado",
+          "avisos_do_envio",
           "thumbnail_pronta",
           "metadados_completos",
           "pronto_publicar",

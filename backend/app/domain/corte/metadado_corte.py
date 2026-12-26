@@ -13,6 +13,11 @@ E o que a geração pode gravar sem pedido de substituir (D-1043): só o que fal
 import json
 import re
 
+from app.domain.corte.capitulos import (
+    MINIMO_DE_CAPITULOS,
+    segundos_do_tempo,
+    tempo_do_capitulo,
+)
 from app.domain.corte.reading_metadata import (
     remover_emojis_texto_capa,
     remover_prefixo_leitura_titulo,
@@ -22,9 +27,6 @@ from app.domain.corte.reading_metadata import (
 _ROTULO_PROVISORIO = re.compile(r"Corte manual #\d+(?: \(\d+\))*")
 
 _CAMPOS_EM_LISTA = {"tags_youtube", "opcoes_titulo", "opcoes_texto_capa"}
-
-# O YouTube só mostra capítulos a partir de três marcas.
-_MINIMO_DE_CAPITULOS = 3
 
 
 def rotulo_de_corte_manual(posicao: int) -> str:
@@ -61,7 +63,7 @@ def formatar_bloco_capitulos(chapters: list | None) -> str:
     crescentes — então, diante de lista vazia, curta ou malformada, devolvemos
     ``""`` (nenhum bloco) em vez de um bloco quebrado que só polui a descrição.
     """
-    if not chapters or len(chapters) < _MINIMO_DE_CAPITULOS:
+    if not chapters or len(chapters) < MINIMO_DE_CAPITULOS:
         return ""
     linhas: list[str] = []
     for cap in chapters:
@@ -71,7 +73,9 @@ def formatar_bloco_capitulos(chapters: list | None) -> str:
         titulo = str(cap.get("titulo", "")).strip()
         if not inicio or not titulo:
             return ""
-        linhas.append(f"{inicio} {titulo}")
+        # "0:00" vale: sem isto, a lista inteira sumia por um dígito (RN-74).
+        segundos = segundos_do_tempo(inicio)
+        linhas.append(f"{inicio if segundos is None else tempo_do_capitulo(segundos)} {titulo}")
     if not linhas[0].startswith("00:00"):
         return ""
     return "Capítulos:\n" + "\n".join(linhas)

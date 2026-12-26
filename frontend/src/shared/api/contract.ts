@@ -9131,6 +9131,8 @@ export interface components {
              * Format: date-time
              */
             atualizado_em?: string;
+            /** Avisos Dos Capitulos */
+            avisos_dos_capitulos?: string[];
             /** Canal Credito */
             canal_credito?: string;
             /** Candidato Shorts */
@@ -11262,6 +11264,11 @@ export interface components {
          * @description Onde cada corte aprovado está no caminho até a publicação.
          */
         StatusExportCorte: {
+            /**
+             * Avisos Do Envio
+             * @default []
+             */
+            avisos_do_envio: string[];
             /**
              * Cenas Em Geracao
              * @default false

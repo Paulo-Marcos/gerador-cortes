@@ -159,7 +159,7 @@ def juntar_as_regioes(primeiro: Corte, segundo: Corte) -> RegioesJuntas:
         em_duvida = em_duvida or _em_duvida(estado)
         conhecidos[corte.id] = estado.trechos or _trechos_do_registro(corte)
         # Os de hoje podem não ser os do bruto: há remoção que ainda não virou bruto.
-        do_bruto = conhecidos[corte.id] or _trechos_de_hoje(corte)
+        do_bruto = conhecidos[corte.id] or trechos_de_hoje(corte)
         desloca = sum(fim - ini for ini, fim in trechos)
         if corte.arquivo_clip_path and dele and not conhecidos[corte.id]:
             em_duvida = True
@@ -269,11 +269,12 @@ def _trechos_do_registro(corte: Corte) -> list[Trecho]:
     return trechos_do_bruto.ler_trechos(bruto) or []
 
 
-def _trechos_de_hoje(corte: Corte) -> list[Trecho]:
+def trechos_de_hoje(corte: Corte) -> list[Trecho]:
+    """Os trechos que o corte manda hoje, que o bruto pode ainda não ter."""
     inicio, fim = float(corte.inicio_seg or 0.0), float(corte.fim_seg or 0.0)
     try:
         desvios = [normalizar_desvio(d) for d in json.loads(corte.desvios or "[]")]
-    except ValueError:
+    except (ValueError, TypeError):
         desvios = []
     blocos = arranjo_blocos.reconciliar(arranjo_blocos.parse(corte.arranjo_blocos), inicio, fim)
     segmentos = arranjo_blocos.segmentos_na_ordem(blocos, inicio, fim, desvios)

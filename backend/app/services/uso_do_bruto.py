@@ -1,4 +1,4 @@
-"""Quem está lendo o bruto e quem quer trocá-lo não se cruzam (RN-72, RN-73).
+"""Quem está lendo o bruto e quem quer trocá-lo não se cruzam (RN-72 a RN-74).
 
 O render do short lê o arquivo do bruto, a janela e a transcrição em momentos diferentes,
 ao longo de minutos. Trocar o bruto no meio misturaria os dois: a janela de um com a fala
@@ -19,6 +19,7 @@ from pathlib import Path
 
 from app.domain.compartilhado.tempo_da_live import Trecho
 from app.models import Corte
+from app.services.capitulos_do_corte import levar_os_capitulos
 from app.services.regioes_do_bruto import levar_as_regioes
 from app.services.shorts_do_bruto import levar_os_shorts
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -69,6 +70,7 @@ async def troca_do_bruto(
                 await portao.aviso.wait_for(lambda: not portao.lendo)
             await levar_as_regioes(db, corte, bruto, segmentos)
             await levar_os_shorts(db, corte)
+            await levar_os_capitulos(db, corte)
             yield
         finally:
             portao.trocando -= 1

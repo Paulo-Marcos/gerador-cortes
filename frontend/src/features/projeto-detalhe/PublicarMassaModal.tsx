@@ -14,7 +14,7 @@ import { useQuandoDoLote } from '@/features/shorts/useQuandoDoLote';
 import { Icon, ICONE_DO_CONCEITO } from '@/upgrade/Icon';
 import { pedirGavetaDaFila } from '@/upgrade/useGavetaDaFila';
 import { mensagemErro } from '@/lib/mensagemErro';
-import { AvisoDoFinalAntigo } from './AvisoDoFinalAntigo';
+import { AvisosDoEnvio } from './AvisosDoEnvio';
 import { DestinoDoLote, useCanalDoEnvio } from './canalDoEnvio';
 import { CapaDoEnvio } from './CapaDoEnvio';
 import { pedidoDoLoteYoutube } from './pedidoDoLoteYoutube';
@@ -217,7 +217,7 @@ function RodapeDoLote({
 }) {
   return (
     <>
-      <AvisoDoFinalAntigo cortes={cortes} className="basis-full" />
+      <AvisosDoEnvio cortes={cortes} className="basis-full" />
       {erro && (
         <p role="alert" className="flex basis-full items-center gap-1 text-pequeno text-erro">
           <Icon name="x-circle" className="shrink-0" /> {erro}
