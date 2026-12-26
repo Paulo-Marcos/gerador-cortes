@@ -3,6 +3,7 @@
 from app.domain.passagem.montagem import Escolha, PapelDaPassagem
 from app.routers.resposta_api import RespostaApi
 from app.services import montagens, video_da_montagem
+from app.services.projeto_do_roteiro import SituacaoDoVideo
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict
 
@@ -28,6 +29,18 @@ class ItemDaMontagemResponse(_DoServico):
     papel: PapelDaPassagem | None
 
 
+class VideoDoTemaResponse(_DoServico):
+    projeto_id: str
+    situacao: SituacaoDoVideo
+    # Por que falhou; vazio nas outras situações.
+    motivo: str
+    # Falso quando o roteiro mudou depois de este vídeo ser gerado.
+    do_roteiro_atual: bool
+    # Enquanto monta: de 0 a 100, e o que está fazendo.
+    progresso: float
+    passo: str
+
+
 class MontagemResponse(_DoServico):
     tema_id: str
     tema: str
@@ -35,6 +48,13 @@ class MontagemResponse(_DoServico):
     itens: list[ItemDaMontagemResponse]
     # Ids das passagens, do tema ou da montagem, cujo vídeo não está no disco.
     sem_video: list[str]
+    # O vídeo deste roteiro ou, se ele ainda não tem um, o último que o tema gerou (RN-69).
+    video: VideoDoTemaResponse | None = None
+    # Ids das passagens de live com recorte de imagem diferente do que o vídeo recebe.
+    outro_layout: list[str]
+    # Quantos bytes a montagem pede livres no disco, e se hoje faltam.
+    espaco_preciso: int
+    falta_espaco: bool
 
 
 class MontagemComecadaResponse(_DoServico):

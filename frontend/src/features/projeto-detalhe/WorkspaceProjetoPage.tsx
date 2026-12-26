@@ -11,6 +11,7 @@ import { AuditoriaAnaliseModal } from '@/features/projeto-detalhe/AuditoriaAnali
 import { PublicarMassaModal } from '@/features/projeto-detalhe/PublicarMassaModal';
 import { PublicarTiktokModal } from '@/features/projeto-detalhe/PublicarTiktokModal';
 import { cortesParaTiktok, cortesParaYoutube } from '@/features/projeto-detalhe/listasDePublicacao';
+import { AvisoDoVideoMontado } from '@/features/projetos/AvisoDoVideoMontado';
 import type { Corte, StatusExportCorte } from '@/types/models';
 import { BARRA_EM_COLUNA_MIN_PX, useJanelaMin } from '@/upgrade/medidas';
 import { ICONE_DO_CONCEITO } from '@/upgrade/Icon';
@@ -68,7 +69,7 @@ function Utilitario({
 
 export default function WorkspaceProjetoPage() {
   const { agendarEm, alternarSelecao, analisando, analisarDesviosTodos, analiseAberta, aplicarEmLote, atualizarTudo, auditoriaAberta, busca, canalAtivo, capaParaPublicar, confirmacao, confirmarLiberar, confirmarUrlManual, cortes, cortesCarregados, dados, destinoALiberar, dispararTrechosTodos, emLote, enviandoId, enviarYoutube, falhaDosCortes, fires, id, informarUrlDe, liberarDe, linhas, mover, novoCorteAberto, passo, progresso, prontosNoMapa, publicarAberto, publicarDe, reordenar, resumo, riscados, selecionados, setAgendarEm, setAnaliseAberta, setAuditoriaAberta, setBusca, setDestinoALiberar, setInformarUrlDe, setLiberarDe, setNovoCorteAberto, setPublicarAberto, setPublicarDe, setSelecionados, setTiktokAberto, setUrlManual, soNoAr, statusList, tiktokAberto, tirarFiltroNoAr, urlManual } = useWorkspaceProjeto();
-  const listaVazia = { ...listaVaziaDoWorkspace(busca, soNoAr, cortesCarregados, riscados.total, passo), riscados };
+  const listaVazia = { ...listaVaziaDoWorkspace(busca, soNoAr, cortesCarregados, riscados.total, passo, Boolean(dados?.video_montado)), riscados };
   const { abertoId, abrirPeloMapa, abrirPelaLinha } = useCorteAberto();
   const aberto = abertoNaLista(abertoId, linhas);
   const etapasEmColuna = useJanelaMin(BARRA_EM_COLUNA_MIN_PX);
@@ -88,13 +89,13 @@ export default function WorkspaceProjetoPage() {
       </PainelDaCadeia>
       {progresso && (progresso.status === 'baixando' || progresso.status === 'transcrevendo') ? (
         <AvisoDaLive
-          icone={progresso.status === 'baixando' ? 'download' : 'captions'}
-          {...textosDoProgresso(progresso)}
+          icone={progresso.status === 'baixando' ? 'download' : 'captions'} {...textosDoProgresso(progresso, Boolean(dados?.video_montado))}
           progresso={Math.round(progresso.progresso ?? 0)}
         />
       ) : null}
 
       {dados && statusComProgresso(dados.status, progresso) === 'erro' ? <FalhaDaLive projeto={dados} /> : null}
+      <AvisoDoVideoMontado montado={dados?.video_montado} conferirAWebcam />
       {falhaDosCortes ? null : (
         <MapaDosCortes
           duracaoSeg={dados?.duracao_segundos ?? 0} cortes={cortesDoMapa(linhas)}

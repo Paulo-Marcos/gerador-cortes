@@ -8,7 +8,11 @@ import type { ProgressoUpdate, TranscricaoRefeitaResponse } from '@/types/models
 
 type ProgressoEmCurso = Extract<ProgressoUpdate, { status: 'baixando' | 'transcrevendo' }>;
 
-export function textosDoProgresso(progresso: ProgressoEmCurso): { titulo: string; detalhe?: string } {
+export function textosDoProgresso(progresso: ProgressoEmCurso, montado = false): { titulo: string; detalhe?: string } {
+  if (progresso.status === 'baixando' && montado) {
+    // "Montando o vídeo" já é o título; o detalhe é só o que foge dele, como a fila.
+    return { titulo: 'Montando o vídeo', detalhe: progresso.mensagem === 'Montando o vídeo' ? undefined : progresso.mensagem };
+  }
   if (progresso.status === 'baixando') return { titulo: 'Baixando vídeo' };
   return { titulo: 'Transcrevendo', detalhe: progresso.mensagem };
 }

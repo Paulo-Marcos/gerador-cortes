@@ -9015,14 +9015,21 @@ export interface components {
         };
         /** MontagemResponse */
         MontagemResponse: {
+            /** Espaco Preciso */
+            espaco_preciso: number;
+            /** Falta Espaco */
+            falta_espaco: boolean;
             /** Itens */
             itens: components["schemas"]["ItemDaMontagemResponse"][];
+            /** Outro Layout */
+            outro_layout: string[];
             /** Sem Video */
             sem_video: string[];
             /** Tema */
             tema: string;
             /** Tema Id */
             tema_id: string;
+            video: components["schemas"]["VideoDoTemaResponse"] | null;
         };
         /** MontagensResponse */
         MontagensResponse: {
@@ -9966,6 +9973,7 @@ export interface components {
              * @enum {string}
              */
             versao_renderer: "v1" | "v2";
+            video_montado: components["schemas"]["VideoMontadoResponse"] | null;
             /** Youtube Url */
             youtube_url: string;
         };
@@ -10941,6 +10949,11 @@ export interface components {
             tem_etapas_concluidas: boolean;
         };
         /**
+         * SituacaoDoVideo
+         * @enum {string}
+         */
+        SituacaoDoVideo: "montando" | "pronto" | "falhou" | "sem_arquivo";
+        /**
          * SkillDescritaResponse
          * @description Uma skill do canal para a UI: metadados + valor-do-canal + default (reset).
          */
@@ -11684,6 +11697,20 @@ export interface components {
             /** Projeto Id */
             projeto_id: string;
         };
+        /** VideoDoTemaResponse */
+        VideoDoTemaResponse: {
+            /** Do Roteiro Atual */
+            do_roteiro_atual: boolean;
+            /** Motivo */
+            motivo: string;
+            /** Passo */
+            passo: string;
+            /** Progresso */
+            progresso: number;
+            /** Projeto Id */
+            projeto_id: string;
+            situacao: components["schemas"]["SituacaoDoVideo"];
+        };
         /** VideoFrenteAoCanal */
         VideoFrenteAoCanal: {
             /** Duracao Seg */
@@ -11706,6 +11733,16 @@ export interface components {
             /** Video Id */
             video_id: string;
             views: components["schemas"]["ComparacaoComOCanal"] | null;
+        };
+        /**
+         * VideoMontadoResponse
+         * @description O projeto que nasceu de um roteiro, e não de uma live (RN-69).
+         */
+        VideoMontadoResponse: {
+            /** Sem Correcao */
+            sem_correcao: string[];
+            /** Tema Id */
+            tema_id: string;
         };
         /** VoltarABordaDaIaRequest */
         VoltarABordaDaIaRequest: {

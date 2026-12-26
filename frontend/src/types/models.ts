@@ -130,7 +130,8 @@ export type PipelineStatusResponse = Schema<'SituacaoDoPipelineResponse'>;
 export type TranscricaoRefeitaResponse = Schema<'TranscricaoRefeitaResponse'>;
 
 export type ProgressoUpdate =
-  | { status: 'baixando'; progresso: number }
+  // RN-69: a montagem de um vídeo usa o mesmo canal, e diz em que passo está.
+  | { status: 'baixando'; progresso: number; mensagem?: string }
   // D-1286: a transcrição no computador (RN-49) manda o motivo e o aviso do modelo.
   | { status: 'transcrevendo'; progresso?: number; mensagem?: string }
   | { status: 'pronto'; progresso: number }

@@ -93,18 +93,26 @@ async def medir_a_webcam(
 ) -> list[dict | None]:
     """O atraso da webcam em cada passagem (RN-56); `None` quando não dá para saber.
 
-    Da live que saiu do app, vale o que ficou com a passagem.
+    Da live que saiu do app, ou que uma tentativa anterior já mediu, vale o que ficou com a
+    passagem.
     """
-    medidas = {video_id: await _medida_da_live(live) for video_id, live in lives.items()}
+    medidas = {
+        video_id: await _medida_da_live(live, [i for i in itens if i.video_id == video_id])
+        for video_id, live in lives.items()
+    }
     return [
         recortar_medida(medidas.get(i.video_id), i.inicio_seg, i.fim_seg) or i.sincronia
         for i in itens
     ]
 
 
-async def _medida_da_live(live: LiveNoApp) -> dict | None:
+async def _medida_da_live(live: LiveNoApp, passagens: list[ItemDaMontagem]) -> dict | None:
+    caixas = [i.sincronia["caixa"] if i.sincronia else None for i in passagens]
+    ja_medida = caixas[0] if all(c == caixas[0] for c in caixas) else None
     try:
-        return await sincronia_da_live.obter_medida_sem_gravar(live.projeto_id, live.video)
+        return await sincronia_da_live.obter_medida_sem_gravar(
+            live.projeto_id, live.video, ja_medida
+        )
     except Exception as exc:  # noqa: BLE001 — como no bruto: sem a medida, sai sem corrigir
         operational_error("MONTAGEM", f"live {live.projeto_id[:8]} sem medida da webcam: {exc}")
         return None
@@ -153,16 +161,3 @@ async def _transcricao(projeto_id: str) -> list[dict]:
     async with AsyncSessionLocal() as db:
         crua = await db.scalar(select(Projeto.transcricao_raw).where(Projeto.id == projeto_id))
     return json.loads(crua) if crua and tem_transcricao_com_fala(crua) else []
-
-
-async def layout_em_comum(lives: dict[str, LiveNoApp]) -> str:
-    """O layout das lives, se todas usam o mesmo; senão, o vídeo segue o do canal."""
-    async with AsyncSessionLocal() as db:
-        layouts = set(
-            await db.scalars(
-                select(Projeto.layout_youtube_padrao).where(
-                    Projeto.id.in_([live.projeto_id for live in lives.values()])
-                )
-            )
-        )
-    return layouts.pop() if len(layouts) == 1 else "{}"

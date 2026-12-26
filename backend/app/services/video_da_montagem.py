@@ -13,16 +13,14 @@ import logging
 import math
 import shutil
 import uuid
-from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from app.core.channel_paths import para_relativo_ao_projeto, projetos_dir, resolver_do_projeto
+from app.core.channel_paths import para_relativo_ao_projeto, projetos_dir
 from app.core.logging import operational_error, operational_info
 from app.database import AsyncSessionLocal
 from app.domain.compartilhado.erros import NaoEncontrado, PedidoInvalido
 from app.domain.compartilhado.time_convert import seg_to_hms
-from app.domain.passagem.montagem import ItemDaMontagem
 from app.domain.passagem.video_montado import VideoMontado
 from app.infrastructure import emenda_das_passagens
 from app.models import Corte, Projeto, StatusCorte, StatusProjeto, Tema
@@ -30,7 +28,9 @@ from app.services import materia_da_montagem as materia
 from app.services import montagens, progresso_do_projeto, videos_das_passagens
 from app.services.ciclo_de_vida import mudar_projeto
 from app.services.corte import CorteService
+from app.services.layout_do_video_montado import layout_do_video
 from app.services.progresso_do_projeto import CanalDeProgresso
+from app.services.projeto_do_roteiro import EM_ANDAMENTO, falta_montar, projeto_do_roteiro
 from app.services.render.remotion_render import vaga_de_render
 from app.services.tasks import fire_and_forget
 from app.services.transcricao_interrompida import concluir_apesar_de_cancelar
@@ -40,7 +40,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 logger = logging.getLogger(__name__)
 
 _INTERROMPIDA = "A montagem do vídeo foi interrompida antes do fim. Use 'Reiniciar'."
-_EM_ANDAMENTO = (StatusProjeto.PENDENTE, StatusProjeto.BAIXANDO, StatusProjeto.TRANSCREVENDO)
 
 
 @dataclass(frozen=True)
@@ -60,13 +59,14 @@ async def gerar(tema_id: str) -> VideoPedido:
     if not itens:
         raise PedidoInvalido("O roteiro está vazio: escolha as passagens antes de gerar o vídeo.")
     async with AsyncSessionLocal() as db:
-        pronto = await _projeto_do_roteiro(db, tema_id, itens)
-        if pronto and not _falta_montar(pronto):
+        pronto = await projeto_do_roteiro(db, tema_id, itens)
+        if pronto and not falta_montar(pronto):
             return VideoPedido(pronto.id, ja_existia=True)
     # Antes de criar: sem o vídeo de uma passagem, não nasce um projeto que não termina.
     lives = await materia.lives_no_app(itens)
     await materia.achar_videos(itens, lives)
-    layout = await materia.layout_em_comum(lives)
+    async with AsyncSessionLocal() as db:
+        layout = (await layout_do_video(db, itens)).layout
 
     async with AsyncSessionLocal() as db, db.begin():
         # Uma escrita que não muda nada, antes de ler: o clique duplo entra em fila no banco,
@@ -76,12 +76,12 @@ async def gerar(tema_id: str) -> VideoPedido:
         )
         if nome is None:
             raise NaoEncontrado("Este tema já não existe.")
-        projeto = await _projeto_do_roteiro(db, tema_id, itens)
+        projeto = await projeto_do_roteiro(db, tema_id, itens)
         ja_existia = projeto is not None
         if projeto is None:
             projeto = _novo_projeto(VideoMontado(tema_id, nome, list(itens)), layout)
             db.add(projeto)
-        elif not _falta_montar(projeto):
+        elif not falta_montar(projeto):
             return VideoPedido(projeto.id, ja_existia=True)
         else:
             _voltar_ao_comeco(projeto)
@@ -90,25 +90,8 @@ async def gerar(tema_id: str) -> VideoPedido:
     return pedido
 
 
-async def _projeto_do_roteiro(
-    db: AsyncSession, tema_id: str, itens: Sequence[ItemDaMontagem]
-) -> Projeto | None:
-    montados = await db.scalars(
-        select(Projeto).where(Projeto.montagem.is_not(None)).order_by(Projeto.criado_em.desc())
-    )
-    return next((p for p in montados if _montado(p).e_de(tema_id, itens)), None)
-
-
 def _montado(projeto: Projeto) -> VideoMontado:
     return VideoMontado.do_json(projeto.montagem or "")
-
-
-def _falta_montar(projeto: Projeto) -> bool:
-    if projeto.status in _EM_ANDAMENTO:
-        return False
-    if projeto.status == StatusProjeto.ERRO or not projeto.arquivo_video_path:
-        return True
-    return not resolver_do_projeto(projeto.arquivo_video_path, projeto.id).is_file()
 
 
 def _novo_projeto(montado: VideoMontado, layout: str) -> Projeto:
@@ -137,7 +120,7 @@ async def recomecar(projeto_id: str) -> None:
             update(Projeto).where(Projeto.id == projeto_id).values(montagem=Projeto.montagem)
         )
         projeto = await db.get_one(Projeto, projeto_id)
-        if not _falta_montar(projeto):
+        if not falta_montar(projeto):
             return
         _voltar_ao_comeco(projeto)
         # A pasta do vídeo parte do id que o banco devolveu, nunca do que veio na URL.
@@ -151,7 +134,7 @@ async def destravar_interrompidas() -> int:
         presos = (
             await db.scalars(
                 select(Projeto).where(
-                    Projeto.montagem.is_not(None), Projeto.status.in_(_EM_ANDAMENTO)
+                    Projeto.montagem.is_not(None), Projeto.status.in_(EM_ANDAMENTO)
                 )
             )
         ).all()
@@ -198,9 +181,16 @@ async def _fazer_o_video(projeto_id: str, canal: CanalDeProgresso) -> Path:
         avancar(0, "Conferindo a sincronia da webcam nas lives")
         medidas = await materia.medir_a_webcam(montado.itens, lives)
         pedacos = materia.pedacos_da_emenda(montado.itens, videos, medidas)
-        # Medir leva minutos: o projeto removido nesse meio-tempo não começa a ser montado.
-        async with AsyncSessionLocal() as db:
-            await _exigir(db, projeto_id)
+        com_medida = list(zip(montado.itens, medidas, strict=True))
+        montado = replace(
+            montado,
+            itens=[replace(i, sincronia=medida) for i, medida in com_medida],
+            sem_correcao=[i.passagem_id for i, medida in com_medida if medida is None],
+        )
+        # Já aqui: se a emenda falhar, a próxima tentativa não mede de novo. E medir leva
+        # minutos: o projeto removido nesse meio-tempo não começa a ser montado.
+        async with AsyncSessionLocal() as db, db.begin():
+            (await _exigir(db, projeto_id)).montagem = montado.para_json()
         destino = projetos_dir() / projeto_id / "video.mkv"
         try:
             await emenda_das_passagens.emendar(pedacos, destino, avancar)
@@ -208,15 +198,11 @@ async def _fazer_o_video(projeto_id: str, canal: CanalDeProgresso) -> Path:
             qual = materia.descrever(montado.itens[erro.posicao])
             raise RuntimeError(f"Não deu para ler a passagem {qual}: {erro}") from erro
 
-    sem_correcao = [
-        i.passagem_id for i, medida in zip(montado.itens, medidas, strict=True) if medida is None
-    ]
     async with AsyncSessionLocal() as db, db.begin():
         projeto = await _exigir(db, projeto_id)
         projeto.arquivo_video_path = para_relativo_ao_projeto(destino, projeto_id)
         projeto.arquivos_limpos = False
         projeto.progresso_download = 100
-        projeto.montagem = replace(montado, sem_correcao=sem_correcao).para_json()
     return destino
 
 

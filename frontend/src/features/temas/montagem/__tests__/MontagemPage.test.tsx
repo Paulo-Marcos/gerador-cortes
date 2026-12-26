@@ -137,11 +137,11 @@ describe('escolher', () => {
     expect(tela.achar((n) => n.nodeName === 'TEXTAREA').map((n) => n.props.value)).toEqual(['E depois?', '']);
   });
 
-  it('não oferece gerar o vídeo, e diz por quê', async () => {
+  it('oferece gerar o vídeo do roteiro', async () => {
     itens = [item('um', 60)];
     await abrir();
-    expect(tela.achar((n) => n.nodeName === 'BUTTON' && /gerar|renderizar/i.test(n.textContent))).toEqual([]);
-    expect(tela.texto()).toContain('próxima etapa do app');
+    const gerar = tela.achar((n) => n.nodeName === 'BUTTON' && /gerar/i.test(n.textContent));
+    expect(gerar.map((n) => n.textContent.trim())).toEqual(['Gerar vídeo']);
   });
 
   it('o tema que não existe dá o motivo', async () => {

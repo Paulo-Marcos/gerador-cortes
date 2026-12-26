@@ -91,20 +91,23 @@ export function subDoWorkspace(n: {
   arquivosLimpos: boolean;
   /** O vídeo da live ainda não chegou (esperando, baixando ou o download falhou). */
   semVideo?: boolean;
+  /** RN-69: nasceu de um roteiro, e não de uma live. */
+  montado?: boolean;
 }): string {
   return [
-    `${n.duracao} de live`,
+    `${n.duracao} de ${n.montado ? 'vídeo' : 'live'}`,
     `${n.cortes} cortes`,
     `${n.fires} fire`,
     n.publicados > 0 ? `${n.publicados} no ar` : 'nenhum no ar',
     ...(n.agendados > 0 ? [`+${n.agendados} ${n.agendados === 1 ? 'agendado' : 'agendados'}`] : []),
-    discoDaLive(n.arquivosLimpos, n.semVideo),
+    discoDaLive(n.arquivosLimpos, n.semVideo, n.montado),
   ].join(' · ');
 }
 
-function discoDaLive(arquivosLimpos: boolean, semVideo = false): string {
+function discoDaLive(arquivosLimpos: boolean, semVideo = false, montado = false): string {
   if (arquivosLimpos) return 'mídia pesada apagada';
-  return semVideo ? 'vídeo ainda não baixado' : 'bruto guardado em disco';
+  if (semVideo) return montado ? 'vídeo ainda não montado' : 'vídeo ainda não baixado';
+  return 'bruto guardado em disco';
 }
 
 /** O subtítulo sem a live ou sem a lista: "0 cortes" afirmaria o que ninguém sabe. */
@@ -172,6 +175,7 @@ const VAZIA_SEM_ANALISE: Partial<Record<ProximaAcao['tipo'], string>> = {
   preparando: 'Os cortes vêm depois do download e da transcrição',
   analisando: 'Os cortes aparecem aqui quando a análise terminar',
   erro: 'Esta live parou antes de ter cortes',
+  'sem-corte': 'Este vídeo ficou sem corte. Crie um em "Novo corte"',
 };
 
 /** Lista vazia: diz por quê, e só oferece analisar quando a live não tem
@@ -183,6 +187,7 @@ export function listaVaziaDoWorkspace(
   carregados = true,
   riscadosOcultos = 0,
   passo: ProximaAcao['tipo'] = 'analisar',
+  montado = false,
 ) {
   // D-1038: sem lista e sem falha é a espera (primeira carga, ou "Tentar de novo"
   // em voo: o TanStack volta a `pending` sem erro), nunca "sem cortes".
@@ -190,6 +195,8 @@ export function listaVaziaDoWorkspace(
   if (soNoAr) return { texto: 'Nenhum corte no ar ainda', ofereceAnalise: false };
   if (busca) return { texto: 'Nenhum corte com esse termo', ofereceAnalise: false };
   if (riscadosOcultos > 0) return { texto: 'Todos os cortes desta live estão riscados', ofereceAnalise: false };
+  if (montado && passo === 'preparando') return { texto: 'O corte aparece aqui quando a montagem terminar', ofereceAnalise: false };
+  if (montado && passo === 'erro') return { texto: 'A montagem parou antes de ter um corte', ofereceAnalise: false };
   const espera = VAZIA_SEM_ANALISE[passo];
   if (espera) return { texto: espera, ofereceAnalise: false };
   return { texto: 'Esta live ainda não tem cortes', ofereceAnalise: true };

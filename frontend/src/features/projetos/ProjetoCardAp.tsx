@@ -57,6 +57,7 @@ function FraseDaEtapa({ projeto }: { projeto: Projeto }) {
 }
 
 function useAcoesDeMidia(projeto: Projeto) {
+  const navigate = useNavigate();
   const remover = useRemoverProjeto();
   const limpar = useLimparArquivos();
   const rebaixar = useRebaixarVideo();
@@ -104,7 +105,7 @@ function useAcoesDeMidia(projeto: Projeto) {
     );
 
   const itens: OverflowMenuItem[] = [
-    projeto.arquivos_limpos
+    projeto.arquivos_limpos && !projeto.video_montado
       ? {
           icon: 'download',
           label: rebaixando ? 'Baixando o vídeo…' : 'Baixar o vídeo de novo',
@@ -117,9 +118,13 @@ function useAcoesDeMidia(projeto: Projeto) {
           label: 'Limpar a mídia pesada',
           title: limpeza?.dica,
           // Baixando, o vídeo ainda está sendo gravado: limpar agora apagaria o que chega.
-          disabled: limpar.isPending || !limpeza,
+          disabled: limpar.isPending || !limpeza || projeto.arquivos_limpos,
           onClick: pedirLimpar,
         },
+    // RN-69: o vídeo montado não se baixa; volta ao disco sendo montado outra vez.
+    ...(projeto.video_montado
+      ? [{ icon: 'film' as const, label: 'Ver o roteiro', onClick: () => navigate(`/temas/${projeto.video_montado?.tema_id}/montagem`) }]
+      : []),
     { icon: 'trash', label: 'Remover projeto', danger: true, disabled: remover.isPending, onClick: () => void pedirRemover() },
   ];
   return { itens, confirmacao };
@@ -140,6 +145,7 @@ export function ProjetoCardAp({ projeto }: { projeto: Projeto }) {
   const abrir = () => navigate(`/projetos/${projeto.id}`);
   const nota = Math.round(projeto.pontuacao_ranking);
   const meta = [
+    projeto.video_montado ? 'Vídeo montado' : null,
     projeto.canal_origem,
     projeto.data_live ? formatarDataLive(projeto.data_live) : null,
     nota > 0 ? `nota ${nota}` : null,
@@ -165,7 +171,7 @@ export function ProjetoCardAp({ projeto }: { projeto: Projeto }) {
           {meta && <p className="truncate text-pequeno text-fg-3">{meta}</p>}
           <div className="flex flex-wrap items-center gap-2">
             <Selo tom={tom}>
-              {agendados > 0 && estado === 'publicado' ? 'Agendada' : ROTULO_DO_SELO[estado]}
+              {agendados > 0 && estado === 'publicado' ? 'Agendada' : baixando && projeto.video_montado ? 'Montando' : ROTULO_DO_SELO[estado]}
               {baixando ? ` ${Math.round(projeto.progresso_download)}%` : ''}
             </Selo>
             <span className="num text-pequeno text-fg-3">
@@ -173,7 +179,7 @@ export function ProjetoCardAp({ projeto }: { projeto: Projeto }) {
               {agendados > 0 ? ` · ${agendados} ${agendados === 1 ? 'agendado' : 'agendados'}` : ''}
             </span>
           </div>
-          {baixando && <Progresso valor={projeto.progresso_download} rotulo="Download da live" mostrarValor={false} />}
+          {baixando && <Progresso valor={projeto.progresso_download} rotulo={projeto.video_montado ? 'Montagem do vídeo' : 'Download da live'} mostrarValor={false} />}
           <FraseDaEtapa projeto={projeto} />
           <RedesDoProjeto projeto={projeto} />
           <div className="flex items-center justify-between gap-2">
