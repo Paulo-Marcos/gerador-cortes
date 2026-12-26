@@ -57,7 +57,7 @@ from app.infrastructure.render.ffmpeg_basic import (
     build_silence_detect_video_cmd,
 )
 from app.models import Corte, MetadadoCorte, Projeto, Short, StatusCorte
-from app.services import abrir_no_sistema, origem_das_cenas, volta_do_riscado
+from app.services import abrir_no_sistema, origem_das_cenas, shorts_do_bruto, volta_do_riscado
 from app.services.alertas_conferir import dividir_alertas, juntar_alertas_dos_cortes
 from app.services.claude_ia import (
     ClaudeIaService,
@@ -179,14 +179,14 @@ def _juntar_texto_editorial(primeiro: Corte, segundo: Corte) -> None:
 
 
 async def _adotar_filhos_do_corte(
-    db: AsyncSession, primeiro: Corte, segundo: Corte, offset_seg: float
+    db: AsyncSession, primeiro: Corte, segundo: Corte, offset_seg: float, comeca_em: float
 ) -> None:
     """Move shorts (e o metadado órfão) do corte absorvido para o sobrevivente.
 
     O absorvido fica riscado (D-1097), e os shorts dele, trechos já curados a
     mão que ninguém pediu para perder, passam ao corte que entra no vídeo. Os
-    tempos do short são do BRUTO (invariante declarada no modelo), então andam
-    pelo mesmo offset das cenas.
+    tempos do short são do BRUTO (invariante declarada no modelo): andam até
+    `comeca_em`, onde o segundo começa no bruto em que eles foram marcados (RN-73).
 
     O metadado só é adotado quando o sobrevivente ainda não tem um: título,
     descrição e capa são uma escolha só por corte, e a do primeiro prevalece.
@@ -199,16 +199,15 @@ async def _adotar_filhos_do_corte(
     shorts = (await db.execute(select(Short).where(Short.corte_id == segundo.id))).scalars().all()
     for short in shorts:
         short.corte_id = primeiro.id
-        short.inicio_seg = round(float(short.inicio_seg or 0.0) + offset_seg, 3)
-        short.fim_seg = round(float(short.fim_seg or 0.0) + offset_seg, 3)
-        # D-604: a colagem anda junto. Sem isto, fundir dois cortes deslocaria o
-        # envelope e deixaria os segmentos no lugar antigo — o short renderizaria
-        # pedacos de outro assunto, e o envelope diria que esta tudo certo.
+        short.na_live = shorts_do_bruto.andar_a_ancora(short.na_live, comeca_em)
+        short.inicio_seg = round(float(short.inicio_seg or 0.0) + comeca_em, 3)
+        short.fim_seg = round(float(short.fim_seg or 0.0) + comeca_em, 3)
+        # D-604: a colagem anda junto; parada, o short renderizaria pedaços de outro assunto.
         short.segmentos = segmentos_short.para_json(
             [
                 segmentos_short.Segmento(
-                    round(segmento.inicio_seg + offset_seg, 3),
-                    round(segmento.fim_seg + offset_seg, 3),
+                    round(segmento.inicio_seg + comeca_em, 3),
+                    round(segmento.fim_seg + comeca_em, 3),
                 )
                 for segmento in segmentos_short.de_json(short.segmentos)
             ]
@@ -1011,7 +1010,8 @@ class CorteService:
             _juntar_marcacoes_de_bruto(primeiro, segundo, offset, regioes_juntas)
             _juntar_texto_editorial(primeiro, segundo)
             juntar_alertas_dos_cortes(primeiro, segundo)  # D-998
-            await _adotar_filhos_do_corte(db, primeiro, segundo, offset)
+            onde = regioes_juntas.comeca_o_segundo
+            await _adotar_filhos_do_corte(db, primeiro, segundo, offset, onde)
 
             # O corte mesclado volta a ser matéria-prima: os artefatos que
             # provavam "pronto" acabaram de ser invalidados pelo novo span.

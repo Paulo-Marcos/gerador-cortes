@@ -15,10 +15,10 @@ from dataclasses import dataclass
 
 from app.core.channel_paths import resolver_do_projeto
 from app.database import AsyncSessionLocal
-from app.domain.short import segmentos_short
 from app.domain.short.metadados_short import hashtags_gravadas
 from app.domain.short.shorts_prontos import plataformas_pendentes
 from app.models import Corte, MetadadoShort, Projeto, PublicacaoShort, Short, StatusShort
+from app.services.shorts_do_bruto import duracao_do_video, ler_aviso
 from sqlalchemy import select
 
 
@@ -120,14 +120,9 @@ def _descrever(
         "arquivo_short_path": short.arquivo_short_path,
         "inicio_seg": short.inicio_seg,
         # A LÍQUIDA, como no resto da fábrica (D-604): é o número que a rede vê.
-        "duracao_seg": round(
-            segmentos_short.duracao_liquida(
-                segmentos_short.de_json(short.segmentos),
-                inicio_seg=float(short.inicio_seg),
-                fim_seg=float(short.fim_seg),
-            ),
-            2,
-        ),
+        # RN-73: a do vídeo pronto, que não muda quando o bruto é trocado.
+        "duracao_seg": round(duracao_do_video(short), 2),
+        "aviso_do_trecho": ler_aviso(short),
         "corte_numero": origem.corte_numero,
         "corte_titulo": origem.corte_titulo,
         "projeto_id": origem.projeto_id,

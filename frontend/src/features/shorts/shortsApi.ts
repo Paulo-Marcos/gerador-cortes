@@ -30,7 +30,10 @@ export function motivoDoErro(erro: unknown, padrao: string): string {
 export type StatusShort = Schema<'ShortResponse'>['status'];
 
 export type ContagemShorts = Schema<'ContagemDeShorts'>;
-export type FireComBruto = Schema<'FireDaFabrica'>;
+type ComOpcional<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
+
+/** RN-73: sem `bruto`, o trecho marcado vale para o bruto de agora. */
+export type FireComBruto = ComOpcional<Schema<'FireDaFabrica'>, 'bruto'>;
 export type AndamentoDaLive = Schema<'AndamentoDaLive'>;
 export type Retangulo = Schema<'RetanguloDoPalco'>;
 
@@ -44,6 +47,8 @@ export interface AtualizarShortBody {
   fim_seg?: number;
   /** D-604: a colagem. `[]` desfaz e devolve o short à janela única. */
   segmentos?: Segmento[];
+  /** RN-73: o bruto em que a janela foi marcada. */
+  bruto_da_janela?: string;
   foco_x?: number;
   /** RN-62: com palco, a janela da câmera se centra no rosto. */
   acompanhar_rosto?: boolean;
@@ -132,7 +137,7 @@ export interface EnvioAssistido {
 const SEM_ESCOLHA: EnvioAssistido = { agendarPara: '', publicarSozinho: false };
 
 export type ShortIdentificado = Pick<ShortSugerido, 'id' | 'titulo'>;
-export type ShortPronto = Schema<'ShortProntoResponse'>;
+export type ShortPronto = ComOpcional<Schema<'ShortProntoResponse'>, 'aviso_do_trecho'>;
 export type PublicacaoRegistrada = Schema<'PublicacaoRegistrada'>;
 export type PalavraTranscrita = Schema<'PalavraDoBruto'>;
 export type TranscricaoDoBruto = Schema<'TranscricaoDoBrutoResponse'>;
@@ -183,7 +188,10 @@ export const shortsApi = {
 
   andamentoDasLives: () => dados(api.GET('/api/shorts/lives/andamento')),
 
-  criarManual: (corteId: string, body: { inicio_seg: number; fim_seg: number; titulo?: string }) =>
+  criarManual: (
+    corteId: string,
+    body: { inicio_seg: number; fim_seg: number; titulo?: string; bruto_da_janela?: string },
+  ) =>
     dados(
       api.POST('/api/shorts/corte/{corte_id}', {
         ...doCorte(corteId),

@@ -34,9 +34,14 @@ from app.domain.short.arranjo_short import de_chave as arranjo_de_chave
 from app.domain.short.cenas_short_ia import recortar_transcricao_varios
 from app.domain.short.formato_video import foco_de_regiao
 from app.domain.short.moldura_short import Moldura
-from app.domain.short.shorts import ResultadoSugestoes, sem_repetir_existentes
+from app.domain.short.shorts import ResultadoSugestoes
 from app.models import Corte, MetadadoShort, Projeto, Short, StatusShort
-from app.services import midia_do_fire_finalizado, proposta_do_short, resumo_dos_fires
+from app.services import (
+    midia_do_fire_finalizado,
+    proposta_do_short,
+    resumo_dos_fires,
+    shorts_do_bruto,
+)
 from app.services.canal import editorial_scaffolds, editorial_skills
 from app.services.claude_ia import gerar_json, gerar_texto, registrar_skill_usada
 from sqlalchemy import func, or_, select
@@ -61,6 +66,7 @@ class ContextoShorts:
     tema_central: str
     duracao_seg: float
     texto_transcricao: str
+    bruto: str = ""  # RN-73: a IA responde no tempo deste
 
 
 async def montar_contexto(corte_id: str) -> ContextoShorts:
@@ -88,6 +94,7 @@ async def montar_contexto(corte_id: str) -> ContextoShorts:
             tema_central=corte.tema_central or "",
             duracao_seg=round(_duracao_do_bruto(corte, transcricao), 2),
             texto_transcricao=montar_texto_transcricao(transcricao),
+            bruto=corte.arquivo_clip_path or "",
         )
 
 
@@ -113,6 +120,7 @@ async def registrar_sugestoes(
     contexto: ContextoShorts,
     resultado: ResultadoSugestoes,
     origem: proposta_do_short.OrigemDaProposta = proposta_do_short.SEM_ORIGEM,
+    bruto: str = "",
 ) -> list[dict]:
     """Soma os recém-propostos aos candidatos do corte, sem apagar nenhum (RN-41).
 
@@ -122,19 +130,15 @@ async def registrar_sugestoes(
     com a proposta congelada ao lado (D-995).
     """
     async with AsyncSessionLocal() as db:
+        corte_id = contexto.corte_id
+        resultado, trechos = await shorts_do_bruto.so_as_novas(db, corte_id, resultado, bruto)
         proximo_numero = await _proximo_numero_livre(db, contexto.corte_id)
-        existentes = (
-            await db.execute(
-                select(Short.inicio_seg, Short.fim_seg).where(Short.corte_id == contexto.corte_id)
-            )
-        ).all()
-        resultado = sem_repetir_existentes(resultado, [(i, f) for i, f in existentes])
 
         novos = [
             proposta_do_short.para_modelo(contexto.corte_id, proximo_numero + posicao, sugestao)
             for posicao, sugestao in enumerate(resultado.sugestoes)
         ]
-        db.add_all(novos + proposta_do_short.congelar(novos, contexto.projeto_id, origem))
+        db.add_all(novos + proposta_do_short.congelar(novos, contexto.projeto_id, origem, trechos))
         await db.commit()
         serializados = [_serializar(short) for short in novos]
 
@@ -150,19 +154,19 @@ async def registrar_sugestoes(
 
 
 async def criar_manual(
-    corte_id: str, *, inicio_seg: float, fim_seg: float, titulo: str = ""
+    corte_id: str,
+    *,
+    inicio_seg: float,
+    fim_seg: float,
+    titulo: str = "",
+    bruto_da_janela: str | None = None,
 ) -> dict:
     """Cria um short que a IA não propôs (D-484).
 
     O operador viu no bruto um trecho que o palpite da máquina deixou passar. O
-    candidato nasce SUGERIDO — ele ainda passa pela mesma curadoria, aparece nas
-    mesmas contagens e usa os mesmos botões — mas com `origem="manual"`, que é o
-    que o poupa da próxima regeração.
+    candidato nasce SUGERIDO e passa pela mesma curadoria, com `origem="manual"`.
 
-    As bordas passam pela MESMA validação do PATCH: não pode ser negativa, o fim
-    vem depois do início, e nada aponta para fora do bruto. Um caminho de escrita
-    com regra própria acabaria discordando do outro.
-
+    As bordas passam pela MESMA validação do PATCH, sobre o bruto de agora (RN-73).
     Levanta `LookupError` (corte inexistente) e `ValueError` (bordas impossíveis).
     """
     async with AsyncSessionLocal() as db:
@@ -170,7 +174,10 @@ async def criar_manual(
         if not corte:
             raise LookupError(f"Corte {corte_id!r} nao encontrado")
 
-        _validar_bordas(float(inicio_seg), float(fim_seg), corte)
+        inicio_seg, fim_seg = await shorts_do_bruto.janela_no_bruto_de_agora(
+            db, corte, float(inicio_seg), float(fim_seg), bruto_da_janela
+        )
+        _validar_bordas(inicio_seg, fim_seg, corte)
         numero = await _proximo_numero_livre(db, corte_id)
 
         short = Short(
@@ -178,8 +185,8 @@ async def criar_manual(
             corte_id=corte_id,
             numero=numero,
             titulo_sugerido=titulo.strip() or f"Trecho manual #{numero}",
-            inicio_seg=round(float(inicio_seg), 2),
-            fim_seg=round(float(fim_seg), 2),
+            inicio_seg=round(inicio_seg, 2),
+            fim_seg=round(fim_seg, 2),
             # Sem nota: o score ordena os palpites da IA entre si, e uma nota
             # inventada misturaria o trecho humano nessa fila.
             score=0.0,
@@ -336,6 +343,7 @@ class AtualizarShortDTO:
     inicio_seg: float | None = None
     fim_seg: float | None = None
     segmentos: list[dict] | None = None
+    bruto_da_janela: str | None = None  # RN-73: em que bruto a tela marcou
     foco_x: float | None = None
     acompanhar_rosto: bool | None = None  # RN-62
     arranjo_palco: str | None = None
@@ -377,9 +385,11 @@ async def atualizar_short(short_id: str, dados: AtualizarShortDTO) -> dict:
         if not short:
             raise LookupError(f"Short {short_id!r} nao encontrado")
 
+        marcada = (dados.inicio_seg, dados.fim_seg, dados.segmentos)
+        marcada = await shorts_do_bruto.levar_a_marcada(db, short, marcada, dados.bruto_da_janela)
         _aplicar_status(short, dados.status)
-        await _aplicar_bordas(db, short, dados.inicio_seg, dados.fim_seg, dados.segmentos)
-        await _aplicar_segmentos(db, short, dados.segmentos)
+        await _aplicar_bordas(db, short, marcada)
+        await _aplicar_segmentos(db, short, marcada[2])
         _aplicar_foco(short, dados.foco_x, dados.acompanhar_rosto)
         _aplicar_gancho(
             short,
@@ -445,12 +455,9 @@ def _aplicar_status(short: Short, status: str | None) -> None:
 
 
 async def _aplicar_bordas(
-    db: AsyncSession,
-    short: Short,
-    inicio_seg: float | None,
-    fim_seg: float | None,
-    segmentos: list[dict] | None,
+    db: AsyncSession, short: Short, marcada: shorts_do_bruto.JanelaDaTela
 ) -> None:
+    inicio_seg, fim_seg, segmentos = marcada
     if inicio_seg is not None or fim_seg is not None:
         corte = await db.get(Corte, short.corte_id)
         novo_inicio = short.inicio_seg if inicio_seg is None else float(inicio_seg)
@@ -730,15 +737,6 @@ def _fala_do_short(short: Short, transcricao: list[dict]) -> list[dict]:
     return recortar_transcricao_varios(transcricao, janelas)
 
 
-def _duracao_do_short(short: Short) -> float:
-    """Quanto tempo de VIDEO o short tem. Com colagem, a soma; sem, o span."""
-    return segmentos_short.duracao_liquida(
-        segmentos_short.de_json(short.segmentos),
-        inicio_seg=float(short.inicio_seg),
-        fim_seg=float(short.fim_seg),
-    )
-
-
 def _validar_bordas(inicio: float, fim: float, corte: Corte | None) -> None:
     if inicio < 0:
         raise ValueError("O inicio nao pode ser negativo.")
@@ -891,7 +889,7 @@ async def sugerir_shorts(corte_id: str, provider: ProviderIA = "claude") -> dict
     )
     resultado = normalizar_sugestoes(resposta, duracao_bruto_seg=contexto.duracao_seg, faixa=faixa)
     origem = proposta_do_short.origem_da(skill, provider)
-    shorts = await registrar_sugestoes(contexto, resultado, origem)
+    shorts = await registrar_sugestoes(contexto, resultado, origem, contexto.bruto)
     return {"shorts": shorts, "descartes": resultado.descartes}
 
 
@@ -1078,8 +1076,8 @@ def _descrever_fire(corte: Corte, projeto: Projeto, bruto: Path | None) -> dict:
         "titulo": corte.titulo_proposto or "",
         "tema_central": corte.tema_central or "",
         "duracao_seg": round(float(corte.duracao_clip_seg or 0.0), 2),
-        # Sem bruto, 0 MB e `tem_bruto` falso — a tela mostra "gerar bruto" no
-        # lugar de "descartar", e nao finge um tamanho que nao existe.
+        "bruto": corte.arquivo_clip_path or "",  # RN-73: volta junto do trecho marcado
+        # Sem bruto, `tem_bruto` falso e 0 MB: a tela mostra "gerar bruto", nao "descartar".
         "tem_bruto": bruto is not None,
         "bruto_mb": round(bruto.stat().st_size / 1_000_000, 1) if bruto else 0.0,
         "is_fire": bool(corte.is_fire),
@@ -1191,9 +1189,11 @@ def _serializar(short: Short, corte: Corte | None = None) -> dict:
         "segmentos": [s.para_dict() for s in segmentos_short.de_json(short.segmentos)],
         # A duracao e a LIQUIDA — o que a tela quer dizer quando pergunta "quanto
         # dura este short". Com buraco no meio, `fim - inicio` mentiria.
-        "duracao_seg": round(_duracao_do_short(short), 2),
+        "duracao_seg": round(shorts_do_bruto.duracao_da_janela(short), 2),
         # E o span: a regua desenha o envelope e os segmentos dentro dele.
         "envelope_seg": round(float(short.fim_seg) - float(short.inicio_seg), 2),
+        "bruto_da_janela": shorts_do_bruto.ler_bruto(short, corte),
+        "aviso_do_trecho": shorts_do_bruto.ler_aviso(short),
         "score": short.score,
         "justificativa": short.justificativa,
         "status": short.status,

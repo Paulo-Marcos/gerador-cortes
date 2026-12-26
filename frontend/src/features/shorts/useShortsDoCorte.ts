@@ -13,7 +13,7 @@ import type {
   PalcoShortPreset,
 } from '@/types/presets';
 import { type AtualizarPostBody, type CapaDoShortApi, type GerarCapaBody, shortsApi, type AtualizarShortBody } from './shortsApi';
-import { FIRES_KEY } from './useFires';
+import { brutoNaTela, FIRES_KEY } from './useFires';
 import { transcricaoDoCorteKey } from './legendasDoCorte';
 import type { ProviderIA } from '@/lib/providerIa';
 
@@ -490,7 +490,7 @@ export function useCriarShortManual(corteId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: { inicio_seg: number; fim_seg: number; titulo?: string }) =>
-      shortsApi.criarManual(corteId, body),
+      shortsApi.criarManual(corteId, { ...body, bruto_da_janela: brutoNaTela(qc, corteId) }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: shortsDoCorteKey(corteId) });
       void qc.invalidateQueries({ queryKey: FIRES_KEY });

@@ -17,11 +17,11 @@ from pathlib import Path
 from typing import Any
 
 from app.core.channel_paths import para_relativo_ao_projeto, resolver_do_projeto
+from app.domain.compartilhado.tempo_da_live import Trecho
 from app.domain.corte import arranjo_blocos
 from app.domain.corte.ancora_da_regiao import (
     RegiaoAncorada,
     RegioesLevadas,
-    Trecho,
     ancorar,
     levar_ao_novo_bruto,
 )
@@ -47,6 +47,8 @@ class LayoutNaLive:
     regioes: list[RegiaoAncorada] = field(default_factory=list)
     anterior: dict[str, Any] | None = None
     aviso: dict[str, Any] | None = None
+    # As partes do bruto cujos trechos a junção supôs, por falta de registro.
+    supostos: list[Trecho] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -55,6 +57,8 @@ class RegioesJuntas:
 
     regioes: list[dict[str, Any]]
     layout_na_live: str
+    # Onde o material do segundo começa no bruto juntado: os shorts dele andam isto (RN-73).
+    comeca_o_segundo: float
 
 
 async def levar_as_regioes(
@@ -67,7 +71,7 @@ async def levar_as_regioes(
     sido lido, está no tempo do bruto antigo e entra na conta: relê o layout com a escrita
     presa, para nada ser gravado entre a leitura e o commit.
     """
-    await _prender_e_reler(db, corte)
+    await prender_e_reler(db, corte)
     regioes = _regioes(corte)
     estado = _ler(getattr(corte, "layout_na_live", None))
     antigos = estado.trechos or _trechos_do_registro(corte)
@@ -77,7 +81,8 @@ async def levar_as_regioes(
         levadas = levar_ao_novo_bruto(regioes, estado.regioes, antigos, novos)
         if levadas.regioes != regioes:
             _gravar_regioes(corte, levadas.regioes)
-        aviso = _aviso(levadas)
+        # A região de origem desconhecida segue assim até o operador salvar as regiões.
+        aviso = _aviso(levadas, sem_registro=_em_duvida(estado))
         ancoradas = levadas.ancoradas
     else:
         # Bruto de antes do registro dos trechos: não há como saber de onde a região veio.
@@ -91,6 +96,7 @@ async def levar_as_regioes(
             anterior={
                 "bruto": str(corte.arquivo_clip_path or ""),
                 "trechos": antigos,
+                "supostos": estado.supostos,
                 "regioes": [asdict(r) for r in estado.regioes],
             },
             aviso=aviso,
@@ -107,7 +113,7 @@ async def levar_o_que_a_tela_mandou(db: AsyncSession, corte: Corte, payload: dic
     mudancas = {k: v for k, v in payload.items() if k != BRUTO_DAS_REGIOES}
     if mudancas.get("regioes") is None:
         return mudancas
-    await _prender_e_reler(db, corte)
+    await prender_e_reler(db, corte)
     estado = _ler(corte.layout_na_live)
     if not estado.trechos:
         return mudancas
@@ -121,6 +127,9 @@ async def levar_o_que_a_tela_mandou(db: AsyncSession, corte: Corte, payload: dic
         levadas = levar_ao_novo_bruto(recebidas, anterior.regioes, anterior.trechos, estado.trechos)
         mudancas["regioes"], estado.regioes = levadas.regioes, levadas.ancoradas
         estado.aviso = _aviso(levadas)
+    elif desenhadas_em and do_anterior:
+        # A tela não viu a troca, e do bruto sem registro não há conta: a dúvida fica.
+        estado.aviso = _aviso(RegioesLevadas([]), sem_registro=True)
     corte.layout_na_live = _para_json(estado)
     return mudancas
 
@@ -135,17 +144,62 @@ def juntar_as_regioes(primeiro: Corte, segundo: Corte) -> RegioesJuntas:
     trechos: list[Trecho] = []
     regioes: list[dict[str, Any]] = []
     ancoradas: list[RegiaoAncorada] = []
+    supostos: list[Trecho] = []
+    desloca, em_duvida = 0.0, False
     for corte in (primeiro, segundo):
         dele = _regioes(corte)
         estado = _ler(corte.layout_na_live)
-        do_bruto = estado.trechos or _trechos_do_registro(corte) or _trechos_de_hoje(corte)
+        em_duvida = em_duvida or _em_duvida(estado)
+        conhecidos = estado.trechos or _trechos_do_registro(corte)
+        do_bruto = conhecidos or _trechos_de_hoje(corte)
         desloca = sum(fim - ini for ini, fim in trechos)
+        supostos += [(i + desloca, f + desloca) for i, f in estado.supostos]
+        if corte.arquivo_clip_path and not conhecidos:
+            # Os de hoje podem não ser os do bruto: há remoção que ainda não virou bruto.
+            supostos.append((desloca, desloca + sum(fim - ini for ini, fim in do_bruto)))
+            em_duvida = em_duvida or bool(dele)
         regioes += deslocar_tempos(dele, desloca, CAMPOS_TEMPO_REGIAO)
         for presa in ancorar(dele, estado.regioes, do_bruto):
             visiveis = [(round(i + desloca, 3), round(f + desloca, 3)) for i, f in presa.visiveis]
             ancoradas.append(RegiaoAncorada(presa.config, presa.live, visiveis))
         trechos += do_bruto
-    return RegioesJuntas(regioes, _para_json(LayoutNaLive(trechos=trechos, regioes=ancoradas)))
+    aviso = _aviso(RegioesLevadas(regioes, ancoradas, 0, 0), sem_registro=em_duvida)
+    na_live = _para_json(
+        LayoutNaLive(trechos=trechos, regioes=ancoradas, aviso=aviso, supostos=supostos)
+    )
+    return RegioesJuntas(regioes, na_live, comeca_o_segundo=desloca)
+
+
+@dataclass(frozen=True)
+class TrocaDoBruto:
+    """O bruto de agora e o anterior: de que arquivo e de que trechos da live saíram."""
+
+    anterior: str
+    antigos: list[Trecho]
+    bruto: str
+    novos: list[Trecho]
+    # As partes do anterior e do de agora em que os trechos são suposição da junção.
+    antigos_supostos: list[Trecho] = field(default_factory=list)
+    novos_supostos: list[Trecho] = field(default_factory=list)
+
+
+def ultima_troca(corte: Corte) -> TrocaDoBruto:
+    """A última troca do bruto deste corte; trechos vazios = não se sabe."""
+    estado = _ler(corte.layout_na_live)
+    antes = _ler(json.dumps(estado.anterior))
+    return TrocaDoBruto(
+        anterior=antes.bruto,
+        antigos=antes.trechos,
+        bruto=estado.bruto,
+        novos=trechos_de_agora(corte),
+        antigos_supostos=antes.supostos,
+        novos_supostos=estado.supostos,
+    )
+
+
+def trechos_de_agora(corte: Corte) -> list[Trecho]:
+    """De que trechos da live saiu o bruto em que estão as marcações do corte."""
+    return _ler(corte.layout_na_live).trechos or _trechos_do_registro(corte)
 
 
 def ler_aviso(coluna: str | None) -> dict[str, Any] | None:
@@ -153,7 +207,7 @@ def ler_aviso(coluna: str | None) -> dict[str, Any] | None:
     return _ler(coluna).aviso
 
 
-async def _prender_e_reler(db: AsyncSession, corte: Corte) -> None:
+async def prender_e_reler(db: AsyncSession, corte: Corte) -> None:
     """Pega a escrita do SQLite e só então relê: até o commit, ninguém mais grava.
 
     O UPDATE não muda nada; existe para a leitura seguinte não envelhecer.
@@ -167,13 +221,17 @@ async def _prender_e_reler(db: AsyncSession, corte: Corte) -> None:
     await db.refresh(corte, _COLUNAS)
 
 
-def _aviso(levadas: RegioesLevadas) -> dict[str, Any] | None:
-    if not levadas.sumiram and not levadas.encolheram:
+def _em_duvida(estado: LayoutNaLive) -> bool:
+    return bool((estado.aviso or {}).get("sem_registro"))
+
+
+def _aviso(levadas: RegioesLevadas, sem_registro: bool = False) -> dict[str, Any] | None:
+    if not levadas.sumiram and not levadas.encolheram and not sem_registro:
         return None
     return {
         "sumiram": levadas.sumiram,
         "encolheram": levadas.encolheram,
-        "sem_registro": False,
+        "sem_registro": sem_registro,
     }
 
 
@@ -224,6 +282,7 @@ def _ler(coluna: str | None) -> LayoutNaLive:
             ],
             anterior=dados.get("anterior"),
             aviso=dados.get("aviso"),
+            supostos=_pares(dados.get("supostos", [])),
         )
     except (ValueError, KeyError, TypeError, AttributeError):
         return LayoutNaLive()

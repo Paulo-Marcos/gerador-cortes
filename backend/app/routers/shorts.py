@@ -105,7 +105,7 @@ async def listar(corte_id: str):
     return {"shorts": await shorts_store.listar_shorts(corte_id)}
 
 
-class CriarShortManualRequest(BaseModel):
+class CriarShortManualRequest(esquemas.MarcadaNoBruto):
     """Um trecho que a IA nao propos, marcado pelo operador."""
 
     inicio_seg: float
@@ -117,8 +117,7 @@ class CriarShortManualRequest(BaseModel):
 async def criar_manual(corte_id: str, body: CriarShortManualRequest):
     """Cria um candidato a short a partir de um trecho escolhido a mão (D-484).
 
-    Nasce SUGERIDO, como os da IA — passa pela mesma curadoria — mas marcado
-    como manual, o que o poupa da próxima regeração.
+    Nasce SUGERIDO, como os da IA, mas marcado como manual, o que o poupa da próxima regeração.
     """
     try:
         return {
@@ -127,6 +126,7 @@ async def criar_manual(corte_id: str, body: CriarShortManualRequest):
                 inicio_seg=body.inicio_seg,
                 fim_seg=body.fim_seg,
                 titulo=body.titulo,
+                bruto_da_janela=body.bruto_da_janela,
             )
         }
     except LookupError as exc:
@@ -333,7 +333,7 @@ class SegmentoRequest(BaseModel):
     fim_seg: float
 
 
-class AtualizarShortRequest(BaseModel):
+class AtualizarShortRequest(esquemas.MarcadaNoBruto):
     """A decisão da curadoria. Todo campo é opcional — só o que veio é aplicado."""
 
     status: str | None = None

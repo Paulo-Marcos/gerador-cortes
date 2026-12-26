@@ -43,7 +43,7 @@ import {
 import { FaixaDaConferencia } from './FaixaDaConferencia';
 import { KitDoShortModal } from './KitDoShortModal';
 import { PublicarEmLoteModal } from './PublicarEmLoteModal';
-import { SeloDaLegenda } from './SeloDaLegenda';
+import { ConferirAntesDePublicar } from './AvisoDoTrecho';
 import { alternar } from './selecaoDoLote';
 import { capaImagemUrl, shortVideoUrl, type ShortPronto } from './shortsApi';
 import { useFechoDoShort } from './useFechoDoShort';
@@ -365,7 +365,7 @@ function CartaoDaCentral({
           })}
         </div>
 
-        <SeloDaLegenda shortId={pronto.id} />
+        <ConferirAntesDePublicar short={pronto} />
         <BotaoDoFecho
           icone={<Icon name="file-text" />}
           titulo={pronto.post.gerado ? pronto.post.titulo : 'Escrever o post'}

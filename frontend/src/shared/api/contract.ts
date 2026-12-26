@@ -4165,8 +4165,7 @@ export interface paths {
          * Criar Manual
          * @description Cria um candidato a short a partir de um trecho escolhido a mão (D-484).
          *
-         *     Nasce SUGERIDO, como os da IA — passa pela mesma curadoria — mas marcado
-         *     como manual, o que o poupa da próxima regeração.
+         *     Nasce SUGERIDO, como os da IA, mas marcado como manual, o que o poupa da próxima regeração.
          */
         post: operations["criar_manual_api_shorts_corte__corte_id__post"];
         delete?: never;
@@ -6179,6 +6178,8 @@ export interface components {
             } | null;
             /** Arranjo Palco */
             arranjo_palco?: string | null;
+            /** Bruto Da Janela */
+            bruto_da_janela?: string | null;
             /** Fim Seg */
             fim_seg?: number | null;
             /** Foco X */
@@ -6384,6 +6385,27 @@ export interface components {
             mensagem: string;
             /** Tipo */
             tipo: string | null;
+        };
+        /**
+         * AvisoDoTrecho
+         * @description RN-73: o que o operador precisa saber do short depois da troca do bruto.
+         *
+         *     `fora_do_corte`: o trecho inteiro saiu do corte, e não há o que renderizar.
+         *     `video_tem_removido`: o vídeo pronto ainda mostra fala que saiu do corte.
+         *     `sem_registro`: o bruto anterior não dizia de que trechos saiu, e a janela ficou no
+         *     segundo em que estava. Vale até o operador remarcar.
+         *     `video_sem_registro`: pelo mesmo motivo, não se sabe se o vídeo pronto mostra fala
+         *     removida. Vale até renderizar de novo.
+         */
+        AvisoDoTrecho: {
+            /** Fora Do Corte */
+            fora_do_corte: boolean;
+            /** Sem Registro */
+            sem_registro: boolean;
+            /** Video Sem Registro */
+            video_sem_registro: boolean;
+            /** Video Tem Removido */
+            video_tem_removido: boolean;
         };
         /**
          * BlocoArranjoSchema
@@ -7279,6 +7301,8 @@ export interface components {
          * @description Um trecho que a IA nao propos, marcado pelo operador.
          */
         CriarShortManualRequest: {
+            /** Bruto Da Janela */
+            bruto_da_janela?: string | null;
             /** Fim Seg */
             fim_seg: number;
             /** Inicio Seg */
@@ -7972,6 +7996,8 @@ export interface components {
          * @description Um corte na porta da fábrica: Fire ou indicado à mão (D-502).
          */
         FireDaFabrica: {
+            /** Bruto */
+            bruto: string;
             /** Bruto Mb */
             bruto_mb: number;
             /** Capa Path */
@@ -10739,6 +10765,7 @@ export interface components {
             arquivo_short_path: string;
             /** Atualizado Em */
             atualizado_em: string;
+            aviso_do_trecho: components["schemas"]["AvisoDoTrecho"] | null;
             capa: components["schemas"]["CapaResumida"];
             /** Corte Id */
             corte_id: string;
@@ -10781,6 +10808,9 @@ export interface components {
             arquivo_short_path: string;
             /** Arranjo Palco */
             arranjo_palco: string;
+            aviso_do_trecho: components["schemas"]["AvisoDoTrecho"] | null;
+            /** Bruto Da Janela */
+            bruto_da_janela: string;
             /** Corte Id */
             corte_id: string;
             /** Duracao Seg */

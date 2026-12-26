@@ -72,6 +72,7 @@ export function paraOLote(prontos: ShortPronto[]): ShortDoLote[] {
     duracao_seg: p.duracao_seg,
     status: p.status,
     arquivo_short_path: p.arquivo_short_path,
+    aviso_do_trecho: p.aviso_do_trecho,
     origem: origemDoPronto(p),
   }));
 }

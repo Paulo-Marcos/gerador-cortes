@@ -76,6 +76,9 @@ class ShortSnapshot(Base):
     gancho: Mapped[str] = mapped_column(Text, default="")
     inicio_seg: Mapped[float] = mapped_column(Float, default=0.0)
     fim_seg: Mapped[float] = mapped_column(Float, default=0.0)
+    # RN-73: a proposta no tempo da live. Sem ela, um trecho que o corte removeu pareceria
+    # borda movida pelo operador. A janela acima não é reescrita.
+    na_live: Mapped[str] = mapped_column(Text, default="")
     score: Mapped[float] = mapped_column(Float, default=0.0)
     # Quem propôs: o provider ("claude", "gemini") e o modelo que ATENDEU a chamada.
     provedor: Mapped[str] = mapped_column(String(30), default="")
