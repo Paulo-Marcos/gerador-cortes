@@ -64,7 +64,7 @@ from app.services.render.pipeline_render_helpers import (
 )
 from app.services.render.remotion_render import vaga_de_render
 from app.services.shorts import foco_efetivo
-from app.services.shorts_do_bruto import gravar_o_video, por_que_nao_ha_janela
+from app.services.shorts_do_bruto import gravar_o_que_mostra, por_que_nao_ha_janela
 from app.services.shorts_progress import ShortsProgress, diretorio_do_short, localizar_short
 from app.services.tasks import fire_and_forget
 from app.services.uso_do_bruto import bruto_parado
@@ -633,9 +633,9 @@ async def _gravar_caminho(short_id: str, resultado: ResultadoRender, *, final: b
         if final:
             short.arquivo_short_path = resultado.caminho_relativo
             short.status = StatusShort.RENDERIZADO
-            await gravar_o_video(db, short, resultado.cortes)
         else:
             short.arquivo_previa_path = resultado.caminho_relativo
+        await gravar_o_que_mostra(db, short, resultado.cortes, final=final)
         await db.commit()
 
 

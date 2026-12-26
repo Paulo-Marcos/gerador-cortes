@@ -51,14 +51,20 @@ from app.models import Corte, MetadadoCorte, MetadadoShort, Short
 from app.services.canal import capa_do_canal, editorial_scaffolds, editorial_skills
 from app.services.claude_ia import registrar_skill_usada
 from app.services.fala_do_bruto import ler_fala
-from app.services.shorts_do_bruto import duracao_da_janela, duracao_do_video
+from app.services.shorts_do_bruto import (
+    QUADRO_DA_CAPA,
+    duracao_da_janela,
+    duracao_do_video,
+    gravar_a_capa,
+    ponto_da_capa,
+)
 from sqlalchemy import select
 
 logger = logging.getLogger(__name__)
 
 _SKILL_CAPA_SHORT = "capa-short-imagem-expert"
 
-NOME_DA_CAPA = "capa.jpg"
+NOME_DA_CAPA = QUADRO_DA_CAPA
 
 # D-581: os formatos que a arte da capa pode chegar. Curto de proposito — o
 # que nao esta aqui o navegador tambem nao desenharia como poster do <video>.
@@ -145,6 +151,7 @@ async def gerar(short_id: str, instante_seg: float | None = None) -> dict:
             if instante_seg is not None
             else instante_padrao(duracao, float(short.gancho_ate_seg or 0.0))
         )
+        ponto = ponto_da_capa(short, instante)
         projeto_id = corte.projeto_id
 
     destino = video.parent / NOME_DA_CAPA
@@ -157,6 +164,7 @@ async def gerar(short_id: str, instante_seg: float | None = None) -> dict:
             db.add(meta)
         meta.capa_path = para_relativo_ao_projeto(destino, projeto_id)
         meta.capa_instante_seg = instante
+        await gravar_a_capa(db, short_id, ponto)
         await db.commit()
         resultado = CapaDoShort(meta.capa_path, meta.capa_instante_seg)
 
@@ -456,6 +464,7 @@ async def subir_arte(short_id: str, conteudo: bytes, nome_original: str) -> dict
             db.add(meta)
         meta.capa_path = para_relativo_ao_projeto(destino, projeto_id)
         meta.capa_instante_seg = 0.0
+        await gravar_a_capa(db, short_id, None)
         await db.commit()
         resultado = CapaDoShort(meta.capa_path, 0.0)
 

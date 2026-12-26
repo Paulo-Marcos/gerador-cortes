@@ -50,6 +50,23 @@ def tocado(inicio: float, fim: float, trechos: Sequence[Trecho]) -> list[Trecho]
     return [(round(i, 3), round(f, 3)) for i, f in _pedacos(inicio, fim, trechos)]
 
 
+def instante_na_live(seg: float, trechos: Sequence[Trecho]) -> float | None:
+    """O ponto da live que toca aos `seg` do vídeo feito de `trechos`; `None` = não se sabe.
+
+    Exemplo:
+        >>> instante_na_live(12, [(100.0, 110.0), (120.0, 140.0)])
+        122.0
+    """
+    ponto, acumulado = None, 0.0
+    for comeca, acaba in trechos:
+        if ponto is not None and seg < acumulado:
+            break
+        # Depois do fim, o último quadro.
+        ponto = round(min(comeca + max(seg - acumulado, 0.0), acaba), 3)
+        acumulado += acaba - comeca
+    return ponto
+
+
 def para_bruto(live: Sequence[Trecho], trechos: Sequence[Trecho]) -> list[Trecho]:
     """Onde os intervalos da live tocam no bruto feito de `trechos`.
 

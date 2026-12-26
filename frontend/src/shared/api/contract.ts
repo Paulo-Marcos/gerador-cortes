@@ -6466,10 +6466,16 @@ export interface components {
          *     segundo em que estava. Vale até o operador remarcar.
          *     `video_sem_registro`: pelo mesmo motivo, não se sabe se o vídeo pronto mostra fala
          *     removida. Vale até renderizar de novo.
+         *     `previa_tem_removido`: o mesmo do vídeo, para a prévia do short ainda não renderizado.
+         *     `capa_fora_do_video`: o quadro da capa é de um trecho que o vídeo pronto já não mostra.
          */
         AvisoDoTrecho: {
+            /** Capa Fora Do Video */
+            capa_fora_do_video?: boolean;
             /** Fora Do Corte */
             fora_do_corte: boolean;
+            /** Previa Tem Removido */
+            previa_tem_removido?: boolean;
             /** Sem Registro */
             sem_registro: boolean;
             /** Video Sem Registro */

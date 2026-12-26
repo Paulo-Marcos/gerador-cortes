@@ -16,18 +16,26 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field, replace
+from pathlib import Path
 from typing import Any
 
-from app.domain.compartilhado.tempo_da_live import Trecho, para_bruto, para_live, tocado
+from app.domain.compartilhado.tempo_da_live import (
+    Trecho,
+    instante_na_live,
+    para_bruto,
+    para_live,
+    tocado,
+)
 from app.domain.short import segmentos_short
 from app.domain.short.janela_na_live import (
     FatiaNaLive,
     levar_ao_novo_bruto,
+    mostra,
     onde_estava,
     tem_removido,
 )
 from app.domain.short.shorts import ResultadoSugestoes, sem_repetir_existentes
-from app.models import Corte, Short, ShortSnapshot
+from app.models import Corte, MetadadoShort, Short, ShortSnapshot, StatusShort
 from app.services.regioes_do_bruto import (
     TrocaDoBruto,
     prender_e_reler,
@@ -46,6 +54,8 @@ TELA_ANTIGA = (
 )
 # Início, fim e fatias como a tela mandou; `None` = não mexeu.
 JanelaDaTela = tuple[float | None, float | None, list[dict] | None]
+# O arquivo do quadro tirado do vídeo; a arte desenhada tem outro nome.
+QUADRO_DA_CAPA = "capa.jpg"
 _JANELA = ["inicio_seg", "fim_seg", "segmentos", "na_live"]
 
 
@@ -61,9 +71,17 @@ class ShortNaLive:
     video: list[Trecho] = field(default_factory=list)
     video_seg: float = 0.0
     video_tem_removido: bool = False
-    # Não se sabe de que fala saiu a janela (até remarcar) nem o vídeo (até renderizar).
+    # A fala que a prévia mostra.
+    previa: list[Trecho] = field(default_factory=list)
+    previa_tem_removido: bool = False
+    # De que ponto da live saiu o quadro da capa; vazio = arte desenhada.
+    capa: float | None = None
+    # Não se sabe de que fala saiu a janela, até remarcar; nem o que mostram os arquivos,
+    # até serem refeitos.
     sem_registro: bool = False
     video_sem_registro: bool = False
+    previa_sem_registro: bool = False
+    capa_sem_registro: bool = False
 
 
 async def levar_os_shorts(db: AsyncSession, corte: Corte) -> None:
@@ -94,9 +112,23 @@ def _levar(short: Short, troca: TrocaDoBruto) -> None:
     estado.video_tem_removido = bool(short.arquivo_short_path) and tem_removido(
         estado.video, troca.novos
     )
+    estado.previa_tem_removido = tem_removido(estado.previa, troca.novos)
     short.na_live = _para_json(estado)
     # A troca do bruto não é edição do short: a data ordena o que o operador mexeu.
     flag_modified(short, "atualizado_em")
+
+
+async def guardar_os_novos(db: AsyncSession, corte_id: str, novos: Sequence[Short]) -> None:
+    """Grava os shorts recém-criados, à mão ou pela IA.
+
+    Entre a junção com um corte de bruto antigo e o bruto novo, a tela ainda mostra o de
+    antes: o short nasce em dúvida, e só conferir em cima do bruto novo a tira.
+    """
+    corte = await db.get(Corte, corte_id)
+    if corte and ultima_troca(corte).comeca_suposto:
+        for short in novos:
+            short.na_live = _para_json(ShortNaLive(sem_registro=True))
+    db.add_all(novos)
 
 
 async def marcar_a_juncao(db: AsyncSession, conhecidos: dict[str, list[Trecho]]) -> None:
@@ -108,6 +140,8 @@ async def marcar_a_juncao(db: AsyncSession, conhecidos: dict[str, list[Trecho]])
         estado = _ler(short.na_live)
         _anotar_a_origem(estado, short, conhecidos[short.corte_id])
         short.na_live = _para_json(estado)
+        # Juntar não é editar o short.
+        flag_modified(short, "atualizado_em")
 
 
 def _anotar_a_origem(estado: ShortNaLive, short: Short, trechos: Sequence[Trecho]) -> None:
@@ -119,7 +153,11 @@ def _anotar_a_origem(estado: ShortNaLive, short: Short, trechos: Sequence[Trecho
 
 
 def _anotar_o_video_antigo(estado: ShortNaLive, short: Short, trechos: Sequence[Trecho]) -> None:
-    """O vídeo de antes desta coluna mostra o que a janela cobre, enquanto ela não muda."""
+    """O vídeo e a prévia de antes desta coluna mostram o que a janela cobre, enquanto ela
+    não muda."""
+    if short.arquivo_previa_path and not estado.previa and not estado.previa_sem_registro:
+        estado.previa = [] if estado.sem_registro else _fala_de(janelas_de(short), trechos)
+        estado.previa_sem_registro = not estado.previa
     if not short.arquivo_short_path or estado.video or estado.video_sem_registro:
         return
     janelas = janelas_de(short)
@@ -280,14 +318,66 @@ def andar_a_ancora(coluna: str | None, comeca_em: float) -> str:
     return _para_json(estado)
 
 
-async def gravar_o_video(db: AsyncSession, short: Short, cortes: Sequence[Trecho]) -> None:
-    """Anota que fala o vídeo que acabou de sair mostra; `cortes` = o que o render recortou."""
+async def gravar_o_que_mostra(
+    db: AsyncSession, short: Short, cortes: Sequence[Trecho], *, final: bool
+) -> None:
+    """Anota que fala mostra o arquivo que acabou de sair; `cortes` = o que o render recortou."""
     corte = await db.get(Corte, short.corte_id)
+    if corte:
+        # A capa pode ter sido trocada enquanto o render terminava.
+        await prender_e_reler(db, corte)
+        await db.refresh(short, ["na_live"])
     trechos = trechos_de_agora(corte) if corte else []
+    fala = _fala_de(cortes, trechos)
     estado = _ler(short.na_live)
-    estado.video, estado.video_seg = _fala_de(cortes, trechos), _soma(cortes)
-    estado.video_tem_removido = estado.video_sem_registro = False
+    if final:
+        # O vídeo que sai de cena, se é de antes desta coluna: é dele o quadro da capa.
+        _anotar_o_video_antigo(estado, short, trechos)
+        await _situar_a_capa_antiga(db, short, estado)
+        estado.video, estado.video_seg = fala, _soma(cortes)
+        estado.video_tem_removido = estado.video_sem_registro = False
+    elif fala or estado.previa:
+        estado.previa, estado.previa_tem_removido = fala, False
+        estado.previa_sem_registro = not fala
+    else:
+        return
     short.na_live = _para_json(estado)
+
+
+async def _situar_a_capa_antiga(db: AsyncSession, short: Short, estado: ShortNaLive) -> None:
+    """O quadro de antes desta coluna, enquanto se sabe de que vídeo ele saiu.
+
+    A chance é uma só: do vídeo seguinte em diante, a conta cairia no vídeo errado.
+    """
+    if estado.capa is not None or estado.capa_sem_registro:
+        return
+    consulta = select(MetadadoShort).where(MetadadoShort.short_id == short.id)
+    # Os metadados vieram com o short, lido antes de prender a escrita.
+    capa = await db.scalar(consulta.execution_options(populate_existing=True))
+    if capa is None or Path(capa.capa_path or "").name != QUADRO_DA_CAPA:
+        return
+    estado.capa = instante_na_live(float(capa.capa_instante_seg or 0.0), estado.video)
+    estado.capa_sem_registro = estado.capa is None
+
+
+def ponto_da_capa(short: Short, instante: float) -> float | None:
+    """De que ponto da live é o quadro tirado aos `instante` segundos do vídeo pronto."""
+    return instante_na_live(instante, _ler(short.na_live).video)
+
+
+async def gravar_a_capa(db: AsyncSession, short_id: str, ponto: float | None) -> None:
+    """Anota de onde saiu a capa; `None` = arte desenhada, que não saiu de vídeo nenhum."""
+    short = await db.get(Short, short_id)
+    corte = await db.get(Corte, short.corte_id) if short else None
+    if short is None or corte is None:
+        return
+    await prender_e_reler(db, corte)
+    await db.refresh(short, ["na_live", "atualizado_em"])
+    estado = _ler(short.na_live)
+    estado.capa, estado.capa_sem_registro = ponto, False
+    short.na_live = _para_json(estado)
+    # Escolher a capa não é editar o short.
+    flag_modified(short, "atualizado_em")
 
 
 def ler_aviso(short: Short) -> dict[str, Any] | None:
@@ -296,6 +386,12 @@ def ler_aviso(short: Short) -> dict[str, Any] | None:
     aviso = {
         "fora_do_corte": bool(estado.fatias) and not janelas_de(short),
         "video_tem_removido": bool(short.arquivo_short_path) and estado.video_tem_removido,
+        # O cartão do renderizado mostra o vídeo, e não a prévia.
+        "previa_tem_removido": estado.previa_tem_removido
+        and short.status != StatusShort.RENDERIZADO,
+        "capa_fora_do_video": estado.capa is not None
+        and bool(estado.video)
+        and not mostra(estado.video, estado.capa),
         "sem_registro": estado.sem_registro,
         "video_sem_registro": bool(short.arquivo_short_path) and estado.video_sem_registro,
     }
@@ -372,8 +468,13 @@ def _ler(coluna: str | None) -> ShortNaLive:
             video=_pares(dados.get("video", [])),
             video_seg=float(dados.get("video_seg", 0.0)),
             video_tem_removido=bool(dados.get("video_tem_removido")),
+            previa=_pares(dados.get("previa", [])),
+            previa_tem_removido=bool(dados.get("previa_tem_removido")),
+            capa=None if dados.get("capa") is None else float(dados["capa"]),
             sem_registro=bool(dados.get("sem_registro")),
             video_sem_registro=bool(dados.get("video_sem_registro")),
+            previa_sem_registro=bool(dados.get("previa_sem_registro")),
+            capa_sem_registro=bool(dados.get("capa_sem_registro")),
         )
     except (ValueError, KeyError, TypeError, AttributeError):
         return ShortNaLive()
