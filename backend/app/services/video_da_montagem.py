@@ -22,6 +22,7 @@ from app.database import AsyncSessionLocal
 from app.domain.compartilhado.erros import NaoEncontrado, PedidoInvalido
 from app.domain.compartilhado.time_convert import seg_to_hms
 from app.domain.passagem.video_montado import VideoMontado
+from app.domain.projeto.trecho_da_live import sabe_o_atraso
 from app.infrastructure import emenda_das_passagens
 from app.models import Corte, Projeto, StatusCorte, StatusProjeto, Tema
 from app.services import materia_da_montagem as materia
@@ -185,7 +186,7 @@ async def _fazer_o_video(projeto_id: str, canal: CanalDeProgresso) -> Path:
         montado = replace(
             montado,
             itens=[replace(i, sincronia=medida) for i, medida in com_medida],
-            sem_correcao=[i.passagem_id for i, medida in com_medida if medida is None],
+            sem_correcao=[i.passagem_id for i, medida in com_medida if not sabe_o_atraso(medida)],
         )
         # Já aqui: se a emenda falhar, a próxima tentativa não mede de novo. E medir leva
         # minutos: o projeto removido nesse meio-tempo não começa a ser montado.

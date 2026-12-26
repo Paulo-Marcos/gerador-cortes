@@ -31,7 +31,7 @@ class VideoMontado:
     tema_id: str
     tema: str
     itens: list[ItemDaMontagem]
-    # Ids das passagens sem a medida da webcam da live: saíram como estavam nela (RN-56).
+    # Ids das passagens de que não se sabe o atraso da webcam: saíram como na live (RN-56).
     sem_correcao: list[str] = field(default_factory=list)
 
     @property

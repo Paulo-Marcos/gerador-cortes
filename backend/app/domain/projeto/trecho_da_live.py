@@ -52,7 +52,8 @@ def recortar_medida(
 ) -> dict[str, Any] | None:
     """O atraso da webcam dentro do trecho e o retângulo dela, em pixels da live (RN-56).
 
-    `None` é "não se sabe"; sem degraus é "medida, e não há o que corrigir".
+    `None` é "não se sabe"; sem degraus é "medida, e não há o que corrigir". `sem_sinal`
+    marca a que foi medida e não respondeu: não se mede de novo, mas também não se sabe.
     """
     try:
         webcam = medida["camadas"]["webcam"]  # type: ignore[index]
@@ -68,4 +69,11 @@ def recortar_medida(
         for degrau in converter_degraus_em_json(ler_degraus(webcam["degraus"]))
         if degrau["inicio_seg"] < fim_seg and degrau["fim_seg"] > inicio_seg
     ]
-    return {"caixa": caixa, "degraus": degraus if conclusiva else []}
+    if not conclusiva:
+        return {"caixa": caixa, "degraus": [], "sem_sinal": True}
+    return {"caixa": caixa, "degraus": degraus}
+
+
+def sabe_o_atraso(medida: dict[str, Any] | None) -> bool:
+    """Se dá para confiar na boca do trecho, corrigida ou já em sincronia (RN-56)."""
+    return medida is not None and not medida.get("sem_sinal")
