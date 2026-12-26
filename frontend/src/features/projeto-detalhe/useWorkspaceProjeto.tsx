@@ -377,7 +377,7 @@ export function useWorkspaceProjeto() {
 
   // O resumo da live: o subtítulo da linha do topo e a linha embaixo do título da tela.
   const resumo = dados && cortesQuery.data
-    ? subDoWorkspace({ duracao, cortes: vivos.length, fires, publicados, agendados, arquivosLimpos: Boolean(dados.arquivos_limpos), semVideo: !dados.arquivo_video_path })
+    ? subDoWorkspace({ duracao, cortes: vivos.length, fires, publicados, agendados, arquivosLimpos: Boolean(dados.arquivos_limpos), semVideo: !dados.arquivo_video_path, montado: Boolean(dados.video_montado) })
     : subSemDados(Boolean(dados), projeto.isError || cortesQuery.isError);
 
   const navigate = useNavigate();
@@ -388,7 +388,7 @@ export function useWorkspaceProjeto() {
     arquivosLimpos: Boolean(dados?.arquivos_limpos),
     carregando: !dados || dados.id !== id || !cortesQuery.data,
     analisando,
-    statusDoProjeto: statusComProgresso(dados?.status, progresso),
+    statusDoProjeto: statusComProgresso(dados?.status, progresso), montado: Boolean(dados?.video_montado),
   });
   useDefinirChrome(
     {
@@ -397,7 +397,7 @@ export function useWorkspaceProjeto() {
       rotulos: [dados?.titulo_live ?? 'live'],
       acoes: acoesDoWorkspace({
         youtubeUrl: dados?.youtube_url,
-        temCortes: cortes.length > 0,
+        temCortes: cortes.length > 0, montado: Boolean(dados?.video_montado),
         listaIndisponivel: !cortesQuery.data,
         abrindoPasta: pasta.abrindo,
         refazendoTranscricao: refazerTranscricao.isPending,
@@ -418,7 +418,7 @@ export function useWorkspaceProjeto() {
       }),
     },
     [
-      id, dados?.titulo_live, dados?.youtube_url, dados?.arquivos_limpos,
+      id, dados?.titulo_live, dados?.youtube_url, dados?.arquivos_limpos, Boolean(dados?.video_montado),
       resumo,
       cortes.length,
       vivos.length, fires, publicados, agendados,

@@ -195,7 +195,7 @@ export function EditorPage() {
           intervaloAberto={intervaloAberto}
           onToggleIntervalo={() => setIntervaloAberto((v) => !v)}
           onAplicarIntervalo={aplicarIntervaloManual}
-          guardarParaTema={<GuardarParaTema key={corteId} corte={corteUI} currentTime={currentTime} verTemas={<LinkDosTemas />} />}
+          guardarParaTema={projeto.data?.video_montado ? null : <GuardarParaTema key={corteId} corte={corteUI} currentTime={currentTime} verTemas={<LinkDosTemas />} />}
         />
 
         <div className="min-h-0 flex-1">

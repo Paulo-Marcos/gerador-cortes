@@ -235,22 +235,23 @@ export function useLiberarPublicacao() {
   });
 }
 
-/** A análise que terminou, disparada aqui ou não, deixou cortes que a lista ainda não leu. */
-function useCortesNoFimDaAnalise(projetoId: string | undefined, status: StatusProjeto | undefined) {
+/** O que andava sozinho e terminou (a análise, ou a montagem de um vídeo, RN-69), disparado aqui
+ *  ou não, deixou cortes que a lista ainda não leu. */
+function useCortesNoFimDaEspera(projetoId: string | undefined, status: StatusProjeto | undefined) {
   const qc = useQueryClient();
-  const analisava = useRef<string | null>(null);
+  const andava = useRef<string | null>(null);
   useEffect(() => {
     if (!projetoId || !status) return;
-    if (status === 'analisando') {
-      analisava.current = projetoId;
+    if (ANDANDO.has(status)) {
+      andava.current = projetoId;
       return;
     }
-    if (analisava.current === projetoId) {
+    if (andava.current === projetoId) {
       void qc.invalidateQueries({ queryKey: cortesProjetoKey(projetoId) });
       void qc.invalidateQueries({ queryKey: exportStatusKey(projetoId) });
       void esquecerLegendasDosCortes(qc);
     }
-    analisava.current = null;
+    andava.current = null;
   }, [projetoId, status, qc]);
 }
 
@@ -270,7 +271,7 @@ export function useProjetoProgressoWS(projetoId: string | undefined): ProgressoU
   const [update, setUpdate] = useState<ProgressoUpdate | null>(null);
   const status = useProjeto(projetoId).data?.status;
   const preparando = status === 'baixando' || status === 'transcrevendo';
-  useCortesNoFimDaAnalise(projetoId, status);
+  useCortesNoFimDaEspera(projetoId, status);
   const pedidosEmVoo = useIsMutating({ mutationKey: pedidosQueTranscrevemKey(projetoId ?? '') });
 
   useEffect(() => {

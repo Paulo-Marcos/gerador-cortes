@@ -87,9 +87,9 @@ export function emAnalise(projeto?: Pick<Projeto, 'status' | 'analise_pedida'>):
 /** RN-01: a live baixada e transcrita, sem análise rodando nem cortes. A `pronto` que
  *  já tem cortes (transcrição refeita depois de um erro, RN-02) segue pelas contagens. */
 export function esperaAnalise(
-  projeto: Pick<Projeto, 'status' | 'total_cortes' | 'analise_pedida'>,
+  projeto: Pick<Projeto, 'status' | 'total_cortes' | 'analise_pedida'> & Partial<Pick<Projeto, 'video_montado'>>,
 ): boolean {
-  return projeto.status === 'pronto' && projeto.total_cortes === 0 && !emAnalise(projeto);
+  return !projeto.video_montado && projeto.status === 'pronto' && projeto.total_cortes === 0 && !emAnalise(projeto);
 }
 
 /** Estado único do projeto, na ordem em que o pipeline o atravessa. */

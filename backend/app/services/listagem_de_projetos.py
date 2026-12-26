@@ -36,6 +36,7 @@ from app.domain.projeto.redes_do_projeto import (
 )
 from app.domain.publicacao.agendamento import ja_esta_no_ar
 from app.models import Corte, MetadadoCorte, Projeto, StatusCorte
+from app.services.progresso_do_projeto import ultimo_do_projeto
 from sqlalchemy import and_, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer
@@ -82,6 +83,12 @@ async def listar_projetos() -> list[dict]:
         situacao = publicacao.get(p.id) or _SituacaoDoProjeto()
         item = {c: getattr(p, c) for c in _COLUNAS_DA_LISTAGEM}
         item["analise_pedida"] = p.analise_pedida
+        item["video_montado"] = p.video_montado
+        if p.video_montado:
+            # A montagem não grava a cada avanço: o andamento está no canal dela.
+            item["progresso_download"] = ultimo_do_projeto(p.id).get(
+                "progresso", p.progresso_download
+            )
         item["total_cortes"] = stats.total if stats else 0
         item["total_publicados"] = situacao.publicados
         item["total_aprovados"] = stats.aprovados if stats else 0

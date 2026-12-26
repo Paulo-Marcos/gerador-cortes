@@ -8383,11 +8383,26 @@
       },
       "MontagemResponse": {
         "properties": {
+          "espaco_preciso": {
+            "title": "Espaco Preciso",
+            "type": "integer"
+          },
+          "falta_espaco": {
+            "title": "Falta Espaco",
+            "type": "boolean"
+          },
           "itens": {
             "items": {
               "$ref": "#/components/schemas/ItemDaMontagemResponse"
             },
             "title": "Itens",
+            "type": "array"
+          },
+          "outro_layout": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Outro Layout",
             "type": "array"
           },
           "sem_video": {
@@ -8404,13 +8419,27 @@
           "tema_id": {
             "title": "Tema Id",
             "type": "string"
+          },
+          "video": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VideoDoTemaResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "tema_id",
           "tema",
           "itens",
-          "sem_video"
+          "sem_video",
+          "video",
+          "outro_layout",
+          "espaco_preciso",
+          "falta_espaco"
         ],
         "title": "MontagemResponse",
         "type": "object"
@@ -10824,6 +10853,16 @@
             "title": "Versao Renderer",
             "type": "string"
           },
+          "video_montado": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VideoMontadoResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "youtube_url": {
             "title": "Youtube Url",
             "type": "string"
@@ -10844,6 +10883,7 @@
           "criado_em",
           "ultima_analise_em",
           "analise_pedida",
+          "video_montado",
           "versao_renderer",
           "sombra_nivel_padrao",
           "layout_card_padrao",
@@ -13172,6 +13212,16 @@
         "title": "SituacaoDoPipelineResponse",
         "type": "object"
       },
+      "SituacaoDoVideo": {
+        "enum": [
+          "montando",
+          "pronto",
+          "falhou",
+          "sem_arquivo"
+        ],
+        "title": "SituacaoDoVideo",
+        "type": "string"
+      },
       "SkillDescritaResponse": {
         "description": "Uma skill do canal para a UI: metadados + valor-do-canal + default (reset).",
         "properties": {
@@ -15158,6 +15208,43 @@
         "title": "VideoDaMontagemResponse",
         "type": "object"
       },
+      "VideoDoTemaResponse": {
+        "properties": {
+          "do_roteiro_atual": {
+            "title": "Do Roteiro Atual",
+            "type": "boolean"
+          },
+          "motivo": {
+            "title": "Motivo",
+            "type": "string"
+          },
+          "passo": {
+            "title": "Passo",
+            "type": "string"
+          },
+          "progresso": {
+            "title": "Progresso",
+            "type": "number"
+          },
+          "projeto_id": {
+            "title": "Projeto Id",
+            "type": "string"
+          },
+          "situacao": {
+            "$ref": "#/components/schemas/SituacaoDoVideo"
+          }
+        },
+        "required": [
+          "projeto_id",
+          "situacao",
+          "motivo",
+          "do_roteiro_atual",
+          "progresso",
+          "passo"
+        ],
+        "title": "VideoDoTemaResponse",
+        "type": "object"
+      },
       "VideoFrenteAoCanal": {
         "properties": {
           "duracao_seg": {
@@ -15230,6 +15317,28 @@
           "retencao"
         ],
         "title": "VideoFrenteAoCanal",
+        "type": "object"
+      },
+      "VideoMontadoResponse": {
+        "description": "O projeto que nasceu de um roteiro, e não de uma live (RN-69).",
+        "properties": {
+          "sem_correcao": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sem Correcao",
+            "type": "array"
+          },
+          "tema_id": {
+            "title": "Tema Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tema_id",
+          "sem_correcao"
+        ],
+        "title": "VideoMontadoResponse",
         "type": "object"
       },
       "VoltarABordaDaIaRequest": {

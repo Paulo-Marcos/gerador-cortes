@@ -103,10 +103,14 @@ async def obter_medida_em_dia(
         return await _medir_e_gravar(projeto_id, video, live.layout)
 
 
-async def obter_medida_sem_gravar(projeto_id: str, video: Path | None) -> dict | None:
+async def obter_medida_sem_gravar(
+    projeto_id: str, video: Path | None, ja_medida: list[int] | None = None
+) -> dict | None:
     """A medida em dia desta live, para o vídeo montado que só a lê (RN-69).
 
-    Medida agora se for preciso, mas nada se grava nela. Sem o vídeo, vale a que houver.
+    Medida agora se for preciso, mas nada se grava nela. `ja_medida` é o retângulo da webcam
+    que quem chama já mediu: se ainda é esse, `None`, sem medir de novo. Sem o vídeo, vale a
+    que houver.
     """
     async with _vez_da_live(projeto_id):
         live = await _ler_live(projeto_id)
@@ -116,6 +120,8 @@ async def obter_medida_sem_gravar(projeto_id: str, video: Path | None) -> dict |
             return live.medida if live.medida and live.medida.get("versao") == VERSAO else None
         if live.medida and await _esta_em_dia(live.medida, live.layout, video):
             return live.medida
+        if ja_medida and ja_medida == await _caixa_da_webcam(live.layout, video):
+            return None
         return await _medir(video, live.layout)
 
 
@@ -153,11 +159,16 @@ async def _ler_live(projeto_id: str) -> _Live | None:
 async def _esta_em_dia(medida: dict, layout: dict[str, Any], video: Path) -> bool:
     if medida.get("versao") != VERSAO:
         return False
+    atual = await _caixa_da_webcam(layout, video)
+    return atual is None or medida["camadas"]["webcam"]["caixa"] == atual
+
+
+async def _caixa_da_webcam(layout: dict[str, Any], video: Path) -> list[int] | None:
     resolucao = await probe_resolucao(video)
     if not resolucao:
-        return True
-    atual = converter_caixa_em_pixels(layout["compartilhada"][_CAMADAS["webcam"]], *resolucao)
-    return medida["camadas"]["webcam"]["caixa"] == list(atual)
+        return None
+    webcam = layout["compartilhada"][_CAMADAS["webcam"]]
+    return list(converter_caixa_em_pixels(webcam, *resolucao))
 
 
 async def _medir_e_gravar(projeto_id: str, video: Path, layout: dict[str, Any]) -> dict | None:

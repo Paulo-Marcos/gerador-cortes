@@ -22,7 +22,9 @@ export const passoEsperaVoce = (passo: ProximoPasso) => /^(Revisar|Publicar) \d/
 export function proximoPasso(p: Projeto): ProximoPasso {
   const live = `/projetos/${p.id}`;
   if (p.status === 'erro') return { texto: 'Ver o que falhou', to: live };
-  if (p.status === 'pendente' || p.status === 'baixando') return { texto: 'Acompanhar o download', to: live };
+  if (p.status === 'pendente' || p.status === 'baixando') {
+    return { texto: p.video_montado ? 'Acompanhar a montagem' : 'Acompanhar o download', to: live };
+  }
   if (p.status === 'transcrevendo') return { texto: 'Acompanhar a transcrição', to: live };
   // Só leva à tela da live, onde o botão de mesmo nome abre a análise: a IA não parte daqui.
   if (esperaAnalise(p)) return { texto: 'Analisar com a IA', to: live };
@@ -39,6 +41,7 @@ export function proximoPasso(p: Projeto): ProximoPasso {
   }
 
   // Daqui para baixo a live está analisada: as contagens dizem onde ela parou.
+  if (p.total_cortes === 0 && p.video_montado) return { texto: 'Abrir o vídeo', to: live };
   if (p.total_cortes === 0) return { texto: 'Analisar com a IA', to: live };
   // Toda no ar não pede mais nada: as contagens de render e metadados podem estar
   // atrás (mídia limpa, metadados escritos no YouTube) sem que falte trabalho.

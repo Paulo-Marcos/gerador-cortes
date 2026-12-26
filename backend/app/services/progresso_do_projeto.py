@@ -24,6 +24,10 @@ class CanalDeProgresso:
         self._ouvintes: list[asyncio.Queue] = []
         self._ultimo: dict | None = None
 
+    @property
+    def ultimo(self) -> dict | None:
+        return self._ultimo
+
     def inscrever(self) -> asyncio.Queue:
         fila: asyncio.Queue = asyncio.Queue()
         if self._ultimo is not None:
@@ -62,3 +66,9 @@ def fechar(projeto_id: str, canal: CanalDeProgresso) -> None:
 
 def do_projeto(projeto_id: str) -> CanalDeProgresso | None:
     return _canais.get(projeto_id)
+
+
+def ultimo_do_projeto(projeto_id: str) -> dict:
+    """O que a barra diz agora, para a tela que não assina o canal; vazio se nada roda."""
+    canal = do_projeto(projeto_id)
+    return (canal.ultimo if canal else None) or {}

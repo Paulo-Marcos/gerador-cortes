@@ -24,6 +24,8 @@ geometria e navegação, nunca imagem.
 | O cartão da live sem cortes abre a tela que tem o botão "Analisar com a IA" | Biblioteca → live, a 1366 e 1920 |
 | A dica da busca, os pesos do ranking e o tamanho do vídeo aparecem à vista | Biblioteca, Ranking e Revisão |
 | O roteiro do vídeo se ordena arrastando e pelo teclado, e reabre igual | Montar vídeo |
+| "Gerar vídeo" acompanha a montagem até o fim sem recarregar, e o vídeo montado não oferece analisar nem baixar | Montar vídeo → Cortes da live, com a montagem simulada |
+| O vídeo montado não oferece guardar passagem, e lembra que o crédito é à mão | Editor e Metadados |
 
 ## Rodar
 
@@ -65,3 +67,4 @@ acrescentar uma tela a `TELAS`, pede autorização do dono. Caso novo em arquivo
 | `sondas.py` | as medidas feitas na tela |
 | `test_telas.py` | a tabela de telas e as regras |
 | `test_lista_de_cortes.py` | a largura da linha do corte |
+| `test_gerar_video.py` | do roteiro ao vídeo montado |
