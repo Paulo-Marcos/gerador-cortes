@@ -30,6 +30,7 @@ from app.models import Corte, MetadadoCorte, Projeto
 from app.services import capitulos_do_corte, channels
 from app.services.canal import capa_do_canal, editorial_scaffolds, editorial_skills
 from app.services.canal.editorial_identity import identidade_do_mascote
+from app.services.capitulos_do_roteiro import com_os_capitulos_do_roteiro
 from app.services.claude_ia import (
     SKILL_METADADOS,
     gerar_json,
@@ -540,8 +541,7 @@ class MetadadosService:
         O padrão é o seguro: o gesto do bruto pede sozinho, e o texto do operador fica.
         Quem quer reescrever (Regerar, colar o resultado) usa `substituir_resultado_meta`.
 
-        RN-74: os capítulos vêm no tempo da fala que a IA leu e ficam presos à live. Se o
-        bruto saiu com outros trechos enquanto ela pensava, entram já no tempo dele.
+        RN-74: os capítulos vêm no tempo da fala que a IA leu e entram no do bruto de agora.
         A descrição que não foi trocada mantém o registro que tinha.
         """
         async with AsyncSessionLocal() as db:
@@ -552,6 +552,7 @@ class MetadadosService:
             if not projeto:
                 raise ValueError("Projeto não encontrado")
 
+        resultado = await com_os_capitulos_do_roteiro(corte, projeto, resultado)
         link_live = MetadadosService._gerar_link_timestampado(projeto.youtube_url, corte.inicio_seg)
         sinopse = resultado.get("sinopse", "")
         hashtags = resultado.get("hashtags", [])
@@ -561,9 +562,8 @@ class MetadadosService:
         tags = resultado.get("tags") or hashtags
         capitulos_str = formatar_bloco_capitulos(resultado.get("chapters"))
         creditos = CREDITOS_TEMPLATE.format(link_live=link_live) if link_live else ""
-        hashtags_str = " ".join(f"#{tag}" for tag in hashtags)
         # Ordem da descrição: gancho+corpo (sinopse) → capítulos → créditos → hashtags.
-        blocos = [sinopse, capitulos_str, creditos, hashtags_str]
+        blocos = [sinopse, capitulos_str, creditos, " ".join(f"#{tag}" for tag in hashtags)]
         descricao_completa = "\n\n".join(bloco for bloco in blocos if bloco)
 
         cor_serie = CORES_SERIE[(corte.numero - 1) % len(CORES_SERIE)]
