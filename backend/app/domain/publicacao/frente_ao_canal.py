@@ -6,13 +6,16 @@ mesma idade (RN-65). Só descreve: estar acima ou abaixo não diz por quê. Sem 
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from enum import StrEnum
 from statistics import median
+from typing import TypeVar
 
 from app.domain.publicacao.youtube_stats import bucket_duracao
+
+_Valor = TypeVar("_Valor")
 
 # O canal muda de tamanho: a referência é a época do vídeo, e não o histórico inteiro,
 # que faria os antigos parecerem ruins e os novos, bons.
@@ -63,7 +66,7 @@ def tipo_pela_duracao(duracao_seg: float) -> TipoDeVideo:
 
 def comparar_views(video: VideoMedido, canal: Iterable[VideoMedido]) -> Comparacao:
     """As views do vídeo contra as dos anteriores do mesmo tipo; diferença em %."""
-    base = _base(video.inicio, [(v.inicio, v.views) for v in canal if v.tipo == video.tipo])
+    base = base_da_epoca(video.inicio, [(v.inicio, v.views) for v in canal if v.tipo == video.tipo])
     comparacao = _comparar(video.views, base)
     if not comparacao.mediana:
         # Não há "por cento acima" de zero.
@@ -82,24 +85,25 @@ def comparar_retencao(video: VideoMedido, canal: Iterable[VideoMedido]) -> Compa
     parecidos = [
         (v.inicio, v.retencao_pct)
         for v in canal
-        if v.retencao_pct is not None and _faixa(v) == _faixa(video)
+        if v.retencao_pct is not None and faixa_de_duracao(v) == faixa_de_duracao(video)
     ]
-    comparacao = _comparar(video.retencao_pct, _base(video.inicio, parecidos))
+    comparacao = _comparar(video.retencao_pct, base_da_epoca(video.inicio, parecidos))
     if comparacao.mediana is None:
         return comparacao
     return _com_diferenca(comparacao, video.retencao_pct - comparacao.mediana)
 
 
-def _faixa(video: VideoMedido) -> tuple[TipoDeVideo, str]:
+def faixa_de_duracao(video: VideoMedido) -> tuple[TipoDeVideo, str]:
+    """O que conta como duração parecida; os shorts são uma faixa só."""
     if video.tipo is TipoDeVideo.SHORT:
         return video.tipo, ""
     return video.tipo, bucket_duracao(video.duracao_seg)
 
 
-def _base(dia: date, valores: list[tuple[date, float]]) -> list[tuple[date, float]]:
+def base_da_epoca(dia: date, valores: list[tuple[date, _Valor]]) -> list[tuple[date, _Valor]]:
     """Os valores de antes do dia que servem de referência."""
 
-    def desde(dias: int) -> list[tuple[date, float]]:
+    def desde(dias: int) -> list[tuple[date, _Valor]]:
         return [(d, v) for d, v in valores if dia - timedelta(days=dias) <= d < dia]
 
     da_epoca = desde(DIAS_DA_BASE)
@@ -111,7 +115,7 @@ def _base(dia: date, valores: list[tuple[date, float]]) -> list[tuple[date, floa
     return [(d, v) for d, v in do_ano if d >= dias[-1]] if dias else []
 
 
-def _comparar(valor: float, base: list[tuple[date, float]]) -> Comparacao:
+def _comparar(valor: float, base: Sequence[tuple[date, float]]) -> Comparacao:
     faltam = max(0, MINIMO_DA_BASE - len(base))
     return Comparacao(
         valor=valor,

@@ -32,7 +32,7 @@ from app.domain.publicacao import youtube_stats as dom
 from app.infrastructure import youtube_analytics
 from app.infrastructure.youtube_analytics import YoutubeAnalyticsError
 from app.models import Corte, MetadadoCorte, YoutubeVideoStat
-from app.services import medida_28_dias, sincronizacao
+from app.services import curvas_de_retencao, medida_28_dias, sincronizacao
 from app.services.tasks import fire_and_forget
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -271,7 +271,9 @@ async def _rodada_em_fundo(timeout_seg: float) -> None:
         operational_error("YouTubeStats", f"Sync em fundo falhou: {exc}")
         _registrar_falha(f"Erro inesperado na sincronização: {exc}", precisa_reautorizar=False)
     if resultado and resultado["status"] == "ok":
-        await medida_28_dias.medir_em_fundo()
+        # A curva (RN-70) parte dos vídeos já medidos.
+        if await medida_28_dias.medir_em_fundo():
+            await curvas_de_retencao.buscar_em_fundo()
 
 
 def _banco_e_de_outro_canal() -> bool:

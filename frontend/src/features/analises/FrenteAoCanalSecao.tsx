@@ -15,6 +15,7 @@ import {
 import { mensagemErro } from '@/lib/mensagemErro';
 import { formatarNumero, formatarSeg } from './analisesFormat';
 import type { ComparacaoComOCanal, FrenteAoCanal, TipoDeVideo, VideoFrenteAoCanal } from './api';
+import { CurvaDeRetencaoModal } from './CurvaDeRetencaoModal';
 import {
   diaMesAno,
   falarDaBase,
@@ -86,6 +87,7 @@ interface ListaProps {
 }
 
 function Lista({ dados, tipo, pagina, aoTrocarPagina }: ListaProps) {
+  const [aberto, setAberto] = useState<VideoFrenteAoCanal | null>(null);
   const novos = falarDosNovos(dados);
   if (dados.total === 0) {
     return (
@@ -107,11 +109,19 @@ function Lista({ dados, tipo, pagina, aoTrocarPagina }: ListaProps) {
                 Views engajadas
               </TabelaTitulo>
               <TabelaTitulo>Retenção</TabelaTitulo>
+              <TabelaTitulo>
+                <span className="sr-only">Curva</span>
+              </TabelaTitulo>
             </TabelaLinha>
           </TabelaCabeca>
           <TabelaCorpo>
             {dados.videos.map((video) => (
-              <Linha key={video.video_id} video={video} parecidos={tipo === 'corte' ? 'de duração parecida' : ''} />
+              <Linha
+                key={video.video_id}
+                video={video}
+                parecidos={tipo === 'corte' ? 'de duração parecida' : ''}
+                aoVerCurva={() => setAberto(video)}
+              />
             ))}
           </TabelaCorpo>
         </Tabela>
@@ -132,12 +142,19 @@ function Lista({ dados, tipo, pagina, aoTrocarPagina }: ListaProps) {
           </nav>
         )}
       </div>
+      {aberto && <CurvaDeRetencaoModal video={aberto} aoFechar={() => setAberto(null)} />}
     </>
   );
 }
 
-/** `parecidos` diz quais vídeos contam na retenção; os shorts são uma faixa só. */
-function Linha({ video, parecidos }: { video: VideoFrenteAoCanal; parecidos: string }) {
+interface LinhaProps {
+  video: VideoFrenteAoCanal;
+  /** Quais vídeos contam na retenção; os shorts são uma faixa só. */
+  parecidos: string;
+  aoVerCurva: () => void;
+}
+
+function Linha({ video, parecidos, aoVerCurva }: LinhaProps) {
   const espera = falarDaEspera(video);
   return (
     <TabelaLinha>
@@ -155,13 +172,24 @@ function Linha({ video, parecidos }: { video: VideoFrenteAoCanal; parecidos: str
         </span>
       </TabelaCelula>
       {espera ? (
-        <TabelaCelula colSpan={2} className="py-2 text-fg-3">
+        <TabelaCelula colSpan={3} className="py-2 text-fg-3">
           {espera}
         </TabelaCelula>
       ) : (
         <>
           <Comparada comparacao={video.views} unidade="%" mostrar={(n) => formatarNumero(Math.round(n))} />
           <Comparada comparacao={video.retencao} unidade="pontos" mostrar={porcento} quais={parecidos} />
+          <TabelaCelula className="py-2 text-right">
+            <Button
+              type="button"
+              variant="secundario"
+              size="pq"
+              aria-label={`Ver a curva de ${video.titulo || 'vídeo sem título'}`}
+              onClick={aoVerCurva}
+            >
+              Ver a curva
+            </Button>
+          </TabelaCelula>
         </>
       )}
     </TabelaLinha>

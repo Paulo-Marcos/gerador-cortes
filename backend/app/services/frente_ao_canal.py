@@ -36,17 +36,17 @@ async def listar(
     """
     hoje = dia_do_relatorio(agora or datetime.utcnow())
     async with AsyncSessionLocal() as db:
-        sabidos = await _tipos_sabidos(db)
+        sabidos = await tipos_sabidos(db)
         medidas = {m.video_id: m for m in await db.scalars(select(MedidaDos28Dias))}
         stats = list(await db.scalars(select(YoutubeVideoStat)))
         ultima_sync = await db.scalar(select(func.max(YoutubeVideoStat.sincronizado_em)))
 
     def tipo_de(stat: YoutubeVideoStat) -> TipoDeVideo:
-        return sabidos.get(stat.video_id) or tipo_pela_duracao(stat.duracao_seg)
+        return tipo_do_video(stat.video_id, stat.duracao_seg, sabidos)
 
     # O vídeo que saiu do ar segue na base: ele foi parte do normal daquela época.
     canal = {
-        s.video_id: _medido(medidas[s.video_id], tipo_de(s))
+        s.video_id: video_medido(medidas[s.video_id], tipo_de(s))
         for s in stats
         if s.video_id in medidas and medidas[s.video_id].estado == MEDIDO
     }
@@ -80,7 +80,7 @@ async def listar(
     }
 
 
-async def _tipos_sabidos(db: AsyncSession) -> Mapping[str, TipoDeVideo]:
+async def tipos_sabidos(db: AsyncSession) -> Mapping[str, TipoDeVideo]:
     """O tipo dos vídeos que o app publicou. O casamento por título fica de fora: o short
     costuma levar o mesmo título do corte."""
     cortes = await db.scalars(select(Corte.youtube_video_id).where(Corte.youtube_video_id != ""))
@@ -95,7 +95,13 @@ async def _tipos_sabidos(db: AsyncSession) -> Mapping[str, TipoDeVideo]:
     }
 
 
-def _medido(medida: MedidaDos28Dias, tipo: TipoDeVideo) -> VideoMedido:
+def tipo_do_video(
+    video_id: str, duracao_seg: float, sabidos: Mapping[str, TipoDeVideo]
+) -> TipoDeVideo:
+    return sabidos.get(video_id) or tipo_pela_duracao(duracao_seg)
+
+
+def video_medido(medida: MedidaDos28Dias, tipo: TipoDeVideo) -> VideoMedido:
     return VideoMedido(
         tipo=tipo,
         duracao_seg=medida.duracao_seg,
