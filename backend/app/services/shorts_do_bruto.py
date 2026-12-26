@@ -327,9 +327,12 @@ async def gravar_o_que_mostra(
         # A capa pode ter sido trocada enquanto o render terminava.
         await prender_e_reler(db, corte)
         await db.refresh(short, ["na_live"])
-    fala = _fala_de(cortes, trechos_de_agora(corte) if corte else [])
+    trechos = trechos_de_agora(corte) if corte else []
+    fala = _fala_de(cortes, trechos)
     estado = _ler(short.na_live)
     if final:
+        # O vídeo que sai de cena, se é de antes desta coluna: é dele o quadro da capa.
+        _anotar_o_video_antigo(estado, short, trechos)
         await _situar_a_capa_antiga(db, short, estado)
         estado.video, estado.video_seg = fala, _soma(cortes)
         estado.video_tem_removido = estado.video_sem_registro = False

@@ -151,6 +151,26 @@ async def test_a_capa_de_antes_desta_versao(fabrica, com_capa):  # noqa: F811
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("capa_nova", [False, True])
+async def test_a_capa_do_video_antigo_sobrevive_a_um_render_igual(fabrica, arquivos, capa_nova):  # noqa: F811
+    """O vídeo não tem anotação, mas a janela e o registro do bruto dizem o que ele mostra."""
+    await fabrica.b.gerar_bruto()
+    (fabrica.b.projetos / "p1" / "short.mp4").write_bytes(b"video")
+    await fabrica.marcar(status="renderizado", arquivo_short_path="/storage/projetos/p1/short.mp4")
+    if capa_nova:
+        await arquivos.capa(7.0)
+    else:
+        async with fabrica.b.sessoes() as db:
+            capa = {"capa_path": "p1/capa.jpg", "capa_instante_seg": 7.0}
+            db.add(MetadadoShort(id="m1", short_id="s1", **capa))
+            await db.commit()
+    await arquivos.render((40, 60), final=True)
+    await _trocar(fabrica.b, (1045, 1050))
+    await arquivos.render((40, 55), final=True)
+    assert await arquivos.aviso() == {"capa_fora_do_video"}
+
+
+@pytest.mark.asyncio
 async def test_a_arte_de_antes_desta_versao_nao_avisa(fabrica, com_capa):  # noqa: F811
     async with fabrica.b.sessoes() as db:
         db.add(MetadadoShort(id="m1", short_id="s1", capa_path="p1/capa_arte.png"))
