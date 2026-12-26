@@ -24,7 +24,8 @@ _DURACAO_MINIMA_SEG = 10
 _VISIVEL_MINIMO_SEG = 1.0
 
 _TEMPO = r"(?:\d{1,2}:)?\d{1,2}:\d{2}"
-_LINHA = re.compile(rf"[ \t]*({_TEMPO})[ \t]+(\S.*?)[ \t]*")
+# O título leva os espaços do fim, tirados depois: descontá-los aqui custaria o quadrado deles.
+_LINHA = re.compile(rf"[ \t]*({_TEMPO})[ \t]+(\S.*)")
 _CABECALHO = re.compile(r"\W*cap[ií]tulos\W*", re.IGNORECASE)
 
 
@@ -104,7 +105,7 @@ def _bloco(texto: str) -> list[_LinhaDeCapitulo]:
         achada = _LINHA.fullmatch(linha)
         inicio = segundos_do_tempo(achada[1]) if achada else None
         if achada and inicio is not None and (bloco or sob_o_cabecalho or inicio == 0):
-            capitulo = Capitulo(inicio, achada[2])
+            capitulo = Capitulo(inicio, achada[2].rstrip(" \t"))
             bloco.append(_LinhaDeCapitulo(de, de + len(linha), capitulo))
         elif linha.strip():
             if bloco:
