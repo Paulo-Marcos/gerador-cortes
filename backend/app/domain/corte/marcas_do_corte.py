@@ -1,4 +1,4 @@
-"""As marcas do corte que dão a cor do vídeo e da capa (RN-75, D-1343).
+"""As marcas do corte que dão a cor do vídeo e da capa (RN-79, D-1343).
 
 Fire e Leitura já escolhiam a moldura da capa (`moldura_thumbnail`) e os emojis do
 texto dela. O palco limpo e o acento dos cards leem o MESMO par. As cores moram no

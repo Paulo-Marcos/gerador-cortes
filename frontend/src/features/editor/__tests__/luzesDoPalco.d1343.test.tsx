@@ -7,7 +7,7 @@ import type { CenaRemotion } from '@/types/models';
 import { marcasDoCorte } from '@/shared/palco/marcasDoCorte';
 import { COMPONENTES_PADRAO, FundoLimpo, estiloDasCenasDe, luzesDoCorte, type ComponentesDoPalco } from '@/shared/palco/palcoLimpo';
 
-// D-1343 (RN-75): Fire e Leitura escolhem a cor das luzes do palco limpo e do
+// D-1343 (RN-79): Fire e Leitura escolhem a cor das luzes do palco limpo e do
 // acento, no palco, na placa e nos cards. A prévia monta as peças do renderer,
 // então o que se confere aqui é o que o vídeo desenha.
 

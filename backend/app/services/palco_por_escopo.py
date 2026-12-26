@@ -13,7 +13,7 @@ Render: `fixar_para_render` põe as escolhas do corte no contexto do render em
 curso (`channel_paths.PALCO_DO_CORTE_NO_RENDER`). Daí em diante quem lê os
 componentes (`palco_componentes.ler`) vê o palco do corte, e o cache do PNG do
 palco vai para a pasta daquela escolha. As marcas do corte (Fire, Leitura) vão
-junto: são elas que dão a cor do palco limpo (RN-75).
+junto: são elas que dão a cor do palco limpo (RN-79).
 """
 
 from __future__ import annotations
@@ -138,7 +138,7 @@ def fixar_para_render(
 
 
 def fixar_do_corte(projeto_id: str | None, corte: Any, tipo: str) -> None:
-    """Fixa o palco e as marcas de um corte para o render dele (RN-75)."""
+    """Fixa o palco e as marcas de um corte para o render dele (RN-79)."""
     marcas = marcas_para_renderer(
         getattr(corte, "is_fire", False), getattr(corte, "is_leitura", False)
     )

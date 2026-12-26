@@ -161,7 +161,7 @@ def _no_vocabulario_do_editor(layout) -> dict[str, dict[str, int]]:
 def props_da_capa(resolvido: dominio.EstiloResolvido, marcas: dict | None = None) -> dict:
     """Os props de desenho do entry: estilo, visibilidade, faixas, cabeçalho e as marcas.
 
-    No limpo, Fire e Leitura dão à capa a cor do vídeo do corte (RN-75).
+    No limpo, Fire e Leitura dão à capa a cor do vídeo do corte (RN-79).
     """
     cabecalho = _cabecalho() if resolvido.visiveis["cabecalho"] else {}
     return {**dominio.props_para_renderer(resolvido, cabecalho), "marcas": marcas or SEM_MARCAS}

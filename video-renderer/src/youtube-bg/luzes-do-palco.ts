@@ -1,5 +1,5 @@
 /**
- * As luzes do palco limpo, pela marca do corte (D-1343, RN-75).
+ * As luzes do palco limpo, pela marca do corte (D-1343, RN-79).
  *
  * O palco é um grafite com duas luzes: uma embaixo à esquerda, outra em cima à
  * direita. Quem escolhe a cor delas é o MESMO par de marcas que escolhe a

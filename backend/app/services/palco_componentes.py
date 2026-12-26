@@ -259,7 +259,7 @@ def imagem_servida_relativa(
 
 
 def marcas_do_render(componentes: PalcoComponentes) -> dict[str, Any]:
-    """As marcas do corte em render, que dão a cor do estilo limpo (RN-75).
+    """As marcas do corte em render, que dão a cor do estilo limpo (RN-79).
 
     Vazio no estilo atual, que não as usa: os props dele, e a chave de cache do
     short que sai deles, continuam os de sempre.

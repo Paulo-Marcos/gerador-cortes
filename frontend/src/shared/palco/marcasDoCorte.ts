@@ -1,7 +1,7 @@
 import { createContext } from 'react';
 import type { MarcasDoCorte } from '@video-renderer/public-api';
 
-// D-1343 (RN-75): Fire e Leitura do corte em foco, que dão a cor do palco limpo.
+// D-1343 (RN-79): Fire e Leitura do corte em foco, que dão a cor do palco limpo.
 // Contexto à parte do palco: o modal desenha um palco em rascunho, mas a cor é
 // sempre a do corte. Fora de um corte (a tela de Canais) vale o normal.
 export const MarcasDoCorteContext = createContext<MarcasDoCorte | undefined>(undefined);
