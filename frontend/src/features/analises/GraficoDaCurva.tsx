@@ -1,6 +1,6 @@
 // RN-70: a curva do vídeo e a do canal, com o tempo do vídeo no eixo. SVG próprio: são
 // duas linhas, e não valem uma biblioteca de gráficos.
-import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import type { CSSProperties } from 'react';
 import { cn } from '@/lib/utils';
 import { formatarSeg } from './analisesFormat';
 import type { LeituraDaCurva, MarcaDaCurva } from './api';
@@ -8,27 +8,16 @@ import {
   emPorcento,
   falarDoTrecho,
   PLANO,
-  pontoSob,
   topoDoGrafico,
   tracar,
   trechoDoPonto,
   xDoPonto,
   yDoValor,
 } from './curvaDeRetencao';
+import { usePontoLido } from './usePontoLido';
 
 const QUARTOS = [0, 0.25, 0.5, 0.75, 1];
 const ALTURAS = [0, 0.25, 0.5, 0.75, 1];
-const PASSO_DA_TECLA: Record<string, number> = {
-  ArrowRight: 1,
-  ArrowUp: 1,
-  ArrowLeft: -1,
-  ArrowDown: -1,
-  PageUp: 10,
-  PageDown: -10,
-  Home: -Infinity,
-  End: Infinity,
-};
-
 interface Props {
   leitura: LeituraDaCurva;
   duracaoSeg: number;
@@ -37,28 +26,9 @@ interface Props {
 export function GraficoDaCurva({ leitura, duracaoSeg }: Props) {
   const { pontos } = leitura;
   const normal = leitura.normal.pontos;
-  const [lido, setLido] = useState<number | null>(null);
-  const focado = useRef(false);
+  const { lido, gestos } = usePontoLido(pontos.length);
   const topo = topoDoGrafico(pontos, normal ?? []);
 
-  const apontar = (e: PointerEvent<HTMLDivElement>) => {
-    const { left, width } = e.currentTarget.getBoundingClientRect();
-    setLido(pontoSob((e.clientX - left) / width, pontos.length));
-  };
-  // No toque, soltar o dedo também é "sair", e o ponto tocado tem de ficar na tela.
-  const sair = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType === 'mouse' && !focado.current) setLido(null);
-  };
-  const focar = (agora: boolean) => {
-    focado.current = agora;
-    setLido((i) => (agora ? (i ?? 0) : null));
-  };
-  const andar = (e: KeyboardEvent<HTMLDivElement>) => {
-    const passo = PASSO_DA_TECLA[e.key];
-    if (passo === undefined) return;
-    e.preventDefault();
-    setLido(Math.min(pontos.length - 1, Math.max(0, (lido ?? 0) + passo)));
-  };
   const falar = (i: number) =>
     `${trechoDoPonto(i, pontos.length, duracaoSeg)}: ${emPorcento(pontos[i])} neste vídeo` +
     (normal ? `, ${emPorcento(normal[i])} no normal do canal` : '');
@@ -94,12 +64,7 @@ export function GraficoDaCurva({ leitura, duracaoSeg }: Props) {
           aria-valuemax={pontos.length}
           aria-valuenow={(lido ?? 0) + 1}
           aria-valuetext={falar(lido ?? 0)}
-          onPointerMove={apontar}
-          onPointerDown={apontar}
-          onPointerLeave={sair}
-          onKeyDown={andar}
-          onFocus={() => focar(true)}
-          onBlur={() => focar(false)}
+          {...gestos}
           className="touch-pan-y rounded-etiqueta focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco"
         >
           <svg
