@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Iterable
 from datetime import datetime
+from typing import TypeVar
 
 from app.core.logging import operational_error, operational_info
 from app.database import AsyncSessionLocal
@@ -32,6 +33,8 @@ from app.services import sincronizacao
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+_Consulta = TypeVar("_Consulta")
+
 # Teto de consultas de uma rodada: um canal com anos de vídeos se completa em alguns
 # dias, sem tomar a cota nem segurar a rede.
 CONSULTAS_POR_RODADA = 60
@@ -39,7 +42,7 @@ CONSULTAS_POR_RODADA = 60
 TIMEOUT_DA_RODADA_SEG = 600
 
 # Recusas seguidas, sem nenhuma aceita, dizem que o problema é a consulta, e não o vídeo.
-_RECUSAS_ATE_PARAR = 3
+RECUSAS_ATE_PARAR = 3
 
 _SEM_DADOS = "O YouTube não devolveu os números deste vídeo no período."
 
@@ -47,17 +50,22 @@ _SEM_DADOS = "O YouTube não devolveu os números deste vídeo no período."
 _uma_rodada_por_vez = asyncio.Lock()
 
 
-async def medir_em_fundo(timeout_seg: float = TIMEOUT_DA_RODADA_SEG) -> None:
-    """Uma rodada que ninguém espera: a falha vai para o log e a próxima tenta de novo."""
+async def medir_em_fundo(timeout_seg: float = TIMEOUT_DA_RODADA_SEG) -> bool:
+    """Uma rodada que ninguém espera: a falha vai para o log e a próxima tenta de novo.
+
+    Devolve se a rodada chegou ao fim.
+    """
     try:
         async with asyncio.timeout(timeout_seg), _uma_rodada_por_vez:
             await medir_o_que_fechou()
+            return True
     except TimeoutError:
         operational_error("Medida28Dias", f"A rodada passou de {timeout_seg:g}s; continua depois.")
     except YoutubeAnalyticsError as exc:
         operational_error("Medida28Dias", f"Rodada interrompida: {exc}")
     except Exception as exc:  # noqa: BLE001 — não pode matar o laço da sincronização
         operational_error("Medida28Dias", f"Rodada falhou: {exc}")
+    return False
 
 
 async def medir_o_que_fechou(agora: datetime | None = None) -> int:
@@ -85,12 +93,12 @@ async def _medir(
 ) -> int:
     aceitas = 0
     recusadas: list[tuple[ConsultaDaMedida, str]] = []
-    for consulta in _fila_da_rodada(consultas, agora):
+    for consulta in fila_da_rodada(consultas, agora):
         try:
             numeros = await asyncio.to_thread(cliente.numeros, consulta)
         except ConsultaRecusada as exc:
             recusadas.append((consulta, str(exc)))
-            if not aceitas and len(recusadas) >= _RECUSAS_ATE_PARAR:
+            if not aceitas and len(recusadas) >= RECUSAS_ATE_PARAR:
                 break
             continue
         aceitas += 1
@@ -107,13 +115,13 @@ async def _medir(
     return aceitas
 
 
-def _fila_da_rodada(consultas: list[ConsultaDaMedida], agora: datetime) -> list[ConsultaDaMedida]:
-    """As duas janelas mais novas e, depois delas, as outras a partir de um ponto que muda a cada dia.
+def fila_da_rodada(consultas: list[_Consulta], agora: datetime) -> list[_Consulta]:
+    """As duas consultas mais novas e, depois delas, as outras a partir de um ponto que muda a cada dia.
 
     Sem mudar o ponto, três recusas no topo parariam toda rodada no mesmo lugar, e os
     vídeos antigos nunca seriam medidos.
     """
-    fixas = _RECUSAS_ATE_PARAR - 1
+    fixas = RECUSAS_ATE_PARAR - 1
     novas, outras = consultas[:fixas], consultas[fixas:]
     comeco = agora.toordinal() % len(outras) if outras else 0
     return (novas + outras[comeco:] + outras[:comeco])[:CONSULTAS_POR_RODADA]
