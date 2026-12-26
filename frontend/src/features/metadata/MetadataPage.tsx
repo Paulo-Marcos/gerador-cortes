@@ -6,6 +6,7 @@ import { Progresso } from '@/components/ui/progresso';
 import { useCanais } from '@/features/channels/useChannels';
 import { useCortesProjeto } from '@/features/editor/useCortes';
 import { useExportStatus, useProjeto } from '@/features/projeto-detalhe/useProjetoDetalhe';
+import { cortesParaYoutube } from '@/features/projeto-detalhe/listasDePublicacao';
 import { resolveThumbUrl } from '@/lib/api';
 import { thumbnailUrl } from '@/lib/utils';
 import { mensagemErro } from '@/lib/mensagemErro';
@@ -133,7 +134,7 @@ export function MetadataPage() {
 
   // Prontos = pronto_publicar e ainda não publicados (mesma regra do Workspace).
   const cortesProntos = useMemo(
-    () => (exportQuery.data?.cortes ?? []).filter((c) => c.pronto_publicar && !c.youtube_url_publicado),
+    () => cortesParaYoutube(exportQuery.data?.cortes ?? []),
     [exportQuery.data],
   );
   const faltamSubir = cuts.filter((cut) => !statusMap.get(cut.id)?.youtube_url_publicado).length;

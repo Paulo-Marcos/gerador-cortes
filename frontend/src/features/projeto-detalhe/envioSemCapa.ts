@@ -9,7 +9,8 @@ import type { StatusExportCorte } from '@/types/models';
 /** Só a capa separa este corte do YouTube: aí a linha oferece "Enviar sem capa". */
 export function faltaSoACapa(status: StatusExportCorte): boolean {
   return (
-    status.video_pronto && status.metadados_completos && !status.thumbnail_pronta && !status.youtube_url_publicado
+    status.video_pronto && status.metadados_completos && !status.thumbnail_pronta && !status.youtube_url_publicado &&
+    !status.youtube_envio_interrompido
   );
 }
 

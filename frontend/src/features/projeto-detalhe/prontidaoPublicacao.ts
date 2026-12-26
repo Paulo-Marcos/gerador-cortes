@@ -75,7 +75,8 @@ function detalheDoLote(total: number, pendentes: StatusExportCorte[]): string {
  * estava fechada ou se faltava metade.
  *
  * "Candidato" é o corte que ainda vai ao ar: rejeitado é decisão editorial de
- * não publicar e publicado já foi — nenhum dos dois segura o lote. Corte ainda
+ * não publicar e publicado já foi — nenhum dos dois segura o lote. O interrompido também
+ * não: pode já estar no YouTube, e o lote não o leva (RN-67). Corte ainda
  * em `proposto` conta como pendência: enquanto não for avaliado, a live não
  * está pronta.
  */
@@ -84,7 +85,10 @@ export function avaliarProntidaoPublicacao(
   statusPorCorte: Map<string, Corte>,
 ): ProntidaoPublicacao {
   const candidatos = cortes.filter(
-    (c) => !c.youtube_url_publicado && statusPorCorte.get(c.corte_id)?.status !== 'rejeitado',
+    (c) =>
+      !c.youtube_url_publicado &&
+      !c.youtube_envio_interrompido &&
+      statusPorCorte.get(c.corte_id)?.status !== 'rejeitado',
   );
   const pendentes = candidatos.filter((c) => !c.pronto_publicar);
   const total = candidatos.length;

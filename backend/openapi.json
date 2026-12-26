@@ -13350,6 +13350,11 @@
             "title": "Video Pronto",
             "type": "boolean"
           },
+          "youtube_envio_interrompido": {
+            "default": false,
+            "title": "Youtube Envio Interrompido",
+            "type": "boolean"
+          },
           "youtube_scheduled_at": {
             "title": "Youtube Scheduled At",
             "type": "string"
@@ -13380,6 +13385,7 @@
           "youtube_video_id",
           "youtube_url_publicado",
           "youtube_scheduled_at",
+          "youtube_envio_interrompido",
           "cenas_geradas",
           "cenas_em_geracao",
           "cenas_validadas",

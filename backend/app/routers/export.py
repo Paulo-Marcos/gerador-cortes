@@ -17,7 +17,7 @@ from app.routers.errors import erro_interno
 from app.routers.export_schemas import MarcarPublicadoRequest, YouTubeUploadRequest
 
 # Via o service de configurações: o router não fala com a infraestrutura (D-696).
-from app.services import agenda_youtube_em_voo
+from app.services import agenda_youtube_em_voo, envio_unico
 from app.services.app_settings import FILTROS_CINEMA
 from app.services.bruto_defasado import bruto_ficou_para_tras, sincronia_ficou_para_tras
 from app.services.cancelamento_jobs import (
@@ -144,6 +144,7 @@ async def status_export(projeto_id: str, db: AsyncSession = Depends(get_db)):
                 "youtube_video_id": corte.youtube_video_id or "",
                 "youtube_url_publicado": corte.youtube_url_publicado or "",
                 "youtube_scheduled_at": corte.youtube_scheduled_at or "",
+                "youtube_envio_interrompido": envio_unico.corte_interrompido(corte),
                 "cenas_em_geracao": esta_gerando(corte.id),
                 "cenas_geradas": _contar_cenas_remotion(corte.cenas_remotion) > 0,
                 "cenas_validadas": bool(corte.cenas_validadas),

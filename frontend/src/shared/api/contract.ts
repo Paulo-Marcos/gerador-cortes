@@ -11004,6 +11004,11 @@ export interface components {
             titulo_youtube: string | null;
             /** Video Pronto */
             video_pronto: boolean;
+            /**
+             * Youtube Envio Interrompido
+             * @default false
+             */
+            youtube_envio_interrompido: boolean;
             /** Youtube Scheduled At */
             youtube_scheduled_at: string;
             /** Youtube Url Publicado */

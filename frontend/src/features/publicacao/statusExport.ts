@@ -26,6 +26,7 @@ export function statusExportPendente(
     youtube_video_id: '',
     youtube_url_publicado: '',
     youtube_scheduled_at: '',
+    youtube_envio_interrompido: false,
     cenas_geradas: false,
     cenas_em_geracao: false,
     cenas_validadas: false,

@@ -55,10 +55,16 @@ export function loteSaiuDaFila(lote: LotePublicacao, pendencias: PendenciasDaFil
   return lote.terminou && Boolean(pendencias?.fora.some((p) => p.lote_id === lote.lote_id));
 }
 
-/** As pendências vivas que o cartão do lote ainda não mostra: nenhuma aparece duas vezes. */
+/**
+ * As pendências vivas que o cartão do lote ainda não mostra: nenhuma aparece duas vezes. A
+ * exceção é o "conferir" do lote que terminou: o cartão só diz "saiu no ar", e quem não achou o
+ * vídeo no perfil precisa do Dispensar, que mora na lista (RN-67).
+ */
 export function vivasForaDoCartao(
   pendencias: PendenciasDaFila | undefined,
   loteNoCartao: LotePublicacao | null,
 ): PendenciaDePublicacao[] {
-  return (pendencias?.vivas ?? []).filter((p) => p.lote_id !== loteNoCartao?.lote_id);
+  return (pendencias?.vivas ?? []).filter(
+    (p) => p.lote_id !== loteNoCartao?.lote_id || (loteNoCartao.terminou && p.estado === 'conferir'),
+  );
 }

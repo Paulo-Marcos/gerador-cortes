@@ -4,7 +4,7 @@ Saiu do `publicacao_lote` quando ele chegou ao teto de tamanho que o CI confere
 (D-771): lá ficou o que o lote FAZ — raias, estados, vigília —, aqui o que ele
 consulta para decidir. São leituras sobre `PublicacaoShort`, `Short` e `Corte`
 (e a fila do YouTube longo, que a agenda dos horizontais lê, D-934), mais a
-gravação da confirmação à mão (D-894), sem estado em memória.
+gravação da confirmação à mão (D-894) e a linha do envio por API (RN-67), sem estado em memória.
 """
 
 from __future__ import annotations
@@ -14,11 +14,11 @@ from datetime import UTC, datetime
 
 from app.database import AsyncSessionLocal
 from app.domain.publicacao.agendamento import instante_do_youtube
-from app.domain.publicacao.publicacao import Plataforma
+from app.domain.publicacao.publicacao import ModoPublicacao, Plataforma
 from app.domain.publicacao.ritmo_publicacao import EstadoItem, publicados_no_dia
 from app.models import Corte, PublicacaoShort, YoutubeVideoStat
 from app.services.itens_do_lote import ItemDoLote, Lote
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 ALVO_SHORT = "short"
 ALVO_CORTE = "corte"
@@ -193,6 +193,80 @@ async def historico_do_corte(corte_id: str) -> list[dict]:
             }
             for linha in linhas
         ]
+
+
+# RN-67: o envio começou, e ninguém disse como acabou.
+_SEM_DESFECHO = (EstadoItem.PREPARANDO.value, EstadoItem.CONFERIR.value)
+
+
+def parou_no_meio(registro: PublicacaoShort) -> bool:
+    """A linha é de um envio por API sem desfecho; o robô tem a vigília dele."""
+    return registro.modo == ModoPublicacao.API.value and registro.estado in _SEM_DESFECHO
+
+
+async def envio_sem_desfecho(alvo_id: str, plataforma: Plataforma) -> bool:
+    """Há um envio por API deste vídeo que parou no meio e espera o operador?
+
+    Publicar ou dispensar depois resolve tudo o que parou antes: a Fila mostra uma linha
+    por vídeo (RN-54), e a que ficasse atrás o prenderia sem ninguém ver.
+    """
+    deste_video = (
+        PublicacaoShort.alvo_id == alvo_id,
+        PublicacaoShort.plataforma == plataforma.value,
+    )
+    async with AsyncSessionLocal() as db:
+        gestos = await db.execute(
+            select(
+                func.max(PublicacaoShort.publicado_em), func.max(PublicacaoShort.dispensada_em)
+            ).where(*deste_video)
+        )
+        parado_em = await db.scalar(
+            select(func.max(PublicacaoShort.criado_em)).where(
+                *deste_video,
+                PublicacaoShort.modo == ModoPublicacao.API.value,
+                PublicacaoShort.estado.in_(_SEM_DESFECHO),
+            )
+        )
+        resolvido_em = max((g for g in gestos.one() if g), default=None)
+    return parado_em is not None and (resolvido_em is None or resolvido_em < parado_em)
+
+
+async def abrir(
+    registro_id: str, alvo_tipo: str, alvo_id: str, plataforma: Plataforma, modo: str
+) -> bool:
+    """Garante a linha deste envio antes de ele subir. Diz se ela nasceu aqui (o avulso)."""
+    async with AsyncSessionLocal() as db:
+        registro = await db.get(PublicacaoShort, registro_id)
+        nasce = registro is None
+        if registro is None:
+            registro = PublicacaoShort(
+                id=registro_id, alvo_tipo=alvo_tipo, alvo_id=alvo_id, plataforma=plataforma.value
+            )
+            db.add(registro)
+        registro.estado = EstadoItem.PREPARANDO.value
+        registro.modo = modo
+        # O que conta é quando o envio começou: o gesto feito enquanto o item esperava na raia
+        # não é sobre ele, e o esconderia da Fila se parasse no meio.
+        registro.criado_em = datetime.utcnow()
+        await db.commit()
+        return nasce
+
+
+async def pedir_conferencia(registro_id: str, motivo: str) -> None:
+    async with AsyncSessionLocal() as db:
+        registro = await db.get(PublicacaoShort, registro_id)
+        # O "publiquei" dado durante o envio é do operador: a falha não o desfaz.
+        if registro is not None and registro.publicado_em is None:
+            registro.estado, registro.detalhe = EstadoItem.CONFERIR.value, motivo
+            await db.commit()
+
+
+async def apagar(registro_id: str) -> None:
+    async with AsyncSessionLocal() as db:
+        registro = await db.get(PublicacaoShort, registro_id)
+        if registro is not None and registro.publicado_em is None:
+            await db.delete(registro)
+            await db.commit()
 
 
 async def gravar_no_ar(

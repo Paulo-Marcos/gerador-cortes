@@ -18,6 +18,7 @@ COLUNAS_DO_STATUS = (
         Corte.youtube_video_id,
         Corte.youtube_url_publicado,
         Corte.youtube_scheduled_at,
+        Corte.youtube_envio_iniciado_em,
         Corte.cenas_remotion,
         Corte.cenas_validadas,
         Corte.tiktok_publicado_em,

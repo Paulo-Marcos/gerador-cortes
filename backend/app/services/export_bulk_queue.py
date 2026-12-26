@@ -178,6 +178,9 @@ class _ExportBulkQueueMixin:
                     motivos[corte_id] = resultado["mensagem"]
             else:
                 fila[corte_id] = "erro"
+                if resultado.get("para_o_operador"):  # RN-67: sem o motivo, ele repetiria
+                    motivos = cls._motivos_youtube.setdefault(projeto_id, {})
+                    motivos[corte_id] = resultado["mensagem"]
             operational_info("ExportService", f"Resultado: {corte_id}: {resultado}")
             return resultado
 
