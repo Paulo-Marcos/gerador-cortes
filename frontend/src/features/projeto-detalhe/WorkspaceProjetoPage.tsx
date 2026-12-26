@@ -11,7 +11,6 @@ import { AuditoriaAnaliseModal } from '@/features/projeto-detalhe/AuditoriaAnali
 import { PublicarMassaModal } from '@/features/projeto-detalhe/PublicarMassaModal';
 import { PublicarTiktokModal } from '@/features/projeto-detalhe/PublicarTiktokModal';
 import { cortesParaTiktok, cortesParaYoutube } from '@/features/projeto-detalhe/listasDePublicacao';
-import { AvisoDoVideoMontado } from '@/features/projetos/AvisoDoVideoMontado';
 import type { Corte, StatusExportCorte } from '@/types/models';
 import { BARRA_EM_COLUNA_MIN_PX, useJanelaMin } from '@/upgrade/medidas';
 import { ICONE_DO_CONCEITO } from '@/upgrade/Icon';
@@ -24,6 +23,7 @@ import { BotaoDosRiscados } from './BotaoDosRiscados';
 import { FalhaDaLive } from './FalhaDaLive';
 import { FalhaDosCortes, ListaVazia } from './FalhaDosCortes';
 import { statusComProgresso } from './rodapeDoWorkspace';
+import { AvisoDaMontagem } from './AvisoDaMontagem';
 import { listaVaziaDoWorkspace, podeReordenar } from './cortesDoWorkspace';
 import { abertoNaLista, cortesDoMapa } from './leituraDoMapa';
 import { MapaDosCortes } from './MapaDosCortes';
@@ -97,7 +97,7 @@ export default function WorkspaceProjetoPage() {
       ) : null}
 
       {dados && statusComProgresso(dados.status, progresso) === 'erro' ? <FalhaDaLive projeto={dados} /> : null}
-      <AvisoDoVideoMontado montado={dados?.video_montado} conferirAWebcam />
+      <AvisoDaMontagem projeto={dados} cortes={statusList} />
       {falhaDosCortes ? null : (
         <MapaDosCortes
           duracaoSeg={dados?.duracao_segundos ?? 0} cortes={cortesDoMapa(linhas)}

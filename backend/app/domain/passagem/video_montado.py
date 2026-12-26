@@ -71,6 +71,15 @@ class VideoMontado:
             for (_, pergunta), inicio, fim in zip(marcos, inicios, fins, strict=False)
         ]
 
+    def itens_no_trecho(self, inicio_seg: float, fim_seg: float) -> list[ItemDaMontagem]:
+        """As passagens que aparecem neste pedaço do vídeo."""
+        return [
+            item
+            for item, comeco in zip(self.itens, self.inicios, strict=True)
+            if comeco < fim_seg
+            and comeco + duracao_no_video(item.inicio_seg, item.fim_seg) > inicio_seg
+        ]
+
     def e_de(self, tema_id: str, itens: Sequence[ItemDaMontagem]) -> bool:
         """Se este roteiro daria este mesmo vídeo. A pergunta e o papel não mudam a imagem."""
         return self.tema_id == tema_id and [i.pedaco for i in self.itens] == [

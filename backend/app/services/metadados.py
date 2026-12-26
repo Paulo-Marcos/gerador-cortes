@@ -20,7 +20,6 @@ from app.domain.corte.reading_metadata import (
     aplicar_prefixo_leitura_titulo,
 )
 from app.infrastructure.channel_config_loader import (
-    CREDITOS_TEMPLATE,
     PROMPT_GERAR_METADADOS,
     PROMPT_GERAR_THUMBNAIL,
     PROMPT_GERAR_THUMBNAIL_AGENTE,
@@ -38,6 +37,7 @@ from app.services.claude_ia import (
     registrar_skill_usada,
     sem_cercas_de_codigo,
 )
+from app.services.creditos_da_descricao import montar_creditos
 from app.services.metadados_em_geracao import reservar_ou_recusar
 from app.services.pedidos_capa_chatgpt import pedir_sozinho
 from app.services.tasks import fire_and_forget
@@ -561,7 +561,8 @@ class MetadadosService:
         # para as hashtags preserva o comportamento dos cortes já gerados.
         tags = resultado.get("tags") or hashtags
         capitulos_str = formatar_bloco_capitulos(resultado.get("chapters"))
-        creditos = CREDITOS_TEMPLATE.format(link_live=link_live) if link_live else ""
+        hashtags_str = " ".join(f"#{tag}" for tag in hashtags)
+        creditos = montar_creditos(projeto, corte, link_live, sinopse, capitulos_str, hashtags_str)
         # Ordem da descrição: gancho+corpo (sinopse) → capítulos → créditos → hashtags.
         blocos = [sinopse, capitulos_str, creditos, " ".join(f"#{tag}" for tag in hashtags)]
         descricao_completa = "\n\n".join(bloco for bloco in blocos if bloco)

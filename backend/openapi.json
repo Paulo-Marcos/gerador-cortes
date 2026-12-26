@@ -8634,6 +8634,13 @@
             "title": "Link Live Com Timestamp",
             "type": "string"
           },
+          "lives_sem_credito": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lives Sem Credito",
+            "type": "array"
+          },
           "numero_serie": {
             "title": "Numero Serie",
             "type": "integer"
