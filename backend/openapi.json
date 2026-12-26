@@ -3134,6 +3134,67 @@
         "title": "ClaridadeDaCapaResponse",
         "type": "object"
       },
+      "ComparacaoComOCanal": {
+        "description": "`diferenca` é em % nas views e em pontos na retenção.",
+        "properties": {
+          "base": {
+            "title": "Base",
+            "type": "integer"
+          },
+          "base_desde": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Desde"
+          },
+          "diferenca": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diferenca"
+          },
+          "faltam": {
+            "title": "Faltam",
+            "type": "integer"
+          },
+          "mediana": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mediana"
+          },
+          "valor": {
+            "title": "Valor",
+            "type": "number"
+          }
+        },
+        "required": [
+          "valor",
+          "mediana",
+          "diferenca",
+          "base",
+          "base_desde",
+          "faltam"
+        ],
+        "title": "ComparacaoComOCanal",
+        "type": "object"
+      },
       "ConferenciaDasCenasResponse": {
         "properties": {
           "avisos": {
@@ -5786,6 +5847,60 @@
           }
         },
         "title": "FixarPosicaoRequest",
+        "type": "object"
+      },
+      "FrenteAoCanalResponse": {
+        "properties": {
+          "em_curso": {
+            "title": "Em Curso",
+            "type": "integer"
+          },
+          "medidos": {
+            "title": "Medidos",
+            "type": "integer"
+          },
+          "na_fila": {
+            "title": "Na Fila",
+            "type": "integer"
+          },
+          "proximo_fecha_em": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proximo Fecha Em"
+          },
+          "tipo_pela_duracao": {
+            "title": "Tipo Pela Duracao",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "videos": {
+            "items": {
+              "$ref": "#/components/schemas/VideoFrenteAoCanal"
+            },
+            "title": "Videos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total",
+          "medidos",
+          "na_fila",
+          "em_curso",
+          "proximo_fecha_em",
+          "tipo_pela_duracao",
+          "videos"
+        ],
+        "title": "FrenteAoCanalResponse",
         "type": "object"
       },
       "FundirBlocoRequest": {
@@ -14473,6 +14588,14 @@
         "title": "TipoDeCenaModel",
         "type": "object"
       },
+      "TipoDeVideo": {
+        "enum": [
+          "corte",
+          "short"
+        ],
+        "title": "TipoDeVideo",
+        "type": "string"
+      },
       "TraducaoDaNovidade": {
         "properties": {
           "como_usar": {
@@ -15015,6 +15138,80 @@
           "novidades"
         ],
         "title": "VersaoResponse",
+        "type": "object"
+      },
+      "VideoFrenteAoCanal": {
+        "properties": {
+          "duracao_seg": {
+            "title": "Duracao Seg",
+            "type": "number"
+          },
+          "estado": {
+            "enum": [
+              "medido",
+              "falhou",
+              "na_fila"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "publicado_em": {
+            "format": "date",
+            "title": "Publicado Em",
+            "type": "string"
+          },
+          "retencao": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparacaoComOCanal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tenta_de_novo_em": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tenta De Novo Em"
+          },
+          "titulo": {
+            "title": "Titulo",
+            "type": "string"
+          },
+          "video_id": {
+            "title": "Video Id",
+            "type": "string"
+          },
+          "views": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparacaoComOCanal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "video_id",
+          "titulo",
+          "duracao_seg",
+          "publicado_em",
+          "estado",
+          "tenta_de_novo_em",
+          "views",
+          "retencao"
+        ],
+        "title": "VideoFrenteAoCanal",
         "type": "object"
       },
       "VoltarABordaDaIaRequest": {
@@ -22407,6 +22604,72 @@
         "summary": "Retomar",
         "tags": [
           "Fila de render"
+        ]
+      }
+    },
+    "/api/frente-ao-canal": {
+      "get": {
+        "description": "Views e retenção de cada vídeo em 28 dias e a mediana dos anteriores parecidos.",
+        "operationId": "listar_frente_ao_canal_api_frente_ao_canal_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tipo",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/TipoDeVideo",
+              "default": "corte"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pular",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Pular",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limite",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limite",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FrenteAoCanalResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Listar Frente Ao Canal",
+        "tags": [
+          "Análises"
         ]
       }
     },
