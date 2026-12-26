@@ -31,6 +31,7 @@ from app.services.export import ExportService
 from app.services.jobs_globais import JobsGlobais
 from app.services.liberacao_publicacao import liberar_publicacao
 from app.services.linha_do_tempo import cronometrar_envio_ao_youtube
+from app.services.render.origem_dos_artefatos import final_ficou_para_tras
 from app.services.youtube import YouTubeService
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -70,12 +71,13 @@ def _overlays_existem(overlays_dir: Path) -> bool:
     return False
 
 
-def _artefatos_de_cada_corte(cortes) -> dict[str, tuple[bool, bool, bool]]:
-    """Por corte: (vídeo final, grade, overlays) existem no disco? (D-651).
+def _artefatos_de_cada_corte(cortes) -> dict[str, tuple[bool, bool, bool, bool]]:
+    """Por corte: (vídeo final, grade, overlays) existem no disco? (D-651). O quarto diz
+    se o vídeo pronto saiu de outro bruto (RN-76).
 
     Síncrono de propósito — o chamador roda tudo de uma vez numa thread.
     """
-    resultado: dict[str, tuple[bool, bool, bool]] = {}
+    resultado: dict[str, tuple[bool, bool, bool, bool]] = {}
     base = projetos_dir()
     for corte in cortes:
         corte_dir = base / corte.projeto_id / "cortes" / corte.id
@@ -84,7 +86,12 @@ def _artefatos_de_cada_corte(cortes) -> dict[str, tuple[bool, bool, bool]]:
         # que o retention tenha limpado um intermediário, vale marcar como pronto.
         grade_pronta = final_pronto or (corte_dir / "graded" / "clip_graded.mp4").exists()
         overlays_prontos = final_pronto or _overlays_existem(corte_dir / "overlays")
-        resultado[corte.id] = (final_pronto, grade_pronta, overlays_prontos)
+        resultado[corte.id] = (
+            final_pronto,
+            grade_pronta,
+            overlays_prontos,
+            final_ficou_para_tras(corte),
+        )
     return resultado
 
 
@@ -120,7 +127,7 @@ async def status_export(projeto_id: str, db: AsyncSession = Depends(get_db)):
     items = []
     for corte in cortes:
         meta = metadados.get(corte.id)
-        final_pronto, grade_pronta, overlays_prontos = artefatos[corte.id]
+        final_pronto, grade_pronta, overlays_prontos, final_defasado = artefatos[corte.id]
 
         items.append(
             {
@@ -131,6 +138,7 @@ async def status_export(projeto_id: str, db: AsyncSession = Depends(get_db)):
                 "grade_pronta": grade_pronta,
                 "overlays_prontos": overlays_prontos,
                 "video_pronto": final_pronto,
+                "final_defasado": final_defasado,
                 "thumbnail_pronta": bool(meta and meta.thumbnail_path),
                 "metadados_completos": bool(
                     meta and meta.titulo_youtube and meta.descricao_youtube
@@ -185,6 +193,7 @@ async def status_corte(corte_id: str, db: AsyncSession = Depends(get_db)):
         "clip_gerado": gerado,
         "bruto_defasado": defasado or sincronia_mudou,
         "sincronia_mudou": sincronia_mudou,
+        "final_defasado": corte is not None and final_ficou_para_tras(corte),
     }
 
 

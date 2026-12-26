@@ -16,6 +16,8 @@ export type RetratoDasPendencias = {
   brutoDefasado: boolean;
   /** RN-64: o bruto está defasado pela sincronia, e não pelos trechos. */
   sincroniaMudou?: boolean;
+  /** RN-76: o vídeo pronto saiu de um bruto que não é o de hoje. */
+  finalDefasado?: boolean;
   alertasAbertos: number;
   avisosDeCena: number;
   totalDeCenas: number;
@@ -27,6 +29,7 @@ const contar = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
 export function listarPendencias(r: RetratoDasPendencias): string[] {
   return [
     ...(r.brutoDefasado ? [r.sincroniaMudou ? 'a sincronia mudou depois do bruto' : 'os trechos mudaram depois do bruto'] : []),
+    ...(r.finalDefasado ? ['vídeo final de bruto antigo'] : []),
     ...(r.alertasAbertos > 0 ? [contar(r.alertasAbertos, 'conferir', 'conferir')] : []),
     ...(r.avisosDeCena > 0 ? [contar(r.avisosDeCena, 'aviso de cena', 'avisos de cena')] : []),
     ...(r.totalDeCenas > 0 && !r.cenasValidadas ? ['cenas por validar'] : []),
@@ -35,7 +38,7 @@ export function listarPendencias(r: RetratoDasPendencias): string[] {
 
 export function retratoDoCorte(
   corte: Pick<Corte, 'alertas_conferir' | 'cenas_remotion' | 'cenas_validadas'>,
-  extras: { brutoDefasado: boolean; sincroniaMudou?: boolean; avisosDeCena: number },
+  extras: { brutoDefasado: boolean; sincroniaMudou?: boolean; finalDefasado?: boolean; avisosDeCena: number },
 ): RetratoDasPendencias {
   const cenas = corte.cenas_remotion;
   return {
@@ -68,6 +71,7 @@ export function PendenciasDoCorte({ corte }: { corte: Corte }) {
     retratoDoCorte(corte, {
       brutoDefasado: Boolean(statusBruto.data?.bruto_defasado),
       sincroniaMudou: Boolean(statusBruto.data?.sincronia_mudou),
+      finalDefasado: Boolean(statusBruto.data?.final_defasado),
       avisosDeCena: avisosDoQueVaiAoVideo(conferencia.data?.avisos ?? [], cenasDoCorte(corte)).length,
     }),
   );

@@ -17,6 +17,7 @@ export function statusExportPendente(
     grade_pronta: false,
     overlays_prontos: false,
     video_pronto: false,
+    final_defasado: false,
     thumbnail_pronta: false,
     metadados_completos: false,
     pronto_publicar: false,

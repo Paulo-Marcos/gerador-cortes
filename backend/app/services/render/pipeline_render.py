@@ -49,6 +49,7 @@ from app.infrastructure.worker_queue import (
 )
 from app.models import Corte, Projeto
 from app.services.app_settings import AppSettingsService, RenderSettings
+from app.services.render.origem_dos_artefatos import OrigemDoRender, comecar_troca
 from app.services.render.pipeline_corte_fields import (
     _campo_corte,
     _duracao_layout_corte,
@@ -65,6 +66,7 @@ from app.services.render.pipeline_fases import (
     _deve_pular_fase,
     _limpar_a_partir_de,
     _normalizar_fase_alias,
+    _progresso_overlays,
     _remover_arquivo_temporario,
     _video_final_temporario,
 )
@@ -195,6 +197,7 @@ class _RenderCtx:
     clip_graded: Path
     video_final: Path
     ffmpeg_log_path: Path
+    origem: OrigemDoRender
     # Estado mutável produzido/consumido entre fases
     clip_graded_valido: bool = False
     video_final_valido: bool = False
@@ -372,6 +375,7 @@ async def _preparar_contexto(
         clip_graded=clip_graded,
         video_final=video_final,
         ffmpeg_log_path=ffmpeg_log_path,
+        origem=OrigemDoRender.do_corte(corte, projeto, clip_raw, filtro, render_config),
     )
 
 
@@ -463,7 +467,10 @@ async def _fase_grade(ctx: _RenderCtx) -> None:
     Ao rodar, cria `ctx.grade_task` (aguardada depois da Fase 2, no OVERLAP) e
     marca `ctx.inicio_grade` para a medição de duração.
     """
-    if _deve_pular_fase("grade", ctx.start_from, ctx.continuar, ctx.clip_graded_valido):
+    # RN-76: a grade válida de outro bruto ou layout se refaz; "só os overlays" não a usa.
+    so_overlays = ctx.start_from_norm == "overlays" and ctx.render_parcial
+    atual = so_overlays or ctx.origem.grade_atual(ctx.clip_graded)
+    if _deve_pular_fase("grade", ctx.start_from, ctx.continuar, ctx.clip_graded_valido and atual):
         logger.info("[Pipeline] Fase 1/4: clip_graded.mp4 válido encontrado. Pulando re-render.")
         operational_info("Pipeline", "✅ Fase 1/4: Grade cinematográfico já existe. Pulando.")
         ctx.report(22, "Fase 1/4 já concluída")
@@ -480,6 +487,7 @@ async def _fase_grade(ctx: _RenderCtx) -> None:
             )
         if ctx.clip_graded.exists():
             ctx.clip_graded.unlink()
+        ctx.origem.comecar_grade(ctx.clip_graded)
         grade_quality = AppSettingsService.get().render.grade_global_quality
         logger.info(
             "[Pipeline] Fase 1/4: Iniciando grade cinematográfico (Hardware QSV, gq=%d)...",
@@ -489,7 +497,8 @@ async def _fase_grade(ctx: _RenderCtx) -> None:
             "Pipeline",
             f"🎞️  Fase 1/4: Aplicando grade cinematográfico ({ctx.filtro}, gq={grade_quality})...",
         )
-        ctx.report(12, "Fase 1/4: aplicando grade cinematográfico")
+        motivo = "" if atual else " (a pronta é de outro bruto ou layout)"
+        ctx.report(12, f"Fase 1/4: aplicando grade cinematográfico{motivo}")
         ctx.inicio_grade = time.time()
         ctx.event_log.emit(
             "fase_iniciada", phase="grade", filtro=ctx.filtro, global_quality=grade_quality
@@ -529,20 +538,6 @@ async def _fase_grade(ctx: _RenderCtx) -> None:
         )
 
 
-# Faixa que a Fase 2 ocupa na barra de progresso: 35 ao entrar, 55 ao concluir.
-# Os chunks se distribuem no meio para a fila mostrar avanço enquanto renderiza.
-_OVERLAYS_PROGRESSO_INICIO = 35
-_OVERLAYS_PROGRESSO_FIM = 55
-
-
-def _progresso_overlays(concluidos: int, total: int) -> int:
-    """Posição na barra depois de `concluidos` de `total` chunks renderizados."""
-    if total <= 0:
-        return _OVERLAYS_PROGRESSO_FIM
-    faixa = _OVERLAYS_PROGRESSO_FIM - _OVERLAYS_PROGRESSO_INICIO
-    return _OVERLAYS_PROGRESSO_INICIO + round(faixa * min(concluidos, total) / total)
-
-
 async def _fase_overlays(ctx: _RenderCtx) -> None:
     """Fase 2/4: prepara e renderiza os chunks de overlay transparentes.
 
@@ -574,12 +569,17 @@ async def _fase_overlays(ctx: _RenderCtx) -> None:
         else:
             render_cfg = AppSettingsService.get().render
             codec_profile = overlay_codec_profile(render_cfg.overlay_codec)
-            to_render = _filtrar_chunks_pendentes(
-                overlay_chunks=ctx.overlay_chunks,
-                overlays_dir=ctx.overlays_dir,
-                start_from=ctx.start_from_norm,
-                continuar=ctx.continuar,
-                file_extension=codec_profile.file_extension,
+            to_render = ctx.origem.chunks_a_renderizar(
+                ctx.overlay_chunks,
+                _filtrar_chunks_pendentes(
+                    overlay_chunks=ctx.overlay_chunks,
+                    overlays_dir=ctx.overlays_dir,
+                    start_from=ctx.start_from_norm,
+                    continuar=ctx.continuar,
+                    file_extension=codec_profile.file_extension,
+                ),
+                ctx.overlays_dir,
+                codec_profile.file_extension,
             )
 
             inicio_overlays = time.time()
@@ -714,11 +714,9 @@ async def _fase_render_final(ctx: _RenderCtx) -> None:
     """Fase 3/4: composição de overlays + encode final em UMA passada FFmpeg."""
     try:
         ctx.report(70, "Fase 3/4: preparando render final")
-        # video_final_valido foi calculado upfront em paralelo — só
-        # re-valida se foi modificado neste run (ex.: limpeza forçada
-        # ou a Fase 1 acabou de regenerar o pipeline).
-        if not ctx.video_final.exists():
-            ctx.video_final_valido = False
+        ctx.video_final_valido = ctx.video_final_valido and ctx.origem.final_atual(
+            ctx.video_final, ctx.clip_graded, ctx.overlay_chunks, ctx.overlays_dir
+        )
         if _deve_pular_fase("render_final", ctx.start_from, ctx.continuar, ctx.video_final_valido):
             operational_info("Pipeline", "✅ Fase 3/4: video.mp4 final já existe. Pulando.")
             ctx.event_log.emit("fase_pulada", phase="render_final", motivo="artefato_valido")
@@ -746,7 +744,9 @@ async def _fase_render_final(ctx: _RenderCtx) -> None:
                 filtro=ctx.filtro,
                 ffmpeg_log_path=ctx.ffmpeg_log_path,
             )
+            comecar_troca(ctx.video_final)
             await _publicar_video_final(video_temporario, ctx.video_final)
+            ctx.origem.registrar_final(ctx.video_final, ctx.overlay_chunks, ctx.overlays_dir)
             _dur_render = time.time() - inicio_render
             ctx.event_log.emit("fase_concluida", phase="render_final", duration_sec=_dur_render)
             operational_info(
