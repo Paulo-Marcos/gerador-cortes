@@ -975,7 +975,7 @@ class CorteService:
             )
             # RN-72: antes de mexer nas bordas e nos desvios. No corte sem registro do bruto,
             # são eles que dizem de onde a região veio.
-            regioes_juntas = juntar_as_regioes(primeiro, segundo)
+            juntas = juntar_as_regioes(primeiro, segundo)
 
             primeiro.desvios = json.dumps(
                 juntar_desvios(
@@ -1007,11 +1007,11 @@ class CorteService:
             primeiro.fim_seg = float(segundo.fim_seg or 0.0)
             primeiro.fim_hms = segundo.fim_hms
 
-            _juntar_marcacoes_de_bruto(primeiro, segundo, offset, regioes_juntas)
+            _juntar_marcacoes_de_bruto(primeiro, segundo, offset, juntas)
             _juntar_texto_editorial(primeiro, segundo)
             juntar_alertas_dos_cortes(primeiro, segundo)  # D-998
-            onde = regioes_juntas.comeca_o_segundo
-            await _adotar_filhos_do_corte(db, primeiro, segundo, offset, onde)
+            await shorts_do_bruto.marcar_a_juncao(db, juntas.conhecidos)
+            await _adotar_filhos_do_corte(db, primeiro, segundo, offset, juntas.comeca_o_segundo)
 
             # O corte mesclado volta a ser matéria-prima: os artefatos que
             # provavam "pronto" acabaram de ser invalidados pelo novo span.
