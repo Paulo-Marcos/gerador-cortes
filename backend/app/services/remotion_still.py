@@ -6,7 +6,8 @@ Duas coisas valem para os três, e moram aqui.
 o cache do próprio webpack só alivia: o CLI do Remotion guarda o de um entry por
 vez, e empacotar outro devolve a conta cheia. Por isso o gerador recebe a pasta
 de um pacote já montado, uma por versão do renderer (D-963); se ela falta, um
-node por vez a monta e os outros esperam.
+node por vez a monta e os outros esperam. A fila vale dentro deste processo; entre
+processos, o gerador publica o pacote sem trocar o de quem terminou antes.
 
 **O Chrome mudo.** O gerador só se repete quando o Chrome não atendeu.
 
