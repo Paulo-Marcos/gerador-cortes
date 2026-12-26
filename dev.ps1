@@ -245,8 +245,8 @@ function Get-ConfiguredLogLevel {
 # Duas falhas silenciosas recorrentes deixavam o JSON de cenas sair mas nenhum
 # overlay .mov ser gerado (video final sem overlays):
 #   1. video-renderer/node_modules vazio/incompleto -> `npx remotion` nao resolve.
-#   2. Chrome Headless Shell ausente -> no Node 24 o extract-zip extrai so
-#      ABOUT+LICENSE em silencio e todo render sai exit 0 sem gerar arquivo.
+#   2. Chrome Headless Shell ausente ou pela metade -> todo render sai exit 0
+#      sem gerar arquivo.
 function Confirm-RemotionReady {
     $vr = Join-Path $BASE "video-renderer"
 
