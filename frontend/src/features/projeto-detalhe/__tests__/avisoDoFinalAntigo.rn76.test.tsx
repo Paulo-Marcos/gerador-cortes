@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { campo, montarDialogo } from '@/components/ui/__tests__/provaDaGuarda';
 import { ToastProvider } from '@/components/ui/toaster';
 import { statusExportPendente } from '@/features/publicacao/statusExport';
 import { AvisoDoFinalAntigo } from '../AvisoDoFinalAntigo';
@@ -67,5 +68,15 @@ describe('RN-76 · aviso do vídeo final antigo', () => {
   ])('o lote do %s avisa só quando há vídeo antigo', (_rede, tela) => {
     expect(janela(tela([corte(1), corte(2, true)]))).toContain('O vídeo pronto do corte #2 é de antes do bruto atual');
     expect(janela(tela([corte(1), corte(2)]))).not.toContain('bruto atual');
+  });
+
+  it('no lote do TikTok com quantidade, avisa só do que vai subir', async () => {
+    const tela = await montarDialogo(
+      <PublicarTiktokModal open onClose={fechar} projetoId="p1" cortes={[corte(1), corte(2, true)]} />,
+    );
+    expect(tela.texto()).toContain('antes do bruto atual');
+    await tela.digitar(campo(tela, 'quantidade'), '1');
+    expect(tela.texto()).not.toContain('antes do bruto atual');
+    await tela.limpar();
   });
 });

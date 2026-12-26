@@ -176,6 +176,61 @@ async def test_layout_mudado_depois_da_grade_chega_ao_video(pronta):
 
 
 @pytest.mark.asyncio
+async def test_bruto_novo_de_mesma_duracao_tambem_refaz(pronta):
+    """O de uma correção de sincronia: mesmos trechos, mesma duração, outro arquivo."""
+    antigo = await pronta.bruto_atual()
+    await pronta.b.gerar_bruto()
+    await pronta.render(**AUTO)
+    assert pronta.rodou == ["grade", "final"]
+    assert pronta.no_video()["grade"]["bruto"] == await pronta.bruto_atual() != antigo
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("com_palco", [True, False])
+@pytest.mark.parametrize("mudou", ["nome", "imagem"])
+async def test_cabecalho_do_canal_so_refaz_o_corte_que_mostra_o_palco(
+    pronta, monkeypatch, tmp_path, com_palco, mudou
+):
+    componentes = origem_dos_artefatos.palco_componentes
+    imagem = tmp_path / "cabecalho.png"
+    imagem.write_bytes(b"antes")
+    monkeypatch.setattr(componentes, "imagem_para_servir", lambda _c: imagem)
+    if com_palco:
+        await pronta.layout(regioes=[comp(10, 20)])
+        await pronta.render(**AUTO)
+    if mudou == "nome":
+        novo = {"cabecalho": {"nome": "Outro nome"}}
+        monkeypatch.setattr(componentes, "props_para_palco", lambda: novo)
+    else:
+        imagem.write_bytes(b"depois")
+    await pronta.render(**AUTO)
+    assert pronta.rodou == (["grade", "final"] if com_palco else [])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("gesto", ["mover", "apagar"])
+async def test_video_aberto_num_player_na_troca_e_refeito_depois(pronta, monkeypatch, gesto):
+    movida = {**CENAS[1], "inicio": 70.0, "fim": 75.0}
+    await pronta.cenas(CENAS[0], *([movida] if gesto == "mover" else []))
+    publicar = pr._publicar_video_final
+
+    async def _preso(*_a):
+        raise PermissionError("feche players")
+
+    monkeypatch.setattr(pr, "_publicar_video_final", _preso)
+    with pytest.raises(PermissionError):
+        await pronta.render(**AUTO)
+    assert not final_ficou_para_tras(await pronta.b.corte()), "o bruto não mudou"
+
+    monkeypatch.setattr(pr, "_publicar_video_final", publicar)
+    await pronta.render(**AUTO)
+    assert pronta.rodou == ["final"]
+    inicios = [overlay["inicio"] for overlay in pronta.no_video()["overlays"]]
+    assert len(inicios) == (2 if gesto == "mover" else 1)
+    assert gesto == "apagar" or inicios[1] > 65
+
+
+@pytest.mark.asyncio
 async def test_padrao_do_projeto_que_o_corte_herda_refaz_a_grade(pronta):
     await pronta.gravar(Projeto, "p1", layout_youtube_padrao=json.dumps({"fundo": "cosmograph"}))
     await pronta.render(**AUTO)

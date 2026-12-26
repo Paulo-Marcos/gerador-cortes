@@ -104,7 +104,7 @@ export function LoteDoTiktokHorizontal({ projetoId, pendentes, envio, destino, o
   return (
     <div className="space-y-2 rounded-ladrilho border border-fio-2 bg-painel-solido px-2.5 py-2">
       {destino && <CanalDeDestino canal={destino.canal} />}
-      <AvisoDoFinalAntigo cortes={pendentes} />
+      <AvisoDoFinalAntigo cortes={pendentes.slice(0, alvos.length)} />
       <QuandoDoLote {...quando.secao} rotuloDoAlvo={rotuloDoAlvo} />
       <SemCapaNoLote ligado={semCapa} onChange={setSemCapa} />
       <div className="flex flex-wrap items-center gap-2">
