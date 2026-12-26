@@ -20,6 +20,11 @@ export type ErrosDoRobo = Schema<'ErrosDoRoboResponse'>;
 export type SemanaDeErros = Schema<'SemanaDeErros'>;
 export type ErroDoRobo = Schema<'ErroDoRobo'>;
 export type CategoriaDoErro = Schema<'CategoriaDoErro'>;
+/** RN-68: cada vídeo do canal frente à mediana dos anteriores parecidos. */
+export type FrenteAoCanal = Schema<'FrenteAoCanalResponse'>;
+export type VideoFrenteAoCanal = Schema<'VideoFrenteAoCanal'>;
+export type ComparacaoComOCanal = Schema<'ComparacaoComOCanal'>;
+export type TipoDeVideo = Schema<'TipoDeVideo'>;
 
 export const analisesApi = {
   obterTelemetriaCortes: (projetoId: string) =>
@@ -39,6 +44,9 @@ export const analisesApi = {
 
   levantamentoTituloDesempenho: () =>
     dados(api.GET('/api/projetos/youtube-stats/levantamento/titulo-desempenho')),
+
+  frenteAoCanal: (tipo: TipoDeVideo, pular: number, limite: number) =>
+    dados(api.GET('/api/frente-ao-canal', { params: { query: { tipo, pular, limite } } })),
 
   errosDoRobo: () => dados(api.GET('/api/shorts/lote/erros')),
 

@@ -9,6 +9,7 @@ import { umDe, useParametrosDaUrl } from '@/shared/url/useParametrosDaUrl';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { analisesApi } from './api';
 import { ErrosDoRoboNaPublicacao } from './ErrosDoRoboNaPublicacao';
+import { FrenteAoCanalSecao } from './FrenteAoCanalSecao';
 import { calcularKpis } from './kpisDasAnalises';
 import { PropostaFinalTab } from './PropostaFinalTab';
 import { YoutubeDesempenhoTab } from './YoutubeDesempenhoTab';
@@ -106,7 +107,8 @@ export function AnalisesPage() {
         <TabsContent value="proposta-final">
           <PropostaFinalTab />
         </TabsContent>
-        <TabsContent value="youtube">
+        <TabsContent value="youtube" className="grid gap-5">
+          <FrenteAoCanalSecao />
           <YoutubeDesempenhoTab />
         </TabsContent>
         <TabsContent value="llm-calls">
