@@ -1,4 +1,4 @@
-"""RN-74: a migration 013 tira o `#seucanal` do que já estava gravado (D-1342).
+"""A migration 013 tira o `#seucanal` do que já estava gravado (D-1342).
 
 Roda pelo caminho do boot, a partir de um banco na versão 12.
 """

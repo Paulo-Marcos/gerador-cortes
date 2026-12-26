@@ -1,4 +1,4 @@
-"""O `seucanal` do molde editorial nunca chega à descrição do vídeo (D-1342, RN-74).
+"""O `seucanal` do molde editorial nunca chega à descrição do vídeo (D-1342).
 
 O molde de metadados mandava a IA pôr `seucanal` como primeira hashtag, com um "troque
 pelo identificador da sua série" que ninguém trocou: todo vídeo saía com `#seucanal`.
