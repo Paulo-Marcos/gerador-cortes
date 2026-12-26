@@ -28,6 +28,7 @@ from app.domain.corte.corte_mapper import cenas_fora_do_corte, extrair_cenas_rem
 from app.infrastructure.ffmpeg_runner import probe_duracao
 from app.models import Corte, MetadadoCorte
 from app.services import capa_do_envio
+from app.services.capitulos_do_corte import DescricaoDoFinal, descricao_do_final
 from app.services.render.origem_dos_artefatos import final_ficou_para_tras
 from app.services.render.pipeline_corte_fields import _duracao_layout_corte
 from app.services.trava_de_capa import SEM_CAPA_GRAVADA, THUMBNAIL
@@ -251,6 +252,29 @@ def _checar_origem_do_final(defasado: bool) -> Checagem:
     )
 
 
+def _checar_capitulos(final: DescricaoDoFinal | None, duracao_final: float | None) -> Checagem:
+    """AVISO (RN-74): o que o YouTube recusaria, na descrição já no tempo do vídeo que sobe."""
+    problemas = final.problemas_dos_capitulos(duracao_final) if final else []
+    return Checagem(
+        "capitulos",
+        "Capítulos do YouTube",
+        ok=not problemas,
+        detalhe="; ".join(problemas),
+        bloqueante=False,
+    )
+
+
+def _checar_tamanho_da_descricao(final: DescricaoDoFinal | None) -> Checagem:
+    problema = final.problema_do_tamanho() if final else ""
+    return Checagem(
+        "descricao_tamanho",
+        "Descrição dentro do limite do YouTube",
+        ok=not problema,
+        detalhe=problema,
+        bloqueante=False,
+    )
+
+
 class ValidacaoPublicacaoService:
     @classmethod
     async def validar(cls, corte_id: str) -> dict:
@@ -271,6 +295,7 @@ class ValidacaoPublicacaoService:
             duracao_esperada = _duracao_layout_corte(corte)
             cenas_raw = corte.cenas_remotion
             final_defasado = await asyncio.to_thread(final_ficou_para_tras, corte)
+            do_final = await asyncio.to_thread(descricao_do_final, meta, corte) if meta else None
             meta_snapshot = (
                 {
                     "titulo_youtube": meta.titulo_youtube,
@@ -306,6 +331,8 @@ class ValidacaoPublicacaoService:
         checagens.append(_checar_cenas_no_intervalo(cenas_raw, duracao_esperada))
         checagens.append(_checar_titulo(meta_snapshot and meta_snapshot["titulo_youtube"]))
         checagens.append(_checar_descricao(meta_snapshot and meta_snapshot["descricao_youtube"]))
+        checagens.append(_checar_capitulos(do_final, duracao_final))
+        checagens.append(_checar_tamanho_da_descricao(do_final))
         checagens.append(_checar_tags(meta_snapshot and meta_snapshot["tags_youtube"]))
         checagens.append(
             await asyncio.to_thread(

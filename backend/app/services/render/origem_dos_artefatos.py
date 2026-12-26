@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core.channel_paths import PALCO_DO_CORTE_NO_RENDER, projetos_dir
+from app.domain.compartilhado.tempo_da_live import Trecho
 from app.domain.corte.youtube_layout import regioes_compartilhadas, resolver_layout_em_cascata
 from app.infrastructure import trechos_do_bruto
 from app.infrastructure.worker_queue import escrever_json_atomico
@@ -285,3 +286,17 @@ def final_ficou_para_tras(corte: Corte) -> bool:
     # Sem registro, a grade velha denuncia o final que nasceu depois do bruto novo.
     grade = pasta / "graded" / "clip_graded.mp4"
     return _veio_antes(final, bruto) or _veio_antes(grade, bruto)
+
+
+def trechos_do_final(corte: Corte) -> list[Trecho] | None:
+    """Os trechos da live que o `video.mp4` pronto mostra, na ordem em que tocam.
+
+    `None` = não se sabe: sem vídeo, ou render sem registro. Quem converte tempo não supõe.
+    """
+    final = projetos_dir() / corte.projeto_id / "cortes" / corte.id / "upload_ready" / "video.mp4"
+    registro = _ler(final) if final.exists() else None
+    try:
+        pares = (registro or {}).get("trechos") or []
+        return [(float(inicio), float(fim)) for inicio, fim in pares] or None
+    except (TypeError, ValueError):
+        return None

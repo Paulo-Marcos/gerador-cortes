@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/components/ui/toaster';
-import { statusBrutoKey } from '@/shared/chavesDeCache';
+import { metadataKey, statusBrutoKey } from '@/shared/chavesDeCache';
 import type { StatusBrutoResponse } from '@/types/models';
 import { brutoApi, type GerarBrutoOpcoes } from './api/bruto';
 import { invalidaCorte, useCorte } from './useCortes';
@@ -44,7 +44,11 @@ export function avisarSeBrutoOcupado(
 export async function buscarStatusBruto(qc: QueryClient, corteId: string) {
   const antes = qc.getQueryData<StatusBrutoResponse>(statusBrutoKey(corteId))?.status;
   const agora = await brutoApi.statusClipBruto(corteId);
-  if (emAndamento(antes) && !emAndamento(agora.status)) void atualizarLegendasDoCorte(qc, corteId);
+  if (emAndamento(antes) && !emAndamento(agora.status)) {
+    void atualizarLegendasDoCorte(qc, corteId);
+    // RN-74: a troca do bruto reescreve o tempo dos capítulos na descrição.
+    void qc.invalidateQueries({ queryKey: metadataKey(corteId) });
+  }
   return agora;
 }
 

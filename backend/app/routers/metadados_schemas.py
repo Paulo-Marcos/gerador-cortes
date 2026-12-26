@@ -34,6 +34,8 @@ class MetadadoDoCorteResponse(RespostaComCamposOpcionais):
     thumbnail_tiktok_path: str | SkipJsonSchema[None] = None
     etiqueta_tiktok: str | SkipJsonSchema[None] = None
     prompt_capa_tiktok: str | SkipJsonSchema[None] = None
+    # RN-74: por que o YouTube não mostraria os capítulos da descrição.
+    avisos_dos_capitulos: list[str] | SkipJsonSchema[None] = None
     numero_serie: int | SkipJsonSchema[None] = None
     cor_serie: str | SkipJsonSchema[None] = None
     criado_em: datetime | SkipJsonSchema[None] = None
