@@ -7,20 +7,19 @@ Problemas conhecidos de operação/instalação e onde investigar, consolidados 
 
 ## Setup / Instalação
 
-### Chrome Headless Shell do Remotion não extrai (Node 24)
+### O Chrome do Remotion não baixa ou não abre
 
-No Node 24 o `extract-zip` do Remotion extrai apenas ABOUT + LICENSE do zip do Chrome Headless
-Shell, em silêncio. Sem o binário, todo render "conclui" com exit 0 mas **não gera arquivo**.
-
-Rode o script idempotente abaixo (a partir da raiz do repo) sempre após instalar as dependências
-do `video-renderer` (`npm install`/`npm ci`):
+O Remotion baixa um Chrome próprio para renderizar, na pasta `video-renderer/node_modules/.remotion`
+(o `npm ci` a apaga). Se ele ficar pela metade, o render "conclui" com exit 0 mas **não gera
+arquivo**. Por isso o `dev.ps1` confere, a cada subida, se ele abre. À mão, a partir da raiz:
 
 ```powershell
 powershell -File bin/ensure-remotion-browser.ps1
 ```
 
-Ele detecta o exe já presente (nada a fazer), ou extrai o zip com `Expand-Archive` e cria o marker
-`VERSION` para o Remotion aceitar o browser local sem re-baixar.
+O script pergunta ao Remotion onde está o navegador, baixa se faltar e, se ele não abrir, baixa de
+novo uma vez. No Windows o arquivo vem de `remotion.media`: rede que bloqueia esse endereço faz o
+download falhar.
 
 ---
 
