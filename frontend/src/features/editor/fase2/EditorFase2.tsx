@@ -9,7 +9,7 @@ import { ComTempoDoPlayer, type RelogioDoPlayer } from './relogioDoPlayer';
 import { CenasPanel } from './CenasPanel';
 import { SceneTimeline } from './SceneTimeline';
 import { AberturaEditorial } from './AberturaEditorial';
-import { AlertaCenasForaDoCorte } from './AlertaCenasForaDoCorte';
+import { AvisosDaPrevia } from './AvisosDaPrevia';
 import { FiltroDoCanal } from './FiltroDoCanal';
 import { YoutubeLayoutPanel } from './YoutubeLayoutPanel';
 import { SegmentoDetectadoPopover } from './SegmentoDetectadoPopover';
@@ -117,7 +117,7 @@ export function EditorFase2(props: Props) {
         </PanelShell>
 
         <div className="flex min-w-0 flex-1 flex-col gap-2.5 overflow-y-auto p-2.5">
-          <AlertaCenasForaDoCorte fora={cenasFora} duracaoCorte={duracaoDoCorte} />
+          <AvisosDaPrevia fora={cenasFora} duracaoCorte={duracaoDoCorte} regioes={corte.aviso_das_regioes} />
           <div className={PREVIA_NO_QUE_SOBRA}>
             <CenaPlayerPanel
               ref={playerRef}
@@ -232,7 +232,7 @@ export function EditorFase2(props: Props) {
     <PanelGroup id={GRUPO_DOS_PAINEIS} direction="horizontal" autoSaveId={PANEL_PERSIST} className="flex-1">
       <Panel id="editor-fase2-principal" defaultSize={70} minSize={40} order={1}>
         <div data-testid="coluna-da-previa" className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto">
-          <AlertaCenasForaDoCorte fora={cenasFora} duracaoCorte={duracaoDoCorte} />
+          <AvisosDaPrevia fora={cenasFora} duracaoCorte={duracaoDoCorte} regioes={corte.aviso_das_regioes} />
           <div className={PREVIA_NO_QUE_SOBRA}>
             <CenaPlayerPanel
               ref={playerRef}

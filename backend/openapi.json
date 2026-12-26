@@ -1786,6 +1786,30 @@
         "title": "AvaliacoesThumbnailResponse",
         "type": "object"
       },
+      "AvisoDasRegioes": {
+        "description": "RN-72: o que a última troca do bruto fez com as regiões de layout.\n\n`sem_registro`: o bruto anterior não dizia de que trechos saiu, e as regiões ficaram\nno segundo em que estavam.",
+        "properties": {
+          "encolheram": {
+            "title": "Encolheram",
+            "type": "integer"
+          },
+          "sem_registro": {
+            "title": "Sem Registro",
+            "type": "boolean"
+          },
+          "sumiram": {
+            "title": "Sumiram",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sumiram",
+          "encolheram",
+          "sem_registro"
+        ],
+        "title": "AvisoDasRegioes",
+        "type": "object"
+      },
       "AvisoDeOrigemResponse": {
         "properties": {
           "codigo": {
@@ -3487,6 +3511,16 @@
           "autor_leitura": {
             "title": "Autor Leitura",
             "type": "string"
+          },
+          "aviso_das_regioes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AvisoDasRegioes"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "cenas_remotion": {
             "anyOf": [

@@ -45,10 +45,18 @@ export function invalidaCorte(
 const ressincroniza = (patch: AtualizarCorteRequest) =>
   patch.desvios != null || patch.inicio_seg != null || patch.fim_seg != null;
 
+/** RN-72: as regiões vão com o bruto em que foram desenhadas. Se ele foi trocado e esta tela
+ * ainda não viu, o backend as leva para o tempo do novo. */
+export function comOBrutoDasRegioes(patch: AtualizarCorteRequest, corte: Corte | undefined): AtualizarCorteRequest {
+  if (!patch.layout_youtube?.regioes || !corte?.arquivo_clip_path) return patch;
+  return { ...patch, layout_youtube: { ...patch.layout_youtube, bruto_das_regioes: corte.arquivo_clip_path } };
+}
+
 export function useAtualizarCorte(corteId: string, projetoId?: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (patch: AtualizarCorteRequest) => cortesApi.atualizarCorte(corteId, patch),
+    mutationFn: (patch: AtualizarCorteRequest) =>
+      cortesApi.atualizarCorte(corteId, comOBrutoDasRegioes(patch, qc.getQueryData<Corte>(corteKey(corteId)))),
     onSuccess: (data, patch) => {
       qc.setQueryData(corteKey(corteId), data);
       if (projetoId) qc.invalidateQueries({ queryKey: cortesProjetoKey(projetoId) });

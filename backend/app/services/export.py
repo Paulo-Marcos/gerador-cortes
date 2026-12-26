@@ -46,6 +46,7 @@ from app.services.export_bulk_queue import _ExportBulkQueueMixin
 from app.services.export_processamento import _ExportProcessamentoMixin
 from app.services.log_do_bruto import registrar_pipeline, registrar_segmentos
 from app.services.pasta_de_rerender import pasta_de_rerender
+from app.services.regioes_do_bruto import levar_as_regioes
 from app.services.sincronia_do_bruto import preparar_remendo_da_webcam, registrar_o_bruto
 from app.services.tasks import fire_and_forget
 
@@ -182,6 +183,7 @@ class ExportService(
             if erro:
                 return erro
 
+            await levar_as_regioes(db, corte, out_path, segmentos)  # RN-72
             _gravar_bruto_no_corte(corte, out_path, duracao_real, segmentos, remendo)
             await db.commit()
             _apagar_brutos_antigos(out_dir, out_path)
@@ -247,9 +249,7 @@ def _apagar_brutos_antigos(out_dir: Path, out_path: Path) -> None:
             old.unlink()
         except OSError as e:
             if _log_detalhado():
-                logger.info(
-                    f"[ExportService] Arquivo bruto antigo lockado: {old.name} ({e})",
-                )
+                logger.info(f"[ExportService] Arquivo bruto antigo lockado: {old.name} ({e})")
 
 
 def _desvios_do_corte(corte: Corte, corte_id: str) -> list[dict]:
