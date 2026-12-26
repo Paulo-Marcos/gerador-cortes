@@ -269,35 +269,35 @@ export function useEditorFase2({
     }
   }, [cenas.length, selectedCenaIdx]);
 
-  // I-029 v2: undo da timeline. Cada vez que `corte.layout_youtube` muda,
-  // empilha o snapshot anterior. Ctrl+Z desempilha e re-aplica.
-  // Limite de 50 snapshots evita memoria estourar em sessoes longas.
-  // Cobre todas as origens de mudanca de layout (timeline +Comp/+Full,
-  // drag, atalhos [ ], remocao pelo painel, fundo/placa/posicionamento)
-  // porque todas passam por queryClient.setQueryData no `corte.layout_youtube`.
+  // I-029 v2: undo da timeline. Cada vez que `corte.layout_youtube` muda, empilha o
+  // snapshot anterior (até 50). Ctrl+Z desempilha e re-aplica. Cobre todas as origens
+  // de mudanca porque todas passam por queryClient.setQueryData no `corte.layout_youtube`.
+  // RN-72: o bruto novo esvazia a pilha. Os snapshots estao no tempo do anterior;
+  // restaurados sobre o novo, poriam cada regiao em cima de outro trecho.
   const UNDO_LIMIT = 50;
   const undoStackRef = useRef<string[]>([]);
   const isUndoingRef = useRef(false);
   const previousLayoutRef = useRef<string | null>(null);
+  const brutoRef = useRef(corte.arquivo_clip_path);
   useEffect(() => {
     const serialized = JSON.stringify(
       (corte as unknown as { layout_youtube?: unknown }).layout_youtube ?? null,
     );
+    const anterior = previousLayoutRef.current;
+    previousLayoutRef.current = serialized;
+    if (brutoRef.current !== corte.arquivo_clip_path) {
+      brutoRef.current = corte.arquivo_clip_path;
+      undoStackRef.current = [];
+      isUndoingRef.current = false;
+      return;
+    }
     if (isUndoingRef.current) {
       isUndoingRef.current = false;
-      previousLayoutRef.current = serialized;
       return;
     }
-    if (previousLayoutRef.current === null) {
-      previousLayoutRef.current = serialized;
-      return;
-    }
-    if (previousLayoutRef.current !== serialized) {
-      undoStackRef.current.push(previousLayoutRef.current);
-      if (undoStackRef.current.length > UNDO_LIMIT) {
-        undoStackRef.current.shift();
-      }
-      previousLayoutRef.current = serialized;
+    if (anterior !== null && anterior !== serialized) {
+      undoStackRef.current.push(anterior);
+      if (undoStackRef.current.length > UNDO_LIMIT) undoStackRef.current.shift();
     }
   }, [corte]);
 

@@ -29,6 +29,7 @@ from app.domain.corte.sincronia_por_parte import ler_partes
 from app.domain.projeto.entidades_da_legenda import decodificar_entidades_da_legenda
 from app.models import Corte
 from app.services.bruto_do_corte import reservar_cenas_do_operador
+from app.services.regioes_do_bruto import ler_aviso
 from fastapi import HTTPException
 from sqlalchemy import inspect
 
@@ -184,6 +185,7 @@ def _corte_to_dict(corte: Corte) -> dict:
         json.loads(corte.cenas_remotion or "[]")
     )
     d["layout_youtube"] = _ler_layout_youtube(corte)
+    d["aviso_das_regioes"] = ler_aviso(getattr(corte, "layout_na_live", None))
     d["cenas_validadas"] = int(getattr(corte, "cenas_validadas", 0) or 0)
     d["cenas_validadas_em"] = getattr(corte, "cenas_validadas_em", None)
     # F-054: lista pode estar vazia (corte ainda não rodou detecção) ou

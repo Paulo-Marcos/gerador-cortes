@@ -230,6 +230,10 @@ class Corte(Base):
         Text,
         default='{"regioes":[]}',  # D-966: sem modo_padrao, herda o do projeto (RN-10)
     )
+    # RN-72: de que trechos da live saiu o bruto em que as regiões acima estão, e a âncora
+    # de cada região na live (`services/regioes_do_bruto`). Derivado: nem a prévia nem o
+    # render leem. "" = nenhum bruto gerado desde que a coluna existe.
+    layout_na_live: Mapped[str] = mapped_column(Text, default="")
     # E-036/D-487: o preset cujos crops alimentam o PALCO VERTICAL do short.
     # Coluna propria, e nao um campo dentro de `layout_youtube`: aquele bloco e
     # do pipeline horizontal (e do i-035, travado), e escrever nele para servir

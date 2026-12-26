@@ -10,6 +10,7 @@ from typing import Any, Literal
 
 from app.domain.compartilhado.provider_ia import ProviderIA
 from app.models import StatusCorte
+from app.routers.regioes_schemas import AvisoDasRegioes
 from app.routers.resposta_api import PromptEmPartesResponse, RespostaApi
 from app.services.render.render_progress import RenderState
 from pydantic import BaseModel, ConfigDict, model_serializer
@@ -226,6 +227,8 @@ class CorteResponse(BaseModel):
     transcricao_final_texto: str = ""
     cenas_remotion: RoteiroDeCenasDoCorte | list[CenaDoCorte] = []
     layout_youtube: LayoutDoCorte = LayoutDoCorte()
+    # RN-72: None = nada a dizer sobre as regiões.
+    aviso_das_regioes: AvisoDasRegioes | None = None
     cenas_validadas: int = 0
     cenas_validadas_em: datetime | None = None
     # F-063: offset fino de áudio (lip-sync), em ms. Positivo atrasa, negativo adianta.
