@@ -225,3 +225,13 @@ async def test_a_falha_diz_qual_passagem_e_nao_deixa_resto(tmp_path):
         await emenda.emendar([_pedaco(boa, 1, 3), _pedaco(ruim, 1, 3)], tmp_path / "video.mkv")
     assert erro.value.posicao == 1
     assert sorted(p.name for p in tmp_path.iterdir()) == ["a.mkv", "ruim.mkv"]
+
+
+@pytest.mark.asyncio
+async def test_recolhe_as_partes_que_o_app_encerrado_a_forca_deixou(tmp_path):
+    fonte = _fonte(tmp_path / "a.mkv")
+    sobra = tmp_path / "_montando_antiga"
+    sobra.mkdir()
+    (sobra / "parte_000.mkv").write_bytes(b"x")
+    await emenda.emendar([_pedaco(fonte, 1, 2)], tmp_path / "video.mkv")
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["a.mkv", "video.mkv"]

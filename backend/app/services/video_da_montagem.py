@@ -11,6 +11,7 @@ import asyncio
 import json
 import logging
 import math
+import shutil
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
@@ -129,9 +130,15 @@ def _voltar_ao_comeco(projeto: Projeto) -> None:
 
 
 async def recomecar(projeto_id: str) -> None:
-    """Monta de novo o projeto cuja montagem falhou. RN-69."""
+    """Monta de novo o projeto cuja montagem falhou; se outro pedido já o fez, nada. RN-69."""
     async with AsyncSessionLocal() as db, db.begin():
+        # Como no `gerar`: escreve antes de ler, para os pedidos juntos entrarem em fila.
+        await db.execute(
+            update(Projeto).where(Projeto.id == projeto_id).values(montagem=Projeto.montagem)
+        )
         projeto = await db.get_one(Projeto, projeto_id)
+        if not _falta_montar(projeto):
+            return
         _voltar_ao_comeco(projeto)
         # A pasta do vídeo parte do id que o banco devolveu, nunca do que veio na URL.
         id_do_banco = projeto.id
@@ -191,6 +198,9 @@ async def _fazer_o_video(projeto_id: str, canal: CanalDeProgresso) -> Path:
         avancar(0, "Conferindo a sincronia da webcam nas lives")
         medidas = await materia.medir_a_webcam(montado.itens, lives)
         pedacos = materia.pedacos_da_emenda(montado.itens, videos, medidas)
+        # Medir leva minutos: o projeto removido nesse meio-tempo não começa a ser montado.
+        async with AsyncSessionLocal() as db:
+            await _exigir(db, projeto_id)
         destino = projetos_dir() / projeto_id / "video.mkv"
         try:
             await emenda_das_passagens.emendar(pedacos, destino, avancar)
@@ -272,5 +282,9 @@ async def _falhar(projeto_id: str, motivo: str, canal: CanalDeProgresso) -> None
         if projeto is not None:
             mudar_projeto(projeto, StatusProjeto.ERRO, origem="montagem")
             projeto.erro_msg = motivo
+    if projeto is None:
+        # Removido no meio: o que a montagem gravou depois disso não é de ninguém.
+        pasta = projetos_dir() / projeto_id
+        await asyncio.to_thread(shutil.rmtree, pasta, ignore_errors=True)
     # Depois do status: ao receber o aviso, a tela relê o projeto.
     canal.put_nowait({"status": "erro", "mensagem": motivo})

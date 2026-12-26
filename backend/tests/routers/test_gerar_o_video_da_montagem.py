@@ -441,6 +441,48 @@ async def test_cancelar_pela_fila_nao_deixa_a_montagem_presa(cliente, sessoes, m
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("quando", ["medir_a_webcam", "obter_legenda"])
+async def test_remover_o_projeto_no_meio_nao_deixa_video_sem_dono(
+    cliente, sessoes, raiz, monkeypatch, quando
+):
+    original = getattr(materia_da_montagem, quando)
+
+    async def _remover_antes(*args):
+        (novo,) = set(await _projetos(sessoes)) - {"p1", "p2"}
+        assert (await cliente.delete(f"/api/projetos/{novo}")).status_code == 200
+        return await original(*args)
+
+    monkeypatch.setattr(materia_da_montagem, quando, _remover_antes)
+    _dublar_o_whisper(monkeypatch)
+    projeto_id = await _gerar(cliente)
+    assert await _projetos(sessoes) == ["p1", "p2"]
+    assert not (raiz / projeto_id).exists()
+
+
+@pytest.mark.asyncio
+async def test_removido_durante_a_medida_nem_comeca_a_emendar(cliente, sessoes, monkeypatch):
+    pedidos = _imagens_pedidas(monkeypatch)
+
+    async def _remover(itens, _lives):
+        (novo,) = set(await _projetos(sessoes)) - {"p1", "p2"}
+        await cliente.delete(f"/api/projetos/{novo}")
+        return [None] * len(itens)
+
+    monkeypatch.setattr(materia_da_montagem, "medir_a_webcam", _remover)
+    await _gerar(cliente)
+    assert pedidos == []
+
+
+@pytest.mark.asyncio
+async def test_recomecar_o_que_ja_esta_montando_nao_monta_duas_vezes(cliente, monkeypatch):
+    pedidos = _imagens_pedidas(monkeypatch)
+    projeto_id = (await _pedir(cliente)).json()["projeto_id"]
+    await video_da_montagem.recomecar(projeto_id)
+    await esperar_as_tarefas(f"montagem-{projeto_id[:8]}")
+    assert len(pedidos) == 2  # as duas passagens, uma vez cada
+
+
+@pytest.mark.asyncio
 async def test_recusa_o_que_so_vale_para_live_do_youtube(cliente, sessoes):
     projeto_id = await _gerar(cliente)
     base = f"/api/projetos/{projeto_id}"
@@ -450,6 +492,7 @@ async def test_recusa_o_que_so_vale_para_live_do_youtube(cliente, sessoes):
         cliente.post(f"{base}/analisar-intervalo", json=intervalo),
         cliente.post(f"{base}/analise/importar", json={"cortes": [{"titulo_proposto": "x"}]}),
         cliente.get(f"{base}/analise/prompt"),
+        cliente.get(f"{base}/analise-intervalo/prompt", params=intervalo),
         cliente.post(f"{base}/rebaixar-video"),
         cliente.post(f"{base}/refazer-transcricao"),
         cliente.put(f"{base}/sincronia-legenda", json={"offset_segundos": 1}),

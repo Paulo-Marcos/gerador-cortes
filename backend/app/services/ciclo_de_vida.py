@@ -13,6 +13,7 @@ recusados com 400, porque quem pediu está olhando e pode corrigir.
 
 import logging
 
+from app.database import AsyncSessionLocal
 from app.domain.compartilhado.erros import NaoEncontrado
 from app.domain.corte import ciclo_corte
 from app.domain.passagem.video_montado import recusar_se_montado
@@ -65,6 +66,12 @@ async def live_a_analisar(db: AsyncSession, projeto_id: str) -> Projeto | None:
     """O projeto, se existir; levanta se for um vídeo montado, que não se analisa (RN-69)."""
     projeto = await db.get(Projeto, projeto_id)
     return projeto and exigir_live_do_youtube(projeto)
+
+
+async def exigir_que_se_analise(projeto_id: str) -> None:
+    """Levanta se for um vídeo montado; para a rota que não abre sessão (ADR-0016, RN-69)."""
+    async with AsyncSessionLocal() as db:
+        await live_a_analisar(db, projeto_id)
 
 
 def mudar_projeto(projeto, novo, *, origem: str) -> None:

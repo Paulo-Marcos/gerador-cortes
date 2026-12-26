@@ -36,6 +36,7 @@ _SOBRA_NO_DISCO = 1_000_000_000
 # Uma passagem parada não prende a fila de render: 20x a duração dela, e nunca menos de 10 min.
 _PRAZO_MINIMO_SEG, _PRAZO_POR_SEGUNDO = 600, 20
 _DIFERENCA_ACEITA_SEG = 0.2
+_PASTA_DAS_PARTES = "_montando_"
 
 
 class SemEspaco(Exception):
@@ -75,8 +76,9 @@ async def emendar(
     """
     total = sum(p.duracao_seg for p in pedacos)
     destino.parent.mkdir(parents=True, exist_ok=True)
+    await asyncio.to_thread(_recolher_sobras, destino.parent)
     _exigir_espaco(destino.parent, total)
-    pasta = destino.parent / f"_montando_{uuid.uuid4().hex}"
+    pasta = destino.parent / f"{_PASTA_DAS_PARTES}{uuid.uuid4().hex}"
     pasta.mkdir()
     try:
         partes, feito = [], 0.0
@@ -98,6 +100,12 @@ async def emendar(
         ao_avancar(1.0)
     finally:
         await asyncio.to_thread(shutil.rmtree, pasta, ignore_errors=True)
+
+
+def _recolher_sobras(pasta: Path) -> None:
+    # O app encerrado à força não passa pelo `finally`: as partes ficariam ocupando o disco.
+    for sobra in pasta.glob(f"{_PASTA_DAS_PARTES}*"):
+        shutil.rmtree(sobra, ignore_errors=True)
 
 
 def _exigir_espaco(pasta: Path, segundos: float) -> None:

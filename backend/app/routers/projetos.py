@@ -569,9 +569,9 @@ async def exportar_prompt_analise_intervalo(
     fim_hms: str,
     blocos: int | None = None,
 ):
-    """
-    Retorna o prompt particionado para análise de um intervalo específico.
-    """
+    """Retorna o prompt particionado para análise de um intervalo específico."""
+    # O tratador global responde com o motivo.
+    await ciclo_de_vida.exigir_que_se_analise(projeto_id)
     try:
         inicio_seg = hms_to_seg(inicio_hms)
         fim_seg = hms_to_seg(fim_hms)
