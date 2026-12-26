@@ -15,7 +15,16 @@ import {
 import { mensagemErro } from '@/lib/mensagemErro';
 import { formatarNumero, formatarSeg } from './analisesFormat';
 import type { ComparacaoComOCanal, FrenteAoCanal, TipoDeVideo, VideoFrenteAoCanal } from './api';
-import { diaMesAno, falarDaBase, falarDaDiferenca, falarDaEspera, falarDoAndamento, falarDosNovos, porcento } from './frenteAoCanal';
+import {
+  diaMesAno,
+  falarDaBase,
+  falarDaDiferenca,
+  falarDaEspera,
+  falarDoAndamento,
+  falarDoPalpite,
+  falarDosNovos,
+  porcento,
+} from './frenteAoCanal';
 import { useYoutubeStatsStatus } from './useAnalises';
 import { useFrenteAoCanal, VIDEOS_POR_PAGINA } from './useFrenteAoCanal';
 
@@ -102,16 +111,13 @@ function Lista({ dados, tipo, pagina, aoTrocarPagina }: ListaProps) {
           </TabelaCabeca>
           <TabelaCorpo>
             {dados.videos.map((video) => (
-              <Linha key={video.video_id} video={video} />
+              <Linha key={video.video_id} video={video} parecidos={tipo === 'corte' ? 'de duração parecida' : ''} />
             ))}
           </TabelaCorpo>
         </Tabela>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 text-pequeno text-fg-3">
-        <span>
-          {dados.tipo_pela_duracao > 0 &&
-            `${dados.tipo_pela_duracao} não saíram por este app: o tipo deles foi decidido pela duração (até 3 minutos, short).`}
-        </span>
+        <span>{falarDoPalpite(dados)}</span>
         {paginas > 1 && (
           <nav aria-label="Páginas da comparação" className="flex items-center gap-2.5">
             <Button type="button" variant="secundario" disabled={pagina === 0} onClick={() => aoTrocarPagina(pagina - 1)}>
@@ -130,7 +136,8 @@ function Lista({ dados, tipo, pagina, aoTrocarPagina }: ListaProps) {
   );
 }
 
-function Linha({ video }: { video: VideoFrenteAoCanal }) {
+/** `parecidos` diz quais vídeos contam na retenção; os shorts são uma faixa só. */
+function Linha({ video, parecidos }: { video: VideoFrenteAoCanal; parecidos: string }) {
   const espera = falarDaEspera(video);
   return (
     <TabelaLinha>
@@ -154,7 +161,7 @@ function Linha({ video }: { video: VideoFrenteAoCanal }) {
       ) : (
         <>
           <Comparada comparacao={video.views} unidade="%" mostrar={(n) => formatarNumero(Math.round(n))} />
-          <Comparada comparacao={video.retencao} unidade="pontos" mostrar={porcento} />
+          <Comparada comparacao={video.retencao} unidade="pontos" mostrar={porcento} quais={parecidos} />
         </>
       )}
     </TabelaLinha>
@@ -165,16 +172,17 @@ interface ComparadaProps {
   comparacao: ComparacaoComOCanal | null;
   unidade: '%' | 'pontos';
   mostrar: (n: number) => string;
+  quais?: string;
 }
 
-function Comparada({ comparacao, unidade, mostrar }: ComparadaProps) {
+function Comparada({ comparacao, unidade, mostrar, quais }: ComparadaProps) {
   if (!comparacao) return <TabelaCelula className="py-2 text-fg-3">Sem público no período.</TabelaCelula>;
   const diferenca = falarDaDiferenca(comparacao, unidade);
   return (
     <TabelaCelula className="py-2">
       <span className="num font-semibold">{mostrar(comparacao.valor)}</span>
       {diferenca && <span className="text-fg-2"> · {diferenca}</span>}
-      <span className="block text-pequeno text-fg-3">{falarDaBase(comparacao, mostrar)}</span>
+      <span className="block text-pequeno text-fg-3">{falarDaBase(comparacao, mostrar, quais)}</span>
     </TabelaCelula>
   );
 }

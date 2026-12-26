@@ -97,15 +97,18 @@ def _faixa(video: VideoMedido) -> tuple[TipoDeVideo, str]:
 
 
 def _base(dia: date, valores: list[tuple[date, float]]) -> list[tuple[date, float]]:
-    """Os valores de antes do dia que servem de referência, do mais novo ao mais antigo."""
+    """Os valores de antes do dia que servem de referência."""
 
     def desde(dias: int) -> list[tuple[date, float]]:
         return [(d, v) for d, v in valores if dia - timedelta(days=dias) <= d < dia]
 
     da_epoca = desde(DIAS_DA_BASE)
-    if len(da_epoca) < MINIMO_DA_BASE:
-        da_epoca = sorted(desde(DIAS_DA_BASE_ESTENDIDA), reverse=True)[:MINIMO_DA_BASE]
-    return da_epoca
+    if len(da_epoca) >= MINIMO_DA_BASE:
+        return da_epoca
+    do_ano = desde(DIAS_DA_BASE_ESTENDIDA)
+    dias = sorted((d for d, _ in do_ano), reverse=True)[:MINIMO_DA_BASE]
+    # O dia do último a entrar vale inteiro: escolher entre os do mesmo dia mudaria o normal.
+    return [(d, v) for d, v in do_ano if d >= dias[-1]] if dias else []
 
 
 def _comparar(valor: float, base: list[tuple[date, float]]) -> Comparacao:

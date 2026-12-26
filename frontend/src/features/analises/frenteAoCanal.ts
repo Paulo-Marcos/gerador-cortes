@@ -20,9 +20,10 @@ export function falarDaDiferenca(c: ComparacaoComOCanal, unidade: '%' | 'pontos'
   return `${quanto} ${c.diferenca > 0 ? 'acima' : 'abaixo'} do normal`;
 }
 
-export function falarDaBase(c: ComparacaoComOCanal, mostrar: (n: number) => string): string {
+export function falarDaBase(c: ComparacaoComOCanal, mostrar: (n: number) => string, quais = ''): string {
   if (c.mediana === null) {
-    return `Ainda sem base: ${c.faltam === 1 ? 'falta 1 vídeo medido' : `faltam ${c.faltam} vídeos medidos`} de antes dele.`;
+    const medidos = c.faltam === 1 ? 'falta 1 vídeo medido' : `faltam ${c.faltam} vídeos medidos`;
+    return `Ainda sem base: ${medidos}${quais && ` ${quais},`} de antes dele.`;
   }
   const desde = c.base_desde ? ` desde ${diaMesAno(c.base_desde)}` : '';
   return `normal: ${mostrar(c.mediana)} · ${c.base} vídeos${desde}`;
@@ -53,6 +54,13 @@ export function falarDosNovos({ em_curso, proximo_fecha_em }: FrenteAoCanal): st
 export function falarDoAndamento({ medidos, na_fila }: FrenteAoCanal): string {
   const total = medidos + na_fila;
   if (total === 0) return 'Nenhum vídeo medido ainda.';
-  if (na_fila === 0) return `${medidos} vídeos medidos.`;
+  if (na_fila === 0) return medidos === 1 ? '1 vídeo medido.' : `${medidos} vídeos medidos.`;
   return `${medidos} de ${total} vídeos medidos. O app mede um grupo por dia, ou a cada vez que abre; até terminar, o normal ainda pode mudar.`;
+}
+
+/** O vídeo que não saiu pelo app não diz se é short: a duração decide, e a tela conta. */
+export function falarDoPalpite({ tipo_pela_duracao: n }: FrenteAoCanal): string | null {
+  if (n === 0) return null;
+  const quem = n === 1 ? '1 não saiu por este app: o tipo dele' : `${n} não saíram por este app: o tipo deles`;
+  return `${quem} foi decidido pela duração (até 3 minutos, short).`;
 }
