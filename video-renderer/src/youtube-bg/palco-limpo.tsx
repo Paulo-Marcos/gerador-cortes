@@ -116,9 +116,21 @@ const Grao: FC<{ opacidade: number }> = ({ opacidade }) => (
 );
 
 /**
+ * Uma luz que nasce no canto e some sem borda (D-1343). Em linha reta até zero o
+ * olho vê onde a cor acaba; com a queda em curva ela chega ao fim já quase
+ * apagada, e por isso pode alcançar o quadro inteiro sem lavar o fundo.
+ */
+const QUEDA_DA_LUZ = 2.5;
+const PARADAS_DA_LUZ = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
+
+function luzDoCanto(cor: string, canto: string, forca: number): string {
+  const paradas = PARADAS_DA_LUZ.map((t) => `rgba(${cor},${(forca * (1 - t) ** QUEDA_DA_LUZ).toFixed(4)}) ${t * 100}%`);
+  return `radial-gradient(ellipse 100% 110% at ${canto}, ${paradas.join(", ")})`;
+}
+
+/**
  * A luz do palco: uma no canto inferior esquerdo, outra no superior direito, na
- * cor que as marcas do corte pedem. D-1343: cada uma alcança perto de metade do
- * quadro (antes, pouco mais de um terço), para a cor aparecer em volta das janelas.
+ * cor que as marcas do corte pedem.
  */
 const Aurora: FC<{ marcas?: MarcasDoCorte }> = ({ marcas }) => {
   const { embaixo, emCima } = luzesDoCorte(marcas);
@@ -127,9 +139,7 @@ const Aurora: FC<{ marcas?: MarcasDoCorte }> = ({ marcas }) => {
       style={{
         position: "absolute",
         inset: 0,
-        background:
-          `radial-gradient(ellipse 70% 76% at 4% 96%, rgba(${embaixo},0.44) 0%, transparent 70%),` +
-          `radial-gradient(ellipse 70% 76% at 98% 4%, rgba(${emCima},0.40) 0%, transparent 70%)`,
+        background: `${luzDoCanto(embaixo, "0% 100%", 0.5)}, ${luzDoCanto(emCima, "100% 0%", 0.46)}`,
       }}
     />
   );

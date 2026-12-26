@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { EstiloDasCenasProvider, FrameOffsetContext, renderCenaV2, type MarcasDoCorte } from '@video-renderer/public-api';
 import { PalcoLimpoCompartilhado, type ConfigCompartilhada } from '@/features/editor/fase2/PalcoLimpoCompartilhado';
 import type { CenaRemotion } from '@/types/models';
-import { marcasDoCorte } from '../marcasDoCorte';
-import { COMPONENTES_PADRAO, FundoLimpo, estiloDasCenasDe, luzesDoCorte, type ComponentesDoPalco } from '../palcoLimpo';
+import { marcasDoCorte } from '@/shared/palco/marcasDoCorte';
+import { COMPONENTES_PADRAO, FundoLimpo, estiloDasCenasDe, luzesDoCorte, type ComponentesDoPalco } from '@/shared/palco/palcoLimpo';
 
 // D-1343 (RN-75): Fire e Leitura escolhem a cor das luzes do palco limpo e do
 // acento, no palco, na placa e nos cards. A prévia monta as peças do renderer,
@@ -57,9 +57,17 @@ function card(cena: Partial<CenaRemotion>, doCorte?: MarcasDoCorte): string {
 describe('a cor do palco limpo segue o tipo do corte (D-1343)', () => {
   it.each(TIPOS)('%s: as duas luzes e o papel da placa', (_nome, doCorte, embaixo, emCima, acento) => {
     const html = palcoNaPrevia(doCorte);
-    expect(html).toContain(`at 4% 96%, rgba(${embaixo},`);
-    expect(html).toContain(`at 98% 4%, rgba(${emCima},`);
+    expect(html).toContain(`at 0% 100%, rgba(${embaixo},`);
+    expect(html).toContain(`at 100% 0%, rgba(${emCima},`);
     expect(html).toContain(`color:${acento}`);
+  });
+
+  it('a luz some sem borda: cada passo cai menos que o anterior, até zero', () => {
+    const forcas = [...palcoNaPrevia(marcas(true)).matchAll(/rgba\(255,84,44,([\d.]+)\)/g)].map((m) => Number(m[1]));
+    const quedas = forcas.slice(1).map((f, i) => forcas[i] - f);
+    expect(forcas.at(-1)).toBe(0);
+    expect(quedas.every((q, i) => q > 0 && (i === 0 || q < quedas[i - 1]))).toBe(true);
+    expect(quedas.at(-1)).toBeLessThan(0.01);
   });
 
   it('sem marcas (a tela de Canais) vale o normal', () => {
