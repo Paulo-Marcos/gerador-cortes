@@ -49,6 +49,8 @@ class LayoutNaLive:
     aviso: dict[str, Any] | None = None
     # A junção supôs os trechos, por falta de registro; o próximo bruto traz os de verdade.
     suposto: bool = False
+    # Idem, no começo do corte juntado: é ele que a tela de antes da junção ainda mostra.
+    comeco_suposto: bool = False
 
 
 @dataclass(frozen=True)
@@ -98,6 +100,7 @@ async def levar_as_regioes(
             anterior={
                 "bruto": str(corte.arquivo_clip_path or ""),
                 "trechos": antigos,
+                "comeco_suposto": estado.comeco_suposto,
                 "regioes": [asdict(r) for r in estado.regioes],
             },
             aviso=aviso,
@@ -123,7 +126,7 @@ async def levar_o_que_a_tela_mandou(db: AsyncSession, corte: Corte, payload: dic
     # Só confere quem vê o bruto de agora: a tela atrasada não vê, e depois de juntar
     # cortes ele ainda nem existe.
     atrasada = bool(desenhadas_em) and desenhadas_em not in (estado.bruto, corte.arquivo_clip_path)
-    segue_em_duvida = _em_duvida(estado) and (atrasada or estado.suposto)
+    segue_em_duvida = estado.comeco_suposto or (_em_duvida(estado) and (atrasada or estado.suposto))
     # Quem mexe nas regiões já viu o que a troca fez com elas.
     estado.aviso = None
     do_anterior = desenhadas_em == anterior.bruto and desenhadas_em != estado.bruto
@@ -170,8 +173,11 @@ def juntar_as_regioes(primeiro: Corte, segundo: Corte) -> RegioesJuntas:
     suposto = any(
         _ler(c.layout_na_live).suposto or not conhecidos[c.id] for c in (primeiro, segundo)
     )
+    comeco = _ler(primeiro.layout_na_live).comeco_suposto or not conhecidos[primeiro.id]
     na_live = _para_json(
-        LayoutNaLive(trechos=trechos, regioes=ancoradas, aviso=aviso, suposto=suposto)
+        LayoutNaLive(
+            trechos=trechos, regioes=ancoradas, aviso=aviso, suposto=suposto, comeco_suposto=comeco
+        )
     )
     return RegioesJuntas(regioes, na_live, comeca_o_segundo=desloca, conhecidos=conhecidos)
 
@@ -186,6 +192,9 @@ class TrocaDoBruto:
     novos: list[Trecho]
     # `novos` é suposição da junção: o bruto juntado ainda não foi gerado.
     suposto: bool = False
+    # O começo do bruto em que o short novo foi marcado é suposição: o anterior e o de agora.
+    anterior_comeca_suposto: bool = False
+    comeca_suposto: bool = False
 
 
 def ultima_troca(corte: Corte) -> TrocaDoBruto:
@@ -198,6 +207,8 @@ def ultima_troca(corte: Corte) -> TrocaDoBruto:
         bruto=estado.bruto,
         novos=trechos_de_agora(corte),
         suposto=estado.suposto,
+        anterior_comeca_suposto=antes.comeco_suposto,
+        comeca_suposto=estado.comeco_suposto,
     )
 
 
@@ -287,6 +298,7 @@ def _ler(coluna: str | None) -> LayoutNaLive:
             anterior=dados.get("anterior"),
             aviso=dados.get("aviso"),
             suposto=bool(dados.get("suposto")),
+            comeco_suposto=bool(dados.get("comeco_suposto")),
         )
     except (ValueError, KeyError, TypeError, AttributeError):
         return LayoutNaLive()

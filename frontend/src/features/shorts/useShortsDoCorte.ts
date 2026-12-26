@@ -397,8 +397,8 @@ export function usePublicarShort(conferir: () => Promise<void> = async () => {})
   });
 }
 
-// D-479: as palavras mudam so com a transcricao (D-972: quem a refaz descarta
-// este cache) — nunca por aprovacao ou arraste. Fora do `shortsDoCorteKey` de
+// D-479: as palavras mudam com o bruto e a transcricao (quem os refaz descarta
+// este cache, D-972) — nunca por aprovacao ou arraste. Fora do `shortsDoCorteKey` de
 // proposito: senao cada PATCH baixaria de novo milhares de palavras.
 export function useTranscricaoDoCorte(corteId: string) {
   return useQuery({

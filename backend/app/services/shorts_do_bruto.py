@@ -85,7 +85,8 @@ def _levar(short: Short, troca: TrocaDoBruto) -> None:
     estado = _ler(short.na_live)
     janelas = janelas_de(short)
     estado.bruto, estado.anteriores = troca.bruto, janelas
-    _anotar_a_origem(estado, short, troca.antigos)
+    sabidos = [] if troca.anterior_comeca_suposto and not short.na_live else troca.antigos
+    _anotar_a_origem(estado, short, sabidos)
     if troca.antigos:
         levada = levar_ao_novo_bruto(janelas, estado.fatias, troca.antigos, troca.novos)
         if levada.janelas != janelas:
@@ -108,6 +109,8 @@ async def marcar_a_juncao(db: AsyncSession, conhecidos: dict[str, list[Trecho]])
         estado = _ler(short.na_live)
         _anotar_a_origem(estado, short, conhecidos[short.corte_id])
         short.na_live = _para_json(estado)
+        # Juntar não é editar o short.
+        flag_modified(short, "atualizado_em")
 
 
 def _anotar_a_origem(estado: ShortNaLive, short: Short, trechos: Sequence[Trecho]) -> None:
@@ -177,8 +180,10 @@ async def levar_a_marcada(
         _anotar_o_video_antigo(estado, short, troca.novos)
     elif short.arquivo_short_path:
         estado.video_seg = estado.video_seg or duracao_da_janela(short)
-    # Quem remarcou já conferiu, se havia bruto para olhar.
-    estado.sem_registro = estado.sem_registro and troca.suposto
+    # Quem remarcou já conferiu, se havia bruto para olhar. O short sem anotação nasceu
+    # depois da junção, que anota todos.
+    em_duvida = estado.sem_registro or (troca.comeca_suposto and not short.na_live)
+    estado.sem_registro = troca.suposto and em_duvida
     short.na_live = _para_json(estado)
     if _e_o_de_agora(bruto, corte, troca):
         return marcada
