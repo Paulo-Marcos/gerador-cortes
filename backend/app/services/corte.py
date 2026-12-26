@@ -497,7 +497,7 @@ def _segundos_da_sincronia(val) -> float:
         return hms_to_seg(str(val))
 
 
-def _transcricao_bruta(trans_raw: list, c_inicio: float, c_fim: float) -> list[dict]:
+def falas_da_live(trans_raw: list, c_inicio: float, c_fim: float) -> list[dict]:
     # ── 1. Transcrição Bruta (trecho completo + buffer de 60s) ──
     from app.domain.projeto.transcricao_utils import limpar_e_ordenar_transcricao
 
@@ -1540,7 +1540,7 @@ class CorteService:
 
             c_inicio = _segundos_da_sincronia(corte.inicio_seg or 0.0)
             c_fim = _segundos_da_sincronia(corte.fim_seg or 0.0)
-            trans_bruta = _transcricao_bruta(trans_raw, c_inicio, c_fim)
+            trans_bruta = falas_da_live(trans_raw, c_inicio, c_fim)
             segmentos_mantidos = _segmentos_na_ordem_do_corte(corte, c_inicio, c_fim, desvios)
             nova_trans = TimelineMath.recalcular_transcricao(trans_bruta, segmentos_mantidos)
 

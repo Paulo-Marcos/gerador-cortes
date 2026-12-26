@@ -1,6 +1,6 @@
 """Os quadros da live que acompanham a capa no modo apresentador (D-929).
 
-Orquestra três peças: a frase da capa e o tempo dela na `transcricao_final`
+Orquestra três peças: a frase da capa e o tempo dela na fala do bruto
 (`domain/corte/momento_da_frase`), quais quadros e qual região
 (`domain/canal/quadros_do_apresentador`) e a leitura do vídeo
 (`infrastructure/quadros_do_video`).
@@ -15,7 +15,7 @@ Orquestra três peças: a frase da capa e o tempo dela na `transcricao_final`
 ## O vídeo
 
 O bruto do corte (`arquivo_clip_path`, o `clip_raw_*.mkv`): é a timeline da
-`transcricao_final`, e os trechos do short são medidos nele.
+fala que `fala_do_bruto` devolve, e os trechos do short são medidos nele.
 
 ## Nunca derruba a capa
 
@@ -26,7 +26,6 @@ o robô anexa o banco de fotos, como antes desta demanda. O motivo vai ao log.
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import math
 from dataclasses import dataclass
@@ -55,6 +54,7 @@ from app.infrastructure import quadros_do_video
 from app.infrastructure.detector_rosto import DeteccaoIndisponivel
 from app.models import Corte, MetadadoCorte, MetadadoShort, Projeto, Short
 from app.services.app_settings import AppSettingsService
+from app.services.fala_do_bruto import ler_fala
 from sqlalchemy import select
 
 logger = logging.getLogger(__name__)
@@ -70,14 +70,6 @@ class MaterialDaCapa:
     trechos: list[tuple[float, float]] | None
     duracao: float
     webcam: Caixa | None = None
-
-
-def _transcricao(bruto: str | None) -> list:
-    try:
-        dados = json.loads(bruto or "[]")
-    except (TypeError, ValueError):
-        return []
-    return dados if isinstance(dados, list) else []
 
 
 def _video_do_corte(corte: Corte) -> Path | None:
@@ -108,7 +100,7 @@ async def _material(db, corte: Corte, frases: list[str], trechos=None) -> Materi
     projeto = await db.get(Projeto, corte.projeto_id)
     return MaterialDaCapa(
         video=_video_do_corte(corte),
-        transcricao=_transcricao(corte.transcricao_final),
+        transcricao=await ler_fala(db, corte),
         frases=[f for f in frases if f and f.strip()],
         trechos=trechos,
         duracao=float(corte.duracao_clip_seg or 0) or math.inf,

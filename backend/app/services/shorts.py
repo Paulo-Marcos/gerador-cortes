@@ -4,11 +4,13 @@ Divisão de trabalho no mesmo arranjo da avaliação do bruto (D-447): aqui mora
 que toca banco; as regras de validação vivem no domínio puro (`app.domain.short.shorts`)
 e a chamada ao Claude vive em `claude_ia`, junto com as demais etapas editoriais.
 
-O INSUMO é `Corte.transcricao_final` — a transcrição já com os desvios removidos
-e **os tempos rebaseados na timeline do bruto** (`services/corte.py`). É de
-propósito: o short é recortado do arquivo do bruto, então tempo de live aqui
-dessincronizaria todo candidato. Nenhuma conversão é necessária; o cuidado é não
-trocar a fonte por `transcricao_raw` num refactor futuro.
+O INSUMO é a fala do bruto em disco (`services/fala_do_bruto.py`) — a transcrição
+sem os desvios e com **os tempos na timeline do bruto**. É de propósito: o short é
+recortado do arquivo do bruto, então tempo de live aqui dessincronizaria tudo.
+
+`Corte.transcricao_final` parece a mesma coisa e não é: ela segue os trechos do
+corte de AGORA. Entre remover um pedaço e gerar o bruto de novo, os dois
+discordam, e o candidato nasceria em cima de outra fala.
 
 Regerar sugestões preserva decisão humana: só os candidatos ainda em SUGERIDO são
 substituídos. O que o operador já aprovou ou rejeitou sobrevive.
@@ -44,6 +46,7 @@ from app.services import (
 )
 from app.services.canal import editorial_scaffolds, editorial_skills
 from app.services.claude_ia import gerar_json, gerar_texto, registrar_skill_usada
+from app.services.fala_do_bruto import ler_fala
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -75,13 +78,16 @@ async def montar_contexto(corte_id: str) -> ContextoShorts:
     Levanta `LookupError` quando o corte não existe e `ValueError` quando não há
     transcrição final — sem ela não há bruto de onde recortar, e mandar prompt
     vazio só produziria candidatos inventados.
+
+    A fala e o `bruto` do contexto são lidos na mesma sessão: a resposta da IA vem
+    no tempo daquele bruto, e é dele que a janela é convertida se ele for trocado.
     """
     async with AsyncSessionLocal() as db:
         corte = await db.get(Corte, corte_id)
         if not corte:
             raise LookupError(f"Corte {corte_id!r} não encontrado")
 
-        transcricao = _json_lista(corte.transcricao_final)
+        transcricao = await ler_fala(db, corte)
         if not transcricao:
             raise ValueError(
                 "O corte não tem transcrição final — gere o bruto antes de propor shorts."
@@ -250,6 +256,8 @@ async def montar_contexto_do_gancho(short_id: str) -> ContextoGanchoDoShort:
     Levanta `LookupError` (short ou corte inexistente) e `ValueError` quando o
     trecho nao tem fala — sem transcricao o modelo so teria o titulo, e gancho
     escrito em cima de titulo e exatamente o que promete o que o short nao tem.
+
+    A fala e a do bruto em disco, onde a janela do short foi marcada (RN-73).
     """
     async with AsyncSessionLocal() as db:
         short = await db.get(Short, short_id)
@@ -261,7 +269,7 @@ async def montar_contexto_do_gancho(short_id: str) -> ContextoGanchoDoShort:
 
         inicio = float(short.inicio_seg)
         fim = float(short.fim_seg)
-        janela = _fala_do_short(short, _json_lista(corte.transcricao_final))
+        janela = _fala_do_short(short, await ler_fala(db, corte))
         if not janela:
             raise ValueError(
                 "Este trecho nao tem fala transcrita — sem ela o gancho seria inventado."
@@ -850,7 +858,7 @@ async def elegibilidade(corte_id: str) -> dict:
 async def sugerir_shorts(corte_id: str, provider: ProviderIA = "claude") -> dict:
     """Propõe os trechos verticais do bruto recém-gerado e os persiste (D-454).
 
-    Roda sobre `Corte.transcricao_final` — a transcrição já sem os desvios e
+    Roda sobre a fala do bruto em disco — a transcrição já sem os desvios e
     com os tempos **rebaseados na timeline do bruto**. É desse arquivo que o
     short será recortado, então é nesse relógio que os candidatos nascem.
 
@@ -1257,11 +1265,3 @@ async def gravar_sugestoes_de_gancho(short_id: str, variacoes: list[str]) -> Non
             ensure_ascii=False,
         )
         await db.commit()
-
-
-def _json_lista(bruto: str | None) -> list[dict]:
-    try:
-        dados = json.loads(bruto or "[]")
-    except json.JSONDecodeError:
-        return []
-    return dados if isinstance(dados, list) else []
