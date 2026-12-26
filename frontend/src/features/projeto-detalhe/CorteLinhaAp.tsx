@@ -311,7 +311,7 @@ export function CorteLinhaAp({
       {barraEmColuna ? medidor : null}
       <SeloDaLinha selo={selo} />
 
-      <LinkDeAcao espera={espera} onClick={primario.acao} disabled={enviandoEste} aria-busy={enviandoEste || undefined} className={espera ? undefined : classeDaAcao(realcada)}>
+      <LinkDeAcao espera={espera} onClick={primario.acao} disabled={enviandoEste} aria-busy={enviandoEste || undefined} className={cn(!espera && classeDaAcao(realcada), interrompido && 'ml-6')}>
         <Icon name={enviandoEste ? 'loader' : primario.icone} />
         {primario.texto}
       </LinkDeAcao>

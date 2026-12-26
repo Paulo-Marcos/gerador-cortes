@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { EstadoDeErro } from '@/components/ui/estado-de-erro';
 import { Selo } from '@/components/ui/selo';
 import type { PendenciaDePublicacao } from '@/features/shorts/loteApi';
-import { falaDaPendencia, textoDaIdade, vivasForaDoCartao } from '@/features/shorts/pendencias';
+import { dicaDoDispensar, falaDaPendencia, textoDaIdade, vivasForaDoCartao } from '@/features/shorts/pendencias';
 import type { LotePublicacao } from '@/features/shorts/shortsApi';
 import { useConfirmarPublicacao } from '@/features/shorts/useLotePublicacao';
 import { useMudarPendencia, usePendencias } from '@/features/shorts/usePendencias';
@@ -143,7 +143,7 @@ function LinhaDaPendencia({ pendencia }: { pendencia: PendenciaDePublicacao }) {
           disabled={ocupada}
           carregando={mudar.isPending}
           aria-label={`${viva ? 'Dispensar' : 'Retomar'}: ${alvo}`}
-          title={viva ? 'Tirar da fila. Não apaga nem cancela o post; dá para retomar' : 'Devolver à fila, com o prazo recomeçado'}
+          title={viva ? dicaDoDispensar(pendencia.estado) : 'Devolver à fila, com o prazo recomeçado'}
           onClick={() => mudar.mutate({ id: pendencia.id, gesto: viva ? 'dispensar' : 'retomar' })}
         >
           {viva ? 'Dispensar' : 'Retomar'}
