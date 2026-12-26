@@ -94,7 +94,7 @@ async def atualizar_metadado(
     if body.titulo_youtube is not None:
         meta.titulo_youtube = body.titulo_youtube
     if body.descricao_youtube is not None:
-        meta.descricao_youtube = descricao_da_tela(meta, body.descricao_youtube)
+        meta.descricao_youtube = await descricao_da_tela(db, meta, body.descricao_youtube)
     if body.tags_youtube is not None:
         meta.tags_youtube = json.dumps(body.tags_youtube)
     if body.opcoes_titulo is not None:

@@ -4,6 +4,7 @@ Banco e serviços são os de verdade; só o FFmpeg, a IA e a API do YouTube são
 corte vai de 1000 s a 1100 s da live: "Assunto B" começa em 1030 s e "Assunto C" em 1080 s.
 """
 
+import asyncio
 import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
@@ -13,8 +14,9 @@ from app.domain.corte.metadado_corte import formatar_bloco_capitulos
 from app.models import Corte, MetadadoCorte
 from app.routers import export as export_router
 from app.routers import metadados as rotas
-from app.services import arranjo, metadados, validacao_publicacao, youtube
+from app.services import arranjo, capitulos_do_corte, metadados, validacao_publicacao, youtube
 from app.services.metadados import MetadadosService
+from app.services.regioes_do_bruto import prender_e_reler
 from app.services.render import origem_dos_artefatos
 from sqlalchemy import select
 
@@ -281,9 +283,9 @@ async def test_descricao_longa_demais_avisa_o_que_nao_sobe(corte, monkeypatch):
     monkeypatch.setattr(validacao_publicacao, "probe_duracao", AsyncMock(return_value=100.0))
     await _gerar_metadados(monkeypatch)
     assert (await _checagem("descricao_tamanho"))["ok"]
-    await _editar(corte, lambda _d: "x" * 5007)
+    await _editar(corte, lambda _d: "é" * 2500 + "x" * 7)
     checagem = await _checagem("descricao_tamanho")
-    assert not checagem["ok"] and not checagem["bloqueante"] and " 7 " in checagem["detalhe"]
+    assert not checagem["ok"] and not checagem["bloqueante"] and "em 7 " in checagem["detalhe"]
 
 
 @pytest.mark.asyncio
@@ -308,3 +310,69 @@ async def test_a_descricao_do_operador_fica_quando_a_ia_so_completa(corte, monke
     await corte.remover_trecho((1005, 1025))
     await corte.gerar_bruto()
     assert await _descricao(corte) == texto
+
+
+async def _salvar(bancada, texto: str) -> None:  # noqa: F811
+    async with bancada.sessoes() as db:
+        await rotas.atualizar_metadado(
+            "c1", rotas.AtualizarMetadadoRequest(descricao_youtube=texto), db
+        )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("de", "para"),
+    [("00:30 A", "00:40 A"), ("Assunto B", "Outro nome"), ("00:30 Assunto B\n", "")],
+    ids=["tempo", "título", "linha apagada"],
+)
+@pytest.mark.parametrize("bruto_igual", [False, True])
+async def test_o_operador_pode_voltar_atras(corte, monkeypatch, de, para, bruto_igual):
+    await corte.gerar_bruto()
+    await _gerar_metadados(monkeypatch)
+    if bruto_igual:
+        await corte.gerar_bruto()
+    original = await _descricao(corte)
+    assert de in original
+    await _salvar(corte, original.replace(de, para))
+    assert await _descricao(corte) == original.replace(de, para)
+    await _salvar(corte, original)
+    assert await _descricao(corte) == original
+
+
+@pytest.mark.asyncio
+async def test_nenhum_capitulo_no_video_novo_pede_para_conferir(corte, monkeypatch):
+    await corte.gerar_bruto()
+    await _gerar_metadados(monkeypatch)
+    antes = await _descricao(corte)
+    _final_feito_de(corte, [(1200.0, 1300.0)])
+    assert any("confira" in aviso for aviso in await _avisos_na_tela(corte))
+
+    async with corte.sessoes() as db:
+        meta = (await db.scalars(select(MetadadoCorte))).one()
+        monkeypatch.setattr(capitulos_do_corte, "trechos_de_agora", lambda _c: [(1200.0, 1300.0)])
+        await capitulos_do_corte.levar_os_capitulos(db, await db.get(Corte, "c1"))
+        assert (meta.descricao_youtube, meta.capitulos_na_live) == (antes, "")
+
+
+@pytest.mark.asyncio
+async def test_salvar_no_meio_da_troca_do_bruto_espera_por_ela(corte, monkeypatch):
+    """A troca já escreveu e ainda não terminou quando o operador salva o corpo do texto."""
+    await corte.gerar_bruto()
+    await _gerar_metadados(monkeypatch)
+    na_tela = await _descricao(corte)
+    async with corte.sessoes() as troca:
+        do_bruto = await troca.get(Corte, "c1")
+        await prender_e_reler(troca, do_bruto)
+        with monkeypatch.context() as m:
+            novos = [(1000.0, 1005.0), (1025.0, 1100.0)]
+            m.setattr(capitulos_do_corte, "trechos_de_agora", lambda _c: novos)
+            await capitulos_do_corte.levar_os_capitulos(troca, do_bruto)
+        await troca.flush()
+        salvar = asyncio.create_task(_salvar(corte, na_tela + "\nP.S."))
+        await asyncio.sleep(0.2)
+        assert not salvar.done(), "gravaria por cima da troca"
+        await troca.commit()
+    await salvar
+    depois = await _descricao(corte)
+    assert _linhas(depois) == ["00:00 Assunto A", "00:10 Assunto B", "01:00 Assunto C"]
+    assert depois.endswith("\nP.S.")

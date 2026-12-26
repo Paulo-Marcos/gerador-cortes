@@ -29,13 +29,13 @@ from app.domain.corte.capitulos import (
 from app.models import Corte, MetadadoCorte
 from app.services.regioes_do_bruto import prender_e_reler, trechos_de_agora, trechos_de_hoje
 from app.services.render.origem_dos_artefatos import trechos_do_final
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 # O resultado da IA leva junto de que trechos era a fala que ela leu.
 TRECHOS_LIDOS = "trechos_lidos"
 CONFIRA = "confira antes de publicar, porque não se sabe se seguem o vídeo pronto"
-# O envio corta aqui: o que passa disto não chega ao YouTube.
+# Em bytes, que é como a API do YouTube conta (`snippet.description`).
 LIMITE_DA_DESCRICAO = 5000
 
 
@@ -45,7 +45,7 @@ class _NaLive:
 
     trechos: list[Trecho] = field(default_factory=list)
     presos: list[CapituloNaLive] = field(default_factory=list)
-    # As linhas de antes da última troca, para reconhecer a tela que ainda não a viu.
+    # As linhas de antes da última troca que as mudou, para reconhecer a tela que não a viu.
     antes: list[Capitulo] = field(default_factory=list)
 
 
@@ -62,8 +62,10 @@ class DescricaoDoFinal:
         return [CONFIRA, *problemas] if self.confira else problemas
 
     def problema_do_tamanho(self) -> str:
-        sobra = len(self.texto) - LIMITE_DA_DESCRICAO
-        return f"os últimos {sobra} caracteres da descrição não sobem" if sobra > 0 else ""
+        sobra = len(self.texto.encode()) - LIMITE_DA_DESCRICAO
+        if sobra <= 0:
+            return ""
+        return f"a descrição passa do limite do YouTube em {sobra} (letra com acento conta 2)"
 
 
 def trechos_lidos(corte: Corte) -> list[Trecho]:
@@ -112,18 +114,34 @@ def _levar(meta: MetadadoCorte, estado: _NaLive, novos: Sequence[Trecho]) -> Non
         meta.capitulos_na_live = ""
         return
     presos = prender_a_live(escritos, estado.trechos, estado.presos)
-    meta.descricao_youtube = trocar_capitulos(descricao, capitulos_no_video(presos, novos))
-    meta.capitulos_na_live = json.dumps(
-        asdict(_NaLive(list(novos), presos, escritos)), ensure_ascii=False
-    )
+    no_video = capitulos_no_video(presos, novos)
+    if not no_video:
+        # Nada do que os capítulos cobriam está no vídeo: ficam as linhas, e o "confira".
+        meta.capitulos_na_live = ""
+        return
+    meta.descricao_youtube = trocar_capitulos(descricao, no_video)
+    # Sem mudança não há tela atrasada: o texto igual ao de antes é o operador voltando atrás.
+    mudou = capitulos_da_descricao(meta.descricao_youtube) != escritos
+    registro = _NaLive(list(novos), presos, escritos if mudou else estado.antes)
+    meta.capitulos_na_live = json.dumps(asdict(registro), ensure_ascii=False)
 
 
-def descricao_da_tela(meta: MetadadoCorte, texto: str) -> str:
+async def descricao_da_tela(db: AsyncSession, meta: MetadadoCorte, texto: str) -> str:
     """A descrição que o operador salvou, com os capítulos de agora.
 
     A tela aberta durante a troca do bruto manda o texto com as linhas antigas, intocadas:
     gravá-las desfaria a conta. Linha que o operador mudou passa como veio.
+
+    Prende a escrita antes de reler: a troca pode estar gravando agora, e o lido antes dela
+    não a conhece.
     """
+    await db.execute(
+        update(MetadadoCorte)
+        .where(MetadadoCorte.id == meta.id)
+        .values(capitulos_na_live=MetadadoCorte.capitulos_na_live)
+        .execution_options(synchronize_session=False)
+    )
+    await db.refresh(meta, ["descricao_youtube", "capitulos_na_live"])
     antes = _ler(meta.capitulos_na_live).antes
     if antes and capitulos_da_descricao(texto) == antes:
         return trocar_capitulos(texto, capitulos_da_descricao(meta.descricao_youtube or ""))
@@ -144,7 +162,10 @@ def descricao_do_final(meta: MetadadoCorte, corte: Corte) -> DescricaoDoFinal:
     if do_final == estado.trechos:
         return DescricaoDoFinal(texto, confira=False, duracao_seg=duracao)
     presos = prender_a_live(escritos, estado.trechos, estado.presos)
-    no_tempo_dele = trocar_capitulos(texto, capitulos_no_video(presos, do_final))
+    no_video = capitulos_no_video(presos, do_final)
+    if not no_video:
+        return DescricaoDoFinal(texto, confira=True)
+    no_tempo_dele = trocar_capitulos(texto, no_video)
     return DescricaoDoFinal(no_tempo_dele, confira=False, duracao_seg=duracao)
 
 
