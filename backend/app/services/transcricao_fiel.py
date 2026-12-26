@@ -3,8 +3,8 @@
 Duas fontes, uma preferência clara:
 
   1. **ASR local** sobre o áudio do bruto — grafia correta, timing por palavra.
-  2. **Auto-legenda do YouTube** (`transcricao_final`, que já traz `palavras`
-     com `inicio_seg` desde a D-337) — retaguarda quando o ASR não está
+  2. **Auto-legenda do YouTube** (as falas do bruto em disco, que já trazem
+     `palavras` com `inicio_seg` desde a D-337) — retaguarda quando o ASR não está
      instalado ou falhou.
 
 Quem consome recebe `Palavra` nos dois casos e não sabe de onde veio. A fonte
@@ -16,12 +16,9 @@ O áudio que o ASR analisa é o do BRUTO, então os tempos já nascem na timelin
 
 from __future__ import annotations
 
-import json
 import logging
 from dataclasses import dataclass
-from pathlib import Path
 
-from app.core.channel_paths import resolver_do_projeto
 from app.database import AsyncSessionLocal
 from app.domain.short.transcricao_fiel import (
     Palavra,
@@ -31,6 +28,7 @@ from app.domain.short.transcricao_fiel import (
 )
 from app.infrastructure import asr_local, trechos_do_bruto
 from app.models import Corte
+from app.services.fala_do_bruto import bruto_em_disco, ler_fala
 
 logger = logging.getLogger(__name__)
 
@@ -66,19 +64,17 @@ async def obter_do_corte(corte_id: str, *, permitir_asr: bool = True) -> Transcr
         corte = await db.get(Corte, corte_id)
         if not corte:
             raise LookupError(f"Corte {corte_id!r} nao encontrado")
-        clip_path = corte.arquivo_clip_path
-        projeto_id = corte.projeto_id
-        transcricao_final = corte.transcricao_final
+        bruto = bruto_em_disco(corte.arquivo_clip_path, corte.projeto_id)
+        falas = await ler_fala(db, corte)
         duracao_real = float(corte.duracao_clip_seg or 0.0)
         offset_do_corte = int(corte.audio_offset_ms or 0)
 
-    bruto = _bruto_em_disco(clip_path, projeto_id)
     if bruto is not None and permitir_asr:
         palavras_asr = await asr_local.transcrever_palavras(bruto)
         if palavras_asr:
             return TranscricaoFiel(normalizar_palavras(palavras_asr), FONTE_ASR)
 
-    palavras = palavras_de_segmentos(_json_lista(transcricao_final))
+    palavras = palavras_de_segmentos(falas)
     if bruto is not None:
         gravado = trechos_do_bruto.ler_audio_offset_ms(bruto)
         palavras = alinhar_ao_bruto(
@@ -94,18 +90,3 @@ async def obter_do_corte(corte_id: str, *, permitir_asr: bool = True) -> Transcr
         len(palavras),
     )
     return TranscricaoFiel(palavras, FONTE_AUTO_LEGENDA)
-
-
-def _bruto_em_disco(clip_path: str | None, projeto_id: str) -> Path | None:
-    if not clip_path:
-        return None
-    caminho = resolver_do_projeto(clip_path, projeto_id)
-    return caminho if caminho.is_file() else None
-
-
-def _json_lista(bruto: str | None) -> list[dict]:
-    try:
-        dados = json.loads(bruto or "[]")
-    except json.JSONDecodeError:
-        return []
-    return dados if isinstance(dados, list) else []

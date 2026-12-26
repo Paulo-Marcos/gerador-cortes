@@ -28,7 +28,6 @@ que nao deu, porque uma capa que some calada e pior que capa nenhuma (D-384).
 
 from __future__ import annotations
 
-import json
 import logging
 import uuid
 from dataclasses import dataclass
@@ -51,6 +50,7 @@ from app.infrastructure.ffmpeg_runner import run_ffmpeg_simple
 from app.models import Corte, MetadadoCorte, MetadadoShort, Short
 from app.services.canal import capa_do_canal, editorial_scaffolds, editorial_skills
 from app.services.claude_ia import registrar_skill_usada
+from app.services.fala_do_bruto import ler_fala
 from app.services.shorts_do_bruto import duracao_da_janela, duracao_do_video
 from sqlalchemy import select
 
@@ -250,7 +250,7 @@ async def montar_contexto_da_capa(short_id: str) -> ContextoDaCapa:
         # D-604: a fala que o short REALMENTE contem. Pela janela inteira, a
         # etiqueta da capa sairia falando do trecho que o operador tirou fora.
         janela = recortar_transcricao_varios(
-            _transcricao_do_corte(corte.transcricao_final),
+            await ler_fala(db, corte),
             [
                 (segmento.inicio_seg, segmento.fim_seg, offset)
                 for segmento, offset in segmentos_short.com_offsets(
@@ -276,20 +276,6 @@ async def montar_contexto_da_capa(short_id: str) -> ContextoDaCapa:
             texto_transcricao=_falas_em_texto(janela),
             prompt_thumbnail=(meta_corte.prompt_thumbnail if meta_corte else "") or "",
         )
-
-
-def _transcricao_do_corte(bruto: str) -> list[dict]:
-    """A `transcricao_final` do corte, ou lista vazia quando ela nao presta.
-
-    Tolerante de proposito: um JSON torto no banco nao pode impedir o operador
-    de gerar o prompt da capa. O pior caso aceitavel e o capista receber o
-    trecho sem a fala e trabalhar so com titulo, tema e gancho.
-    """
-    try:
-        dados = json.loads(bruto or "[]")
-    except (TypeError, ValueError):
-        return []
-    return dados if isinstance(dados, list) else []
 
 
 def _falas_em_texto(janela: list[dict]) -> str:

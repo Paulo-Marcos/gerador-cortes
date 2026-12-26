@@ -47,8 +47,8 @@ class LayoutNaLive:
     regioes: list[RegiaoAncorada] = field(default_factory=list)
     anterior: dict[str, Any] | None = None
     aviso: dict[str, Any] | None = None
-    # As partes do bruto cujos trechos a junção supôs, por falta de registro.
-    supostos: list[Trecho] = field(default_factory=list)
+    # A junção supôs os trechos, por falta de registro; o próximo bruto traz os de verdade.
+    suposto: bool = False
 
 
 @dataclass(frozen=True)
@@ -59,6 +59,8 @@ class RegioesJuntas:
     layout_na_live: str
     # Onde o material do segundo começa no bruto juntado: os shorts dele andam isto (RN-73).
     comeca_o_segundo: float
+    # De que trechos saiu o bruto de cada um, pelo id do corte; vazio = não se sabe.
+    conhecidos: dict[str, list[Trecho]]
 
 
 async def levar_as_regioes(
@@ -96,7 +98,6 @@ async def levar_as_regioes(
             anterior={
                 "bruto": str(corte.arquivo_clip_path or ""),
                 "trechos": antigos,
-                "supostos": estado.supostos,
                 "regioes": [asdict(r) for r in estado.regioes],
             },
             aviso=aviso,
@@ -117,18 +118,22 @@ async def levar_o_que_a_tela_mandou(db: AsyncSession, corte: Corte, payload: dic
     estado = _ler(corte.layout_na_live)
     if not estado.trechos:
         return mudancas
-    # Quem mexe nas regiões já viu o que a troca fez com elas.
-    estado.aviso = None
     anterior = _ler(json.dumps(estado.anterior))
     desenhadas_em = payload.get(BRUTO_DAS_REGIOES)
+    # Só confere quem vê o bruto de agora: a tela atrasada não vê, e depois de juntar
+    # cortes ele ainda nem existe.
+    atrasada = bool(desenhadas_em) and desenhadas_em not in (estado.bruto, corte.arquivo_clip_path)
+    segue_em_duvida = _em_duvida(estado) and (atrasada or estado.suposto)
+    # Quem mexe nas regiões já viu o que a troca fez com elas.
+    estado.aviso = None
     do_anterior = desenhadas_em == anterior.bruto and desenhadas_em != estado.bruto
     if desenhadas_em and do_anterior and anterior.trechos:
         recebidas = normalizar_layout_youtube({"regioes": mudancas["regioes"]})["regioes"]
         levadas = levar_ao_novo_bruto(recebidas, anterior.regioes, anterior.trechos, estado.trechos)
         mudancas["regioes"], estado.regioes = levadas.regioes, levadas.ancoradas
         estado.aviso = _aviso(levadas)
-    elif desenhadas_em and do_anterior:
-        # A tela não viu a troca, e do bruto sem registro não há conta: a dúvida fica.
+    elif mudancas["regioes"] and (segue_em_duvida or (desenhadas_em and do_anterior)):
+        # Do bruto sem registro não há conta: a dúvida fica.
         estado.aviso = _aviso(RegioesLevadas([]), sem_registro=True)
     corte.layout_na_live = _para_json(estado)
     return mudancas
@@ -144,30 +149,31 @@ def juntar_as_regioes(primeiro: Corte, segundo: Corte) -> RegioesJuntas:
     trechos: list[Trecho] = []
     regioes: list[dict[str, Any]] = []
     ancoradas: list[RegiaoAncorada] = []
-    supostos: list[Trecho] = []
+    conhecidos: dict[str, list[Trecho]] = {}
     desloca, em_duvida = 0.0, False
     for corte in (primeiro, segundo):
         dele = _regioes(corte)
         estado = _ler(corte.layout_na_live)
         em_duvida = em_duvida or _em_duvida(estado)
-        conhecidos = estado.trechos or _trechos_do_registro(corte)
-        do_bruto = conhecidos or _trechos_de_hoje(corte)
+        conhecidos[corte.id] = estado.trechos or _trechos_do_registro(corte)
+        # Os de hoje podem não ser os do bruto: há remoção que ainda não virou bruto.
+        do_bruto = conhecidos[corte.id] or _trechos_de_hoje(corte)
         desloca = sum(fim - ini for ini, fim in trechos)
-        supostos += [(i + desloca, f + desloca) for i, f in estado.supostos]
-        if corte.arquivo_clip_path and not conhecidos:
-            # Os de hoje podem não ser os do bruto: há remoção que ainda não virou bruto.
-            supostos.append((desloca, desloca + sum(fim - ini for ini, fim in do_bruto)))
-            em_duvida = em_duvida or bool(dele)
+        if corte.arquivo_clip_path and dele and not conhecidos[corte.id]:
+            em_duvida = True
         regioes += deslocar_tempos(dele, desloca, CAMPOS_TEMPO_REGIAO)
         for presa in ancorar(dele, estado.regioes, do_bruto):
             visiveis = [(round(i + desloca, 3), round(f + desloca, 3)) for i, f in presa.visiveis]
             ancoradas.append(RegiaoAncorada(presa.config, presa.live, visiveis))
         trechos += do_bruto
     aviso = _aviso(RegioesLevadas(regioes, ancoradas, 0, 0), sem_registro=em_duvida)
-    na_live = _para_json(
-        LayoutNaLive(trechos=trechos, regioes=ancoradas, aviso=aviso, supostos=supostos)
+    suposto = any(
+        _ler(c.layout_na_live).suposto or not conhecidos[c.id] for c in (primeiro, segundo)
     )
-    return RegioesJuntas(regioes, na_live, comeca_o_segundo=desloca)
+    na_live = _para_json(
+        LayoutNaLive(trechos=trechos, regioes=ancoradas, aviso=aviso, suposto=suposto)
+    )
+    return RegioesJuntas(regioes, na_live, comeca_o_segundo=desloca, conhecidos=conhecidos)
 
 
 @dataclass(frozen=True)
@@ -178,9 +184,8 @@ class TrocaDoBruto:
     antigos: list[Trecho]
     bruto: str
     novos: list[Trecho]
-    # As partes do anterior e do de agora em que os trechos são suposição da junção.
-    antigos_supostos: list[Trecho] = field(default_factory=list)
-    novos_supostos: list[Trecho] = field(default_factory=list)
+    # `novos` é suposição da junção: o bruto juntado ainda não foi gerado.
+    suposto: bool = False
 
 
 def ultima_troca(corte: Corte) -> TrocaDoBruto:
@@ -192,8 +197,7 @@ def ultima_troca(corte: Corte) -> TrocaDoBruto:
         antigos=antes.trechos,
         bruto=estado.bruto,
         novos=trechos_de_agora(corte),
-        antigos_supostos=antes.supostos,
-        novos_supostos=estado.supostos,
+        suposto=estado.suposto,
     )
 
 
@@ -282,7 +286,7 @@ def _ler(coluna: str | None) -> LayoutNaLive:
             ],
             anterior=dados.get("anterior"),
             aviso=dados.get("aviso"),
-            supostos=_pares(dados.get("supostos", [])),
+            suposto=bool(dados.get("suposto")),
         )
     except (ValueError, KeyError, TypeError, AttributeError):
         return LayoutNaLive()

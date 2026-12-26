@@ -497,7 +497,7 @@ def _segundos_da_sincronia(val) -> float:
         return hms_to_seg(str(val))
 
 
-def _transcricao_bruta(trans_raw: list, c_inicio: float, c_fim: float) -> list[dict]:
+def falas_da_live(trans_raw: list, c_inicio: float, c_fim: float) -> list[dict]:
     # ── 1. Transcrição Bruta (trecho completo + buffer de 60s) ──
     from app.domain.projeto.transcricao_utils import limpar_e_ordenar_transcricao
 
@@ -975,7 +975,7 @@ class CorteService:
             )
             # RN-72: antes de mexer nas bordas e nos desvios. No corte sem registro do bruto,
             # são eles que dizem de onde a região veio.
-            regioes_juntas = juntar_as_regioes(primeiro, segundo)
+            juntas = juntar_as_regioes(primeiro, segundo)
 
             primeiro.desvios = json.dumps(
                 juntar_desvios(
@@ -1007,11 +1007,11 @@ class CorteService:
             primeiro.fim_seg = float(segundo.fim_seg or 0.0)
             primeiro.fim_hms = segundo.fim_hms
 
-            _juntar_marcacoes_de_bruto(primeiro, segundo, offset, regioes_juntas)
+            _juntar_marcacoes_de_bruto(primeiro, segundo, offset, juntas)
             _juntar_texto_editorial(primeiro, segundo)
             juntar_alertas_dos_cortes(primeiro, segundo)  # D-998
-            onde = regioes_juntas.comeca_o_segundo
-            await _adotar_filhos_do_corte(db, primeiro, segundo, offset, onde)
+            await shorts_do_bruto.marcar_a_juncao(db, juntas.conhecidos)
+            await _adotar_filhos_do_corte(db, primeiro, segundo, offset, juntas.comeca_o_segundo)
 
             # O corte mesclado volta a ser matéria-prima: os artefatos que
             # provavam "pronto" acabaram de ser invalidados pelo novo span.
@@ -1540,7 +1540,7 @@ class CorteService:
 
             c_inicio = _segundos_da_sincronia(corte.inicio_seg or 0.0)
             c_fim = _segundos_da_sincronia(corte.fim_seg or 0.0)
-            trans_bruta = _transcricao_bruta(trans_raw, c_inicio, c_fim)
+            trans_bruta = falas_da_live(trans_raw, c_inicio, c_fim)
             segmentos_mantidos = _segmentos_na_ordem_do_corte(corte, c_inicio, c_fim, desvios)
             nova_trans = TimelineMath.recalcular_transcricao(trans_bruta, segmentos_mantidos)
 

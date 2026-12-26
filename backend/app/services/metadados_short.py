@@ -35,6 +35,7 @@ from app.domain.short.metadados_short import (
 from app.models import Corte, MetadadoShort, Short
 from app.services.canal import editorial_scaffolds, editorial_skills
 from app.services.claude_ia import gerar_texto, registrar_skill_usada
+from app.services.fala_do_bruto import ler_fala
 from sqlalchemy import select
 
 logger = logging.getLogger(__name__)
@@ -89,7 +90,7 @@ async def montar_contexto(short_id: str) -> ContextoDoPost:
         # D-604: a fala que o short REALMENTE contem — pela janela inteira, o
         # post falaria do trecho que o operador tirou fora.
         janela = recortar_transcricao_varios(
-            _json_lista(corte.transcricao_final),
+            await ler_fala(db, corte),
             [
                 (segmento.inicio_seg, segmento.fim_seg, offset)
                 for segmento, offset in segmentos_short.com_offsets(
@@ -270,18 +271,3 @@ def _serializar(meta: MetadadoShort) -> dict:
         # tres campos vazios que parecem defeito.
         "gerado": bool(meta.titulo_youtube),
     }
-
-
-def _json_lista(bruto: str) -> list:
-    """A transcricao do corte, desserializada.
-
-    Fica aqui, e nao no dominio, porque e o mesmo utilitario local que os outros
-    cinco servicos deste projeto ja repetem para o mesmo fim — unifica-los todos
-    seria um refactor a parte. As HASHTAGS, essas sim, vao pelo dominio: elas sao
-    lidas em dois lugares que ja tinham comecado a divergir.
-    """
-    try:
-        valor = json.loads(bruto or "[]")
-    except (ValueError, TypeError):
-        return []
-    return valor if isinstance(valor, list) else []
