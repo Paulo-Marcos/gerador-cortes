@@ -1,10 +1,11 @@
 import { useIsMutating, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { useLocation, useRouteError } from 'react-router-dom';
+import { useRouteError } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { EstadoDeErro } from '@/components/ui/estado-de-erro';
 import { useToast } from '@/components/ui/toaster';
 import { copyTextToClipboard } from '@/lib/clipboard';
+import { escritasEmVoo, useEscritasEmVoo } from '@/shared/api';
 import {
   detalheDaFalha,
   ehFalhaDeCarga,
@@ -89,15 +90,18 @@ export function AvisoDaFalha({ causa, emAndamento, detalhe, aoRecarregar }: Avis
   );
 }
 
-function Falha({ erro }: { erro: unknown }) {
+export function ErroDaPagina() {
+  const erro = useRouteError();
   const cliente = useQueryClient();
-  const emAndamento = useIsMutating() > 0;
+  // As duas contas: a do cliente da API vê toda gravação; a do TanStack segura o intervalo entre
+  // dois passos de uma mesma ação (a IA respondeu, e o navegador ainda vai gravar).
+  const emAndamento = useIsMutating() + useEscritasEmVoo() > 0;
   const [causa, setCausa] = useState<Causa>(() => (ehFalhaDeCarga(erro) ? 'verificando' : 'erro'));
 
   useEffect(() => {
     if (!ehFalhaDeCarga(erro)) return;
     let naTela = true;
-    void lerFalhaDeCarga(() => cliente.isMutating(), () => naTela).then((lida) => {
+    void lerFalhaDeCarga(() => cliente.isMutating() + escritasEmVoo(), () => naTela).then((lida) => {
       if (naTela) setCausa(lida);
     });
     return () => {
@@ -120,11 +124,6 @@ function Falha({ erro }: { erro: unknown }) {
   );
 }
 
-/** Ir de uma página que falhou para outra que também falha é uma falha nova: lê a causa de novo. */
-export function ErroDaPagina() {
-  const { key } = useLocation();
-  return <Falha key={key} erro={useRouteError()} />;
-}
 
 export function ErroDoApp() {
   return (
