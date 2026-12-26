@@ -38,6 +38,8 @@ class FireDaFabrica(RespostaApi):
     duracao_seg: float
     # D-502: sem bruto o corte AINDA aparece — a tela oferece regerar.
     tem_bruto: bool
+    # RN-73: qual bruto a tela mostra; volta junto do trecho marcado à mão.
+    bruto: str
     bruto_mb: float
     is_fire: bool
     indicado: bool

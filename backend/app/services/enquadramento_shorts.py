@@ -28,6 +28,7 @@ from app.domain.short.enquadramento_rosto import (
 )
 from app.infrastructure.detector_rosto import DeteccaoIndisponivel, detectar_nos_instantes
 from app.models import Corte, Short
+from app.services.shorts_do_bruto import por_que_nao_ha_janela
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +53,7 @@ async def enquadrar_pelo_rosto(short_id: str) -> dict:
 
         inicio, fim = float(short.inicio_seg), float(short.fim_seg)
         if fim <= inicio:
-            raise ValueError("O short tem intervalo vazio ou invertido.")
+            raise ValueError(por_que_nao_ha_janela(short))
         # Lido DENTRO da sessao: o `short` nao sobrevive a ela, e ler o atributo
         # depois do `async with` dispararia um lazy load numa sessao fechada.
         segmentos_json = short.segmentos

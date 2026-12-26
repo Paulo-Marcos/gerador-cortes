@@ -37,10 +37,11 @@ from app.domain.publicacao.publicacao import (
     adaptar,
     validar,
 )
-from app.domain.short import segmentos_short
+from app.infrastructure.ffmpeg_runner import probe_duracao
 from app.models import Corte, MetadadoCorte, MetadadoShort, Short
 from app.services import envio_unico, erros_do_robo, registro_do_lote, trava_de_capa
 from app.services.depois_do_envio import gravar_o_link
+from app.services.shorts_do_bruto import duracao_do_video
 
 logger = logging.getLogger(__name__)
 
@@ -279,17 +280,10 @@ async def montar_contexto(short_id: str) -> ContextoPublicacao:
             short_id=short.id,
             senha=senha,
             arquivo=arquivo,
-            # D-604: a LIQUIDA. E ela que vai para o cartao da plataforma e para
-            # o gate de duracao do Shorts/Reels; o span mentiria em qualquer
-            # short colado, e para cima — o pior lado num limite de 60s.
-            duracao_seg=round(
-                segmentos_short.duracao_liquida(
-                    segmentos_short.de_json(short.segmentos),
-                    inicio_seg=float(short.inicio_seg),
-                    fim_seg=float(short.fim_seg),
-                ),
-                2,
-            ),
+            # A do ARQUIVO (RN-73): e ela que vai para o cartao da plataforma e para o
+            # gate de duracao do Shorts/Reels, e a janela muda na troca do bruto sem o
+            # video mudar. Sem medida, a gravada no render, que e a liquida (D-604).
+            duracao_seg=round(await probe_duracao(arquivo) or duracao_do_video(short), 2),
             # Todo short que este pipeline produz e vertical (D-463/D-466); o
             # horizontal entra por outro caminho, com o MP4 do corte longo.
             vertical=True,

@@ -117,6 +117,21 @@ export function valoresAnteriores(
 }
 
 /**
+ * RN-73: a janela viaja com o bruto em que foi marcada, na gravação e no passo guardado.
+ *
+ * O segundo 40 de um bruto não é o segundo 40 do seguinte. Com o bruto junto, o backend
+ * leva a janela para o de agora, inclusive a que um Ctrl+Z devolve depois da troca.
+ */
+export function comOBrutoDaJanela(
+  short: { bruto_da_janela?: string } | undefined,
+  mudanca: MudancaDoShort,
+): MudancaDoShort {
+  const temJanela = 'inicio_seg' in mudanca || 'fim_seg' in mudanca || 'segmentos' in mudanca;
+  if (!temJanela || !short?.bruto_da_janela) return mudanca;
+  return { ...mudanca, bruto_da_janela: short.bruto_da_janela };
+}
+
+/**
  * Um passo é reversível?
  *
  * Nem toda gravação sabe voltar: se o short não tinha o campo (backend antigo,

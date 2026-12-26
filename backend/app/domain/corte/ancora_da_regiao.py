@@ -19,14 +19,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-Trecho = tuple[float, float]
+from app.domain.compartilhado.tempo_da_live import Trecho, para_bruto, para_live
 
 # A tela regrava as regiões com uma casa decimal: até aqui, é a mesma região.
 _MESMO_TEMPO_SEG = 0.06
-# Sobra menor que isto não é cena, é um piscar (o limiar das micro-fatias do bruto).
-_VISIVEL_MINIMO_SEG = 0.1
-# Os tempos têm três casas: abaixo disto, duas bordas são a mesma.
-_FOLGA_SEG = 0.0015
 # Perder menos que isto na ponta (um silêncio tirado) não merece aviso.
 _PERDA_QUE_SE_AVISA_SEG = 1.0
 
@@ -46,57 +42,6 @@ class RegioesLevadas:
     ancoradas: list[RegiaoAncorada] = field(default_factory=list)
     sumiram: int = 0
     encolheram: int = 0
-
-
-def para_live(inicio: float, fim: float, trechos: Sequence[Trecho]) -> list[Trecho]:
-    """Os intervalos da live que tocam entre `inicio` e `fim` do bruto.
-
-    O pedaço que já tinha saído do meio da região faz parte dela: se voltar, volta no
-    mesmo layout. O que toca em outro ponto do corte (bloco movido) não faz.
-
-    Exemplo:
-        >>> para_live(5, 15, [(100.0, 110.0), (120.0, 140.0)])
-        [(105.0, 125.0)]
-    """
-    pedacos: list[Trecho] = []
-    acumulado = 0.0
-    for comeca, acaba in trechos:
-        de = max(inicio, acumulado)
-        ate = min(fim, acumulado + acaba - comeca)
-        if ate - de > _FOLGA_SEG:
-            pedacos.append((comeca + de - acumulado, comeca + ate - acumulado))
-        acumulado += acaba - comeca
-    if trechos and fim - acumulado > _FOLGA_SEG:
-        # A região que passa do fim do bruto continua passando.
-        fim_da_live = trechos[-1][1]
-        alem = (fim_da_live + max(inicio - acumulado, 0.0), fim_da_live + fim - acumulado)
-        if not _toca(alem, trechos):
-            pedacos.append(alem)
-    return [(round(i, 3), round(f, 3)) for i, f in _fechar_os_vaos(pedacos, trechos)]
-
-
-def para_bruto(live: Sequence[Trecho], trechos: Sequence[Trecho]) -> list[Trecho]:
-    """Onde os intervalos da live tocam no bruto feito de `trechos`.
-
-    Exemplo:
-        >>> para_bruto([(105.0, 125.0)], [(100.0, 110.0), (120.0, 140.0)])
-        [(5.0, 15.0)]
-    """
-    achados: list[Trecho] = []
-    acumulado = 0.0
-    for comeca, acaba in trechos:
-        for ini, fim in live:
-            de, ate = max(ini, comeca), min(fim, acaba)
-            if ate > de:
-                achados.append((acumulado + de - comeca, acumulado + ate - comeca))
-        acumulado += acaba - comeca
-    juntos: list[Trecho] = []
-    for ini, fim in sorted(achados):
-        if juntos and ini - juntos[-1][1] <= _FOLGA_SEG:
-            juntos[-1] = (juntos[-1][0], max(fim, juntos[-1][1]))
-        else:
-            juntos.append((ini, fim))
-    return [(round(i, 3), round(f, 3)) for i, f in juntos if f - i >= _VISIVEL_MINIMO_SEG]
 
 
 def ancorar(
@@ -180,21 +125,6 @@ def _tempos(regiao: dict[str, Any]) -> Trecho:
 
 def _config(regiao: dict[str, Any]) -> dict[str, Any]:
     return {chave: valor for chave, valor in regiao.items() if chave not in ("inicio", "fim")}
-
-
-def _toca(intervalo: Trecho, trechos: Sequence[Trecho]) -> bool:
-    ini, fim = intervalo
-    return any(min(fim, f) - max(ini, i) > _FOLGA_SEG for i, f in trechos)
-
-
-def _fechar_os_vaos(pedacos: list[Trecho], trechos: Sequence[Trecho]) -> list[Trecho]:
-    juntos: list[Trecho] = []
-    for ini, fim in pedacos:
-        if juntos and ini >= juntos[-1][1] and not _toca((juntos[-1][1], ini), trechos):
-            juntos[-1] = (juntos[-1][0], fim)
-        else:
-            juntos.append((ini, fim))
-    return juntos
 
 
 def _perdido_nas_pontas(live: list[Trecho], trechos: Sequence[Trecho]) -> float:

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { linhaDoCortePath } from '@/features/post-production/postProductionNavigation';
 import type { ScreenAction } from '@/upgrade/ScreenHeader';
 import { shortsApi, type AndamentoDaLive, type FireComBruto } from './shortsApi';
@@ -19,6 +19,12 @@ export function useFires(habilitado = true) {
     enabled: habilitado,
   });
 }
+
+/** RN-73: o bruto que a tela mostra, para o trecho marcado à mão viajar com ele. */
+export const brutoNaTela = (cliente: QueryClient, corteId: string) =>
+  cliente
+    .getQueryData<Awaited<ReturnType<typeof shortsApi.listarFires>>>(FIRES_KEY)
+    ?.fires.find((fire) => fire.corte_id === corteId)?.bruto || undefined;
 
 /** D-1051: as migalhas das duas telas do Fire: a live e, nela, a linha do corte de origem. */
 export function rotulosDoFire(fire: FireComBruto | undefined) {

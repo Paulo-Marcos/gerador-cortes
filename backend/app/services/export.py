@@ -46,9 +46,9 @@ from app.services.export_bulk_queue import _ExportBulkQueueMixin
 from app.services.export_processamento import _ExportProcessamentoMixin
 from app.services.log_do_bruto import registrar_pipeline, registrar_segmentos
 from app.services.pasta_de_rerender import pasta_de_rerender
-from app.services.regioes_do_bruto import levar_as_regioes
 from app.services.sincronia_do_bruto import preparar_remendo_da_webcam, registrar_o_bruto
 from app.services.tasks import fire_and_forget
+from app.services.uso_do_bruto import troca_do_bruto
 
 # O worker que falha às vezes deixa um arquivo quase vazio no lugar do bruto.
 _TAMANHO_MINIMO_DO_BRUTO_BYTES = 1024
@@ -183,10 +183,10 @@ class ExportService(
             if erro:
                 return erro
 
-            await levar_as_regioes(db, corte, out_path, segmentos)  # RN-72
-            _gravar_bruto_no_corte(corte, out_path, duracao_real, segmentos, remendo)
-            await db.commit()
-            _apagar_brutos_antigos(out_dir, out_path)
+            async with troca_do_bruto(db, corte, out_path, segmentos):  # RN-72, RN-73
+                _gravar_bruto_no_corte(corte, out_path, duracao_real, segmentos, remendo)
+                await db.commit()
+                _apagar_brutos_antigos(out_dir, out_path)
             BrutoProgress.marcar(corte_id, "render", "concluido")
 
             await _etapas_derivadas(

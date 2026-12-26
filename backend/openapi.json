@@ -1098,6 +1098,17 @@
             ],
             "title": "Arranjo Palco"
           },
+          "bruto_da_janela": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bruto Da Janela"
+          },
           "fim_seg": {
             "anyOf": [
               {
@@ -1843,6 +1854,30 @@
           "mensagem"
         ],
         "title": "AvisoDeOrigemResponse",
+        "type": "object"
+      },
+      "AvisoDoTrecho": {
+        "description": "RN-73: o que o operador precisa saber do short depois da troca do bruto.\n\n`fora_do_corte`: o trecho inteiro saiu do corte, e não há o que renderizar.\n`video_tem_removido`: o vídeo pronto ainda mostra fala que saiu do corte.\n`sem_registro`: o bruto anterior não dizia de que trechos saiu, e a janela ficou no\nsegundo em que estava.",
+        "properties": {
+          "fora_do_corte": {
+            "title": "Fora Do Corte",
+            "type": "boolean"
+          },
+          "sem_registro": {
+            "title": "Sem Registro",
+            "type": "boolean"
+          },
+          "video_tem_removido": {
+            "title": "Video Tem Removido",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "fora_do_corte",
+          "video_tem_removido",
+          "sem_registro"
+        ],
+        "title": "AvisoDoTrecho",
         "type": "object"
       },
       "BlocoArranjoSchema": {
@@ -4047,6 +4082,17 @@
       "CriarShortManualRequest": {
         "description": "Um trecho que a IA nao propos, marcado pelo operador.",
         "properties": {
+          "bruto_da_janela": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bruto Da Janela"
+          },
           "fim_seg": {
             "title": "Fim Seg",
             "type": "number"
@@ -5744,6 +5790,10 @@
       "FireDaFabrica": {
         "description": "Um corte na porta da fábrica: Fire ou indicado à mão (D-502).",
         "properties": {
+          "bruto": {
+            "title": "Bruto",
+            "type": "string"
+          },
           "bruto_mb": {
             "title": "Bruto Mb",
             "type": "number"
@@ -5835,6 +5885,7 @@
           "tema_central",
           "duracao_seg",
           "tem_bruto",
+          "bruto",
           "bruto_mb",
           "is_fire",
           "indicado",
@@ -12653,6 +12704,16 @@
             "title": "Atualizado Em",
             "type": "string"
           },
+          "aviso_do_trecho": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AvisoDoTrecho"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "capa": {
             "$ref": "#/components/schemas/CapaResumida"
           },
@@ -12726,6 +12787,7 @@
           "arquivo_short_path",
           "inicio_seg",
           "duracao_seg",
+          "aviso_do_trecho",
           "corte_numero",
           "corte_titulo",
           "projeto_id",
@@ -12762,6 +12824,20 @@
           },
           "arranjo_palco": {
             "title": "Arranjo Palco",
+            "type": "string"
+          },
+          "aviso_do_trecho": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AvisoDoTrecho"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bruto_da_janela": {
+            "title": "Bruto Da Janela",
             "type": "string"
           },
           "corte_id": {
@@ -12943,6 +13019,8 @@
           "segmentos",
           "duracao_seg",
           "envelope_seg",
+          "bruto_da_janela",
+          "aviso_do_trecho",
           "score",
           "justificativa",
           "status",
@@ -26177,7 +26255,7 @@
         ]
       },
       "post": {
-        "description": "Cria um candidato a short a partir de um trecho escolhido a mão (D-484).\n\nNasce SUGERIDO, como os da IA — passa pela mesma curadoria — mas marcado\ncomo manual, o que o poupa da próxima regeração.",
+        "description": "Cria um candidato a short a partir de um trecho escolhido a mão (D-484).\n\nNasce SUGERIDO, como os da IA, mas marcado como manual, o que o poupa da próxima regeração.",
         "operationId": "criar_manual_api_shorts_corte__corte_id__post",
         "parameters": [
           {

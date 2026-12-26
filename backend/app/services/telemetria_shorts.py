@@ -5,11 +5,15 @@ ao domínio puro (`app.domain.short.telemetria_shorts`). Entra no payload da
 telemetria do projeto, ao lado dos cortes (`services/telemetria_cortes.py`).
 """
 
+from app.domain.compartilhado.tempo_da_live import Trecho
 from app.domain.short import segmentos_short
 from app.domain.short.telemetria_shorts import diff_proposta_vs_final, resumir
-from app.models import Short, ShortSnapshot
+from app.models import Corte, Short, ShortSnapshot
+from app.services.regioes_do_bruto import trechos_de_agora
+from app.services.shorts_do_bruto import proposta_no_bruto_de_agora
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import load_only
 
 
 async def do_projeto(db: AsyncSession, projeto_id: str) -> dict:
@@ -26,9 +30,16 @@ async def do_projeto(db: AsyncSession, projeto_id: str) -> dict:
         .all()
     )
     finais = await _shorts_por_id(db, [s.short_id for s in snapshots])
-    linhas = [
-        diff_proposta_vs_final(_proposta(s), _final(finais.get(s.short_id))) for s in snapshots
-    ]
+    trechos = await _trechos_por_corte(db, {short.corte_id for short in finais.values()})
+    linhas = []
+    for snapshot in snapshots:
+        final = finais.get(snapshot.short_id)
+        # RN-73: a proposta no bruto de hoje, para o trecho que o corte removeu não
+        # parecer borda movida pelo operador.
+        janela = proposta_no_bruto_de_agora(
+            snapshot, final, trechos.get(final.corte_id, []) if final else []
+        )
+        linhas.append(diff_proposta_vs_final(_proposta(snapshot, janela), _final(final)))
     return {"resumo": resumir(linhas), "shorts": linhas}
 
 
@@ -39,7 +50,15 @@ async def _shorts_por_id(db: AsyncSession, ids: list[str]) -> dict[str, Short]:
     return {short.id: short for short in result.scalars().all()}
 
 
-def _proposta(snapshot: ShortSnapshot) -> dict:
+async def _trechos_por_corte(db: AsyncSession, ids: set[str]) -> dict[str, list[Trecho]]:
+    if not ids:
+        return {}
+    colunas = load_only(Corte.projeto_id, Corte.arquivo_clip_path, Corte.layout_na_live)
+    cortes = await db.scalars(select(Corte).where(Corte.id.in_(ids)).options(colunas))
+    return {corte.id: trechos_de_agora(corte) for corte in cortes}
+
+
+def _proposta(snapshot: ShortSnapshot, janela: Trecho) -> dict:
     return {
         "short_id": snapshot.short_id,
         "numero": snapshot.numero or 0,
@@ -48,8 +67,8 @@ def _proposta(snapshot: ShortSnapshot) -> dict:
         "score": snapshot.score or 0.0,
         "titulo": snapshot.titulo_sugerido or "",
         "gancho": snapshot.gancho or "",
-        "inicio_seg": snapshot.inicio_seg or 0.0,
-        "fim_seg": snapshot.fim_seg or 0.0,
+        "inicio_seg": janela[0],
+        "fim_seg": janela[1],
     }
 
 

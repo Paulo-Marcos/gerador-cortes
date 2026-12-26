@@ -64,8 +64,10 @@ from app.services.render.pipeline_render_helpers import (
 )
 from app.services.render.remotion_render import vaga_de_render
 from app.services.shorts import foco_efetivo
+from app.services.shorts_do_bruto import gravar_o_video, por_que_nao_ha_janela
 from app.services.shorts_progress import ShortsProgress, diretorio_do_short, localizar_short
 from app.services.tasks import fire_and_forget
+from app.services.uso_do_bruto import bruto_parado
 
 logger = logging.getLogger(__name__)
 
@@ -83,6 +85,7 @@ class ResultadoRender:
     caminho_relativo: str
     fonte_legenda: str
     palavras: int
+    cortes: tuple[tuple[float, float], ...] = ()  # RN-73: o que saiu do bruto
 
 
 async def renderizar_previa(short_id: str) -> dict:
@@ -155,12 +158,13 @@ async def _renderizar_em_background(short_id: str, *, final: bool) -> None:
     "rodando" para sempre — pior que o silêncio que esta demanda veio resolver.
     """
     try:
-        ShortsProgress.vincular(short_id, await localizar_short(short_id))
-        # D-843: a mesma vaga dos cortes. Sem ela, cada clique abria um render
-        # e o recorte morria no timeout esperando atrás de todos.
+        lugar = await localizar_short(short_id)
+        ShortsProgress.vincular(short_id, lugar)
+        # D-843: a mesma vaga dos cortes; sem ela, o recorte morria no timeout atrás de todos.
         async with vaga_de_render(lambda motivo: ShortsProgress.na_fila(short_id, motivo)):
             ShortsProgress.na_fila(short_id, None)
-            await (renderizar_short if final else renderizar_previa)(short_id)
+            async with bruto_parado(lugar.corte_id):  # RN-73
+                await (renderizar_short if final else renderizar_previa)(short_id)
         ShortsProgress.concluir(short_id)
     except asyncio.CancelledError:
         ShortsProgress.cancelar(short_id)  # D-844: parado pela fila
@@ -257,6 +261,7 @@ async def _produzir(short_id: str, *, com_filtro: bool, nome: str) -> ResultadoR
         caminho_relativo=para_relativo_ao_projeto(final, contexto.projeto_id),
         fonte_legenda=legenda.fonte,
         palavras=legenda.total,
+        cortes=tuple(contexto.cortes_do_bruto),
     )
 
 
@@ -310,15 +315,9 @@ class _ContextoRender:
         alimenta a composicao do Remotion (`duracaoSeg`) e o clamp do gancho: um
         span de 60s num short de 45s pediria ao Remotion uma composicao maior que
         o video, e a camada sairia dessincronizada do fim em diante.
-
         A D-362 congelou renders por exatamente esta troca, no corte.
         """
-        return round(
-            segmentos_short.duracao_liquida(
-                self.segmentos, inicio_seg=self.inicio_seg, fim_seg=self.fim_seg
-            ),
-            2,
-        )
+        return round(sum(fim - inicio for inicio, fim in self.cortes_do_bruto), 2)
 
     @property
     def cortes_do_bruto(self) -> list[tuple[float, float]]:
@@ -341,7 +340,7 @@ async def _montar_contexto(short_id: str) -> _ContextoRender:
             raise LookupError(f"Corte {short.corte_id!r} nao encontrado")
 
         if short.fim_seg <= short.inicio_seg:
-            raise ValueError("O short tem intervalo vazio ou invertido.")
+            raise ValueError(por_que_nao_ha_janela(short))
 
         bruto = _bruto_em_disco(corte)
         if bruto is None:
@@ -634,6 +633,7 @@ async def _gravar_caminho(short_id: str, resultado: ResultadoRender, *, final: b
         if final:
             short.arquivo_short_path = resultado.caminho_relativo
             short.status = StatusShort.RENDERIZADO
+            await gravar_o_video(db, short, resultado.cortes)
         else:
             short.arquivo_previa_path = resultado.caminho_relativo
         await db.commit()

@@ -6,13 +6,16 @@ reescrito — editar as bordas, regerar ou juntar cortes mexe só no short.
 """
 
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from app.domain.compartilhado.provider_ia import ProviderIA
+from app.domain.compartilhado.tempo_da_live import Trecho
 from app.domain.short.shorts import SugestaoShort
 from app.models import Short, ShortSnapshot, StatusShort
 from app.services.canal import editorial_skills
 from app.services.claude_ia import modelo_usado
+from app.services.shorts_do_bruto import ancorar_proposta
 
 
 @dataclass(frozen=True)
@@ -48,8 +51,16 @@ def para_modelo(corte_id: str, numero: int, sugestao: SugestaoShort) -> Short:
     )
 
 
-def congelar(shorts: list[Short], projeto_id: str, origem: OrigemDaProposta) -> list[ShortSnapshot]:
-    """Uma cópia imutável de cada short recém-proposto, ainda sem edição humana."""
+def congelar(
+    shorts: list[Short],
+    projeto_id: str,
+    origem: OrigemDaProposta,
+    trechos: Sequence[Trecho] = (),
+) -> list[ShortSnapshot]:
+    """Uma cópia imutável de cada short recém-proposto, ainda sem edição humana.
+
+    `trechos` = de onde da live saiu o bruto em que a IA propôs (RN-73).
+    """
     return [
         ShortSnapshot(
             id=str(uuid.uuid4()),
@@ -61,6 +72,7 @@ def congelar(shorts: list[Short], projeto_id: str, origem: OrigemDaProposta) -> 
             gancho=short.gancho,
             inicio_seg=short.inicio_seg,
             fim_seg=short.fim_seg,
+            na_live=ancorar_proposta(short.inicio_seg, short.fim_seg, trechos),
             score=short.score,
             provedor=origem.provedor,
             modelo=origem.modelo,

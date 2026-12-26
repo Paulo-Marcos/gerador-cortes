@@ -22,6 +22,7 @@ import {
   empilhar,
   HISTORICO_VAZIO,
   refazer as refazerPasso,
+  comOBrutoDaJanela,
   rotuloDaMudanca,
   valoresAnteriores,
   type HistoricoDeEdicao,
@@ -124,14 +125,14 @@ export function useEdicaoDoShort(corteId: string, shorts: ShortSugerido[]): Edic
       const passo = {
         shortId,
         rotulo: rotuloDaMudanca(mudanca),
-        antes: valoresAnteriores(short as unknown as Record<string, unknown>, mudanca),
-        depois: mudanca,
+        antes: comOBrutoDaJanela(short, valoresAnteriores({ ...short }, mudanca)),
+        depois: comOBrutoDaJanela(short, mudanca),
       };
       // Mudança irreversível grava igual, mas NÃO entra na pilha: um passo que
       // o desfazer não sabe reverter viraria um Ctrl+Z que consome o clique e
       // não muda nada na tela.
       if (ehReversivel(passo)) gravarHistorico(empilhar(historicoRef.current, passo));
-      enviar(shortId, mudanca);
+      enviar(shortId, passo.depois);
     },
     [enviar, gravarHistorico],
   );

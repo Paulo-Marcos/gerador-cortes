@@ -51,6 +51,9 @@ class Short(Base):
     # gancho mais forte mesmo que ele venha depois na live. Nada ordena esta
     # lista, e ordenar seria desfazer a decisao dele em silencio.
     segmentos: Mapped[str] = mapped_column(Text, default="[]")
+    # RN-73: de que intervalos da live saiu cada fatia acima, em que bruto elas estão e que
+    # fala o vídeo pronto mostra. É por aqui que o short segue o trecho na troca do bruto.
+    na_live: Mapped[str] = mapped_column(Text, default="")
     # E-030: o que a IA usa para o operador escolher entre bons candidatos.
     # `gancho` e a frase que precisa segurar os 3 primeiros segundos; `score`
     # ordena a lista; `justificativa` explica a nota (colunas novas sobre as

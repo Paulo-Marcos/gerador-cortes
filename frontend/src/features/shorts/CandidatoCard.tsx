@@ -8,6 +8,7 @@ import { LinhaDeAjuste } from './LinhaDeAjuste';
 import { ListaDeSegmentos } from './ListaDeSegmentos';
 import { efetivos, temColagem, type Segmento } from './segmentosDoShort';
 import { PainelPublicacao } from './PainelPublicacao';
+import { AvisoDoTrecho } from './AvisoDoTrecho';
 import { ProgressoRenderPanel } from './ProgressoRenderPanel';
 import { shortVideoUrl, type ShortSugerido, type StatusShort } from './shortsApi';
 import { useCapaDoShort, useGanchoPadrao, usePalcoPadrao, useProgressoRender } from './useShortsDoCorte';
@@ -17,7 +18,6 @@ import { AcoesRapidasDoShort } from './AcoesRapidasDoShort';
 import { Icon } from '@/upgrade/Icon';
 
 // D-492: o card de um candidato, reorganizado.
-//
 // Antes: oito botões de peso visual idêntico, todos disponíveis o tempo todo,
 // num `BotaoAcao` caseiro que ignorava o kit do projeto. O resultado é o que o
 // operador descreveu — "um monte de botão sem organização".
@@ -449,10 +449,10 @@ export function CandidatoCard({
         )}
       </footer>
 
-      {/* D-746: botão apagado sem dizer por quê obriga o operador a clicar
-          para descobrir. O motivo fica escrito, não só no title. */}
-      {/* R4: o motivo é sobre o CARTÃO, não sobre a seleção — com `emFoco`,
-          sete de oito cartões ficavam apagados sem explicação. */}
+      {/* RN-73: no renderizado, quem avisa é o painel de publicação. */}
+      {short.status !== 'renderizado' && <AvisoDoTrecho aviso={short.aviso_do_trecho} />}
+
+      {/* D-746 e R4: o motivo do botão apagado fica escrito, e em todo cartão. */}
       {ocupado && !renderizando && (
         <p className="flex items-center gap-1.5 border-t border-fio px-3 py-1.5 text-micro text-aviso">
           <Icon name="ban" className="flex-none" />
