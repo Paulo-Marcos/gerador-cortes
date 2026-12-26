@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from app.domain.passagem.credito_das_lives import (
-    BYTES_DA_DESCRICAO,
     LiveDeOrigem,
     creditar,
     lives_de_origem,
@@ -11,10 +10,13 @@ from app.domain.passagem.credito_das_lives import (
 )
 from app.infrastructure.channel_config_loader import CREDITOS_TEMPLATE
 from app.models import Corte, Projeto
+from app.services.capitulos_do_corte import LIMITE_DA_DESCRICAO
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
-def montar_creditos(projeto: Projeto, corte: Corte, link_live: str, *outros_blocos: str) -> str:
+def montar_creditos(
+    projeto: Projeto, corte: Corte, link_live: str, sinopse: str, capitulos: str, hashtags: str
+) -> str:
     """O texto de créditos do canal com o link da live ou, no vídeo montado, com a lista delas.
 
     A lista cabe no que os outros blocos da descrição deixam livre.
@@ -23,8 +25,10 @@ def montar_creditos(projeto: Projeto, corte: Corte, link_live: str, *outros_bloc
     if not lives:
         return CREDITOS_TEMPLATE.format(link_live=link_live) if link_live else ""
     # Cada bloco vai seguido de uma linha em branco.
-    ocupado = sum(len(bloco.encode()) + 2 for bloco in outros_blocos if bloco)
-    return creditar(CREDITOS_TEMPLATE, lives, BYTES_DA_DESCRICAO - ocupado)
+    ocupado = sum(len(bloco.encode()) + 2 for bloco in (sinopse, capitulos, hashtags) if bloco)
+    # As linhas de capítulo mudam com o vídeo (RN-74): passada uma hora, "59:59" vira "01:00:00".
+    ocupado += len(":00") * capitulos.count("\n")
+    return creditar(CREDITOS_TEMPLATE, lives, LIMITE_DA_DESCRICAO - ocupado)
 
 
 def _lives_do_corte(projeto: Projeto, corte: Corte) -> list[LiveDeOrigem]:

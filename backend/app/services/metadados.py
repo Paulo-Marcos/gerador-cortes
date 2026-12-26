@@ -562,10 +562,11 @@ class MetadadosService:
         tags = resultado.get("tags") or hashtags
         capitulos_str = formatar_bloco_capitulos(resultado.get("chapters"))
         hashtags_str = " ".join(f"#{tag}" for tag in hashtags)
+        # Ordem da descrição: gancho+corpo (sinopse) → capítulos → créditos → hashtags. Os
+        # créditos são montados por último: a lista das lives do vídeo montado se ajusta ao
+        # espaço que os outros blocos deixam (RN-71).
         creditos = montar_creditos(projeto, corte, link_live, sinopse, capitulos_str, hashtags_str)
-        # Ordem da descrição: gancho+corpo (sinopse) → capítulos → créditos → hashtags.
-        blocos = [sinopse, capitulos_str, creditos, " ".join(f"#{tag}" for tag in hashtags)]
-        descricao_completa = "\n\n".join(bloco for bloco in blocos if bloco)
+        descricao = "\n\n".join(filter(None, [sinopse, capitulos_str, creditos, hashtags_str]))
 
         cor_serie = CORES_SERIE[(corte.numero - 1) % len(CORES_SERIE)]
 
@@ -593,7 +594,7 @@ class MetadadosService:
 
             textos = {
                 "titulo_youtube": titulo,
-                "descricao_youtube": descricao_completa,
+                "descricao_youtube": descricao,
                 "tags_youtube": json.dumps(tags, ensure_ascii=False),
                 "opcoes_titulo": json.dumps(opcoes_titulo, ensure_ascii=False),
                 "opcoes_texto_capa": json.dumps(opcoes_texto_capa, ensure_ascii=False),
@@ -613,9 +614,7 @@ class MetadadosService:
             meta.canal_credito = projeto.canal_origem
             meta.numero_serie = corte.numero
             meta.cor_serie = cor_serie
-            await capitulos_do_corte.prender_os_da_ia(
-                db, corte_id, meta, descricao_completa, resultado
-            )
+            await capitulos_do_corte.prender_os_da_ia(db, corte_id, meta, descricao, resultado)
             await db.commit()
 
     @staticmethod

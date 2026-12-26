@@ -10,8 +10,6 @@ from app.domain.compartilhado.erros import PedidoInvalido
 from app.domain.compartilhado.url_do_youtube import id_do_video, url_canonica_do_video
 from app.domain.passagem.montagem import ItemDaMontagem
 
-# A API do YouTube conta bytes, e cada letra acentuada são dois.
-BYTES_DA_DESCRICAO = 5000
 # Onde o texto de créditos do canal espera o link; no vídeo montado, entra a lista.
 LUGAR_DO_LINK = "{link_live}"
 
