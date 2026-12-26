@@ -37,6 +37,8 @@ locks:
   - '*pytest.ini'
   - '*pytest.toml'
   - frontend/vitest.config.ts
+  # Roda antes de todos os testes do frontend: um `skip` nele desliga a suite.
+  - frontend/vitest.setup.ts
 # D-1242: workflow novo pode ter um job com o nome do check obrigatorio, e o
 # ci.yml escolhe o que roda. Nao alcanca a edicao do proprio lock-check.yml: o
 # que roda no PR e o do PR.
