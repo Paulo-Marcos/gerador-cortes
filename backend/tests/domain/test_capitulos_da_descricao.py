@@ -4,6 +4,8 @@ import pytest
 from app.domain.corte.capitulos import (
     Capitulo,
     capitulos_da_descricao,
+    capitulos_no_video,
+    prender_a_live,
     problemas_da_lista,
     trocar_capitulos,
 )
@@ -74,3 +76,37 @@ def test_lista_boa_nao_tem_problema(duracao):
 
 def test_descricao_sem_capitulo_nao_e_problema():
     assert problemas_da_lista([], 600) == []
+
+
+# ── O tempo ─────────────────────────────────────────────────────────────────
+
+
+def test_o_capitulo_que_saiu_volta_mesmo_com_o_vizinho_esticado():
+    abc = [Capitulo(0, "A"), Capitulo(30, "B"), Capitulo(80, "C")]
+    presos = prender_a_live(abc, [(0, 100)])
+    sem_b = [(0, 30), (80, 100)]
+    assert capitulos_no_video(presos, sem_b) == [Capitulo(0, "A"), Capitulo(30, "C")]
+    # O operador adianta o C em 5 s enquanto o B está fora.
+    presos = prender_a_live([Capitulo(0, "A"), Capitulo(25, "C")], sem_b, presos)
+    titulos = [c.titulo for c in capitulos_no_video(presos, [(0, 100)])]
+    assert titulos == ["A", "C", "B", "C"]
+
+
+def test_trecho_que_nenhum_capitulo_cobre_segue_no_que_toca():
+    presos = prender_a_live([Capitulo(0, "A"), Capitulo(20, "B")], [(20, 40), (60, 80)])
+    # Entraram 20 s antes de tudo e 20 s entre os dois.
+    assert capitulos_no_video(presos, [(0, 80)]) == [Capitulo(0, "A"), Capitulo(60, "B")]
+
+
+def test_sobra_de_menos_de_um_segundo_nao_vira_capitulo():
+    presos = prender_a_live(_lista(0, 30, 60), [(0, 100)])
+    assert capitulos_no_video(presos, [(0, 30.4), (60, 100)]) == [
+        Capitulo(0, "T0"),
+        Capitulo(30, "T2"),
+    ]
+
+
+def test_lista_com_linhas_em_branco_entre_os_capitulos():
+    texto = "00:00 A\n\n01:00 B\n\n02:00 C\n\nfim"
+    novo = trocar_capitulos(texto, [Capitulo(0, "A"), Capitulo(50, "B")])
+    assert novo == "00:00 A\n\n00:50 B\n\nfim"

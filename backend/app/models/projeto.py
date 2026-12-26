@@ -352,6 +352,8 @@ class MetadadoCorte(Base):
     corte_id: Mapped[str] = mapped_column(String(36), ForeignKey("cortes.id"), unique=True)
     titulo_youtube: Mapped[str] = mapped_column(String(100), default="")
     descricao_youtube: Mapped[str] = mapped_column(Text, default="")
+    # RN-74: o que cada capítulo da descrição cobre na live. Vazio = não se sabe.
+    capitulos_na_live: Mapped[str] = mapped_column(Text, default="")
     tags_youtube: Mapped[str] = mapped_column(Text, default="[]")
     opcoes_titulo: Mapped[str] = mapped_column(Text, default="[]")
     opcoes_texto_capa: Mapped[str] = mapped_column(Text, default="[]")
