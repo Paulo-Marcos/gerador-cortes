@@ -85,12 +85,7 @@ def _levar(short: Short, troca: TrocaDoBruto) -> None:
     estado = _ler(short.na_live)
     janelas = janelas_de(short)
     estado.bruto, estado.anteriores = troca.bruto, janelas
-    sabidos = [] if _se_tocam(janelas, troca.antigos_supostos) else troca.antigos
-    if janelas and not sabidos:
-        # Bruto de antes do registro dos trechos: não há como saber de onde a janela veio.
-        # As trocas seguintes não tiram a dúvida, porque partem desta janela.
-        estado.fatias, estado.sem_registro = [], True
-    _anotar_o_video_antigo(estado, short, sabidos)
+    _anotar_a_origem(estado, short, troca.antigos)
     if troca.antigos:
         levada = levar_ao_novo_bruto(janelas, estado.fatias, troca.antigos, troca.novos)
         if levada.janelas != janelas:
@@ -102,6 +97,25 @@ def _levar(short: Short, troca: TrocaDoBruto) -> None:
     short.na_live = _para_json(estado)
     # A troca do bruto não é edição do short: a data ordena o que o operador mexeu.
     flag_modified(short, "atualizado_em")
+
+
+async def marcar_a_juncao(db: AsyncSession, conhecidos: dict[str, list[Trecho]]) -> None:
+    """Antes de os shorts mudarem de corte, enquanto se sabe de que bruto é cada um.
+
+    `conhecidos` = de que trechos saiu o bruto de cada corte, pelo id; vazio = não se sabe.
+    """
+    for short in await db.scalars(select(Short).where(Short.corte_id.in_(conhecidos))):
+        estado = _ler(short.na_live)
+        _anotar_a_origem(estado, short, conhecidos[short.corte_id])
+        short.na_live = _para_json(estado)
+
+
+def _anotar_a_origem(estado: ShortNaLive, short: Short, trechos: Sequence[Trecho]) -> None:
+    if janelas_de(short) and not trechos:
+        # Bruto de antes do registro dos trechos: não há como saber de onde a janela veio.
+        # As trocas seguintes não tiram a dúvida, porque partem desta janela.
+        estado.fatias, estado.sem_registro = [], True
+    _anotar_o_video_antigo(estado, short, trechos)
 
 
 def _anotar_o_video_antigo(estado: ShortNaLive, short: Short, trechos: Sequence[Trecho]) -> None:
@@ -159,12 +173,12 @@ async def levar_a_marcada(
     await prender_e_reler(db, corte)
     await db.refresh(short, _JANELA)
     estado, troca = _ler(short.na_live), ultima_troca(corte)
-    if troca.novos and not troca.novos_supostos:
+    if troca.novos:
         _anotar_o_video_antigo(estado, short, troca.novos)
     elif short.arquivo_short_path:
         estado.video_seg = estado.video_seg or duracao_da_janela(short)
-    # Quem remarcou já conferiu.
-    estado.sem_registro = False
+    # Quem remarcou já conferiu, se havia bruto para olhar.
+    estado.sem_registro = estado.sem_registro and troca.suposto
     short.na_live = _para_json(estado)
     if _e_o_de_agora(bruto, corte, troca):
         return marcada
@@ -334,10 +348,6 @@ def _gravar_janelas(short: Short, janelas: list[Trecho], ponto: float) -> None:
 
 def _fala_de(janelas: Sequence[Trecho], trechos: Sequence[Trecho]) -> list[Trecho]:
     return [pedaco for ini, fim in janelas for pedaco in tocado(ini, fim, trechos)]
-
-
-def _se_tocam(janelas: Sequence[Trecho], partes: Sequence[Trecho]) -> bool:
-    return any(min(f, b) > max(i, a) for i, f in janelas for a, b in partes)
 
 
 def _soma(janelas: Sequence[Trecho]) -> float:
