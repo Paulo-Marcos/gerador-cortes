@@ -6,6 +6,7 @@ from app.models import Corte, MetadadoCorte
 from app.routers import metadados_schemas as esquemas
 from app.routers.errors import erro_interno
 from app.routers.resposta_api import MensagemDoCorteResponse, MensagemResponse
+from app.services.capitulos_do_corte import avisos_dos_capitulos, descricao_da_tela
 from app.services.metadados import MetadadosService
 from app.services.tasks import fire_and_forget
 from app.services.thumbnail import ThumbnailService
@@ -64,6 +65,9 @@ async def obter_metadado(corte_id: str, db: AsyncSession = Depends(get_db)):
         "tags_youtube": lista_de_textos(meta.tags_youtube),
         "opcoes_titulo": lista_de_textos(meta.opcoes_titulo),
         "opcoes_texto_capa": lista_de_textos(meta.opcoes_texto_capa),
+        "avisos_dos_capitulos": avisos_dos_capitulos(
+            meta.descricao_youtube, corte.duracao_clip_seg if corte else None
+        ),
     }
 
 
@@ -90,7 +94,7 @@ async def atualizar_metadado(
     if body.titulo_youtube is not None:
         meta.titulo_youtube = body.titulo_youtube
     if body.descricao_youtube is not None:
-        meta.descricao_youtube = body.descricao_youtube
+        meta.descricao_youtube = await descricao_da_tela(db, meta, body.descricao_youtube)
     if body.tags_youtube is not None:
         meta.tags_youtube = json.dumps(body.tags_youtube)
     if body.opcoes_titulo is not None:

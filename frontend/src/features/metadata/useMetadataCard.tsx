@@ -10,12 +10,12 @@ import { metadadosApi, type MetadadoPatch } from './api/metadados';
 import { useRascunhoDoCard } from './rascunhoDoCard';
 import { useVersaoDoDesfazer } from './versaoDoDesfazer';
 import { applyCoverEmojis, applyReadingTitlePrefix } from '@/lib/readingMetadata';
+import { metadataKey } from '@/shared/chavesDeCache';
 import type { Corte, StatusExportCorte } from '@/types/models';
 import { mensagemErro } from '@/lib/mensagemErro';
 import type { PromptModalKind } from './PromptImportModal';
 
-
-export const metadataKey = (corteId: string) => ['metadado', corteId] as const;
+export { metadataKey };
 
 export { sanitizeDescription } from './rascunhoDoCard';
 

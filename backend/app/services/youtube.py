@@ -15,6 +15,7 @@ from app.infrastructure import youtube_api
 from app.models import Corte, MetadadoCorte, Projeto
 from app.services import capa_do_envio, conta_do_destino, envio_unico, studio_youtube, trava_de_capa
 from app.services import depois_do_envio as passos
+from app.services.capitulos_do_corte import descricao_do_final
 from app.services.media_retention import MediaRetentionService
 from app.services.validacao_publicacao import ValidacaoPublicacaoService
 from google.auth.transport.requests import Request
@@ -393,14 +394,13 @@ class YouTubeService:
             sem_capa=sem_capa,
         )
 
-        # Obtém título, descrição e tags do banco (fonte de verdade)
+        # Do banco (fonte de verdade): o título sem o 🔥, os capítulos no tempo do vídeo (RN-74).
         if meta_db:
-            # Remove o 🔥 do título antes de enviar para o YouTube
             titulo_raw = meta_db.titulo_youtube or ""
             titulo = (
                 titulo_raw.lstrip("🔥 ").strip() if titulo_raw.startswith("🔥 ") else titulo_raw
             )
-            descricao = meta_db.descricao_youtube or ""
+            descricao = (await asyncio.to_thread(descricao_do_final, meta_db, corte)).texto
             tags = json.loads(meta_db.tags_youtube or "[]")
         else:
             # Fallback: tenta ler do metadados.txt se existir

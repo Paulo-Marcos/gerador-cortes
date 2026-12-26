@@ -13,6 +13,7 @@ from app.database import AsyncSessionLocal
 from app.domain.canal.variacao_prompt import bloco_variacao_de
 from app.domain.compartilhado.manual_prompt import pedir_resposta_json_em_bloco_codigo
 from app.domain.compartilhado.provider_ia import ProviderIA
+from app.domain.corte.capitulos import tempo_do_capitulo as _mmss
 from app.domain.corte.metadado_corte import formatar_bloco_capitulos, so_o_que_falta
 from app.domain.corte.reading_metadata import (
     aplicar_emojis_texto_capa,
@@ -26,7 +27,7 @@ from app.infrastructure.channel_config_loader import (
     PROMPT_GERAR_THUMBNAIL_AGENTE_LIVRE,
 )
 from app.models import Corte, MetadadoCorte, Projeto
-from app.services import channels
+from app.services import capitulos_do_corte, channels
 from app.services.canal import capa_do_canal, editorial_scaffolds, editorial_skills
 from app.services.canal.editorial_identity import identidade_do_mascote
 from app.services.claude_ia import (
@@ -54,16 +55,6 @@ CORES_SERIE = [
     "Índigo / Azul-violeta frio",
     "Azul ciano / Azul profundo",
 ]
-
-
-def _mmss(segundos: float) -> str:
-    """Segundos → `MM:SS` (ou `HH:MM:SS` acima de 1h)."""
-    total = max(0, int(segundos))
-    horas, resto = divmod(total, 3600)
-    minutos, seg = divmod(resto, 60)
-    if horas:
-        return f"{horas:02d}:{minutos:02d}:{seg:02d}"
-    return f"{minutos:02d}:{seg:02d}"
 
 
 def formatar_transcricao_timestampada(segmentos: list | None, bucket_seg: float = 25.0) -> str:
@@ -336,6 +327,7 @@ class MetadadosService:
             or transcricao
             or "(transcrição indisponível — sincronize o corte primeiro)",
             "historico_titulos": MetadadosService._formatar_historico_titulos(historico_titulos),
+            "trechos_lidos": capitulos_do_corte.trechos_lidos(corte),
         }
 
     @staticmethod
@@ -403,7 +395,9 @@ class MetadadosService:
                 if substituir
                 else MetadadosService.importar_resultado_meta
             )
-            await gravar(corte_id, resultado)
+            # RN-74: o tempo dos capítulos é o da fala que a IA leu.
+            lidos = {capitulos_do_corte.TRECHOS_LIDOS: ctx.get("trechos_lidos")}
+            await gravar(corte_id, {**resultado, **lidos})
         logger.info("[ClaudeIA] Metadados gerados via Claude p/ corte %s", corte_id[:8])
         return {"ok": True}
 
@@ -545,6 +539,10 @@ class MetadadosService:
 
         O padrão é o seguro: o gesto do bruto pede sozinho, e o texto do operador fica.
         Quem quer reescrever (Regerar, colar o resultado) usa `substituir_resultado_meta`.
+
+        RN-74: os capítulos vêm no tempo da fala que a IA leu e ficam presos à live. Se o
+        bruto saiu com outros trechos enquanto ela pensava, entram já no tempo dele.
+        A descrição que não foi trocada mantém o registro que tinha.
         """
         async with AsyncSessionLocal() as db:
             corte = await db.get(Corte, corte_id)
@@ -568,8 +566,7 @@ class MetadadosService:
         blocos = [sinopse, capitulos_str, creditos, hashtags_str]
         descricao_completa = "\n\n".join(bloco for bloco in blocos if bloco)
 
-        num_serie = corte.numero
-        cor_serie = CORES_SERIE[(num_serie - 1) % len(CORES_SERIE)]
+        cor_serie = CORES_SERIE[(corte.numero - 1) % len(CORES_SERIE)]
 
         async with AsyncSessionLocal() as db:
             existing = await db.execute(
@@ -613,8 +610,11 @@ class MetadadosService:
 
             meta.link_live_com_timestamp = link_live
             meta.canal_credito = projeto.canal_origem
-            meta.numero_serie = num_serie
+            meta.numero_serie = corte.numero
             meta.cor_serie = cor_serie
+            await capitulos_do_corte.prender_os_da_ia(
+                db, corte_id, meta, descricao_completa, resultado
+            )
             await db.commit()
 
     @staticmethod
