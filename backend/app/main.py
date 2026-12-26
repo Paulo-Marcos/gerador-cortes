@@ -33,6 +33,7 @@ from app.routers import (
     export,
     fila_de_ia,
     fila_de_render,
+    frente_ao_canal,
     mascot,
     metadados,
     miniaturas,
@@ -200,6 +201,7 @@ app.include_router(export.router, prefix="/api/export", tags=["Export"])
 app.include_router(fila_de_render.router, prefix="/api/fila-de-render", tags=["Fila de render"])
 app.include_router(fila_de_ia.router, prefix="/api/fila-de-ia", tags=["Fila de IA"])
 app.include_router(youtube_browser.router, prefix="/api/youtube", tags=["YouTube Browser"])
+app.include_router(frente_ao_canal.router, prefix="/api/frente-ao-canal", tags=["Análises"])
 app.include_router(app_settings.router, prefix="/api/settings", tags=["Settings"])
 app.include_router(mascot.router, prefix="/api/mascot", tags=["Mascote"])
 app.include_router(operador.router, prefix="/api/operador", tags=["Operador"])

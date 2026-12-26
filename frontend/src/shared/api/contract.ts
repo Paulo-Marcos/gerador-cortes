@@ -2723,6 +2723,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/frente-ao-canal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar Frente Ao Canal
+         * @description Views e retenção de cada vídeo em 28 dias e a mediana dos anteriores parecidos.
+         */
+        get: operations["listar_frente_ao_canal_api_frente_ao_canal_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -6822,6 +6842,24 @@ export interface components {
         ClaridadeDaCapaResponse: {
             claridade: components["schemas"]["ClaridadeDaCapa"] | null;
         };
+        /**
+         * ComparacaoComOCanal
+         * @description `diferenca` é em % nas views e em pontos na retenção.
+         */
+        ComparacaoComOCanal: {
+            /** Base */
+            base: number;
+            /** Base Desde */
+            base_desde: string | null;
+            /** Diferenca */
+            diferenca: number | null;
+            /** Faltam */
+            faltam: number;
+            /** Mediana */
+            mediana: number | null;
+            /** Valor */
+            valor: number;
+        };
         /** ConferenciaDasCenasResponse */
         ConferenciaDasCenasResponse: {
             /** Avisos */
@@ -7946,6 +7984,23 @@ export interface components {
         FixarPosicaoRequest: {
             /** Posicao */
             posicao?: number | null;
+        };
+        /** FrenteAoCanalResponse */
+        FrenteAoCanalResponse: {
+            /** Em Curso */
+            em_curso: number;
+            /** Medidos */
+            medidos: number;
+            /** Na Fila */
+            na_fila: number;
+            /** Proximo Fecha Em */
+            proximo_fecha_em: string | null;
+            /** Tipo Pela Duracao */
+            tipo_pela_duracao: number;
+            /** Total */
+            total: number;
+            /** Videos */
+            videos: components["schemas"]["VideoFrenteAoCanal"][];
         };
         /** FundirBlocoRequest */
         FundirBlocoRequest: {
@@ -11409,6 +11464,11 @@ export interface components {
             /** Nome */
             nome: string;
         };
+        /**
+         * TipoDeVideo
+         * @enum {string}
+         */
+        TipoDeVideo: "corte" | "short";
         /** TraducaoDaNovidade */
         TraducaoDaNovidade: {
             /** Como Usar */
@@ -11596,6 +11656,29 @@ export interface components {
             novidades: components["schemas"]["NovidadeResponse"][];
             /** Versao */
             versao: string;
+        };
+        /** VideoFrenteAoCanal */
+        VideoFrenteAoCanal: {
+            /** Duracao Seg */
+            duracao_seg: number;
+            /**
+             * Estado
+             * @enum {string}
+             */
+            estado: "medido" | "falhou" | "na_fila";
+            /**
+             * Publicado Em
+             * Format: date
+             */
+            publicado_em: string;
+            retencao: components["schemas"]["ComparacaoComOCanal"] | null;
+            /** Tenta De Novo Em */
+            tenta_de_novo_em: string | null;
+            /** Titulo */
+            titulo: string;
+            /** Video Id */
+            video_id: string;
+            views: components["schemas"]["ComparacaoComOCanal"] | null;
         };
         /** VoltarABordaDaIaRequest */
         VoltarABordaDaIaRequest: {
@@ -16585,6 +16668,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PausaDaFilaResponse"];
+                };
+            };
+        };
+    };
+    listar_frente_ao_canal_api_frente_ao_canal_get: {
+        parameters: {
+            query?: {
+                tipo?: components["schemas"]["TipoDeVideo"];
+                pular?: number;
+                limite?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FrenteAoCanalResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

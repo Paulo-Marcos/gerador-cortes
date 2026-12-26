@@ -11,6 +11,7 @@ import {
   type YoutubeStatsSyncResult,
 } from './api';
 import type { Projeto } from '@/types/models';
+import { FRENTE_AO_CANAL_KEY } from './useFrenteAoCanal';
 
 const PROJETOS_KEY = ['analises', 'projetos'] as const;
 const YT_STATUS_KEY = ['analises', 'youtube-status'] as const;
@@ -52,6 +53,7 @@ export function statusDoYoutube(qc: QueryClient) {
       if (antes?.falha && !agora.falha) {
         void qc.invalidateQueries({ queryKey: YT_DURACAO_KEY });
         void qc.invalidateQueries({ queryKey: YT_TITULO_KEY });
+        void qc.invalidateQueries({ queryKey: FRENTE_AO_CANAL_KEY });
       }
       return agora;
     },
@@ -96,6 +98,7 @@ export function useSincronizarYoutube() {
       if (resultado.status !== 'erro') {
         qc.invalidateQueries({ queryKey: YT_DURACAO_KEY });
         qc.invalidateQueries({ queryKey: YT_TITULO_KEY });
+        qc.invalidateQueries({ queryKey: FRENTE_AO_CANAL_KEY });
       }
     },
   });
