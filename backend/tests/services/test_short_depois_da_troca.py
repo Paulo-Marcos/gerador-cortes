@@ -16,6 +16,7 @@ from app.services import (
     enquadramento_shorts,
     publicacao_destinos,
     shorts,
+    shorts_do_bruto,
     telemetria_shorts,
     uso_do_bruto,
 )
@@ -107,6 +108,77 @@ async def test_a_duvida_sobrevive_a_juncao(fabrica):  # noqa: F811
     aviso = ler_aviso_das_regioes((await fabrica.b.corte()).layout_na_live)
     assert aviso["sem_registro"] is True
     assert (await fabrica.lido())["aviso_do_trecho"]["sem_registro"] is True
+
+
+@pytest.mark.asyncio
+async def test_juntar_supondo_os_trechos_pede_para_conferir(fabrica):  # noqa: F811
+    """Sem registro, a junção supõe os trechos de hoje, e uma remoção pendente a desmente."""
+    await fabrica.b.gerar_bruto("c2")
+    await fabrica.renderizado()
+    await fabrica.marcar((10, 20), short_id="s2", corte_id="c2")
+    await fabrica.b.marcar(comp(40, 60))
+    await _perder_o_registro(fabrica.b)
+    await fabrica.b.remover_trecho((1010, 1020))
+    await CorteService.juntar_cortes("c1", "c2")
+    await fabrica.b.gerar_bruto()
+    aviso = (await fabrica.lido())["aviso_do_trecho"]
+    assert (aviso["sem_registro"], aviso["video_sem_registro"]) == (True, True)
+    assert (await fabrica.lido("s2"))["aviso_do_trecho"] is None, "o do outro corte se conhece"
+    regioes = ler_aviso_das_regioes((await fabrica.b.corte()).layout_na_live)
+    assert regioes["sem_registro"] is True
+
+
+@pytest.mark.asyncio
+async def test_a_suposicao_atravessa_a_segunda_juncao(fabrica):  # noqa: F811
+    await fabrica.b.gerar_bruto("c2")
+    async with fabrica.b.sessoes() as db:
+        c3 = {"numero": 3, "titulo_proposto": "c3", "inicio_seg": 1200.0, "fim_seg": 1250.0}
+        db.add(Corte(id="c3", projeto_id="p1", **c3))
+        await db.commit()
+    await fabrica.b.gerar_bruto("c3")
+    await fabrica.marcar()
+    await _perder_o_registro(fabrica.b)
+    await CorteService.juntar_cortes("c1", "c2")
+    await CorteService.juntar_cortes("c1", "c3")
+    await fabrica.b.gerar_bruto()
+    assert (await fabrica.lido())["aviso_do_trecho"]["sem_registro"] is True
+
+
+@pytest.mark.asyncio
+async def test_remarcar_depois_de_juntar_nao_tira_a_duvida_do_video(fabrica):  # noqa: F811
+    await fabrica.b.gerar_bruto("c2")
+    await fabrica.renderizado()
+    await _perder_o_registro(fabrica.b)
+    await CorteService.juntar_cortes("c1", "c2")
+    await fabrica.editar(inicio_seg=42.0)
+    await fabrica.b.gerar_bruto()
+    assert (await fabrica.lido())["aviso_do_trecho"]["video_sem_registro"] is True
+
+
+@pytest.mark.asyncio
+async def test_salvar_regioes_em_tela_atrasada_nao_apaga_a_duvida(bancada):  # noqa: F811
+    await bancada.gerar_bruto()
+    await bancada.marcar(comp(40, 60))
+    visto = (await bancada.corte()).arquivo_clip_path
+    await _perder_o_registro(bancada)
+    await _trocar(bancada, (1010, 1020))
+    atrasada = {"regioes": [comp(41, 60)], "bruto_das_regioes": visto}
+    await bancada.editar(layout_youtube=atrasada)
+    aviso = ler_aviso_das_regioes((await bancada.corte()).layout_na_live)
+    assert aviso["sem_registro"] is True
+    await bancada.marcar(comp(31, 50))
+    assert ler_aviso_das_regioes((await bancada.corte()).layout_na_live) is None
+
+
+@pytest.mark.asyncio
+async def test_remarcar_antes_da_troca_nao_encurta_o_video(fabrica):  # noqa: F811
+    await fabrica.renderizado()
+    await _perder_o_registro(fabrica.b)
+    await fabrica.editar(inicio_seg=55.0)
+    assert (await fabrica.lido())["aviso_do_trecho"] is None, "nada foi trocado ainda"
+    assert shorts_do_bruto.duracao_do_video(await fabrica.short()) == 20
+    await fabrica.b.gerar_bruto()
+    assert shorts_do_bruto.duracao_do_video(await fabrica.short()) == 20
 
 
 @pytest.mark.asyncio

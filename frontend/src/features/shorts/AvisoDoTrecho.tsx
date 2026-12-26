@@ -32,7 +32,8 @@ export function lerAvisoDoTrecho(aviso: Aviso | undefined): { titulo: string; ex
     avisos.push({
       titulo: 'Confira este vídeo antes de publicar.',
       explicacao:
-        'Ele saiu de um bruto antigo, que não diz de que trechos foi feito: não dá para saber se mostra algo que saiu do corte. Renderizar de novo resolve.',
+        'Ele saiu de um bruto antigo, que não diz de que trechos foi feito: não dá para saber se mostra algo que saiu do corte.' +
+        (aviso.fora_do_corte ? '' : ' Renderizar de novo resolve.'),
     });
   }
   return avisos;

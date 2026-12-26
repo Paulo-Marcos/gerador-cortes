@@ -15,6 +15,11 @@ describe('o aviso do trecho', () => {
     expect(html({})).toBe('');
   });
 
+  it('sem o trecho no corte, não oferece renderizar de novo', () => {
+    expect(html({ video_sem_registro: true })).toContain('Renderizar de novo resolve.');
+    expect(html({ video_sem_registro: true, fora_do_corte: true })).not.toContain('Renderizar de novo resolve.');
+  });
+
   it('do vídeo cujo trecho saiu inteiro, não manda renderizar de novo', () => {
     const inteiro = html({ video_tem_removido: true, fora_do_corte: true });
     expect(inteiro).toContain('O trecho inteiro foi removido.');
