@@ -58,7 +58,9 @@ export function falarDoNormal({ base, base_desde, faltam }: CurvaNormalDoCanal, 
 export const falarDaQueda = (queda: MarcaDaCurva) => `${emPontos(queda.variacao)} a menos`;
 
 export function falarDeQuemSegura({ variacao }: MarcaDaCurva): string {
-  return variacao >= 0.01 ? `${emPontos(variacao)} a mais` : 'quase ninguém saiu';
+  if (variacao >= 0.01) return `${emPontos(variacao)} a mais`;
+  // O trecho longo pode somar mais que isso, ainda que devagar.
+  return variacao < -0.01 ? `só ${emPontos(variacao)} a menos` : 'quase ninguém saiu';
 }
 
 /** Por que não há curva para mostrar; `null` quando há. */

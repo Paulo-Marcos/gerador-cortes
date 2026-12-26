@@ -191,18 +191,16 @@ class _Ritmo:
 
 def _quedas(pontos: Sequence[float], ritmo: _Ritmo) -> list[_Trecho]:
     """Os trechos em que o público cai mais que o ritmo; a queda longa é um trecho só."""
-    juntos: list[_Trecho] = []
+    trechos = []
     for de in range(len(pontos) - _PASSOS_DA_QUEDA):
         ate = de + _PASSOS_DA_QUEDA
         esperada = ritmo.perda_esperada(pontos[de], _PASSOS_DA_QUEDA)
         minimo = max(_QUEDA_MINIMA, _VEZES_O_RITMO * esperada, esperada + ritmo.acaso(esperada))
-        if _perda(pontos, de, ate) < minimo:
-            continue
-        if juntos and de <= juntos[-1][1]:
-            juntos[-1] = (juntos[-1][0], ate)
-        else:
-            juntos.append((de, ate))
-    return [_so_a_queda(pontos, ritmo, *trecho) for trecho in juntos]
+        if _perda(pontos, de, ate) >= minimo:
+            trechos.append((de, ate))
+    quedas = [_so_a_queda(pontos, ritmo, *trecho) for trecho in _juntar(trechos)]
+    # O aparo das pontas pode deixar menos que o mínimo.
+    return [queda for queda in quedas if _perda(pontos, *queda) >= _QUEDA_MINIMA]
 
 
 def _perda(pontos: Sequence[float], de: int, ate: int) -> float:
@@ -240,15 +238,46 @@ def _que_seguram(pontos: Sequence[float], ritmo: _Ritmo) -> list[_Trecho]:
         perda = pontos[de] - pontos[ate]
         if passos >= _PASSOS_DO_TRECHO_QUE_SEGURA and perda <= esperada - ritmo.acaso(esperada):
             trechos.append((de, ate))
-    return trechos
+    return [_so_o_que_segura(pontos, ritmo, *t) for t in _emendar(pontos, ritmo, _juntar(trechos))]
+
+
+def _emendar(pontos: Sequence[float], ritmo: _Ritmo, trechos: list[_Trecho]) -> list[_Trecho]:
+    """Dois trechos separados por um passo que o acaso explica são o mesmo trecho."""
+    emendados = trechos[:1]
+    for de, ate in trechos[1:]:
+        inicio, fim = emendados[-1]
+        esperada = ritmo.perda_esperada(pontos[fim], 1)
+        if de == fim + 1 and _perda(pontos, fim, de) <= esperada + ritmo.acaso(esperada):
+            emendados[-1] = (inicio, ate)
+        else:
+            emendados.append((de, ate))
+    return emendados
+
+
+def _so_o_que_segura(pontos: Sequence[float], ritmo: _Ritmo, de: int, ate: int) -> _Trecho:
+    """Tira das pontas os passos em que o público já saía no ritmo do vídeo."""
+
+    def saindo(passo: int) -> bool:
+        return _perda(pontos, passo, passo + 1) >= ritmo.perda_esperada(pontos[passo], 1) > 0
+
+    while ate - de > _PASSOS_DO_TRECHO_QUE_SEGURA and saindo(de):
+        de += 1
+    while ate - de > _PASSOS_DO_TRECHO_QUE_SEGURA and saindo(ate - 1):
+        ate -= 1
+    return de, ate
+
+
+def _juntar(trechos: list[_Trecho]) -> list[_Trecho]:
+    """Os que se encostam viram um: o trecho longo é uma marca só, com o tamanho inteiro."""
+    juntos: list[_Trecho] = []
+    for de, ate in trechos:
+        if juntos and de <= juntos[-1][1]:
+            juntos[-1] = (juntos[-1][0], max(ate, juntos[-1][1]))
+        else:
+            juntos.append((de, ate))
+    return juntos
 
 
 def _maiores(trechos: list[_Trecho], *, tamanho: Callable[[int, int], float]) -> list[_Trecho]:
-    """Os maiores que não se sobrepõem, na ordem do vídeo."""
-    escolhidos: list[_Trecho] = []
-    for de, ate in sorted(trechos, key=lambda t: tamanho(*t), reverse=True):
-        if len(escolhidos) == MAXIMO_DE_MARCAS:
-            break
-        if all(ate < outro_de or de > outro_ate for outro_de, outro_ate in escolhidos):
-            escolhidos.append((de, ate))
-    return sorted(escolhidos)
+    """Os maiores, na ordem do vídeo."""
+    return sorted(sorted(trechos, key=lambda t: tamanho(*t), reverse=True)[:MAXIMO_DE_MARCAS])

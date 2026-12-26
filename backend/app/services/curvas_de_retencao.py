@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections import deque
 from datetime import date, datetime, timedelta
 
 from app.core.logging import operational_error, operational_info
@@ -64,11 +63,12 @@ async def buscar_as_que_faltam(agora: datetime | None = None) -> int:
     cliente = await asyncio.to_thread(ClienteDaMedida, creds)
     aceitas = 0
     recusadas: list[tuple[str, str]] = []
-    fila = deque(faltam)
+    fila = list(faltam)
     for _ in range(min(len(fila), medida_28_dias.CONSULTAS_POR_RODADA)):
-        # Recusado o primeiro, prova com um do outro extremo: se for aceito, o defeito era
-        # daquele vídeo, e os do topo não prendem a fila para sempre.
-        medida = fila.pop() if recusadas and not aceitas else fila.popleft()
+        # Recusado o primeiro, prova com um da metade antiga, outro a cada dia: se for aceito,
+        # o defeito era daquele vídeo, e os recusados não prendem a fila para sempre.
+        prova = -1 - agora.toordinal() % ((len(fila) + 1) // 2)
+        medida = fila.pop(prova if recusadas and not aceitas else 0)
         try:
             pontos = await asyncio.to_thread(
                 cliente.curva, medida.video_id, medida.inicio, medida.fim
