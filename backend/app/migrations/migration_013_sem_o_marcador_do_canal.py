@@ -1,4 +1,4 @@
-"""Migration 013 — tira o `#seucanal` do que já está gravado (D-1342, RN-74).
+"""Migration 013 — tira o `#seucanal` do que já está gravado (D-1342, RN-78).
 
 O molde editorial punha `seucanal` como primeira hashtag. A gravação passou a trocá-lo
 pelo nome do canal; aqui saem os que entraram antes. As tags são limpas em todos os
@@ -13,10 +13,12 @@ from __future__ import annotations
 import json
 import re
 
+from app.domain.corte.hashtag_do_canal import eh_o_marcador
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-_NA_DESCRICAO = re.compile(r"#seucanal\b[ \t]*", re.IGNORECASE)
+# A descrição tem o que a IA escreveu, com um `#` na frente: "#@seucanal", "##SeuCanal".
+_NA_DESCRICAO = re.compile(r"#+@?seu[ _-]?canal\b[ \t]*", re.IGNORECASE)
 
 
 async def upgrade(conn: AsyncConnection) -> None:
@@ -29,11 +31,13 @@ async def upgrade(conn: AsyncConnection) -> None:
         text(
             "SELECT m.id, m.descricao_youtube, m.tags_youtube, c.youtube_url_publicado"
             " FROM metadados_cortes m LEFT JOIN cortes c ON c.id = m.corte_id"
-            " WHERE m.descricao_youtube LIKE '%seucanal%' OR m.tags_youtube LIKE '%seucanal%'"
+            " WHERE m.descricao_youtube LIKE '%seu%canal%' OR m.tags_youtube LIKE '%seu%canal%'"
         )
     )
     for id_, descricao, tags, publicado in linhas.fetchall():
-        limpa = descricao if publicado else _NA_DESCRICAO.sub("", descricao or "").rstrip()
+        limpa = descricao
+        if descricao and not publicado and _NA_DESCRICAO.search(descricao):
+            limpa = _NA_DESCRICAO.sub("", descricao).rstrip()
         await conn.execute(
             text(
                 "UPDATE metadados_cortes SET descricao_youtube = :descricao,"
@@ -50,8 +54,8 @@ def _sem_o_marcador(tags: str | None) -> str | None:
         return tags
     if not isinstance(lista, list):
         return tags
-    ficam = [tag for tag in lista if str(tag).lstrip("#").lower() != "seucanal"]
-    return json.dumps(ficam, ensure_ascii=False)
+    ficam = [tag for tag in lista if not eh_o_marcador(str(tag))]
+    return json.dumps(ficam, ensure_ascii=False) if len(ficam) < len(lista) else tags
 
 
 async def _tem(conn: AsyncConnection, tabela: str, colunas: set[str]) -> bool:

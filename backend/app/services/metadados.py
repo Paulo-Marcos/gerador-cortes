@@ -556,7 +556,7 @@ class MetadadosService:
         resultado = await com_os_capitulos_do_roteiro(corte, projeto, resultado)
         link_live = MetadadosService._gerar_link_timestampado(projeto.youtube_url, corte.inicio_seg)
         sinopse = resultado.get("sinopse", "")
-        canal = channels.identidade_do_canal_ativo().nome  # RN-74: assina no lugar do marcador
+        canal = channels.identidade_do_canal_ativo().nome  # RN-78: assina no lugar do marcador
         hashtags = trocar_marcador_do_canal(resultado.get("hashtags"), canal)
         # D-342: tags é lista PRÓPRIA (SEO oculto: nomes soletráveis + marca), separada
         # das hashtags. Sem `tags` (contrato antigo), valem as hashtags.

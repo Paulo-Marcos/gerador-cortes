@@ -128,7 +128,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     ),
     Migration(
         version=13,
-        description="RN-74 — tira o marcador `#seucanal` das descrições e das tags já gravadas",
+        description="RN-78 — tira o marcador `#seucanal` das descrições e das tags já gravadas",
         upgrade=migration_013_sem_o_marcador_do_canal.upgrade,
     ),
 )
