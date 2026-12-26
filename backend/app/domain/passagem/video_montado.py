@@ -44,6 +44,23 @@ class VideoMontado:
     def duracao_seg(self) -> float:
         return round(sum(duracao_no_video(i.inicio_seg, i.fim_seg) for i in self.itens), 1)
 
+    @property
+    def perguntas(self) -> list[tuple[str, float, float]]:
+        """Cada pergunta do roteiro, e de que segundo a que segundo do vídeo ela vai (RN-77).
+
+        Vai do começo da passagem dela até a próxima pergunta, que é o capítulo no YouTube:
+        passagem sem pergunta segue no anterior. As de antes da primeira pergunta
+        entram no dela, porque o YouTube quer o primeiro capítulo em 00:00.
+        """
+        pares = zip(self.itens, self.inicios, strict=True)
+        marcos = [(inicio, item.pergunta) for item, inicio in pares if item.pergunta]
+        inicios = [0.0, *(inicio for inicio, _ in marcos[1:])]
+        fins = [*inicios[1:], self.duracao_seg]
+        return [
+            (pergunta, inicio, fim)
+            for (_, pergunta), inicio, fim in zip(marcos, inicios, fins, strict=False)
+        ]
+
     def e_de(self, tema_id: str, itens: Sequence[ItemDaMontagem]) -> bool:
         """Se este roteiro daria este mesmo vídeo. A pergunta e o papel não mudam a imagem."""
         return self.tema_id == tema_id and [i.pedaco for i in self.itens] == [
