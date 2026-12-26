@@ -153,8 +153,11 @@ def marcar(curva: CurvaDoVideo) -> Marcas:
     # Onde o público volta para rever, a curva sobe e depois retorna: isso não é gente
     # saindo. Queda é só o que leva abaixo do menor nível já visto.
     piso = list(accumulate(miolo, min))
-    quedas = _maiores(_quedas(piso, ritmo), tamanho=lambda de, ate: piso[de] - piso[ate])
-    seguram = _maiores(_que_seguram(miolo, ritmo), tamanho=lambda de, ate: ate - de)
+    todas = _quedas(piso, ritmo)
+    quedas = _maiores(todas, tamanho=lambda de, ate: piso[de] - piso[ate])
+    seguram = _maiores(
+        _fora_das_quedas(_que_seguram(miolo, ritmo), todas), tamanho=lambda de, ate: ate - de
+    )
     return Marcas(
         quedas=tuple(marca(*trecho, piso) for trecho in quedas),
         seguram=tuple(marca(*trecho, miolo) for trecho in seguram),
@@ -265,6 +268,18 @@ def _so_o_que_segura(pontos: Sequence[float], ritmo: _Ritmo, de: int, ate: int) 
     while ate - de > _PASSOS_DO_TRECHO_QUE_SEGURA and saindo(ate - 1):
         ate -= 1
     return de, ate
+
+
+def _fora_das_quedas(trechos: list[_Trecho], quedas: list[_Trecho]) -> list[_Trecho]:
+    """A marca da queda começa um pouco antes dela: o que segura termina ali."""
+    for inicio, fim in quedas:
+        trechos = [
+            parte
+            for de, ate in trechos
+            for parte in ((de, min(ate, inicio - 1)), (max(de, fim + 1), ate))
+            if parte[1] - parte[0] >= _PASSOS_DO_TRECHO_QUE_SEGURA
+        ]
+    return trechos
 
 
 def _juntar(trechos: list[_Trecho]) -> list[_Trecho]:
