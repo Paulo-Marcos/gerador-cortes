@@ -131,8 +131,11 @@ def _voltar_ao_comeco(projeto: Projeto) -> None:
 async def recomecar(projeto_id: str) -> None:
     """Monta de novo o projeto cuja montagem falhou. RN-69."""
     async with AsyncSessionLocal() as db, db.begin():
-        _voltar_ao_comeco(await db.get_one(Projeto, projeto_id))
-    _montar_em_segundo_plano(projeto_id)
+        projeto = await db.get_one(Projeto, projeto_id)
+        _voltar_ao_comeco(projeto)
+        # A pasta do vídeo parte do id que o banco devolveu, nunca do que veio na URL.
+        id_do_banco = projeto.id
+    _montar_em_segundo_plano(id_do_banco)
 
 
 async def destravar_interrompidas() -> int:
