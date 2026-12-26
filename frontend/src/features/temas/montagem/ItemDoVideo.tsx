@@ -98,7 +98,7 @@ export function ItemDoVideo({ item, posicao, total, semVideo, andou, arrastando,
       {semVideo ? <SemVideo url={item.url_da_live} /> : null}
       <Fala texto={item.fala} />
       <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_220px]">
-        <Field rotulo="Pergunta que esta passagem responde">
+        <Field rotulo="Pergunta que esta passagem responde" ajuda="Vira capítulo do vídeo no YouTube.">
           <Textarea
             name="pergunta"
             rows={1}

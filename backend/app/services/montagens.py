@@ -114,6 +114,11 @@ async def gravar(tema_id: str, escolhas: Sequence[Escolha]) -> MontagemDoTema:
         return await _para_a_tela(db, tema, itens, do_tema)
 
 
+async def roteiro_de_agora(db: AsyncSession, tema_id: str) -> list[ItemDaMontagem]:
+    """Os itens da montagem do tema; vazio se ela não existe mais."""
+    return _itens(await _montagem(db, tema_id))
+
+
 async def _montagem(db: AsyncSession, tema_id: str) -> Montagem | None:
     return await db.scalar(
         select(Montagem)
