@@ -3,6 +3,7 @@ import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import App from '@/App';
 import { SoFireQueExiste, SoLiveQueExiste } from '@/upgrade/SoOQueExiste';
+import { ErroDaPagina, ErroDoApp } from '@/upgrade/TelaDeErro';
 import { UmaTelaPorCorte } from '@/upgrade/UmaTelaPorCorte';
 
 const EditorPage = lazy(() =>
@@ -86,7 +87,9 @@ export const router = createBrowserRouter([
   {
     path: '/',
     element: <App />,
-    children: [
+    errorElement: <ErroDoApp />,
+    // Rota sem caminho, em volta de todas as páginas: o erro de uma delas fica no miolo, com o menu.
+    children: [{ errorElement: <ErroDaPagina />, children: [
       { index: true, element: <Navigate to="/projetos" replace /> },
       { path: 'projetos', element: <BibliotecaPage /> },
       // Rota sem caminho: só pergunta se a live existe antes de abrir a tela dela.
@@ -136,7 +139,7 @@ export const router = createBrowserRouter([
         path: '*',
         element: <Erro404Page />,
       },
-    ],
+    ] }],
   },
   // Andaime de dev: fora da casca e fora do build. `import.meta.env.DEV` é
   // estático — em produção o Vite remove as rotas e os dois chunks junto.
@@ -144,6 +147,7 @@ export const router = createBrowserRouter([
     ? [
         {
           path: '/upgrade/kit',
+          errorElement: <ErroDoApp />,
           element: (
             <Suspense fallback={null}>
               <UpgradeKitPage />
