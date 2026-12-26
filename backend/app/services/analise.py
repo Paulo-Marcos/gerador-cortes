@@ -24,7 +24,7 @@ from app.domain.projeto.transcricao_utils import motivo_transcricao_inutilizavel
 from app.models import Corte, CorteSnapshot, Projeto, StatusProjeto
 from app.services import depois_da_analise, juncao_das_analises, registro_da_cadeia
 from app.services.canal import editorial_skills
-from app.services.ciclo_de_vida import exigir_a_live, mudar_projeto
+from app.services.ciclo_de_vida import exigir_a_live, live_a_analisar, mudar_projeto
 from app.services.claude_ia import SKILL_CORTES, ClaudeIaService, _carregar_transcricao_raw
 from app.services.pedidos_por_fora import como_analise
 from app.services.tasks import fire_and_forget
@@ -155,7 +155,7 @@ class AnaliseService:
         """Apaga os cortes e refaz a análise do zero, para quando o guia mudou; devolve quantos
         saíram. O projeto volta a `pronto` antes de a análise partir (D-703)."""
         async with AsyncSessionLocal() as db, db.begin():
-            projeto = await db.get(Projeto, projeto_id)
+            projeto = await live_a_analisar(db, projeto_id)
             if not projeto:
                 raise NaoEncontrado("Projeto não encontrado")
             if not projeto.transcricao_raw:

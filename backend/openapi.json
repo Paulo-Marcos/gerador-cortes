@@ -15140,6 +15140,24 @@
         "title": "VersaoResponse",
         "type": "object"
       },
+      "VideoDaMontagemResponse": {
+        "properties": {
+          "ja_existia": {
+            "title": "Ja Existia",
+            "type": "boolean"
+          },
+          "projeto_id": {
+            "title": "Projeto Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "projeto_id",
+          "ja_existia"
+        ],
+        "title": "VideoDaMontagemResponse",
+        "type": "object"
+      },
       "VideoFrenteAoCanal": {
         "properties": {
           "duracao_seg": {
@@ -23640,6 +23658,49 @@
           }
         },
         "summary": "Gravar Montagem",
+        "tags": [
+          "Temas"
+        ]
+      }
+    },
+    "/api/montagens/{tema_id}/gerar": {
+      "post": {
+        "description": "Começa a montar o vídeo do roteiro, num projeto novo; o mesmo roteiro não gera dois. RN-69.",
+        "operationId": "gerar_video_api_montagens__tema_id__gerar_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tema_id",
+            "required": true,
+            "schema": {
+              "title": "Tema Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoDaMontagemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Gerar Video",
         "tags": [
           "Temas"
         ]

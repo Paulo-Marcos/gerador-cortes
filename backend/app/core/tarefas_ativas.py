@@ -84,6 +84,7 @@ TAREFAS_BACKGROUND: tuple[tuple[str, str, str, str], ...] = (
     ("ingestao-", "ingestao", "projeto", "Baixando e transcrevendo"),
     # D-1286: a live já baixada transcrita no computador (RN-49), sem a ingestão.
     ("transcricao-local-", "ingestao", "projeto", "Transcrevendo no computador"),
+    ("montagem-", "ingestao", "projeto", "Montando o vídeo"),
     (NOME_DA_CADEIA, "analise", "projeto", "Analisando a live com o Claude e o Gemini"),
     ("reinicio-analise-", "analise", "projeto", "Analisando a live com o Claude e o Gemini"),
     ("reanalise-", "analise", "projeto", "Reanalisando transcrição"),

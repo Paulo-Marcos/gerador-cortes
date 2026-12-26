@@ -81,6 +81,9 @@ class Projeto(Base):
     # JSON de `domain/projeto/cadeia_da_analise`. Nulo = a live não a pediu, como toda live
     # anterior à regra: é o que impede a atualização do app de analisar as antigas sozinha.
     cadeia_da_analise: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
+    # RN-69: o roteiro com que este vídeo foi montado, JSON de `domain/passagem/video_montado`.
+    # Nulo = live do YouTube, como todo projeto anterior à regra.
+    montagem: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
     criado_em: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     atualizado_em: Mapped[datetime] = mapped_column(
         DateTime, default=datetime.utcnow, onupdate=datetime.utcnow

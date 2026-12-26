@@ -19,8 +19,10 @@ from pathlib import Path
 from app.core.channel_paths import projetos_dir
 from app.infrastructure.ffmpeg_runner import probe_duracao, run_ffmpeg_simple
 
-# Sobra de cada lado: sem recodificar, a fala não pode depender do quadro exato.
-_MARGEM_SEG = 1.0
+# Sobra de cada lado. Corrigir a webcam atrasada busca o quadro até 1,5 s fora do intervalo.
+_MARGEM_SEG = 2.0
+# A live não começa exatamente no zero: o primeiro quadro pode vir um pouco depois.
+_ATRASO_DO_COMECO_SEG = 1.0
 # No fim da live, imagem e som não acabam no mesmo instante.
 _FOLGA_NO_FIM_DA_LIVE_SEG = 2.0
 
@@ -40,11 +42,8 @@ async def copiar(original: Path, destino: Path, inicio_seg: float, fim_seg: floa
     Quem já tem uma cópia boa não a refaz. Em qualquer falha levanta, sem deixar resto e
     sem tocar na cópia que houvesse.
     """
-    if destino.is_file():
-        try:
-            return await _conferir(destino, inicio_seg, fim_seg - _FOLGA_NO_FIM_DA_LIVE_SEG)
-        except (CopiaIncompleta, RuntimeError):
-            pass  # estragou no disco: o original ainda está aqui, copia de novo
+    if await esta_inteira(destino, inicio_seg, fim_seg):
+        return
 
     duracao = await probe_duracao(original)
     if duracao is None or fim_seg > duracao + _FOLGA_NO_FIM_DA_LIVE_SEG:
@@ -59,6 +58,17 @@ async def copiar(original: Path, destino: Path, inicio_seg: float, fim_seg: floa
         os.replace(parcial, destino)
     finally:
         parcial.unlink(missing_ok=True)
+
+
+async def esta_inteira(arquivo: Path, inicio_seg: float, fim_seg: float) -> bool:
+    """Se a cópia existe e não estragou no disco."""
+    if not arquivo.is_file():
+        return False
+    try:
+        await _conferir(arquivo, inicio_seg, fim_seg - _FOLGA_NO_FIM_DA_LIVE_SEG)
+    except (CopiaIncompleta, RuntimeError):
+        return False
+    return True
 
 
 def _comando(original: Path, saida: Path, inicio_seg: float, fim_seg: float) -> list[str]:
@@ -87,8 +97,7 @@ async def _conferir(arquivo: Path, inicio_seg: float, fim_seg: float) -> None:
         if tipo in bordas and instante not in ("", "N/A"):
             primeiro, ultimo = bordas[tipo]
             bordas[tipo] = (min(primeiro, float(instante)), max(ultimo, float(instante)))
-    # A live não começa exatamente no zero: o primeiro quadro pode vir um pouco depois.
-    comeco = max(inicio_seg, _MARGEM_SEG)
+    comeco = max(inicio_seg, _ATRASO_DO_COMECO_SEG)
     if any(primeiro > comeco or ultimo < fim_seg for primeiro, ultimo in bordas.values()):
         raise CopiaIncompleta("a cópia não ficou com a passagem inteira")
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -128,6 +129,7 @@ async def _do_tema(db: AsyncSession, tema_id: str) -> list[ItemDaMontagem]:
             inicio_seg=p.inicio_seg,
             fim_seg=p.fim_seg,
             fala=p.fala,
+            sincronia=json.loads(p.sincronia) if p.sincronia else None,
         )
         for p in guardadas
     ]

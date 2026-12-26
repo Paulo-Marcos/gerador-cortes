@@ -27,7 +27,7 @@ from app.domain.projeto.retomada_da_live import (
 )
 from app.domain.projeto.transcricao_utils import TranscricaoIndisponivelError
 from app.models import Projeto, StatusProjeto
-from app.services import cadeia_da_analise, transcricao_em_segundo_plano
+from app.services import cadeia_da_analise, transcricao_em_segundo_plano, video_da_montagem
 from app.services.ciclo_de_vida import mudar_projeto
 from app.services.ingestao import IngestaoService
 from app.services.refazer_transcricao import refazer_transcricao_da_live
@@ -87,6 +87,11 @@ async def _retomar(projeto_id: str) -> LiveReiniciada:
             raise _ForaDoErro(
                 f"Só a live em erro se reinicia por aqui: esta está em '{projeto.status}'."
             )
+        if projeto.montagem is not None:
+            await video_da_montagem.recomecar(projeto_id)
+            return LiveReiniciada(
+                projeto_id, EtapaDaRetomada.MONTAR, "Recomecei a montagem do vídeo."
+            )
         etapa = escolher_etapa_da_retomada(
             tem_transcricao=tem_transcricao_com_fala(projeto.transcricao_raw),
             tem_video_no_disco=_tem_video_no_disco(projeto),
@@ -111,6 +116,7 @@ _PELA_ETAPA = {
     EtapaDaRetomada.BAIXAR: "pelo download",
     EtapaDaRetomada.TRANSCREVER: "pela transcrição",
     EtapaDaRetomada.ANALISAR: "pela análise",
+    EtapaDaRetomada.MONTAR: "pela montagem do vídeo",
 }
 
 

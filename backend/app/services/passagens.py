@@ -16,6 +16,7 @@ from app.domain.passagem.passagem_guardada import (
     intervalo_da_passagem,
     nome_do_tema,
 )
+from app.domain.passagem.video_montado import recusar_se_montado
 from app.domain.projeto.fala_do_intervalo import fala_do_intervalo
 from app.models import Corte, Montagem, PassagemGuardada, Projeto, Tema
 from app.services import videos_das_passagens
@@ -92,6 +93,8 @@ async def listar_do_corte(corte_id: str) -> list[PassagemNoTema]:
     """
     async with AsyncSessionLocal() as db:
         corte, projeto = await _corte_e_projeto(db, corte_id)
+        if projeto.montagem is not None:
+            return []  # vídeo montado: não é pedaço de live nenhuma (RN-69)
         do_corte = Intervalo(corte.inicio_seg, corte.fim_seg)
         linhas = await db.execute(
             select(PassagemGuardada, Tema.nome)
@@ -116,6 +119,7 @@ async def guardar(
     nome, anotacao = nome_do_tema(tema), anotacao.strip()
     async with AsyncSessionLocal() as db:
         corte, projeto = await _corte_e_projeto(db, corte_id)
+    recusar_se_montado(projeto.montagem)
     intervalo = intervalo_da_passagem(
         inicio_seg,
         fim_seg,

@@ -562,7 +562,7 @@ class MetadadosService:
         # para as hashtags preserva o comportamento dos cortes já gerados.
         tags = resultado.get("tags") or hashtags
         capitulos_str = formatar_bloco_capitulos(resultado.get("chapters"))
-        creditos = CREDITOS_TEMPLATE.format(link_live=link_live)
+        creditos = CREDITOS_TEMPLATE.format(link_live=link_live) if link_live else ""
         hashtags_str = " ".join(f"#{tag}" for tag in hashtags)
         # Ordem da descrição: gancho+corpo (sinopse) → capítulos → créditos → hashtags.
         blocos = [sinopse, capitulos_str, creditos, hashtags_str]
@@ -775,9 +775,9 @@ class MetadadosService:
 
     @staticmethod
     def _gerar_link_timestampado(youtube_url: str, inicio_seg: float) -> str:
-        """Gera link YouTube com ?t=Xs (timestamp de início do corte)."""
+        """Gera link YouTube com ?t=Xs (início do corte); vazio no vídeo montado (RN-69)."""
         parsed = urlparse(youtube_url)
         params = parse_qs(parsed.query)
         params["t"] = [str(int(inicio_seg))]
         novo_query = urlencode({k: v[0] for k, v in params.items()})
-        return urlunparse(parsed._replace(query=novo_query))
+        return urlunparse(parsed._replace(query=novo_query)) if youtube_url else ""

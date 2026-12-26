@@ -103,6 +103,22 @@ async def obter_medida_em_dia(
         return await _medir_e_gravar(projeto_id, video, live.layout)
 
 
+async def obter_medida_sem_gravar(projeto_id: str, video: Path | None) -> dict | None:
+    """A medida em dia desta live, para o vídeo montado que só a lê (RN-69).
+
+    Medida agora se for preciso, mas nada se grava nela. Sem o vídeo, vale a que houver.
+    """
+    async with _vez_da_live(projeto_id):
+        live = await _ler_live(projeto_id)
+        if live is None:
+            return None
+        if video is None:
+            return live.medida if live.medida and live.medida.get("versao") == VERSAO else None
+        if live.medida and await _esta_em_dia(live.medida, live.layout, video):
+            return live.medida
+        return await _medir(video, live.layout)
+
+
 @dataclass(frozen=True)
 class _Live:
     medida: dict | None
@@ -122,7 +138,8 @@ def _vez_da_live(projeto_id: str) -> asyncio.Lock:
 async def _ler_live(projeto_id: str) -> _Live | None:
     async with AsyncSessionLocal() as db:
         projeto = await db.get(Projeto, projeto_id)
-        if projeto is None:
+        # O vídeo montado já saiu com a webcam no lugar: corrigi-lo de novo a tiraria (RN-69).
+        if projeto is None or getattr(projeto, "montagem", None) is not None:
             return None
         return _Live(
             medida=json.loads(projeto.sincronia_da_live) if projeto.sincronia_da_live else None,

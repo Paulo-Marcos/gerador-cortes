@@ -15,12 +15,13 @@ def fala_do_intervalo(transcricao: list[dict], inicio_seg: float, fim_seg: float
     return " ".join(
         texto
         for linha in limpar_e_ordenar_transcricao(transcricao)
-        for texto, instante in _palavras_com_tempo(linha)
+        for texto, instante in palavras_com_tempo(linha)
         if inicio_seg <= instante < fim_seg
     )
 
 
-def _palavras_com_tempo(linha: dict) -> list[tuple[str, float]]:
+def palavras_com_tempo(linha: dict) -> list[tuple[str, float]]:
+    """Cada palavra da linha e o instante dela na live."""
     if linha.get("palavras"):
         return [
             (decodificar_entidades_da_legenda(p["texto"]).strip(), float(p["inicio_seg"]))

@@ -56,15 +56,36 @@ def montar_corte_com_imagem_adiantada(
     quadro original.
     """
     inicio, fim = trecho
-    entradas, filtros, base = [], [], "0:v"
+    leituras, filtros, base = planejar_colagens(trecho, pedacos)
+    entradas = [
+        f'-fflags +genpts -ss {seg_to_hms(busca)} -t {duracao:.3f} -i "{video.name}"'
+        for busca, duracao in leituras
+    ]
+    return (
+        f'pushd "{video.parent}" && ffmpeg -y -nostdin '
+        f'-fflags +genpts -ss {seg_to_hms(inicio)} -i "{video.name}" {" ".join(entradas)} '
+        f"-t {seg_to_hms(fim - inicio)} "
+        f'-filter_complex "{";".join(filtros)}" -map "[{base}]" -map 0:a:0 '
+        f"-c:v libx264 -preset ultrafast -fps_mode cfr -c:a pcm_s16le "
+        f"-avoid_negative_ts make_zero "
+        f'"{saida}" && popd'
+    )
+
+
+def planejar_colagens(
+    trecho: tuple[float, float], pedacos: tuple[ImagemAdiantada, ...]
+) -> tuple[list[tuple[float, float]], list[str], str]:
+    """As leituras extras da fonte (de onde e quanto), os filtros e o nome da imagem pronta.
+
+    As leituras são as entradas 1, 2, ... do comando; a 0 é a fonte a partir do trecho.
+    """
+    inicio, _ = trecho
+    leituras, filtros, base = [], [], "0:v"
     for n, (caixa, atraso_ms, janelas) in enumerate(_agrupar(pedacos), start=1):
         comeco, termino = janelas[0][0] - inicio, janelas[-1][1] - inicio
         busca = max(0.0, inicio + comeco + (atraso_ms - RECUO_MS) / 1000)
         # Negativo quando nem o fim do pedaço tem fonte (parte adiantada no zero da live).
-        duracao = max(0.1, inicio + termino + atraso_ms / 1000 - busca + _SOBRA_SEG)
-        entradas.append(
-            f'-fflags +genpts -ss {seg_to_hms(busca)} -t {duracao:.3f} -i "{video.name}"'
-        )
+        leituras.append((busca, max(0.1, inicio + termino + atraso_ms / 1000 - busca + _SOBRA_SEG)))
         # O quadro lido em `busca` pertence ao instante `busca - atraso` da live.
         desloca = busca - atraso_ms / 1000 - inicio - FOLGA_MS / 1000
         recorte, x, y = "", 0, 0
@@ -75,15 +96,7 @@ def montar_corte_com_imagem_adiantada(
         filtros.append(f"[{n}:v]setpts=PTS+({desloca:.3f})/TB{recorte}[a{n}]")
         filtros.append(f"[{base}][a{n}]overlay='if({quando},{x},W)':{y}:eof_action=pass[v{n}]")
         base = f"v{n}"
-    return (
-        f'pushd "{video.parent}" && ffmpeg -y -nostdin '
-        f'-fflags +genpts -ss {seg_to_hms(inicio)} -i "{video.name}" {" ".join(entradas)} '
-        f"-t {seg_to_hms(fim - inicio)} "
-        f'-filter_complex "{";".join(filtros)}" -map "[{base}]" -map 0:a:0 '
-        f"-c:v libx264 -preset ultrafast -fps_mode cfr -c:a pcm_s16le "
-        f"-avoid_negative_ts make_zero "
-        f'"{saida}" && popd'
-    )
+    return leituras, filtros, base
 
 
 def _agrupar(

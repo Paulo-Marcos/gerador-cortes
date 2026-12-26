@@ -51,6 +51,9 @@ class PassagemGuardada(Base):
     fala: Mapped[str] = mapped_column(Text, default="")
     # O porquê, escrito pelo operador; opcional.
     anotacao: Mapped[str] = mapped_column(Text, default="")
+    # O atraso da webcam no intervalo, JSON de `domain/projeto/trecho_da_live`. Nulo: a live
+    # ainda está no app, ou nunca foi medida (RN-69).
+    sincronia: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
     criado_em: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
 

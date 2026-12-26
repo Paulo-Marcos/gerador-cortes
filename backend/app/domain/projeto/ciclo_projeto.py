@@ -26,6 +26,7 @@ STATUS_DO_PROJETO = frozenset(
 #
 #   * -> erro                  ingestão ou análise falharam
 #   erro/baixando -> pendente  reiniciar download (um ou todos os falhados)
+#   pronto -> pendente         remontar o vídeo montado que foi limpo do disco (RN-69)
 #   * -> pronto                reanalisar e refazer transcrição (D-444) voltam
 #                              o projeto para "pronto para analisar"
 #   analisando -> anterior     a análise falhou e devolve o status de antes
@@ -34,7 +35,7 @@ _TRANSICOES: dict[str, frozenset[str]] = {
     PENDENTE: frozenset({BAIXANDO, ERRO}),
     BAIXANDO: frozenset({TRANSCREVENDO, PENDENTE, ERRO}),
     TRANSCREVENDO: frozenset({PRONTO, ERRO}),
-    PRONTO: frozenset({ANALISANDO, ERRO}),
+    PRONTO: frozenset({ANALISANDO, PENDENTE, ERRO}),
     ANALISANDO: frozenset({ANALISADO, PRONTO, ERRO}),
     ANALISADO: frozenset({ANALISANDO, PRONTO, ERRO}),
     ERRO: frozenset({PENDENTE, PRONTO, ANALISANDO}),

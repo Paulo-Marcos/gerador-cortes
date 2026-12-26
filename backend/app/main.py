@@ -67,6 +67,7 @@ from app.services import (
     pasta_de_rerender,
     retomada_da_cadeia,
     transcricao_interrompida,
+    video_da_montagem,
     youtube_stats,
 )
 from app.services import channels as channels_service
@@ -111,6 +112,12 @@ async def lifespan(app: FastAPI):
         logger.warning("[Settings] Falha ao migrar configs para o banco: %s", e)
 
     await init_db()
+
+    # RN-69: antes da de baixo, que mandaria o vídeo montado refazer a transcrição.
+    try:
+        await video_da_montagem.destravar_interrompidas()
+    except Exception as e:  # noqa: BLE001 — destravar status não impede o app de subir
+        logger.warning("[Main] Erro ao destravar montagens interrompidas: %s", e)
 
     # D-1287: a live que o reinício pegou transcrevendo ficaria presa nesse status.
     try:

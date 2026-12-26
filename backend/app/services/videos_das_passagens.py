@@ -12,9 +12,10 @@ from app.domain.compartilhado.erros import PedidoInvalido
 from app.domain.compartilhado.time_convert import seg_to_hms_short
 from app.domain.compartilhado.url_do_youtube import id_do_video
 from app.domain.passagem.montagem import ItemDaMontagem, itens_do_json
+from app.domain.passagem.video_montado import VideoMontado
 from app.infrastructure import video_da_passagem
 from app.infrastructure.ffmpeg_runner import probe_duracao
-from app.models import Montagem, PassagemGuardada, Projeto
+from app.models import Montagem, PassagemGuardada, Projeto, StatusProjeto
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
@@ -120,12 +121,25 @@ async def soltar_se_ninguem_usa(pedaco: PedacoDaLive, db: AsyncSession) -> None:
         logger.warning("[Passagens] %s não saiu do disco", pedaco.arquivo.name, exc_info=True)
 
 
+async def soltar_as_do_video(montagem: str, db: AsyncSession) -> None:
+    """As cópias que só o vídeo montado segurava: ele ficou pronto, ou foi removido (RN-69)."""
+    for pedaco in {pedaco_de(i) for i in VideoMontado.do_json(montagem).itens}:
+        await soltar_se_ninguem_usa(pedaco, db)
+
+
 async def _em_uso(db: AsyncSession) -> set[PedacoDaLive]:
-    """Todo pedaço que não pode sair do disco: os dos temas e os das montagens (RN-66)."""
+    """Todo pedaço que não pode sair do disco: os dos temas, os das montagens (RN-66) e os
+    do vídeo que ainda não ficou pronto (RN-69)."""
     so_o_pedaco = load_only(
         PassagemGuardada.video_id, PassagemGuardada.inicio_seg, PassagemGuardada.fim_seg
     )
     guardadas = await db.scalars(select(PassagemGuardada).options(so_o_pedaco))
     montagens = await db.scalars(select(Montagem.itens))
     nas_montagens = [item for itens in montagens for item in itens_do_json(itens)]
-    return {pedaco_de(p) for p in [*guardadas, *nas_montagens]}
+    inacabados = await db.scalars(
+        select(Projeto.montagem).where(
+            Projeto.montagem.is_not(None), Projeto.status != StatusProjeto.PRONTO
+        )
+    )
+    nos_videos = [item for m in inacabados for item in VideoMontado.do_json(m or "").itens]
+    return {pedaco_de(p) for p in [*guardadas, *nas_montagens, *nos_videos]}
