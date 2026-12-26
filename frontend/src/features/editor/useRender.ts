@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { progressFromPipelineArtifacts } from '@/features/post-production/postProductionNavigation';
 import type { FaseRender } from '@/features/post-production/renderEtapas';
+import { statusBrutoKey } from '@/shared/chavesDeCache';
 import type { PipelineStatusResponse } from '@/types/models';
 import { renderApi } from './api/render';
 import { viuRodarNestaVisita } from './editorEditState';
@@ -121,6 +122,7 @@ const renderFinalMarcado = (corteId: string) =>
   Boolean(corteId) && window.localStorage.getItem(chaveDoRenderFinal(corteId)) === 'running';
 
 export function useRenderFinal(corteId: string, reacoes: ReacoesDoRenderFinal) {
+  const qc = useQueryClient();
   const renderFinal = useRenderizarRemotion(corteId);
   const [marcado, setMarcado] = useState(() => renderFinalMarcado(corteId));
   const [modalDeInicioAberto, setModalDeInicioAberto] = useState(false);
@@ -141,9 +143,11 @@ export function useRenderFinal(corteId: string, reacoes: ReacoesDoRenderFinal) {
     if (!acabou) return;
     window.localStorage.removeItem(chaveDoRenderFinal(corteId));
     setMarcado(false);
+    // RN-76: o vídeo novo tira o aviso de "final de um bruto anterior".
+    void qc.invalidateQueries({ queryKey: statusBrutoKey(corteId) });
     reacoesRef.current.aoMudarStatus();
     reacoesRef.current.aoAcabar?.({ concluiu, falhou, status, assistiu: assistiuRef.current });
-  }, [corteId, marcado, pipelineStatus.data, statusLidoEm, visitaDesde, renderFinal.isPending]);
+  }, [corteId, marcado, pipelineStatus.data, statusLidoEm, visitaDesde, renderFinal.isPending, qc]);
 
   function iniciar(opcoes: OpcoesDoRenderFinal) {
     if (!corteId) return;

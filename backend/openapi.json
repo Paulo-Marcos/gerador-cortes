@@ -13622,6 +13622,11 @@
             "title": "Corte Id",
             "type": "string"
           },
+          "final_defasado": {
+            "default": false,
+            "title": "Final Defasado",
+            "type": "boolean"
+          },
           "sincronia_mudou": {
             "default": false,
             "title": "Sincronia Mudou",
@@ -13638,7 +13643,8 @@
           "clip_path",
           "clip_gerado",
           "bruto_defasado",
-          "sincronia_mudou"
+          "sincronia_mudou",
+          "final_defasado"
         ],
         "title": "StatusCorteBrutoResponse",
         "type": "object"
@@ -13673,6 +13679,11 @@
               }
             ],
             "title": "Descricao Youtube"
+          },
+          "final_defasado": {
+            "default": false,
+            "title": "Final Defasado",
+            "type": "boolean"
           },
           "grade_pronta": {
             "title": "Grade Pronta",
@@ -13769,6 +13780,7 @@
           "grade_pronta",
           "overlays_prontos",
           "video_pronto",
+          "final_defasado",
           "thumbnail_pronta",
           "metadados_completos",
           "pronto_publicar",
