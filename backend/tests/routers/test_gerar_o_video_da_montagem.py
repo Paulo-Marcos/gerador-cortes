@@ -460,6 +460,23 @@ async def test_remover_o_projeto_no_meio_nao_deixa_video_sem_dono(
 
 
 @pytest.mark.asyncio
+async def test_remover_durante_a_emenda_apaga_o_que_ela_gravou(cliente, sessoes, raiz, monkeypatch):
+    original = emenda_das_passagens.emendar
+    gravou = []
+
+    async def _emendar(pedacos, destino, avancar):
+        (novo,) = set(await _projetos(sessoes)) - {"p1", "p2"}
+        assert (await cliente.delete(f"/api/projetos/{novo}")).status_code == 200
+        await original(pedacos, destino, avancar)
+        gravou.append(destino.is_file())
+
+    monkeypatch.setattr(emenda_das_passagens, "emendar", _emendar)
+    projeto_id = await _gerar(cliente)
+    assert gravou == [True]
+    assert not (raiz / projeto_id).exists()
+
+
+@pytest.mark.asyncio
 async def test_removido_durante_a_medida_nem_comeca_a_emendar(cliente, sessoes, monkeypatch):
     pedidos = _imagens_pedidas(monkeypatch)
 
