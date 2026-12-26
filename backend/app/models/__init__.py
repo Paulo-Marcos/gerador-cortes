@@ -3,6 +3,7 @@
 O pacote reexporta tudo para que `from app.models import X` siga valendo.
 """
 
+from app.models.assuntos import AssuntoDaLive
 from app.models.base import (
     Base,
     StatusCorte,
@@ -33,6 +34,7 @@ from app.models.shorts import (
 from app.models.snapshots import CorteSnapshot, ShortSnapshot
 
 __all__ = [
+    "AssuntoDaLive",
     "AvaliacaoBruto",
     "AvaliacaoThumbnail",
     "Base",

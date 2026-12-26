@@ -146,5 +146,9 @@ def retomar(provider: ProviderIA) -> None:
 
 async def como_lote(trabalho: Coroutine[Any, Any, T]) -> T:
     """Roda `trabalho` esperando o "Retomar" a cada chamada de IA, em vez de falhar."""
-    _espera_a_retomada.set(True)
-    return await trabalho
+    antes = _espera_a_retomada.set(True)
+    try:
+        return await trabalho
+    finally:
+        # Quem segue na mesma tarefa depois do lote volta a ser recusado na hora (RN-75).
+        _espera_a_retomada.reset(antes)

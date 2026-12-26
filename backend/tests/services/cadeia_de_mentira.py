@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import sys
 import threading
 from pathlib import Path
@@ -54,6 +55,7 @@ class IasDeMentira:
 
     def __init__(self) -> None:
         self.chamadas: list[tuple[str, str]] = []
+        self.mapas: list[str] = []  # RN-75: quem fez o mapa de assuntos, à parte
         self.quebradas: dict[str, str] = {}
         # (ia, etapa) que fica presa até `soltar`, para olhar a cadeia no meio.
         self.segurar: tuple[str, str] | None = None
@@ -68,6 +70,10 @@ class IasDeMentira:
         return [(ia, etapa) for ia, etapa in self.chamadas if etapa != "analise"]
 
     def responder(self, ia: str, prompt: str) -> dict:
+        if '"ultimo_bloco"' in prompt:
+            self.mapas.append(ia)
+            fim = int(re.findall(r"^\[(\d+)\] \(", prompt, re.MULTILINE)[-1])
+            return {"assuntos": [{"bloco": 0, "titulo": "Assunto"}], "ultimo_bloco": fim}
         corte = next((c for todos in CORTES.values() for c in todos if f"{c[0]}\n" in prompt), None)
         etapa = corte[0] if corte else "analise"
         self.chamadas.append((ia, etapa))

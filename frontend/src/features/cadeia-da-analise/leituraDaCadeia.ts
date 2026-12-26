@@ -15,14 +15,20 @@ export function nomeDaEtapa(etapa: EtapaDaCadeia, cadeia: SituacaoDaCadeia): str
   return `Trechos do corte ${corteDaVez} de ${cadeia.trechos_total}`;
 }
 
+/** RN-75: cortes e trechos saíram; a falha do mapa não deixa a análise incompleta. */
+const soFaltaOMapa = (cadeia: SituacaoDaCadeia) =>
+  cadeia.assuntos?.situacao === 'falhou' && cadeia.etapas.every((e) => e.situacao === 'feita');
+
 export function tituloDaCadeia(cadeia: SituacaoDaCadeia): string {
   if (cadeia.aguardando_a_vez) return 'Na fila para a análise';
+  if (cadeia.assuntos?.situacao === 'rodando') return 'Separando os assuntos da live';
   if (cadeia.em_curso) return 'Analisando a live';
-  return 'A análise ficou incompleta';
+  return soFaltaOMapa(cadeia) ? 'Faltaram os assuntos da live' : 'A análise ficou incompleta';
 }
 
 export function detalheDaCadeia(cadeia: SituacaoDaCadeia): string | null {
   if (cadeia.aguardando_a_vez) return 'começa sozinha quando a live da frente terminar';
+  if (cadeia.assuntos?.situacao === 'rodando') return 'os cortes e os trechos já saíram';
   if (cadeia.em_curso) return 'pode fechar a tela: segue sozinha até os trechos';
   return null;
 }
@@ -37,11 +43,13 @@ export function cadeiaVisivel(cadeia: SituacaoDaCadeia | undefined): cadeia is S
 }
 
 /** Ainda pode mudar sem gesto nenhum nesta tela? A IA que falhou espera o operador; os
- * trechos que falharam podem estar saindo pelo lote de todos os cortes, que não avisa o fim. */
+ * trechos que falharam podem estar saindo pelo lote de todos os cortes, e os assuntos pelo
+ * editor, que não avisam o fim. */
 export function cadeiaPodeAndar(cadeia: SituacaoDaCadeia | undefined): boolean {
   return Boolean(
     cadeia &&
       (cadeia.em_curso ||
+        cadeia.assuntos ||
         cadeia.etapas.some(
           (e) => e.situacao === 'pendente' || (e.etapa === 'trechos' && e.situacao === 'falhou'),
         )),
