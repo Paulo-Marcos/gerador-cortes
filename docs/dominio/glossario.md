@@ -36,7 +36,7 @@ São cinco ideias diferentes que o código e a tela às vezes chamam pelo mesmo 
 | **Bloco** | Um pedaço do corte na **ordem de exibição**: a lista de blocos é a EDL do corte. Lista vazia = ordem cronológica. | `Corte.arranjo_blocos`; `domain/corte/arranjo_blocos.py` | desvio (os dois se compõem: cada bloco é subtraído dos seus desvios) |
 | **Segmento (do short)** | Um pedaço do **bruto** que entra no short, na ordem que o operador escolheu. Lista vazia = janela única. | `Short.segmentos`; `domain/short/segmentos_short.py` (RN-09) | segmento detectado |
 | **Segmento detectado** | Um corte de cena achado automaticamente (PySceneDetect) no bruto do corte. Só uma sugestão. | `Corte.segmentos_detectados` | segmento do short |
-| **Região (de layout)** | Um intervalo de **tempo** do corte com um modo de exibição: `full` ou `compartilhada`. | `layout_youtube.regioes`; `domain/corte/youtube_layout.py` | região do quadro |
+| **Região (de layout)** | Um intervalo de **tempo** do corte com um modo de exibição: `full` ou `compartilhada`. Gravado no tempo do **bruto**; na troca do bruto, segue o trecho da live (RN-72). | `layout_youtube.regioes`; `domain/corte/youtube_layout.py` | região do quadro |
 | **Região (do quadro)** | Uma **área** do vídeo de origem com nome (a facecam, a tela compartilhada), recortada e recolocada num slot. | presets de palco; `domain/short/palco_short.py` (`Recorte.regiao`) | região de layout |
 
 ### Pronto, agendado, no ar
