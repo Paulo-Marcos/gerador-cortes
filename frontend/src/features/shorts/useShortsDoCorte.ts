@@ -14,6 +14,7 @@ import type {
 } from '@/types/presets';
 import { type AtualizarPostBody, type CapaDoShortApi, type GerarCapaBody, shortsApi, type AtualizarShortBody } from './shortsApi';
 import { brutoNaTela, FIRES_KEY } from './useFires';
+import { relerAvisoDaCapa } from './releituraDaCapa';
 import { transcricaoDoCorteKey } from './legendasDoCorte';
 import type { ProviderIA } from '@/lib/providerIa';
 
@@ -26,8 +27,7 @@ export const gerarPostKey = (shortId: string) => ['shorts', 'post', 'gerar', sho
 
 /** D-565 (onda 4): o quadro de capa de UM short. */
 export const capaDoShortKey = (shortId: string) => ['shorts', 'capa', shortId] as const;
-export const promptDaCapaKey = (shortId: string) =>
-  ['shorts', 'capa', 'prompt', shortId] as const;
+export const promptDaCapaKey = (shortId: string) => ['shorts', 'capa', 'prompt', shortId] as const;
 
 /** Prefixo de tudo que descreve palco — invalidar aqui atinge o corte E os shorts. */
 export const PALCO_KEY = ['shorts', 'palco'] as const;
@@ -562,10 +562,10 @@ export function useGerarCapa(shortId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: GerarCapaBody) => shortsApi.gerarCapa(shortId, body),
-    onSuccess: (parcial) =>
-      qc.setQueryData(capaDoShortKey(shortId), (antigo: CapaDoShortApi | undefined) =>
-        antigo ? { ...antigo, ...parcial } : antigo,
-      ),
+    onSuccess: (parcial) => {
+      qc.setQueryData<CapaDoShortApi>(capaDoShortKey(shortId), (antigo) => antigo && { ...antigo, ...parcial });
+      relerAvisoDaCapa(qc);
+    },
   });
 }
 
@@ -605,10 +605,10 @@ export function useSubirArteDaCapa(shortId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (arquivo: File) => shortsApi.subirArteDaCapa(shortId, arquivo),
-    onSuccess: (parcial) =>
-      qc.setQueryData(capaDoShortKey(shortId), (antigo: CapaDoShortApi | undefined) =>
-        antigo ? { ...antigo, ...parcial } : antigo,
-      ),
+    onSuccess: (parcial) => {
+      qc.setQueryData<CapaDoShortApi>(capaDoShortKey(shortId), (antigo) => antigo && { ...antigo, ...parcial });
+      relerAvisoDaCapa(qc);
+    },
   });
 }
 
