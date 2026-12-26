@@ -1,4 +1,5 @@
 """RN-61: roda a cadeia da live no backend: Claude, Gemini e os trechos dos cortes novos.
+No fim vem o mapa de assuntos (RN-75), que só a live nova pede.
 
 Morava em três lugares: a ingestão parava em `pronto` à espera de um clique, o "As duas"
 era um laço no navegador (fechar a aba perdia a segunda IA) e os trechos dependiam de
@@ -18,14 +19,16 @@ import logging
 from dataclasses import dataclass
 
 from app.core.por_loop import PorLoop
-from app.core.tarefas_ativas import NOME_DA_CADEIA
+from app.core.tarefas_ativas import NOME_DA_CADEIA, NOME_DOS_ASSUNTOS
 from app.database import AsyncSessionLocal
 from app.domain.compartilhado.erros import NaoEncontrado, PedidoInvalido
 from app.domain.compartilhado.provider_ia import ProviderIA
 from app.domain.corte.juncao_das_analises import SEPARADOR_DE_MODELOS
 from app.domain.projeto import cadeia_da_analise as dominio
 from app.domain.projeto.cadeia_da_analise import (
+    ASSUNTOS,
     IAS_DA_CADEIA,
+    INTERROMPIDA,
     TRECHOS,
     Cadeia,
     CorteDaCadeia,
@@ -34,7 +37,7 @@ from app.domain.projeto.cadeia_da_analise import (
 from app.domain.projeto.retomada_da_live import tem_transcricao_gravada
 from app.infrastructure.disjuntor_ia import como_lote
 from app.models import Corte, CorteSnapshot, Projeto, StatusCorte, StatusProjeto
-from app.services import encerramento, pedidos_por_fora, registro_da_cadeia
+from app.services import assuntos_da_live, encerramento, pedidos_por_fora, registro_da_cadeia
 from app.services.analise import AnaliseService
 from app.services.ciclo_de_vida import live_a_analisar, mudar_projeto
 from app.services.corte import CorteService
@@ -42,7 +45,7 @@ from app.services.depois_da_analise import (
     FOLGA_ENTRE_CORTES_SEG,
     esperar_os_trechos_pedidos_por_fora,
 )
-from app.services.tasks import fire_and_forget
+from app.services.tasks import esperar_as_tarefas, fire_and_forget
 from app.services.transcricao_interrompida import concluir_apesar_de_cancelar
 from sqlalchemy import func, select
 
@@ -50,7 +53,6 @@ logger = logging.getLogger(__name__)
 
 COMECANDO = "comecando"
 AGUARDANDO = "aguardando"
-INTERROMPIDA = "Interrompida antes do fim, pela Fila."
 
 # Os status em que nenhum trabalho está mexendo na live.
 _PARADA = (StatusProjeto.PRONTO, StatusProjeto.ANALISADO, StatusProjeto.ERRO)
@@ -94,6 +96,8 @@ class SituacaoDaCadeia:
     trechos_feitos: int
     trechos_total: int
     pode_repetir: bool
+    # RN-75: None quando não há mapa a esperar.
+    assuntos: EtapaDaCadeia | None = None
 
 
 async def situacao(projeto_id: str) -> SituacaoDaCadeia:
@@ -125,7 +129,8 @@ async def situacao(projeto_id: str) -> SituacaoDaCadeia:
         for etapa in (*IAS_DA_CADEIA, TRECHOS)
         if cadeia is not None
     ]
-    falta_algo = cadeia is not None and bool(cadeia.falhas or cadeia.aberta)
+    assuntos = cadeia and cadeia.situacao_dos_assuntos(rodando=_separando_assuntos(passo))
+    falta_algo = cadeia is not None and cadeia.incompleta
     return SituacaoDaCadeia(
         em_curso=passo is not None,
         aguardando_a_vez=passo is not None and passo.etapa == AGUARDANDO,
@@ -133,7 +138,14 @@ async def situacao(projeto_id: str) -> SituacaoDaCadeia:
         trechos_feitos=passo.trechos_feitos if passo else 0,
         trechos_total=passo.trechos_total if passo else 0,
         pode_repetir=falta_algo and passo is None and parada and tem_transcricao,
+        assuntos=EtapaDaCadeia(ASSUNTOS, assuntos, cadeia.falhas.get(ASSUNTOS, ""))
+        if cadeia and assuntos
+        else None,
     )
+
+
+def _separando_assuntos(passo: Andamento | None) -> bool:
+    return passo is not None and passo.etapa == ASSUNTOS
 
 
 def recusar_se_em_curso(projeto_id: str) -> None:
@@ -239,6 +251,8 @@ async def _rodar(projeto_id: str) -> None:
         # Fora da vez: com uma IA suspensa os trechos esperam o "Retomar" (RN-52), e a
         # próxima live não pode ficar presa atrás deles.
         await como_lote(_gerar_os_trechos(projeto_id))
+        # Fora do lote: com uma IA suspensa, a outra faz o mapa em vez de esperar.
+        await _separar_os_assuntos(projeto_id)
     except asyncio.CancelledError:
         # Fechar o app também cancela, e aí a cadeia fica aberta para o próximo boot.
         if not encerramento.em_andamento():
@@ -310,6 +324,22 @@ async def _gerar_os_trechos(projeto_id: str) -> None:
     await registro_da_cadeia.alterar(projeto_id, encerrar)
 
 
+async def _separar_os_assuntos(projeto_id: str) -> None:
+    """RN-75: o mapa vem por último, e a falha dele não toca em corte nem em trecho."""
+    cadeia = await registro_da_cadeia.ler_da_live(projeto_id)
+    if cadeia is None or not cadeia.vai_separar_assuntos:
+        return
+    _em_curso[projeto_id].etapa = ASSUNTOS
+    # O pedido do editor pode ter saído antes de a cadeia começar.
+    await esperar_as_tarefas(f"{NOME_DOS_ASSUNTOS}{projeto_id[:8]}")
+    try:
+        await assuntos_da_live.gerar(projeto_id, cadeia.ias_sem_falha)
+    except Exception as erro:  # noqa: BLE001 — ver a docstring
+        logger.warning("[Cadeia] sem o mapa de assuntos da live %s: %s", projeto_id[:8], erro)
+        motivo = str(erro) or type(erro).__name__
+        await registro_da_cadeia.alterar(projeto_id, lambda c: c.falhar(ASSUNTOS, motivo))
+
+
 async def _gerar_os_trechos_do_corte(projeto_id: str, corte_id: str, ia: ProviderIA) -> None:
     # A `trechos-expert` lê a transcrição do corte, que o corte recém-criado ainda não tem.
     await CorteService.sincronizar_transcricao_corte(corte_id)
@@ -369,7 +399,7 @@ async def _registrar_cancelamento(projeto_id: str) -> None:
     """O operador mandou parar: nada volta sozinho, e o "Repetir" retoma o que faltou."""
 
     def parar(cadeia: Cadeia) -> None:
-        for etapa in [*cadeia.a_analisar, *([TRECHOS] if cadeia.falta_trechos else [])]:
+        for etapa in [*cadeia.a_analisar, *cadeia.outras_a_fazer]:
             cadeia.falhar(etapa, INTERROMPIDA)
 
     await registro_da_cadeia.alterar(projeto_id, parar)

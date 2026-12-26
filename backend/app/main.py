@@ -18,6 +18,7 @@ from app.database import init_db
 from app.infrastructure import settings_store
 from app.routers import (
     alertas_conferir,
+    assuntos_da_live,
     avaliacao_bruto,
     avaliacoes_thumbnail,
     boletim_tecnico,
@@ -191,6 +192,7 @@ app.add_middleware(GuardaDeOrigemLocal)
 app.include_router(projetos.router, prefix="/api/projetos", tags=["Projetos"])
 app.include_router(reinicio_da_live.router, prefix="/api/projetos", tags=["Projetos"])
 app.include_router(cadeia_da_analise.router, prefix="/api/projetos", tags=["Projetos"])
+app.include_router(assuntos_da_live.router, prefix="/api/projetos", tags=["Projetos"])
 app.include_router(cortes.router, prefix="/api/cortes", tags=["Cortes"])
 app.include_router(origem_das_cenas.router, prefix="/api/cortes", tags=["Cortes"])
 app.include_router(riscados.router, prefix="/api/cortes", tags=["Cortes"])

@@ -619,6 +619,49 @@
         "title": "AssistidoRequest",
         "type": "object"
       },
+      "AssuntoResponse": {
+        "properties": {
+          "fim_seg": {
+            "title": "Fim Seg",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "inicio_seg": {
+            "title": "Inicio Seg",
+            "type": "number"
+          },
+          "resumo": {
+            "title": "Resumo",
+            "type": "string"
+          },
+          "sem_fala": {
+            "title": "Sem Fala",
+            "type": "boolean"
+          },
+          "tema_sugerido": {
+            "title": "Tema Sugerido",
+            "type": "string"
+          },
+          "titulo": {
+            "title": "Titulo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "inicio_seg",
+          "fim_seg",
+          "titulo",
+          "resumo",
+          "tema_sugerido",
+          "sem_fala"
+        ],
+        "title": "AssuntoResponse",
+        "type": "object"
+      },
       "AtualizarCorteRequest": {
         "properties": {
           "audio_offset_ms": {
@@ -8159,6 +8202,64 @@
         "title": "LoteRequest",
         "type": "object"
       },
+      "MapaDaCadeiaResponse": {
+        "properties": {
+          "motivo": {
+            "title": "Motivo",
+            "type": "string"
+          },
+          "situacao": {
+            "enum": [
+              "pendente",
+              "rodando",
+              "feita",
+              "falhou"
+            ],
+            "title": "Situacao",
+            "type": "string"
+          }
+        },
+        "required": [
+          "situacao",
+          "motivo"
+        ],
+        "title": "MapaDaCadeiaResponse",
+        "type": "object"
+      },
+      "MapaDeAssuntosResponse": {
+        "properties": {
+          "assuntos": {
+            "items": {
+              "$ref": "#/components/schemas/AssuntoResponse"
+            },
+            "title": "Assuntos",
+            "type": "array"
+          },
+          "motivo": {
+            "title": "Motivo",
+            "type": "string"
+          },
+          "situacao": {
+            "enum": [
+              "pronto",
+              "gerando",
+              "na_fila",
+              "falhou",
+              "sem_mapa",
+              "indisponivel"
+            ],
+            "title": "Situacao",
+            "type": "string"
+          }
+        },
+        "required": [
+          "situacao",
+          "motivo",
+          "assuntos"
+        ],
+        "title": "MapaDeAssuntosResponse",
+        "type": "object"
+      },
       "MarcarPublicadoRequest": {
         "properties": {
           "youtube_url": {
@@ -13216,6 +13317,16 @@
           "aguardando_a_vez": {
             "title": "Aguardando A Vez",
             "type": "boolean"
+          },
+          "assuntos": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MapaDaCadeiaResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "em_curso": {
             "title": "Em Curso",
@@ -25048,6 +25159,90 @@
           }
         },
         "summary": "Exportar Prompt Analise",
+        "tags": [
+          "Projetos"
+        ]
+      }
+    },
+    "/api/projetos/{projeto_id}/assuntos": {
+      "get": {
+        "description": "Os assuntos da live, em ordem, ou por que ainda não há mapa.",
+        "operationId": "ler_assuntos_api_projetos__projeto_id__assuntos_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projeto_id",
+            "required": true,
+            "schema": {
+              "title": "Projeto Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapaDeAssuntosResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ler Assuntos",
+        "tags": [
+          "Projetos"
+        ]
+      },
+      "post": {
+        "description": "Gera o mapa da live que não o tem, em segundo plano. O que existe não é refeito.",
+        "operationId": "gerar_assuntos_api_projetos__projeto_id__assuntos_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projeto_id",
+            "required": true,
+            "schema": {
+              "title": "Projeto Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MensagemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Gerar Assuntos",
         "tags": [
           "Projetos"
         ]

@@ -100,6 +100,13 @@ O router (`backend/app/routers/claude_ia.py`, montado em `/api/claude`) valida `
 - **Service**: `CorteService.analisar_desvios_todos_impl` → `CorteService.gerar_trechos_via_claude` por corte
 - **UI**: `ProjetoDetalhePage.tsx` (barra de utilitários, `<MenuDeIa />`)
 
+### 2.14 Assuntos da live
+- **Descrição**: separa a live em assuntos, com título, resumo e tema sugerido, para o mapa do editor (RN-75). Uma chamada, na faixa média.
+- **Dispara sozinha** no fim da análise automática da live nova; na antiga, pelo "Gerar assuntos" do editor
+- **Rota**: `GET` e `POST /api/projetos/{projeto_id}/assuntos`
+- **Service**: `services/assuntos_da_live.py` (`gerar`); skill e scaffold `assuntos-expert` e `assuntos`, editáveis em Canais
+- **UI**: `features/editor/assuntos/AssuntosDaLive.tsx`
+
 ### Fora da escolha
 O **sentimento do ranking de lives** (`services/sentimento_do_ranking.py`) roda em lote, no fundo, sem tela onde escolher — segue no Claude.
 

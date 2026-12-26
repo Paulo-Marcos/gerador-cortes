@@ -9,7 +9,11 @@ from typing import Literal
 
 from app.domain.compartilhado.provider_ia import ProviderIA
 from app.domain.projeto.cadeia_da_analise import Situacao
-from app.routers.resposta_api import MensagemResponse, RespostaApi
+from app.routers.resposta_api import (
+    MensagemResponse,
+    RespostaApi,
+    RespostaComCamposOpcionais,
+)
 from app.services import cadeia_da_analise
 from fastapi import APIRouter
 
@@ -23,7 +27,12 @@ class EtapaDaCadeiaResponse(RespostaApi):
     motivo: str
 
 
-class SituacaoDaCadeiaResponse(RespostaApi):
+class MapaDaCadeiaResponse(RespostaApi):
+    situacao: Situacao
+    motivo: str
+
+
+class SituacaoDaCadeiaResponse(RespostaComCamposOpcionais):
     em_curso: bool
     # Na fila atrás de outra live: uma é analisada por vez.
     aguardando_a_vez: bool
@@ -32,9 +41,15 @@ class SituacaoDaCadeiaResponse(RespostaApi):
     trechos_feitos: int
     trechos_total: int
     pode_repetir: bool
+    # RN-75: o mapa de assuntos, enquanto a live nova o espera ou depois de ele falhar.
+    assuntos: MapaDaCadeiaResponse | None = None
 
 
-@router.get("/{projeto_id}/cadeia", response_model=SituacaoDaCadeiaResponse)
+@router.get(
+    "/{projeto_id}/cadeia",
+    response_model=SituacaoDaCadeiaResponse,
+    response_model_exclude_none=True,
+)
 async def situacao_da_cadeia(projeto_id: str):
     """Em que passo a análise automática da live está, e o que falhou."""
     return asdict(await cadeia_da_analise.situacao(projeto_id))

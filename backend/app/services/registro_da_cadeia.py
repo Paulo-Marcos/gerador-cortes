@@ -28,8 +28,8 @@ def ligar_executor(continuar: Callable[[str], Awaitable[bool]]) -> None:
 
 
 def pedir_a_cadeia() -> str:
-    """O valor da coluna para a live que nasce pedindo a cadeia inteira."""
-    return dominio.gravar(Cadeia())
+    """O valor da coluna para a live que nasce pedindo a cadeia inteira, com o mapa (RN-75)."""
+    return dominio.gravar(Cadeia(faltam_assuntos=True))
 
 
 def retomar_a_cadeia(projeto: Projeto) -> None:

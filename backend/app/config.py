@@ -97,6 +97,9 @@ class Settings(BaseSettings):
     # D-565: o post do short e redacao curta sobre um trecho ja recortado, e o
     # peso editorial mora na skill. Mesmo patamar do gancho.
     claude_cli_thinking_tokens_metadados_short: int = 3000
+    # RN-75: achar onde o assunto muda é leitura, não redação; só o suficiente para
+    # comparar os blocos vizinhos de uma live de horas.
+    claude_cli_thinking_tokens_assuntos: int = 3000
     # --- Claude pela API, com a chave do operador (BYOK, D-720) ---
     # "assinatura" (padrão) = `claude -p`; "api" = Messages API com a chave abaixo.
     # Nomes próprios de propósito: um ANTHROPIC_API_KEY/ANTHROPIC_BASE_URL que outra

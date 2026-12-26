@@ -24,6 +24,7 @@ _TETO_TIMEOUT_SEG = 1800.0
 _NOTA = 180.0  # comentários de uma live → uma nota e três destaques
 _TEXTO_CURTO = 600.0  # uma frase, um post, uma cena, o prompt de uma imagem
 _CORTE_INTEIRO = 900.0  # lê a transcrição de um corte e devolve uma lista
+_LIVE_INTEIRA = 1500.0  # lê a transcrição da live e devolve uma lista curta (RN-75)
 _TETO_POR_ETAPA: dict[str, float] = {
     "sentimento-ranking": _NOTA,
     "ajuste-de-cena": _TEXTO_CURTO,
@@ -34,6 +35,7 @@ _TETO_POR_ETAPA: dict[str, float] = {
     "metadados-short-expert": _TEXTO_CURTO,
     "novidades": _TEXTO_CURTO,
     "padroes-thumbnail": _TEXTO_CURTO,
+    "assuntos-expert": _LIVE_INTEIRA,
     "avaliador-bruto": _CORTE_INTEIRO,
     "cenas-expert": _CORTE_INTEIRO,
     "metadados-expert": _CORTE_INTEIRO,
