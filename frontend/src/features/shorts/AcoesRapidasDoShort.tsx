@@ -9,6 +9,7 @@ import {
 } from '@/features/capa-chatgpt/useCapaNoChatGPT';
 import { Icon, ICONE_DO_CONCEITO } from '@/upgrade/Icon';
 import { mensagemErro } from '@/lib/mensagemErro';
+import { relerAvisoDaCapa } from './releituraDaCapa';
 import { CUSTO_DE_FICAR_SEM_CAPA } from './semCapa';
 import { shortsApi, type ShortSugerido } from './shortsApi';
 import {
@@ -84,6 +85,7 @@ export function GerarCapaComIA({
   const escrever = useGerarPromptDaCapa(shortId);
   const pedido = usePedidoDaCapa('short', shortId, prompt.data?.prompt.trim() ?? '', () => {
     void qc.invalidateQueries({ queryKey: capaDoShortKey(shortId) });
+    relerAvisoDaCapa(qc);
     aoConcluir?.();
   }).data;
   const robo = Boolean(config.data?.projeto_url);

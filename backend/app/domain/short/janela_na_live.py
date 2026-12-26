@@ -76,6 +76,17 @@ def tem_removido(video: Sequence[Trecho], trechos: Sequence[Trecho]) -> bool:
     return False
 
 
+def mostra(video: Sequence[Trecho], ponto: float) -> bool:
+    """O vídeo mostra este ponto da live? Colado na borda, sim: o quadro é o mesmo.
+
+    Exemplo:
+        >>> mostra([(40.0, 45.0), (50.0, 60.0)], 47.0)
+        False
+    """
+    folga = _REMOVIDO_QUE_SE_AVISA_SEG
+    return any(ini - folga < ponto < fim + folga for ini, fim in video)
+
+
 def onde_estava(fatias: Sequence[FatiaNaLive], novos: Sequence[Trecho]) -> float:
     """O ponto do bruto novo em que o short removido tocaria: onde a régua o mostra."""
     if not fatias or not fatias[0].live:

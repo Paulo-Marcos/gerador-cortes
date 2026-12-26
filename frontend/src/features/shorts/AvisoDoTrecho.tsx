@@ -36,6 +36,18 @@ export function lerAvisoDoTrecho(aviso: Aviso | undefined): { titulo: string; ex
         (aviso.fora_do_corte ? '' : ' Renderizar de novo resolve.'),
     });
   }
+  if (aviso.previa_tem_removido) {
+    avisos.push({
+      titulo: 'Esta prévia ainda mostra um trecho que saiu do corte.',
+      explicacao: aviso.fora_do_corte ? 'Ela é de antes da mudança.' : 'O vídeo final sairá sem ele. Refaça a prévia para conferir.',
+    });
+  }
+  if (aviso.capa_fora_do_video) {
+    avisos.push({
+      titulo: 'A capa é um quadro que não está mais no vídeo.',
+      explicacao: 'Ela é de um trecho que saiu do short. Escolha outro quadro antes de publicar.',
+    });
+  }
   return avisos;
 }
 

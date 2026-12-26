@@ -139,12 +139,12 @@ async def registrar_sugestoes(
         corte_id = contexto.corte_id
         resultado, trechos = await shorts_do_bruto.so_as_novas(db, corte_id, resultado, bruto)
         proximo_numero = await _proximo_numero_livre(db, contexto.corte_id)
-
         novos = [
             proposta_do_short.para_modelo(contexto.corte_id, proximo_numero + posicao, sugestao)
             for posicao, sugestao in enumerate(resultado.sugestoes)
         ]
-        db.add_all(novos + proposta_do_short.congelar(novos, contexto.projeto_id, origem, trechos))
+        await shorts_do_bruto.guardar_os_novos(db, corte_id, novos)
+        db.add_all(proposta_do_short.congelar(novos, contexto.projeto_id, origem, trechos))
         await db.commit()
         serializados = [_serializar(short) for short in novos]
 
@@ -201,7 +201,7 @@ async def criar_manual(
             origem=ORIGEM_MANUAL,
             acompanhar_rosto=True,  # RN-62: ligado no short novo
         )
-        db.add(short)
+        await shorts_do_bruto.guardar_os_novos(db, corte_id, [short])
         await db.commit()
         serializado = _serializar(short, corte)
 

@@ -1930,10 +1930,18 @@
         "type": "object"
       },
       "AvisoDoTrecho": {
-        "description": "RN-73: o que o operador precisa saber do short depois da troca do bruto.\n\n`fora_do_corte`: o trecho inteiro saiu do corte, e não há o que renderizar.\n`video_tem_removido`: o vídeo pronto ainda mostra fala que saiu do corte.\n`sem_registro`: o bruto anterior não dizia de que trechos saiu, e a janela ficou no\nsegundo em que estava. Vale até o operador remarcar.\n`video_sem_registro`: pelo mesmo motivo, não se sabe se o vídeo pronto mostra fala\nremovida. Vale até renderizar de novo.",
+        "description": "RN-73: o que o operador precisa saber do short depois da troca do bruto.\n\n`fora_do_corte`: o trecho inteiro saiu do corte, e não há o que renderizar.\n`video_tem_removido`: o vídeo pronto ainda mostra fala que saiu do corte.\n`sem_registro`: o bruto anterior não dizia de que trechos saiu, e a janela ficou no\nsegundo em que estava. Vale até o operador remarcar.\n`video_sem_registro`: pelo mesmo motivo, não se sabe se o vídeo pronto mostra fala\nremovida. Vale até renderizar de novo.\n`previa_tem_removido`: o mesmo do vídeo, para a prévia do short ainda não renderizado.\n`capa_fora_do_video`: o quadro da capa é de um trecho que o vídeo pronto já não mostra.",
         "properties": {
+          "capa_fora_do_video": {
+            "title": "Capa Fora Do Video",
+            "type": "boolean"
+          },
           "fora_do_corte": {
             "title": "Fora Do Corte",
+            "type": "boolean"
+          },
+          "previa_tem_removido": {
+            "title": "Previa Tem Removido",
             "type": "boolean"
           },
           "sem_registro": {
