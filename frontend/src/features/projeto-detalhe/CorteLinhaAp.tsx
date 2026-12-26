@@ -293,7 +293,7 @@ export function CorteLinhaAp({
           <SeloDaOrigem origem={corte?.origem_analise} />
         </span>
         {/* O fire e os shorts dele vão na linha do intervalo: ao lado do título, roubavam o espaço dele. */}
-        <span className="flex min-w-0 items-center gap-3">
+        <span className="flex min-w-0 flex-wrap items-center gap-x-3">
           {corte ? (
             <span className="num text-micro">{corte.inicio_hms} → {corte.fim_hms}</span>
           ) : null}

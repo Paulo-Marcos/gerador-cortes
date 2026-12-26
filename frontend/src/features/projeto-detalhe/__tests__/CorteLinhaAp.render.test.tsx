@@ -369,9 +369,9 @@ describe('CorteLinhaAp · a barra e a largura (D-868)', () => {
     expect(html).not.toContain('max-w-[300px]');
   });
 
-  it('a régua da largura é a de 1200 px, e a barra aparece uma vez só nos dois layouts', () => {
+  it('a régua da largura é a de 1280 px, e a barra aparece uma vez só nos dois layouts', () => {
     desenhar({});
-    expect(h.limiares).toContain(1200);
+    expect(h.limiares).toContain(1280);
     expect(linha(desenhar({})).match(/data-estado="/g)).toHaveLength(8);
     h.janelaLarga = false;
     expect(linha(desenhar({})).match(/data-estado="/g)).toHaveLength(8);
