@@ -13,8 +13,10 @@ recusados com 400, porque quem pediu está olhando e pode corrigir.
 
 import logging
 
+from app.database import AsyncSessionLocal
 from app.domain.compartilhado.erros import NaoEncontrado
 from app.domain.corte import ciclo_corte
+from app.domain.passagem.video_montado import recusar_se_montado
 from app.domain.projeto import ciclo_projeto
 from app.models import Projeto
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -52,6 +54,24 @@ async def exigir_a_live(db: AsyncSession, projeto_id: str) -> Projeto:
     if projeto is None:
         raise NaoEncontrado("A live foi removida enquanto a IA respondia. Nada foi gravado.")
     return projeto
+
+
+def exigir_live_do_youtube(projeto: Projeto) -> Projeto:
+    """O próprio projeto, ou o motivo de isto não valer para um vídeo montado (RN-69)."""
+    recusar_se_montado(getattr(projeto, "montagem", None))
+    return projeto
+
+
+async def live_a_analisar(db: AsyncSession, projeto_id: str) -> Projeto | None:
+    """O projeto, se existir; levanta se for um vídeo montado, que não se analisa (RN-69)."""
+    projeto = await db.get(Projeto, projeto_id)
+    return projeto and exigir_live_do_youtube(projeto)
+
+
+async def exigir_que_se_analise(projeto_id: str) -> None:
+    """Levanta se for um vídeo montado; para a rota que não abre sessão (ADR-0016, RN-69)."""
+    async with AsyncSessionLocal() as db:
+        await live_a_analisar(db, projeto_id)
 
 
 def mudar_projeto(projeto, novo, *, origem: str) -> None:

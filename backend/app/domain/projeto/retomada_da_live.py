@@ -21,6 +21,8 @@ class EtapaDaRetomada(StrEnum):
     BAIXAR = "baixar"
     TRANSCREVER = "transcrever"
     ANALISAR = "analisar"
+    # Só do vídeo montado com passagens, que não passa pelas outras (RN-69).
+    MONTAR = "montar"
 
 
 def tem_transcricao_gravada(transcricao_raw: str | None) -> bool:

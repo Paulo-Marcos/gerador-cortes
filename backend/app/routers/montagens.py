@@ -2,7 +2,7 @@
 
 from app.domain.passagem.montagem import Escolha, PapelDaPassagem
 from app.routers.resposta_api import RespostaApi
-from app.services import montagens
+from app.services import montagens, video_da_montagem
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict
 
@@ -58,6 +58,12 @@ class GravarMontagemRequest(BaseModel):
     itens: list[EscolhaRequest]
 
 
+class VideoDaMontagemResponse(_DoServico):
+    projeto_id: str
+    # O mesmo roteiro já tinha o seu projeto: nada foi criado.
+    ja_existia: bool
+
+
 @router.get("", response_model=MontagensResponse)
 async def listar_montagens():
     """Os vídeos começados, o mexido por último primeiro."""
@@ -74,3 +80,9 @@ async def ler_montagem(tema_id: str):
 async def gravar_montagem(tema_id: str, body: GravarMontagemRequest):
     """Troca o roteiro inteiro pelo que veio."""
     return await montagens.gravar(tema_id, [Escolha(**i.model_dump()) for i in body.itens])
+
+
+@router.post("/{tema_id}/gerar", response_model=VideoDaMontagemResponse)
+async def gerar_video(tema_id: str):
+    """Começa a montar o vídeo do roteiro, num projeto novo; o mesmo roteiro não gera dois. RN-69."""
+    return await video_da_montagem.gerar(tema_id)

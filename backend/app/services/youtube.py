@@ -232,7 +232,7 @@ class YouTubeService:
     @staticmethod
     def _por_na_playlist(creds, titulo_live: str, video_id: str) -> None:
         youtube = build("youtube", "v3", credentials=creds)
-        playlist_id = YouTubeService._obter_ou_criar_playlist(youtube, titulo_live)
+        playlist_id = titulo_live and YouTubeService._obter_ou_criar_playlist(youtube, titulo_live)
         if playlist_id:
             YouTubeService._adicionar_a_playlist(youtube, playlist_id, video_id)
 
@@ -345,7 +345,7 @@ class YouTubeService:
                     "retencao_arquivos": retention.to_dict(),
                 }
 
-            titulo_live = projeto.titulo_live or "Live"
+            titulo_live = "" if projeto.montagem else projeto.titulo_live or "Live"  # RN-69
             numero_corte = corte.numero
 
         # D-363: valida o pacote ANTES de subir, no upload individual e no em massa. Item

@@ -11,7 +11,7 @@ from typing import Any
 from app.database import get_db
 from app.domain.compartilhado.erros import ErroDeDominio, NaoEncontrado
 from app.domain.compartilhado.provider_ia import provider_do_modelo
-from app.models import Corte, Projeto
+from app.models import Corte
 from app.routers.resposta_api import RespostaApi
 from app.services import (
     ajuste_da_cena,
@@ -25,6 +25,7 @@ from app.services.analise import AnaliseService
 from app.services.bruto_do_corte import recusar_cenas_com_bruto_em_andamento
 from app.services.cenas_em_geracao import esta_gerando
 from app.services.cenas_remotion import CenasRemotionService
+from app.services.ciclo_de_vida import live_a_analisar
 from app.services.claude_ia import ProviderIA
 from app.services.corte import CorteService
 from app.services.metadados import MetadadosService
@@ -129,7 +130,7 @@ async def analisar_via_claude(
     D-286: `usar_diarizacao` (default True) injeta o rótulo de falante quando o
     projeto já foi diarizado; passe False para analisar ignorando os falantes.
     """
-    projeto = await db.get(Projeto, projeto_id)
+    projeto = await live_a_analisar(db, projeto_id)
     if not projeto:
         raise HTTPException(status_code=404, detail="Projeto não encontrado")
     if not projeto.transcricao_raw:

@@ -7,7 +7,8 @@ from app.core.channel_paths import projetos_dir, resolver_do_projeto
 from app.database import AsyncSessionLocal
 from app.domain.compartilhado.erros import NaoEncontrado, PedidoInvalido
 from app.models import Corte, Projeto
-from app.services import passagens, videos_das_passagens
+from app.services import passagens, sincronia_das_passagens, videos_das_passagens
+from app.services.ciclo_de_vida import exigir_live_do_youtube
 from app.services.corte import CorteService
 from app.services.ingestao import IngestaoService
 from app.services.media_retention import MediaRetentionService
@@ -101,7 +102,7 @@ class ProjetoService:
         offset muda. Devolve quantos cortes foram sincronizados.
         """
         async with AsyncSessionLocal() as db:
-            projeto = await _carregar_projeto(db, projeto_id)
+            projeto = exigir_live_do_youtube(await _carregar_projeto(db, projeto_id))
             # O caminho parte do id que o banco devolveu, nunca do que veio na URL.
             id_do_banco = projeto.id
             youtube_url, video_path = projeto.youtube_url, projeto.arquivo_video_path
@@ -129,11 +130,15 @@ class ProjetoService:
         # Como no Limpar: levanta se alguma cópia falhar, e aí nada é removido.
         pedacos = await _guardar_o_video_das_passagens(projeto, db)
         if pedacos:
-            # Na mesma transação que apaga o projeto, o último lugar de onde o título sai.
-            await passagens.preencher_titulo_da_live(
-                db, {p.video_id for p in pedacos}, projeto.titulo_live or ""
-            )
-        return await ProjetoService.deletar_projeto(projeto_id, db)
+            # Na mesma transação que apaga o projeto, o último lugar de onde isto sai.
+            video_ids = {p.video_id for p in pedacos}
+            await passagens.preencher_titulo_da_live(db, video_ids, projeto.titulo_live or "")
+            await sincronia_das_passagens.levar_da_live(db, video_ids, projeto.sincronia_da_live)
+        montagem = projeto.montagem
+        removido = await ProjetoService.deletar_projeto(projeto_id, db)
+        if montagem:
+            await videos_das_passagens.soltar_as_do_video(montagem, db)
+        return removido
 
     @staticmethod
     async def deletar_projeto(projeto_id: str, db: AsyncSession) -> bool:

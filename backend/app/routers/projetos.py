@@ -3,7 +3,7 @@ import logging
 from app.core.channel_paths import projetos_dir, resolver_do_projeto
 from app.core.logging import operational_error
 from app.database import get_db
-from app.domain.compartilhado.erros import NaoEncontrado
+from app.domain.compartilhado.erros import ErroDeDominio, NaoEncontrado
 from app.domain.compartilhado.time_convert import hms_to_seg
 from app.domain.projeto.analise_aditiva import normalizar_descartados
 from app.domain.projeto.transcricao_utils import TranscricaoIndisponivelError
@@ -16,7 +16,7 @@ from app.routers.projetos_schemas import (
     ProjetoResponse,
 )
 from app.routers.resposta_api import MensagemResponse, PromptEmPartesResponse
-from app.services import abrir_no_sistema, cadeia_da_analise, listagem_de_projetos
+from app.services import abrir_no_sistema, cadeia_da_analise, ciclo_de_vida, listagem_de_projetos
 from app.services.analise import AnaliseService
 from app.services.app_settings import AppSettingsService
 from app.services.ingestao import IngestaoService
@@ -83,7 +83,7 @@ async def rebaixar_video(projeto_id: str, db: AsyncSession = Depends(get_db)):
     Preserva transcricao, titulo e duracao: os cortes apontam para tempos
     daquela transcricao, e uma nova deslocaria todos.
     """
-    projeto = await db.get(Projeto, projeto_id)
+    projeto = await ciclo_de_vida.live_a_analisar(db, projeto_id)
     if not projeto:
         raise HTTPException(status_code=404, detail="Projeto nao encontrado")
     if projeto.rebaixando_video:
@@ -439,7 +439,7 @@ async def limpar_arquivos_projeto(
 @router.get("/{projeto_id}/analise/prompt", response_model=PromptEmPartesResponse)
 async def exportar_prompt_analise(projeto_id: str, db: AsyncSession = Depends(get_db)):
     """Retorna o prompt de análise de transcrição sem chamar a IA."""
-    projeto = await db.get(Projeto, projeto_id)
+    projeto = await ciclo_de_vida.live_a_analisar(db, projeto_id)
     if not projeto:
         raise HTTPException(status_code=404, detail="Projeto não encontrado")
     if not projeto.transcricao_raw:
@@ -467,7 +467,7 @@ async def atualizar_sincronia_legenda(projeto_id: str, body: SincroniaLegendaReq
         total_sincronizados = await ProjetoService.atualizar_sincronia_da_legenda(
             projeto_id, offset_ms
         )
-    except NaoEncontrado:
+    except ErroDeDominio:
         raise
     except Exception as e:
         operational_error("ProjetosRouter", f"Erro ao reprocessar legenda: {e}")
@@ -491,7 +491,7 @@ async def importar_analise(
     projeto_id: str, body: ImportarAnaliseRequest, db: AsyncSession = Depends(get_db)
 ):
     """Importa cortes gerados por IA externa e salva como resultado da análise."""
-    projeto = await db.get(Projeto, projeto_id)
+    projeto = await ciclo_de_vida.live_a_analisar(db, projeto_id)
     if not projeto:
         raise HTTPException(status_code=404, detail="Projeto não encontrado")
     try:
@@ -532,7 +532,7 @@ async def analisar_intervalo(
 
     Recusada enquanto a cadeia automática roda na live (RN-61)."""
     cadeia_da_analise.recusar_se_em_curso(projeto_id)
-    projeto = await db.get(Projeto, projeto_id)
+    projeto = await ciclo_de_vida.live_a_analisar(db, projeto_id)
     if not projeto:
         raise HTTPException(status_code=404, detail="Projeto não encontrado")
     if not projeto.transcricao_raw:
@@ -569,9 +569,9 @@ async def exportar_prompt_analise_intervalo(
     fim_hms: str,
     blocos: int | None = None,
 ):
-    """
-    Retorna o prompt particionado para análise de um intervalo específico.
-    """
+    """Retorna o prompt particionado para análise de um intervalo específico."""
+    # O tratador global responde com o motivo.
+    await ciclo_de_vida.exigir_que_se_analise(projeto_id)
     try:
         inicio_seg = hms_to_seg(inicio_hms)
         fim_seg = hms_to_seg(fim_hms)
@@ -591,7 +591,7 @@ async def exportar_prompt_analise_intervalo(
 )
 async def refazer_transcricao(projeto_id: str, db: AsyncSession = Depends(get_db)):
     """Baixa a legenda de novo e sincroniza os cortes; sem ela, transcreve no computador."""
-    projeto = await db.get(Projeto, projeto_id)
+    projeto = await ciclo_de_vida.live_a_analisar(db, projeto_id)
     if not projeto:
         raise HTTPException(status_code=404, detail="Projeto não encontrado")
     if not projeto.youtube_url or not projeto.arquivo_video_path:

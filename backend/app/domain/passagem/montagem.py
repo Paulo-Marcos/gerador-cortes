@@ -10,6 +10,7 @@ import json
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from enum import StrEnum
+from typing import Any
 
 from app.domain.compartilhado.erros import PedidoInvalido
 
@@ -42,6 +43,9 @@ class ItemDaMontagem:
     # A pergunta que ESTA passagem responde; anda com ela quando a ordem muda.
     pergunta: str = ""
     papel: PapelDaPassagem | None = None
+    # O atraso da webcam neste pedaço (`domain/projeto/trecho_da_live`), copiado quando a live
+    # é removida. Nulo: a live ainda responde por ele, ou nunca foi medida (RN-69).
+    sincronia: dict[str, Any] | None = None
 
     @property
     def pedaco(self) -> tuple[str, float, float]:

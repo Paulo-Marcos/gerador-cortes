@@ -3170,6 +3170,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/montagens/{tema_id}/gerar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Gerar Video
+         * @description Começa a montar o vídeo do roteiro, num projeto novo; o mesmo roteiro não gera dois. RN-69.
+         */
+        post: operations["gerar_video_api_montagens__tema_id__gerar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/novidades": {
         parameters: {
             query?: never;
@@ -11657,6 +11677,13 @@ export interface components {
             /** Versao */
             versao: string;
         };
+        /** VideoDaMontagemResponse */
+        VideoDaMontagemResponse: {
+            /** Ja Existia */
+            ja_existia: boolean;
+            /** Projeto Id */
+            projeto_id: string;
+        };
         /** VideoFrenteAoCanal */
         VideoFrenteAoCanal: {
             /** Duracao Seg */
@@ -17395,6 +17422,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MontagemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    gerar_video_api_montagens__tema_id__gerar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tema_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoDaMontagemResponse"];
                 };
             };
             /** @description Validation Error */

@@ -36,7 +36,7 @@ from app.infrastructure.disjuntor_ia import como_lote
 from app.models import Corte, CorteSnapshot, Projeto, StatusCorte, StatusProjeto
 from app.services import encerramento, pedidos_por_fora, registro_da_cadeia
 from app.services.analise import AnaliseService
-from app.services.ciclo_de_vida import mudar_projeto
+from app.services.ciclo_de_vida import live_a_analisar, mudar_projeto
 from app.services.corte import CorteService
 from app.services.depois_da_analise import (
     FOLGA_ENTRE_CORTES_SEG,
@@ -196,7 +196,7 @@ async def _disparar_a_pedido(projeto_id: str, cadeia: Cadeia) -> None:
 
 async def _gravar_o_pedido(projeto_id: str, cadeia: Cadeia) -> None:
     async with AsyncSessionLocal() as db, db.begin():
-        projeto = await db.get(Projeto, projeto_id)
+        projeto = await live_a_analisar(db, projeto_id)
         if projeto is None:
             raise NaoEncontrado("Projeto não encontrado")
         if projeto.status == StatusProjeto.ANALISANDO:
