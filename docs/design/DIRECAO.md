@@ -360,6 +360,8 @@ Linha do topo (a etapa atual diz "fica 7:10") → sobretítulo "Corte 1 de 6 · 
 
 **Guardar para um tema** (RN-60) fica na faixa de tempos, como ferramenta de texto com o número do que já foi guardado; abre um popover à direita, por cima do painel de abas, que não tapa o palco nem a linha do tempo e só fecha pelo X, pelo Esc ou pelo próprio botão, porque se marca o intervalo ouvindo. Ele para acima da barra de ação e rola por dentro. O botão de guardar é secundário: a primária da tela segue "Ir para a Pós".
 
+**Assuntos da live** (RN-75) é uma linha só entre a faixa de tempos e o palco: o assunto do momento e o intervalo dele, em mono; à direita, a ferramenta de texto "Assuntos · 9", que abre um popover com as mesmas regras do de cima, já no assunto do momento, marcado em íris. Cada item leva o player ao começo do assunto e mostra intervalo, duração, título, resumo e tema sugerido. Sem mapa, a mesma linha diz em que pé está, ou por que falhou, com um botão fantasma. No modo foco, ela sai.
+
 Sem `backdrop-filter` nesta tela (§3.6).
 
 ### 7.4 Pós-produção — G04

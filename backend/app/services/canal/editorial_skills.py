@@ -1,30 +1,17 @@
 """
 Skills editoriais do canal, centralizadas no banco (E-021).
 
-As 5 skills editoriais (propor cortes, trechos a remover, cenas, metadados e
-prompt de thumbnail) têm, POR CANAL: o CORPO do prompt, as LENTES de variação e
-os PARAMS da etapa (modelo/thinking/timeout do Claude; temperature quando a etapa
-tem um passo Gemini adjacente). Antes viviam espalhados: corpo em
-`instance/.../editorial/*.md` (D-144), lentes em `domain/variacao_prompt._LENTES`
-e params em `config.settings.*` — tudo GLOBAL, não por canal.
+Cada skill tem, POR CANAL: o CORPO do prompt, as LENTES de variação e os PARAMS da etapa
+(faixa, thinking e timeout). A fonte da verdade é o banco de settings (`settings_store`,
+tabela `editorial_skill`), uma linha por (canal, skill). O `editorial/*.md` é espelho do
+corpo e serve de fallback: sem linha no banco, o accessor lê o `.md` do canal ou o padrão
+de `examples/instance.example/editorial/` e SEMEIA o banco. Por isso uma skill nova chega
+sozinha ao canal que já existe. O "resetar" volta ao mesmo padrão.
 
-FONTE DA VERDADE (E-021): o banco de settings (`settings_store`, tabela
-`editorial_skill`), uma linha por (canal, skill) — o MESMO padrão que a D-191
-aplicou às app settings e a D-285 ao mascote. O `editorial/*.md` continua sendo
-escrito como ESPELHO de compat/backup do CORPO e serve de FALLBACK+migração:
-quando o banco ainda não tem a linha da skill (primeiro acesso), o accessor lê o
-`.md` do canal (corpo atual) + os globais de código (params/lentes) e SEMEIA o
-banco a partir deles — preservando a saída idêntica do canal ativo (só muda a
-ORIGEM: arquivo/código → banco).
-
-Os DEFAULTS GENÉRICOS versionados (alvo do "resetar para o padrão") são os
-templates de `examples/instance.example/editorial/*.md` (corpo), os globais de
-`config.settings` (params) e `variacao_prompt` (lentes) — nada de branding.
-
-Camada: config/loader (I/O de filesystem + banco de settings), o mesmo lugar de
-`editorial_identity` e `channel_paths`. A fachada de runtime (`resolver_skill`) é
-consumida pelos serviços/infra de geração; a fachada de gestão
-(`descrever_skills`, `definir_skill`, `resetar_skill`) alimenta a UI de Canais.
+Camada: config/loader (I/O de filesystem + banco de settings), como `editorial_identity`.
+A fachada de runtime (`resolver_skill`) é consumida pela geração; a de gestão
+(`descrever_skills`, `definir_skill`, `resetar_skill`, `listar_versoes` e
+`reverter_skill`) alimenta a tela de Canais.
 """
 
 from __future__ import annotations
@@ -263,6 +250,19 @@ _CATALOGO: tuple[SkillCatalogo, ...] = (
         ),
         faixa=Faixa.MEDIO,
         thinking_setting="claude_cli_thinking_tokens_metadados_short",
+        lentes_tipo=None,
+    ),
+    SkillCatalogo(
+        key="assuntos-expert",
+        arquivo="assuntos.md",
+        etapa="Assuntos da live",
+        descricao=(
+            "Lê a transcrição da live inteira e diz onde cada assunto começa, com "
+            "título e resumo. É o mapa que aparece no editor, junto do player. Não "
+            "escolhe cortes nem cria temas."
+        ),
+        faixa=Faixa.MEDIO,
+        thinking_setting="claude_cli_thinking_tokens_assuntos",
         lentes_tipo=None,
     ),
 )

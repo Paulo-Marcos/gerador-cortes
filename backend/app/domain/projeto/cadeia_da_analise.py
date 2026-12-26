@@ -22,7 +22,10 @@ from app.domain.compartilhado.provider_ia import ProviderIA
 # que se sobrepõem (RN-53).
 IAS_DA_CADEIA: tuple[ProviderIA, ...] = ("claude", "gemini")
 TRECHOS = "trechos"
+# RN-75: fora das `etapas` que a tela lista, porque a falha dele não deixa a análise incompleta.
+ASSUNTOS = "assuntos"
 Situacao = Literal["pendente", "rodando", "feita", "falhou"]
+INTERROMPIDA = "Interrompida antes do fim, pela Fila."
 NOME_DA_IA: dict[str, str] = {"claude": "Claude", "gemini": "Gemini"}
 
 
@@ -45,8 +48,10 @@ class CorteDaCadeia:
 class Cadeia:
     faltam: list[ProviderIA] = field(default_factory=lambda: list(IAS_DA_CADEIA))
     falta_trechos: bool = True
-    # Por etapa ("claude", "gemini", "trechos"): por que parou. Quem está aqui só volta a
-    # rodar com o "Repetir" do operador.
+    # RN-75: o mapa de assuntos. Só a live nova o pede; a cadeia gravada antes, não.
+    faltam_assuntos: bool = False
+    # Por etapa ("claude", "gemini", "trechos", "assuntos"): por que parou. Quem está aqui
+    # só volta a rodar com o "Repetir" do operador.
     falhas: dict[str, str] = field(default_factory=dict)
     # Os cortes que não pedem trechos: os que já existiam quando a cadeia começou e os que
     # ela já atendeu, com as bordas e a contagem de então. None: a cadeia não começou.
@@ -60,7 +65,44 @@ class Cadeia:
     @property
     def aberta(self) -> bool:
         """Ainda há o que rodar sem o operador pedir?"""
-        return bool(self.a_analisar) or (self.falta_trechos and TRECHOS not in self.falhas)
+        return (
+            bool(self.a_analisar)
+            or (self.falta_trechos and TRECHOS not in self.falhas)
+            or self.vai_separar_assuntos
+        )
+
+    @property
+    def incompleta(self) -> bool:
+        """Falta algo que o "Repetir" deva oferecer? O mapa que o operador mandou parar não
+        conta sozinho: quem o oferece é o editor (RN-75)."""
+        parado = self.falhas.get(ASSUNTOS) == INTERROMPIDA
+        return self.aberta or bool(self.falhas.keys() - ({ASSUNTOS} if parado else set()))
+
+    @property
+    def vai_separar_assuntos(self) -> bool:
+        return self.faltam_assuntos and ASSUNTOS not in self.falhas
+
+    @property
+    def outras_a_fazer(self) -> list[str]:
+        """O que ainda falta além das análises."""
+        trechos = [TRECHOS] if self.falta_trechos else []
+        return [*trechos, *([ASSUNTOS] if self.faltam_assuntos else [])]
+
+    @property
+    def ias_sem_falha(self) -> list[ProviderIA]:
+        return [ia for ia in IAS_DA_CADEIA if ia not in self.falhas]
+
+    def situacao_dos_assuntos(self, *, rodando: bool) -> Situacao | None:
+        """None: nada a dizer, porque o mapa já saiu ou a live não o pediu."""
+        if not self.faltam_assuntos:
+            return None
+        if rodando:
+            return "rodando"
+        return "falhou" if ASSUNTOS in self.falhas else "pendente"
+
+    def concluir_assuntos(self) -> None:
+        self.faltam_assuntos = False
+        self.falhas.pop(ASSUNTOS, None)
 
     def situacao(self, etapa: str, *, rodando: bool) -> Situacao:
         if rodando:
@@ -140,7 +182,10 @@ class Cadeia:
 
 def pedir_de_novo(anterior: Cadeia | None, *, usar_diarizacao: bool = True) -> Cadeia:
     """As duas IAs outra vez. O corte que ficou sem trechos na rodada anterior segue devendo."""
-    nova = Cadeia(usar_diarizacao=usar_diarizacao)
+    nova = Cadeia(
+        usar_diarizacao=usar_diarizacao,
+        faltam_assuntos=anterior is not None and anterior.faltam_assuntos,
+    )
     if anterior is not None and anterior.falta_trechos:
         nova.resolvidos = anterior.resolvidos
     return nova
@@ -167,6 +212,7 @@ def ler(texto: str | None) -> Cadeia | None:
     return Cadeia(
         faltam=[ia for ia in dados.get("faltam", []) if ia in conhecidas],
         falta_trechos=bool(dados.get("falta_trechos")),
+        faltam_assuntos=bool(dados.get("faltam_assuntos")),
         falhas=dict(dados.get("falhas") or {}),
         resolvidos=dados.get("resolvidos"),
         usar_diarizacao=bool(dados.get("usar_diarizacao", True)),

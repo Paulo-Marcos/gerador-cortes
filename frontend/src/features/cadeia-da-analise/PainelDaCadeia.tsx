@@ -83,6 +83,11 @@ export function QuadroDaCadeia({
           {etapa.motivo}
         </p>
       ))}
+      {cadeia.assuntos?.situacao === 'falhou' ? (
+        <p className="text-pequeno text-fg-2 [overflow-wrap:anywhere]">
+          <span className="font-semibold text-erro">Assuntos:</span> {cadeia.assuntos.motivo}
+        </p>
+      ) : null}
     </div>
   );
 }
