@@ -44,7 +44,7 @@ from e2e.dados import (
     TEMA,
     TITULO_DA_LIVE,
 )
-from e2e.sondas import itens_fora_de_alcance, rolagem_indevida
+from e2e.sondas import itens_fora_de_alcance, rolagem_indevida, sobra_do_texto
 
 BACKEND = Path(__file__).resolve().parents[1]
 FRONTEND = BACKEND.parent / "frontend"
@@ -680,6 +680,38 @@ def test_a_trilha_cabe_entre_o_notebook_e_o_monitor(
         _abrir(pagina, TELAS[tela])
         trilha = pagina.get_by_role("navigation", name="Etapas da live")
         assert trilha.evaluate("(e) => e.scrollWidth - e.clientWidth") <= 0
+    finally:
+        contexto.close()
+
+
+def _com_as_duas_ias_no_primeiro_corte(pagina: Page) -> None:
+    def cortes(rota: Route) -> None:
+        resposta = rota.fetch()
+        lista = resposta.json()
+        lista[0]["sugestoes_ia"] = [
+            {"modelo": "claude", "inicio_seg": 600, "fim_seg": 1200, "titulo": ""},
+            {"modelo": "gemini", "inicio_seg": 900, "fim_seg": 1500, "titulo": ""},
+        ]
+        rota.fulfill(response=resposta, json=lista)
+
+    pagina.route(f"**/api/cortes/projeto/{LIVE}", cortes)
+
+
+# 1200 é onde as etapas ganham coluna própria e a do corte fica mais estreita (86 px).
+@pytest.mark.parametrize("largura", [1024, 1200, 1252, 1280, 1440])
+def test_a_sugestao_de_cada_ia_cabe_na_coluna_do_corte(
+    navegador: Browser, app: str, largura: int
+) -> None:
+    """RN-53: o intervalo que cada IA sugeriu passava por cima da duração do corte."""
+    contexto = navegador.new_context(base_url=app, viewport={"width": largura, "height": 900})
+    _sem_rede_do_youtube(contexto)
+    pagina = contexto.new_page()
+    _com_as_duas_ias_no_primeiro_corte(pagina)
+    try:
+        _abrir(pagina, _LIVE)
+        sugestoes = pagina.get_by_title("O que cada IA sugeriu para este corte")
+        expect(sugestoes).to_contain_text("Gemini 00:15:00 → 00:25:00")
+        assert sobra_do_texto(sugestoes) <= 0
     finally:
         contexto.close()
 

@@ -5,7 +5,7 @@ São de geometria, e não de imagem: tema, fonte e cor podem mudar sem que a su�
 
 from __future__ import annotations
 
-from playwright.sync_api import Page
+from playwright.sync_api import Locator, Page
 
 _FOLGA_PX = 2
 
@@ -44,6 +44,14 @@ _ITENS_FORA_DE_ALCANCE = """() => {
   }).map((e) => e.innerText.trim());
 }"""
 
+# Mede o texto, e não a caixa: o que não quebra linha sai do pai sem que a caixa dele cresça.
+_SOBRA_DO_TEXTO = """(e) => {
+  const texto = document.createRange();
+  texto.selectNodeContents(e);
+  const direita = Math.max(...[...texto.getClientRects()].map((r) => r.right));
+  return Math.round(direita - e.parentElement.getBoundingClientRect().right);
+}"""
+
 
 def rolagem_indevida(pagina: Page) -> list[str]:
     """Rolagem dentro de rolagem, e página que rola para o lado."""
@@ -53,3 +61,8 @@ def rolagem_indevida(pagina: Page) -> list[str]:
 def itens_fora_de_alcance(pagina: Page) -> list[str]:
     """O que do menu aberto o ponteiro não alcança, ou só alcança com a tela deslocada."""
     return pagina.evaluate(_ITENS_FORA_DE_ALCANCE)
+
+
+def sobra_do_texto(peca: Locator) -> int:
+    """Quantos px o texto da peça passa da borda direita do pai dela; negativo é folga."""
+    return peca.evaluate(_SOBRA_DO_TEXTO)
