@@ -302,8 +302,15 @@ jobs:
           }
 
       # D-917: em paralelo; serial eram 5,5 min, o passo mais lento do CI.
+      # O `auto` conta núcleos físicos (2 aqui) e deixava metade da máquina parada.
+      # O temporário fica no disco do checkout: os testes que gravam banco em
+      # arquivo forçam centenas de gravações cada e eram quase metade do tempo.
       - name: Run pytest
         working-directory: backend
+        env:
+          PYTEST_XDIST_AUTO_NUM_WORKERS: '4'
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: .venv\Scripts\python.exe -m pytest -n auto
 
   e2e:
