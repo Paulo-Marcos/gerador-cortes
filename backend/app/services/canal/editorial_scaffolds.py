@@ -1,41 +1,20 @@
 """
 Prompts-scaffold (contrato de saída) por canal, no banco (D-297).
 
-Emenda direta do E-021. Cada etapa de geração via Claude tem, além do CORPO da
-skill (a expertise editorial — E-021), um SCAFFOLD: o invólucro que embrulha a
-transcrição/meta e FIXA O FORMATO de retorno que o resto do pipeline consome
-(as chaves JSON, o cabeçalho `[VARIATION_TAGS]`, etc.). Antes estavam hardcoded —
-os builders `_montar_prompt*` em `services/claude_ia` e o `PROMPT_DIRECAO` de
-`canal_config` (cenas). Agora são POR CANAL no banco, com o MESMO padrão do E-021:
-banco-fonte-da-verdade + default versionado + seed idempotente no 1º acesso
-(preservando byte-a-byte a saída atual do canal).
+Cada etapa de geração tem, além do CORPO da skill (a expertise editorial, E-021), um
+SCAFFOLD: o invólucro que embrulha a transcrição e FIXA O FORMATO de retorno que o resto
+do pipeline consome. O banco é a fonte da verdade, com default versionado e semeadura no
+primeiro acesso: canal que já existe recebe sozinho o scaffold de uma etapa nova.
 
-ARMAZENAMENTO (D-349): a tabela própria `editorial_scaffold`, uma linha por
-(canal, `scaffold_key`). Antes (D-297) o scaffold morava na coluna `scaffold` da
-linha `editorial_skill`, uma por `skill_key` — o que só permitia UM scaffold por
-skill. Como `resumo` e `metadados` reusam ambos os params de `metadados-expert`,
-não cabiam dois scaffolds na mesma linha; por isso o storage passou a ser keyed
-por `scaffold_key`. O `cat.skill_key` continua sendo usado APENAS para reusar
-modelo/lentes/params da skill dona (via `editorial_skills.resolver_skill`), nunca
-mais como chave de armazenamento. Uma migração de boot copia os scaffolds da
-coluna legada para a tabela nova, preservando as customizações existentes.
+ARMAZENAMENTO (D-349): tabela `editorial_scaffold`, uma linha por (canal, `scaffold_key`).
+O `cat.skill_key` só reusa modelo, lentes e params da skill dona. Uma migração de boot
+copia o que estava na coluna antiga, `editorial_skill.scaffold`.
 
-DEFAULT VERSIONADO (alvo do reset e fonte do seed): para 4 scaffolds é o template
-em `examples/instance.example/editorial/scaffolds/<arquivo>.txt` (brand-neutral).
-Para `cenas` é o `PROMPT_DIRECAO` resolvido pelo `channel_config_loader` (a mesma
-cadeia de fallback que o código usa hoje) — assim o seed captura a direção atual
-do canal e a saída não muda.
+DEFAULT VERSIONADO: `examples/instance.example/editorial/scaffolds/<arquivo>.txt`. O de
+`cenas` é o `PROMPT_DIRECAO` resolvido pelo `channel_config_loader`.
 
-GUARDRAIL DO CONTRATO (D-297): `definir_scaffold` VALIDA antes de gravar (erro →
-422 no router): todos os placeholders obrigatórios presentes, nenhum placeholder
-desconhecido (que quebraria o `str.format`), sem posicionais, e o marcador do
-contrato de saída presente (ex.: a chave JSON `desvios`). Um scaffold que passe
-na validação é seguro de montar e mantém o formato que o pipeline espera.
-
-Camada: config/loader (filesystem + banco de settings), o mesmo lugar de
-`editorial_skills`/`editorial_identity`. A fachada de runtime (`resolver_scaffold`)
-é consumida por `claude_ia`/`cenas_remotion`; a de gestão (`descrever_scaffolds`,
-`definir_scaffold`, `resetar_scaffold`) alimenta a UI de Canais.
+GUARDRAIL (D-297): `definir_scaffold` VALIDA antes de gravar (erro → 422 no router), então
+um scaffold editado é sempre seguro de montar e mantém o formato que o pipeline espera.
 """
 
 from __future__ import annotations
@@ -354,6 +333,27 @@ _CATALOGO: tuple[ScaffoldCatalogo, ...] = (
             "titulo_max",
         ),
         marcador="JSON",
+    ),
+    ScaffoldCatalogo(
+        key="assuntos",
+        skill_key="assuntos-expert",
+        etapa="Assuntos da live",
+        descricao=(
+            "Invólucro que envia a transcrição da live em blocos numerados e pede, em "
+            "JSON, o bloco em que cada assunto começa. Numa live muito longa vai em "
+            "partes, e cada uma recebe o último assunto da anterior."
+        ),
+        arquivo="assuntos.txt",
+        placeholders=(
+            "titulo_live",
+            "duracao_humana",
+            "temas_do_canal",
+            "parte",
+            "texto_transcricao",
+            "primeiro_bloco",
+            "ultimo_bloco",
+        ),
+        marcador="ultimo_bloco",
     ),
 )
 

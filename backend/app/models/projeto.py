@@ -10,6 +10,7 @@ from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 if TYPE_CHECKING:
+    from app.models.assuntos import AssuntoDaLive
     from app.models.shorts import Short
     from app.models.snapshots import CorteSnapshot
 
@@ -92,6 +93,10 @@ class Projeto(Base):
 
     cortes: Mapped[list["Corte"]] = relationship(
         "Corte", back_populates="projeto", cascade="all, delete-orphan"
+    )
+    # RN-75: o app não liga as foreign keys do SQLite; é daqui que o mapa sai com a live.
+    assuntos: Mapped[list["AssuntoDaLive"]] = relationship(
+        "AssuntoDaLive", cascade="all, delete-orphan"
     )
 
     @property

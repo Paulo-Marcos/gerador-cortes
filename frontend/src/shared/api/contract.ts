@@ -3652,6 +3652,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projetos/{projeto_id}/assuntos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ler Assuntos
+         * @description Os assuntos da live, em ordem, ou por que ainda não há mapa.
+         */
+        get: operations["ler_assuntos_api_projetos__projeto_id__assuntos_get"];
+        put?: never;
+        /**
+         * Gerar Assuntos
+         * @description Gera o mapa da live que não o tem, em segundo plano. O que existe não é refeito.
+         */
+        post: operations["gerar_assuntos_api_projetos__projeto_id__assuntos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projetos/{projeto_id}/auditoria-analise": {
         parameters: {
             query?: never;
@@ -6058,6 +6082,23 @@ export interface components {
              * @default false
              */
             sem_capa: boolean;
+        };
+        /** AssuntoResponse */
+        AssuntoResponse: {
+            /** Fim Seg */
+            fim_seg: number;
+            /** Id */
+            id: string;
+            /** Inicio Seg */
+            inicio_seg: number;
+            /** Resumo */
+            resumo: string;
+            /** Sem Fala */
+            sem_fala: boolean;
+            /** Tema Sugerido */
+            tema_sugerido: string;
+            /** Titulo */
+            titulo: string;
         };
         /** AtualizarCorteRequest */
         AtualizarCorteRequest: {
@@ -8918,6 +8959,28 @@ export interface components {
              */
             tiktok_assistido: boolean;
         };
+        /** MapaDaCadeiaResponse */
+        MapaDaCadeiaResponse: {
+            /** Motivo */
+            motivo: string;
+            /**
+             * Situacao
+             * @enum {string}
+             */
+            situacao: "pendente" | "rodando" | "feita" | "falhou";
+        };
+        /** MapaDeAssuntosResponse */
+        MapaDeAssuntosResponse: {
+            /** Assuntos */
+            assuntos: components["schemas"]["AssuntoResponse"][];
+            /** Motivo */
+            motivo: string;
+            /**
+             * Situacao
+             * @enum {string}
+             */
+            situacao: "pronto" | "gerando" | "na_fila" | "falhou" | "sem_mapa" | "indisponivel";
+        };
         /** MarcarPublicadoRequest */
         MarcarPublicadoRequest: {
             /** Youtube Url */
@@ -10955,6 +11018,7 @@ export interface components {
         SituacaoDaCadeiaResponse: {
             /** Aguardando A Vez */
             aguardando_a_vez: boolean;
+            assuntos?: components["schemas"]["MapaDaCadeiaResponse"] | null;
             /** Em Curso */
             em_curso: boolean;
             /** Etapas */
@@ -18363,6 +18427,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PromptEmPartesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ler_assuntos_api_projetos__projeto_id__assuntos_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projeto_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapaDeAssuntosResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    gerar_assuntos_api_projetos__projeto_id__assuntos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projeto_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MensagemResponse"];
                 };
             };
             /** @description Validation Error */
