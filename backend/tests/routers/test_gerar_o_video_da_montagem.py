@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -539,8 +540,8 @@ async def test_no_corte_montado_nao_se_guarda_passagem(cliente, sessoes):
 
 
 @pytest.mark.asyncio
-async def test_a_descricao_sai_sem_o_link_quebrado(cliente, sessoes):
-    """O crédito de várias lives é outra etapa; até lá, nada de link para lugar nenhum."""
+async def test_a_descricao_credita_as_lives_e_nao_tem_link_quebrado(cliente, sessoes):
+    """O vídeo não tem link próprio: no lugar dele vão os das lives de origem (RN-71)."""
     (corte,) = await _cortes(sessoes, await _gerar(cliente))
     await MetadadosService.importar_resultado_meta(
         corte.id, {"sinopse": "O corpo.", "hashtags": ["filosofia"]}
@@ -549,5 +550,8 @@ async def test_a_descricao_sai_sem_o_link_quebrado(cliente, sessoes):
         meta = (
             await db.scalars(select(MetadadoCorte).where(MetadadoCorte.corte_id == corte.id))
         ).one()
-    assert meta.descricao_youtube == "O corpo.\n\n#filosofia"
+    texto = meta.descricao_youtube
+    assert texto.startswith("O corpo.\n\n") and texto.endswith("\n\n#filosofia")
+    links = re.findall(r"https://www\.youtube\.com/watch\?v=(\S+)&t=(\d+)s", texto)
+    assert [inicio for _, inicio in links] == ["30", "5"] and links[1][0] == _OUTRO
     assert meta.link_live_com_timestamp == ""
