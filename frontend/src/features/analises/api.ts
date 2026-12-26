@@ -25,6 +25,12 @@ export type FrenteAoCanal = Schema<'FrenteAoCanalResponse'>;
 export type VideoFrenteAoCanal = Schema<'VideoFrenteAoCanal'>;
 export type ComparacaoComOCanal = Schema<'ComparacaoComOCanal'>;
 export type TipoDeVideo = Schema<'TipoDeVideo'>;
+/** RN-70: quanto do público seguia assistindo em cada ponto do vídeo. */
+export type CurvaDeRetencao = Schema<'CurvaDeRetencaoResponse'>;
+export type LeituraDaCurva = Schema<'LeituraDaCurva'>;
+export type CurvaNormalDoCanal = Schema<'CurvaNormalDoCanal'>;
+export type AberturaDoVideo = Schema<'AberturaDoVideo'>;
+export type MarcaDaCurva = Schema<'MarcaDaCurva'>;
 
 export const analisesApi = {
   obterTelemetriaCortes: (projetoId: string) =>
@@ -47,6 +53,9 @@ export const analisesApi = {
 
   frenteAoCanal: (tipo: TipoDeVideo, pular: number, limite: number) =>
     dados(api.GET('/api/frente-ao-canal', { params: { query: { tipo, pular, limite } } })),
+
+  curvaDeRetencao: (videoId: string) =>
+    dados(api.GET('/api/frente-ao-canal/{video_id}/curva', { params: { path: { video_id: videoId } } })),
 
   errosDoRobo: () => dados(api.GET('/api/shorts/lote/erros')),
 

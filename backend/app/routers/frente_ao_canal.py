@@ -1,4 +1,4 @@
-"""Router: cada vídeo do canal frente ao normal da época dele (RN-68).
+"""Router: cada vídeo do canal frente ao normal da época dele (RN-68) e a curva de retenção (RN-70).
 
 Router próprio porque o `projetos.py`, onde moram as outras rotas das Análises, já está
 no teto de tamanho.
@@ -6,12 +6,12 @@ no teto de tamanho.
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from app.domain.publicacao.frente_ao_canal import TipoDeVideo
 from app.routers.resposta_api import RespostaApi
-from app.services import frente_ao_canal
+from app.services import curvas_de_retencao, frente_ao_canal
 from fastapi import APIRouter, Query
 from pydantic import ConfigDict
 
@@ -54,6 +54,55 @@ class FrenteAoCanalResponse(RespostaApi):
     videos: list[VideoFrenteAoCanal]
 
 
+class CurvaNormalDoCanal(RespostaApi):
+    """`pontos` nulo = ainda sem base; `faltam` diz quantas curvas a completariam."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    pontos: list[float] | None
+    base: int
+    base_desde: date | None
+    faltam: int
+
+
+class AberturaDoVideo(RespostaApi):
+    model_config = ConfigDict(from_attributes=True)
+
+    segundo: int
+    ficaram: float
+    normal: float | None
+
+
+class MarcaDaCurva(RespostaApi):
+    """Um trecho do vídeo; `variacao` negativa = fração do público que saiu nele."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    inicio_seg: float
+    fim_seg: float
+    variacao: float
+
+
+class LeituraDaCurva(RespostaApi):
+    # 100 frações, uma por 1% do vídeo; passa de 1 onde houve volta.
+    pontos: list[float]
+    normal: CurvaNormalDoCanal
+    abertura: AberturaDoVideo
+    quedas: list[MarcaDaCurva]
+    seguram: list[MarcaDaCurva]
+
+
+class CurvaDeRetencaoResponse(RespostaApi):
+    video_id: str
+    titulo: str
+    tipo: TipoDeVideo
+    duracao_seg: float
+    minimo_de_views: int
+    estado: Literal["pronta", "na_fila", "falhou", "pouco_publico"]
+    tenta_de_novo_em: datetime | None
+    leitura: LeituraDaCurva | None
+
+
 @router.get("", response_model=FrenteAoCanalResponse)
 async def listar_frente_ao_canal(
     tipo: TipoDeVideo = TipoDeVideo.CORTE,
@@ -62,3 +111,9 @@ async def listar_frente_ao_canal(
 ):
     """Views e retenção de cada vídeo em 28 dias e a mediana dos anteriores parecidos."""
     return await frente_ao_canal.listar(tipo, pular=pular, limite=limite)
+
+
+@router.get("/{video_id}/curva", response_model=CurvaDeRetencaoResponse)
+async def ler_curva_de_retencao(video_id: str):
+    """Quanto do público seguia assistindo em cada ponto do vídeo, e o normal do canal."""
+    return await curvas_de_retencao.ler(video_id)

@@ -2743,6 +2743,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/frente-ao-canal/{video_id}/curva": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ler Curva De Retencao
+         * @description Quanto do público seguia assistindo em cada ponto do vídeo, e o normal do canal.
+         */
+        get: operations["ler_curva_de_retencao_api_frente_ao_canal__video_id__curva_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -5776,6 +5796,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AberturaDoVideo */
+        AberturaDoVideo: {
+            /** Ficaram */
+            ficaram: number;
+            /** Normal */
+            normal: number | null;
+            /** Segundo */
+            segundo: number;
+        };
         /** AceitarAjusteRequest */
         AceitarAjusteRequest: {
             /** Depois */
@@ -7331,6 +7360,40 @@ export interface components {
             /** Valor Default */
             valor_default: number;
         };
+        /** CurvaDeRetencaoResponse */
+        CurvaDeRetencaoResponse: {
+            /** Duracao Seg */
+            duracao_seg: number;
+            /**
+             * Estado
+             * @enum {string}
+             */
+            estado: "pronta" | "na_fila" | "falhou" | "pouco_publico";
+            leitura: components["schemas"]["LeituraDaCurva"] | null;
+            /** Minimo De Views */
+            minimo_de_views: number;
+            /** Tenta De Novo Em */
+            tenta_de_novo_em: string | null;
+            tipo: components["schemas"]["TipoDeVideo"];
+            /** Titulo */
+            titulo: string;
+            /** Video Id */
+            video_id: string;
+        };
+        /**
+         * CurvaNormalDoCanal
+         * @description `pontos` nulo = ainda sem base; `faltam` diz quantas curvas a completariam.
+         */
+        CurvaNormalDoCanal: {
+            /** Base */
+            base: number;
+            /** Base Desde */
+            base_desde: string | null;
+            /** Faltam */
+            faltam: number;
+            /** Pontos */
+            pontos: number[] | null;
+        };
         /** DecisaoSegmentoRequest */
         DecisaoSegmentoRequest: {
             /** Decisao */
@@ -8448,6 +8511,17 @@ export interface components {
              */
             tipo: "completo" | "posicionamento" | "posicionamento_full" | "palco_short" | "gancho_short" | "capa_tiktok";
         };
+        /** LeituraDaCurva */
+        LeituraDaCurva: {
+            abertura: components["schemas"]["AberturaDoVideo"];
+            normal: components["schemas"]["CurvaNormalDoCanal"];
+            /** Pontos */
+            pontos: number[];
+            /** Quedas */
+            quedas: components["schemas"]["MarcaDaCurva"][];
+            /** Seguram */
+            seguram: components["schemas"]["MarcaDaCurva"][];
+        };
         /** LevantamentoDuracao */
         LevantamentoDuracao: {
             /** Avg View Duration Media Seg */
@@ -8917,6 +8991,18 @@ export interface components {
              * @default false
              */
             tiktok_assistido: boolean;
+        };
+        /**
+         * MarcaDaCurva
+         * @description Um trecho do vídeo; `variacao` negativa = fração do público que saiu nele.
+         */
+        MarcaDaCurva: {
+            /** Fim Seg */
+            fim_seg: number;
+            /** Inicio Seg */
+            inicio_seg: number;
+            /** Variacao */
+            variacao: number;
         };
         /** MarcarPublicadoRequest */
         MarcarPublicadoRequest: {
@@ -16802,6 +16888,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FrenteAoCanalResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ler_curva_de_retencao_api_frente_ao_canal__video_id__curva_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurvaDeRetencaoResponse"];
                 };
             };
             /** @description Validation Error */
