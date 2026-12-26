@@ -26,7 +26,7 @@ _VISIVEL_MINIMO_SEG = 1.0
 _TEMPO = r"(?:\d{1,2}:)?\d{1,2}:\d{2}"
 # O título leva os espaços do fim, tirados depois: descontá-los aqui custaria o quadrado deles.
 _LINHA = re.compile(rf"[ \t]*({_TEMPO})[ \t]+(\S.*)")
-_CABECALHO = re.compile(r"\W*cap[ií]tulos\W*", re.IGNORECASE)
+_CABECALHOS = (["capítulos"], ["capitulos"])
 
 
 @dataclass(frozen=True)
@@ -110,7 +110,7 @@ def _bloco(texto: str) -> list[_LinhaDeCapitulo]:
         elif linha.strip():
             if bloco:
                 break
-            sob_o_cabecalho = bool(_CABECALHO.fullmatch(linha))
+            sob_o_cabecalho = re.findall(r"\w+", linha.lower()) in _CABECALHOS
     return bloco
 
 
