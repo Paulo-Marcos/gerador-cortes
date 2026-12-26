@@ -13490,6 +13490,20 @@
             ],
             "title": "Medida",
             "type": "string"
+          },
+          "webcam_atrasada": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/WebcamAtrasada"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Webcam Atrasada"
           }
         },
         "required": [
@@ -15855,6 +15869,35 @@
           "avisos"
         ],
         "title": "VolumeResponse",
+        "type": "object"
+      },
+      "WebcamAtrasada": {
+        "description": "A live inteira com a webcam atrasada. O valor é aproximado, e o bruto não o corrige.",
+        "properties": {
+          "atraso_ms": {
+            "title": "Atraso Ms",
+            "type": "integer"
+          },
+          "fim_seg": {
+            "title": "Fim Seg",
+            "type": "number"
+          },
+          "inicio_seg": {
+            "title": "Inicio Seg",
+            "type": "number"
+          },
+          "ja_corrige_ms": {
+            "title": "Ja Corrige Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "inicio_seg",
+          "fim_seg",
+          "atraso_ms",
+          "ja_corrige_ms"
+        ],
+        "title": "WebcamAtrasada",
         "type": "object"
       },
       "YouTubeUploadRequest": {

@@ -10,10 +10,12 @@ from __future__ import annotations
 
 from dataclasses import asdict
 from pathlib import Path
+from typing import Any
 
 from app.domain.corte.segment_calculator import mesclar_desvios_sobrepostos
 from app.domain.corte.sincronia_por_parte import recortar_nos_trechos
 from app.infrastructure import trechos_do_bruto
+from app.infrastructure.trechos_do_bruto import SincroniaAplicada
 from app.models import Corte, Projeto
 from app.services.export import (
     _desvios_do_corte,
@@ -38,7 +40,22 @@ def sincronia_ficou_para_tras(corte: Corte, bruto: Path) -> bool:
         return True
     aplicada = trechos_do_bruto.ler_sincronia(bruto)
     de_hoje = [asdict(p) for p in recortar_nos_trechos(ler_partes_do_corte(corte), trechos)]
-    return de_hoje != (aplicada.partes if aplicada else [])
+    if aplicada is None:
+        return bool(de_hoje)
+    if not ajuste_de_hoje:
+        de_hoje = [p for p in de_hoje if p in aplicada.partes or not _ja_esta_assim(p, aplicada)]
+    return de_hoje != aplicada.partes
+
+
+def _ja_esta_assim(parte: dict[str, Any], aplicada: SincroniaAplicada) -> bool:
+    """A parte "como está na live" onde o bruto não corrigiu nada: refazê-lo daria o mesmo.
+
+    É o que o operador grava ao dispensar o aviso da webcam atrasada (RN-64). Só vale sem
+    ajuste do corte inteiro: com ele, a parte zerada move a imagem.
+    """
+    return parte["atraso_ms"] == 0 and not any(
+        de < parte["fim_seg"] and ate > parte["inicio_seg"] for de, ate in aplicada.webcam
+    )
 
 
 def bruto_ficou_para_tras(corte: Corte, projeto: Projeto, bruto: Path) -> bool:

@@ -41,6 +41,16 @@ class VideoMontado:
         return [round(t, 1) for t in accumulate(duracoes[:-1], initial=0.0)]
 
     @property
+    def webcam_atrasada(self) -> list[tuple[float, float, int]]:
+        """Início, fim e atraso (ms), no tempo do vídeo, das passagens de uma live em que a
+        webcam atrasou do começo ao fim: a emenda não corrige isso (RN-56)."""
+        return [
+            (comeco, comeco + duracao_no_video(i.inicio_seg, i.fim_seg), atraso_ms)
+            for i, comeco in zip(self.itens, self.inicios, strict=True)
+            if (atraso_ms := (i.sincronia or {}).get("atraso_da_live_ms"))
+        ]
+
+    @property
     def duracao_seg(self) -> float:
         return round(sum(duracao_no_video(i.inicio_seg, i.fim_seg) for i in self.itens), 1)
 

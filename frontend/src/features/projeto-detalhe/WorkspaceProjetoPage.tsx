@@ -31,6 +31,7 @@ import { AtalhosDaLista, AvisoDaLive, LoteDaSelecao, TituloDaLive } from './Part
 import { textosDoProgresso } from './avisoDoProgresso';
 import { SeloNoAr } from './SeloNoAr';
 import { useCorteAberto } from './useCorteAberto';
+import { AvisoDaWebcamNoVideo } from './AvisoDaWebcamNoVideo';
 import { useWorkspaceProjeto } from './useWorkspaceProjeto';
 
 // ─────────────────────────────────────────────────────────────────
@@ -87,6 +88,7 @@ export default function WorkspaceProjetoPage() {
           />
         ) : null}
       </PainelDaCadeia>
+      {dados?.video_montado ? <AvisoDaWebcamNoVideo cortes={cortes} /> : null}
       {progresso && (progresso.status === 'baixando' || progresso.status === 'transcrevendo') ? (
         <AvisoDaLive
           icone={progresso.status === 'baixando' ? 'download' : 'captions'} {...textosDoProgresso(progresso, Boolean(dados?.video_montado))}
@@ -205,8 +207,7 @@ export default function WorkspaceProjetoPage() {
         totalCortesExistentes={cortes.length}
       />
       <AuditoriaAnaliseModal
-        open={auditoriaAberta}
-        onClose={() => setAuditoriaAberta(false)}
+        open={auditoriaAberta} onClose={() => setAuditoriaAberta(false)}
         projetoId={id}
       />
       <PublicarMassaModal
