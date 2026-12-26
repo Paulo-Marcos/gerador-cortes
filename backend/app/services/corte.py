@@ -29,7 +29,6 @@ from app.domain.corte.desvio_categoria import SILENCIO, classificar_desvio
 from app.domain.corte.desvio_manual import incluir_desvio
 from app.domain.corte.juncao_cortes import (
     CAMPOS_TEMPO_CENA,
-    CAMPOS_TEMPO_REGIAO,
     CAMPOS_TEMPO_SEGMENTO,
     deslocar_tempos,
     emendar_texto,
@@ -50,7 +49,7 @@ from app.domain.corte.segment_calculator import (
 from app.domain.corte.silencios import silencios_a_gravar
 from app.domain.corte.sincronia_por_parte import gravar_partes, validar_partes
 from app.domain.corte.snap_desvios import palavras_do_corte, snap_desvio_a_palavras
-from app.domain.corte.youtube_layout import mesclar_no_layout_do_corte, normalizar_layout_youtube
+from app.domain.corte.youtube_layout import mesclar_no_layout_do_corte
 from app.domain.projeto.diarizacao_align import anotar_falantes_do_projeto, mapa_falantes_para_meta
 from app.domain.short import segmentos_short
 from app.infrastructure.render.ffmpeg_basic import (
@@ -67,6 +66,11 @@ from app.services.claude_ia import (
 from app.services.juncao_recusada import recusar_juncao_invalida
 from app.services.marca_do_riscado import marcar_riscado, soltar_midia_do_riscado
 from app.services.partes_do_corte import dividir_a_sincronia, juntar_a_sincronia
+from app.services.regioes_do_bruto import (
+    RegioesJuntas,
+    juntar_as_regioes,
+    levar_o_que_a_tela_mandou,
+)
 from app.services.riscados_do_corte import (
     dividir_riscados,
     juntar_riscados,
@@ -116,12 +120,15 @@ def _lista_json(bruto: str) -> list:
     return valor if isinstance(valor, list) else []
 
 
-def _juntar_marcacoes_de_bruto(primeiro: Corte, segundo: Corte, offset_seg: float) -> None:
+def _juntar_marcacoes_de_bruto(
+    primeiro: Corte, segundo: Corte, offset_seg: float, juntas: RegioesJuntas
+) -> None:
     """Traz para o primeiro corte tudo que é marcado em tempo de BRUTO (D-575).
 
-    Cenas, regiões do layout e segmentos detectados do segundo corte andam
-    `offset_seg` para a frente — a duração líquida do primeiro —, porque na
-    timeline mesclada o material dele só começa depois que o primeiro termina.
+    Cenas e segmentos detectados do segundo corte andam `offset_seg` para a frente
+    — a duração líquida do primeiro —, porque na timeline mesclada o material dele
+    só começa depois que o primeiro termina. As regiões do layout já chegam no lugar
+    (`juntas`, RN-72): andam pela duração do bruto em que foram marcadas.
 
     Do layout, só as REGIÕES se juntam. Modo padrão, fundo, placa e a geometria
     da compartilhada são decisões únicas sobre o corte inteiro: ficam as do
@@ -145,33 +152,17 @@ def _juntar_marcacoes_de_bruto(primeiro: Corte, segundo: Corte, offset_seg: floa
         ensure_ascii=False,
     )
 
-    layout = normalizar_layout_youtube(_dict_json(primeiro.layout_youtube))
-    regioes_segundo = normalizar_layout_youtube(_dict_json(segundo.layout_youtube)).get(
-        "regioes", []
-    )
-    regioes = [
-        *layout.get("regioes", []),
-        *deslocar_tempos(regioes_segundo, offset_seg, CAMPOS_TEMPO_REGIAO),
-    ]
     # D-741: só as regiões mudam; o resto do layout do primeiro fica como estava.
     primeiro.layout_youtube = json.dumps(
-        mesclar_no_layout_do_corte(primeiro.layout_youtube, {"regioes": regioes}),
+        mesclar_no_layout_do_corte(primeiro.layout_youtube, {"regioes": juntas.regioes}),
         ensure_ascii=False,
     )
+    primeiro.layout_na_live = juntas.layout_na_live
 
     # Palco e preset de recortes: o do primeiro manda; herda o do segundo só
     # quando o primeiro nunca escolheu (chave vazia é herança, não decisão).
     primeiro.palco_padrao = primeiro.palco_padrao or segundo.palco_padrao
     primeiro.palco_short_preset = primeiro.palco_short_preset or segundo.palco_short_preset
-
-
-def _dict_json(bruto: str) -> dict:
-    """Parse tolerante de coluna que guarda objeto JSON (layout)."""
-    try:
-        valor = json.loads(bruto or "{}")
-    except json.JSONDecodeError:
-        return {}
-    return valor if isinstance(valor, dict) else {}
 
 
 def _juntar_texto_editorial(primeiro: Corte, segundo: Corte) -> None:
@@ -640,7 +631,8 @@ class CorteService:
         Migrado do router em D-076 — comportamento preservado. Cobre: campos
         escalares, desvios/transcrição, normalização + validação de colapso das
         cenas Remotion, invalidação da marca `cenas_validadas` quando cenas ou
-        layout mudam, prefixo de leitura no metadado e o commit. A
+        layout mudam, prefixo de leitura no metadado e o commit. As regiões que a
+        tela desenhou sobre o bruto anterior vão para o tempo do de agora (RN-72). A
         re-sincronização da transcrição roda fora da transação principal, como
         antes.
 
@@ -664,7 +656,8 @@ class CorteService:
         if dados.cenas_remotion is not None:
             _aplicar_cenas(corte, dados.cenas_remotion)
         if dados.layout_youtube is not None:
-            _aplicar_layout(corte, dados.layout_youtube)
+            mudancas = await levar_o_que_a_tela_mandou(db, corte, dados.layout_youtube)  # RN-72
+            _aplicar_layout(corte, mudancas)
         if corte.metadado and _mexeu_na_leitura(dados):
             _refletir_leitura_no_metadado(corte)
 
@@ -869,6 +862,9 @@ class CorteService:
 
             # O original encolhe até o ponto, só com os desvios da esquerda. Bruto e cenas
             # já gerados ficam desatualizados, como ao editar o fim: nada se apaga sem aviso.
+            # RN-72: as regiões de layout seguem no original, no tempo do bruto que ele ainda
+            # tem. O próximo bruto esconde as que ficaram depois do ponto, sem perdê-las. A
+            # metade nova nasce sem layout, como nasce sem cenas.
             corte.fim_seg = ponto
             corte.fim_hms = seg_to_hms(ponto)
             corte.desvios = json.dumps(desvios_esq, ensure_ascii=False)
@@ -934,9 +930,10 @@ class CorteService:
           número muda de sentido) MAIS o vão entre os dois cortes, que vira
           trecho removido. Sem esse vão, material nunca aprovado entraria de
           carona no meio do corte.
-        * **Cenas, regiões do layout, segmentos detectados e shorts** — vivem em
-          tempo de BRUTO, então os do segundo corte andam para a frente pela
-          duração líquida do primeiro.
+        * **Cenas, segmentos detectados e shorts** — vivem em tempo de BRUTO, então
+          os do segundo corte andam para a frente pela duração líquida do primeiro.
+        * **Regiões do layout** — andam pela duração do bruto em que foram marcadas,
+          e a âncora delas na live segue junto (RN-72).
         * **Resumo e justificativa** — emendados; título, tema, gancho e score
           ficam os do primeiro, que é por onde o corte mesclado entra.
         * **Artefatos de vídeo** — bruto, grade, overlays e render final são
@@ -977,6 +974,9 @@ class CorteService:
                 float(primeiro.fim_seg or 0.0),
                 desvios_primeiro,
             )
+            # RN-72: antes de mexer nas bordas e nos desvios. No corte sem registro do bruto,
+            # são eles que dizem de onde a região veio.
+            regioes_juntas = juntar_as_regioes(primeiro, segundo)
 
             primeiro.desvios = json.dumps(
                 juntar_desvios(
@@ -1008,7 +1008,7 @@ class CorteService:
             primeiro.fim_seg = float(segundo.fim_seg or 0.0)
             primeiro.fim_hms = segundo.fim_hms
 
-            _juntar_marcacoes_de_bruto(primeiro, segundo, offset)
+            _juntar_marcacoes_de_bruto(primeiro, segundo, offset, regioes_juntas)
             _juntar_texto_editorial(primeiro, segundo)
             juntar_alertas_dos_cortes(primeiro, segundo)  # D-998
             await _adotar_filhos_do_corte(db, primeiro, segundo, offset)

@@ -6359,6 +6359,21 @@ export interface components {
             avaliacoes: components["schemas"]["AvaliacaoThumbnailResponse"][];
             resumo: components["schemas"]["ResumoAvaliacoesThumbnail"];
         };
+        /**
+         * AvisoDasRegioes
+         * @description RN-72: o que a última troca do bruto fez com as regiões de layout.
+         *
+         *     `sem_registro`: o bruto anterior não dizia de que trechos saiu, e as regiões ficaram
+         *     no segundo em que estavam.
+         */
+        AvisoDasRegioes: {
+            /** Encolheram */
+            encolheram: number;
+            /** Sem Registro */
+            sem_registro: boolean;
+            /** Sumiram */
+            sumiram: number;
+        };
         /** AvisoDeOrigemResponse */
         AvisoDeOrigemResponse: {
             /** Codigo */
@@ -7011,6 +7026,7 @@ export interface components {
             audio_offset_ms: number;
             /** Autor Leitura */
             autor_leitura: string;
+            aviso_das_regioes?: components["schemas"]["AvisoDasRegioes"] | null;
             /**
              * Cenas Remotion
              * @default []
