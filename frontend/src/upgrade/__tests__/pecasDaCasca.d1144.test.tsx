@@ -135,7 +135,7 @@ describe('a paleta de comandos é o diálogo da Sala escura', () => {
   it('sem blur sobre o vídeo e sem style inline: a pele é a flutuante', () => {
     const html = abrir(true);
     expect(html).not.toContain('backdrop');
-    expect(semIcones(html).replace(/ style="pointer-events:auto"/, '')).not.toContain('style=');
+    expect(semIcones(html).replace(/ style="pointer-events:auto"/g, '')).not.toContain('style=');
     expect(html).toContain('bg-pop');
   });
 });

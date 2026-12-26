@@ -5,6 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 vi.hoisted(() => {
   // O TanStack decide ao ser importado se está num navegador; no servidor ele não relê sozinho.
   (globalThis as Record<string, unknown>).window = globalThis;
+  // O Remotion ouve o `window` ao ser importado; o deste teste é o `globalThis`, sem eventos.
+  (globalThis as Record<string, unknown>).addEventListener = () => undefined;
 });
 
 import { montar } from '@/features/editor/__tests__/domMinimo';

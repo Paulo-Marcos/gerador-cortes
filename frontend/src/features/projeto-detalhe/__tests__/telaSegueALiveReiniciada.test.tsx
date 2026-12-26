@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const h = vi.hoisted(() => {
   // O TanStack decide ao ser importado se está num navegador; no servidor ele não relê sozinho.
   (globalThis as Record<string, unknown>).window = globalThis;
+  // O Remotion ouve o `window` ao ser importado; o deste teste é o `globalThis`, sem eventos.
+  (globalThis as Record<string, unknown>).addEventListener = () => undefined;
   return { assinar: vi.fn(() => () => undefined) };
 });
 vi.mock('@/shared/api/realtime', () => ({ assinarProgresso: h.assinar }));

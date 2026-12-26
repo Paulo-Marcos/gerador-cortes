@@ -28,6 +28,8 @@ async function abrirCasca(entrada: string, guardado: Record<string, string> = {}
   const ouvintes = new Set<Teclado>();
   const global = globalThis as unknown as Record<string, unknown>;
   global.window = globalThis;
+  // O Remotion ouve o `window` ao ser importado; o deste teste é o `globalThis`, sem eventos.
+  global.addEventListener = () => undefined;
   global.localStorage = {
     getItem: (k: string) => guardado[k] ?? null,
     setItem: (k: string, v: string) => (guardado[k] = v),
