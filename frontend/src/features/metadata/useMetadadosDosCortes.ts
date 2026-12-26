@@ -13,21 +13,25 @@ const porCorte = (leituras: UseQueryResult<MetadadoCorte>[]): Record<string, Met
  * função estável o resultado só muda quando um metadado muda, e a casca não é redefinida à toa.
  */
 export function useMetadadosDosCortes(cortes: { id: string }[]): Record<string, MetadadoCorte> {
-  return useQueries({
-    queries: cortes.map((corte) => ({
-      queryKey: metadataKey(corte.id),
-      queryFn: () => metadadosApi.obterMetadado(corte.id),
-    })),
-    combine: porCorte,
-  });
+  return useQueries({ queries: cortes.map(leituraDoMetadado), combine: porCorte });
 }
+
+const leituraDoMetadado = (corte: { id: string }) => ({
+  queryKey: metadataKey(corte.id),
+  queryFn: () => metadadosApi.obterMetadado(corte.id),
+});
 
 /**
  * RN-71: as lives que faltam creditar nestes cortes, cada uma uma vez. O metadado que ainda não
- * chegou não deve nada; o que chegou sem a conta devolve `null`, que é "não se sabe".
+ * chegou não deve nada; o que falhou, ou chegou sem a conta, dá `null`, que é "não se sabe".
  */
-export function semCreditoNosCortes(metadados: (MetadadoCorte | undefined)[]): string[] | null {
-  const lidos = metadados.filter((m) => m !== undefined);
-  if (lidos.some((m) => !m.lives_sem_credito)) return null;
-  return [...new Set(lidos.flatMap((m) => m.lives_sem_credito ?? []))];
+export function useLivesSemCredito(cortes: { id: string }[]): string[] | null {
+  return useQueries({ queries: cortes.map(leituraDoMetadado), combine: semCreditoNasLeituras });
+}
+
+export function semCreditoNasLeituras(
+  leituras: Pick<UseQueryResult<MetadadoCorte>, 'data' | 'isError'>[],
+): string[] | null {
+  if (leituras.some(({ data, isError }) => (data ? !data.lives_sem_credito : isError))) return null;
+  return [...new Set(leituras.flatMap(({ data }) => data?.lives_sem_credito ?? []))];
 }

@@ -7,14 +7,14 @@ import { useCanais } from '@/features/channels/useChannels';
 import { useCortesProjeto } from '@/features/editor/useCortes';
 import { useExportStatus, useProjeto } from '@/features/projeto-detalhe/useProjetoDetalhe';
 import { cortesParaYoutube } from '@/features/projeto-detalhe/listasDePublicacao';
-import { AvisoDoVideoMontado } from '@/features/projetos/AvisoDoVideoMontado';
 import { resolveThumbUrl } from '@/lib/api';
 import { thumbnailUrl } from '@/lib/utils';
 import { mensagemErro } from '@/lib/mensagemErro';
 import type { MetadadoCorte, StatusExportCorte } from '@/types/models';
 import { PublicarMassaModal } from '@/features/projeto-detalhe/PublicarMassaModal';
 import { MetadataCard } from './MetadataCard';
-import { semCreditoNosCortes, useMetadadosDosCortes } from './useMetadadosDosCortes';
+import { AvisoDoCreditoNoCorte } from './AvisoDoCreditoNoCorte';
+import { useMetadadosDosCortes } from './useMetadadosDosCortes';
 import { useDefinirChrome } from '@/upgrade/UpgradeChrome';
 import { ICONE_DO_CONCEITO } from '@/upgrade/Icon';
 import { COR_DO_SELO } from '@/upgrade/SeloDeEstado';
@@ -215,7 +215,7 @@ export function MetadataPage() {
   return (
     <div className="flex min-h-0 text-fg">
       <div className="flex min-w-0 flex-1 flex-col gap-4">
-        <AvisoDoVideoMontado montado={projetoQuery.data?.video_montado} semCredito={semCreditoNosCortes([metaById[corteAtivo?.id ?? '']])} />
+        <AvisoDoCreditoNoCorte montado={projetoQuery.data?.video_montado} corte={corteAtivo} />
         {cortesQuery.isLoading ? (
           <EstadoCarregando frase="Buscando os cortes aprovados…" linhas={2} />
         ) : cortesQuery.isError ? (

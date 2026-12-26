@@ -97,7 +97,7 @@ export default function WorkspaceProjetoPage() {
       ) : null}
 
       {dados && statusComProgresso(dados.status, progresso) === 'erro' ? <FalhaDaLive projeto={dados} /> : null}
-      <AvisoDaMontagem projeto={dados} cortes={statusList} />
+      <AvisoDaMontagem projeto={dados} cortes={cortes} />
       {falhaDosCortes ? null : (
         <MapaDosCortes
           duracaoSeg={dados?.duracao_segundos ?? 0} cortes={cortesDoMapa(linhas)}

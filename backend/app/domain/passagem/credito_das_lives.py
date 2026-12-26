@@ -121,7 +121,8 @@ def _ids_dos_links(descricao: str) -> set[str]:
     achados = set()
     for endereco in re.findall(r"(?:https?://)?(?:[\w-]+\.)*youtu(?:\.be|be\.com)/\S+", descricao):
         try:
-            achados.add(id_do_video(endereco.rstrip(".,;)]")))
+            # O link pode fechar a frase: "...dQw4w9WgXcQ!" ou "(...dQw4w9WgXcQ)."
+            achados.add(id_do_video(re.sub(r"[^\w-]+$", "", endereco)))
         except PedidoInvalido:
             continue
     return achados

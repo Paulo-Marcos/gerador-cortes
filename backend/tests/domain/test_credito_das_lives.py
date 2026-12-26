@@ -100,6 +100,8 @@ def test_a_live_sem_link_possivel_entra_pelo_titulo_e_fica_na_lista_do_que_falta
 )
 def test_o_link_escrito_a_mao_em_qualquer_forma_credita(link):
     assert sem_credito(lives_de_origem([_item(_A, 5)]), f"Veja {link}") == []
+    # Colado na pontuação da frase, continua valendo.
+    assert sem_credito(lives_de_origem([_item(_A, 5)]), f"(Veja {link}!)") == []
 
 
 def test_descricao_vazia_ainda_nao_deve_nada_e_a_escrita_sem_link_deve():

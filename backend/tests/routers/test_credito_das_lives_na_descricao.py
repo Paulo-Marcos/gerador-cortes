@@ -78,13 +78,26 @@ async def test_o_texto_do_operador_fica_e_a_tela_diz_o_que_falta(rotas, sessoes)
 @pytest.mark.asyncio
 async def test_a_descricao_inteira_cabe_no_limite_do_youtube(rotas, sessoes):
     (corte,) = await _cortes(sessoes, await _gerar(rotas))
-    sinopse = "é" * 2400
+    sinopse = "é" * 2450
     await MetadadosService.importar_resultado_meta(corte.id, {**_DA_IA, "sinopse": sinopse})
     lido = await _ler(rotas, corte.id)
     texto = lido["descricao_youtube"]
     assert len(texto.encode()) <= 5000
     assert texto.startswith(sinopse) and texto.endswith("#filosofia")
-    assert len(lido["lives_sem_credito"]) < 2
+    # Uma live ficou de fora: o espaço dos outros blocos entrou na conta, e a tela diz qual.
+    assert len(lido["lives_sem_credito"]) == 1
+
+
+@pytest.mark.asyncio
+async def test_o_corte_encurtado_credita_so_as_lives_que_estao_nele(rotas, sessoes):
+    (corte,) = await _cortes(sessoes, await _gerar(rotas))
+    async with sessoes() as db, db.begin():
+        # A segunda passagem começa aos 4 s do vídeo.
+        await db.execute(update(Corte).where(Corte.id == corte.id).values(fim_seg=3.0))
+    await MetadadosService.importar_resultado_meta(corte.id, _DA_IA)
+    lido = await _ler(rotas, corte.id)
+    assert "&t=30s" in lido["descricao_youtube"] and _OUTRO not in lido["descricao_youtube"]
+    assert lido["lives_sem_credito"] == []
 
 
 @pytest.mark.asyncio

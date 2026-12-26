@@ -2,10 +2,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { semCreditoNosCortes } from '@/features/metadata/useMetadadosDosCortes';
+import { semCreditoNasLeituras } from '@/features/metadata/useMetadadosDosCortes';
 import { metadataKey } from '@/features/metadata/useMetadataCard';
 import { AvisoDoVideoMontado } from '@/features/projetos/AvisoDoVideoMontado';
-import type { MetadadoCorte, Projeto } from '@/types/models';
+import type { Corte, MetadadoCorte, Projeto } from '@/types/models';
 import { AvisoDaMontagem } from '../AvisoDaMontagem';
 
 // RN-71: o aviso de crédito à mão diz o que falta, e some quando não falta nada.
@@ -18,9 +18,10 @@ const html = (semCredito: string[] | null | undefined, sem_correcao: string[] = 
       <AvisoDoVideoMontado montado={montado(sem_correcao)} conferirAWebcam semCredito={semCredito} />
     </MemoryRouter>,
   );
-const naLive = (status: Projeto['status'], cortes: MetadadoCorte[], sem_correcao: string[] = []) => {
+const naLive = (status: Projeto['status'], metadados: MetadadoCorte[], sem_correcao: string[] = [], riscados: string[] = []) => {
   const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
-  cortes.forEach((m) => qc.setQueryData(metadataKey(m.corte_id), m));
+  metadados.forEach((m) => qc.setQueryData(metadataKey(m.corte_id), m));
+  const cortes = metadados.map(({ corte_id: id }) => ({ id, status: riscados.includes(id) ? 'rejeitado' : 'aprovado' }) as Corte);
   const projeto = { status, video_montado: montado(sem_correcao) } as Projeto;
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}>
@@ -52,13 +53,23 @@ describe('o aviso do crédito das lives', () => {
     expect(naLive('pronto', [meta('c1', [])])).toBe('');
   });
 
+  it('o corte riscado não vai ao ar, e a descrição dele não pede nada', () => {
+    const texto = naLive('pronto', [meta('c1', ['A']), meta('c2', ['B'])], [], ['c2']);
+    expect(texto).toContain('o link de: A.');
+    expect(naLive('pronto', [meta('c2', ['B'])], [], ['c2'])).toBe('');
+  });
+
   it('enquanto monta ou se falhou, não fala de descrição nem de webcam', () => {
     expect(naLive('baixando', [], ['a'])).toBe('');
     expect(naLive('erro', [], ['a'])).toBe('');
   });
 
-  it('o metadado que ainda não chegou não acusa falta', () => {
-    expect(semCreditoNosCortes([undefined])).toEqual([]);
-    expect(semCreditoNosCortes([meta('c1')])).toBeNull();
+  it('o metadado que ainda não chegou não acusa falta; o que falhou é "não se sabe"', () => {
+    const leitura = (data?: MetadadoCorte, isError = false) => ({ data, isError });
+    expect(semCreditoNasLeituras([leitura()])).toEqual([]);
+    expect(semCreditoNasLeituras([leitura(meta('c1'))])).toBeNull();
+    expect(semCreditoNasLeituras([leitura(meta('c1', [])), leitura(undefined, true)])).toBeNull();
+    // Falhou ao reler, mas a leitura anterior ainda vale.
+    expect(semCreditoNasLeituras([leitura(meta('c1', ['A']), true)])).toEqual(['A']);
   });
 });
