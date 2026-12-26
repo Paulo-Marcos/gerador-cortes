@@ -1,4 +1,4 @@
-"""As consultas ao YouTube Analytics para a medida de 28 dias (RN-65).
+"""As consultas ao YouTube Analytics para a medida de 28 dias (RN-65) e a curva (RN-70).
 
 Usa o login e a tradução de erros do `youtube_analytics`. Bloqueante: chame por
 `asyncio.to_thread`.
@@ -19,6 +19,9 @@ from googleapiclient.errors import HttpError
 
 _CONTAGENS = (METRICA_COMPARAVEL, "views", "likes", "comments")
 _METRICAS = ",".join((*_CONTAGENS, "averageViewPercentage"))
+
+_PONTO_DO_VIDEO = "elapsedVideoTimeRatio"
+_PUBLICO_NO_PONTO = "audienceWatchRatio"
 
 # O YouTube leva de 2 a 3 dias para fechar um dia; a folga cobre um atraso maior.
 _DIAS_PROCURADOS = 14
@@ -75,12 +78,29 @@ class ClienteDaMedida:
             if all(linha[contagem] is not None for contagem in _CONTAGENS)
         }
 
-    def _consultar(self, *, inicio: date, fim: date, **parametros) -> list[dict]:
+    def curva(self, video_id: str, inicio: date, fim: date) -> tuple[float, ...]:
+        """Quanto do público via cada 1% do vídeo, do começo ao fim. O YouTube responde um
+        vídeo por consulta, e devolve vazio no que quase ninguém viu."""
+        linhas = self._consultar(
+            inicio=inicio,
+            fim=fim,
+            metrics=_PUBLICO_NO_PONTO,
+            dimensions=_PONTO_DO_VIDEO,
+            filters=f"video=={video_id}",
+        )
+        linhas.sort(key=lambda linha: linha[_PONTO_DO_VIDEO])
+        return tuple(
+            linha[_PUBLICO_NO_PONTO] for linha in linhas if linha[_PUBLICO_NO_PONTO] is not None
+        )
+
+    def _consultar(
+        self, *, inicio: date, fim: date, metrics: str = _METRICAS, **parametros
+    ) -> list[dict]:
         pedido = self._api.reports().query(
             ids="channel==MINE",
             startDate=inicio.isoformat(),
             endDate=fim.isoformat(),
-            metrics=_METRICAS,
+            metrics=metrics,
             **parametros,
         )
         try:

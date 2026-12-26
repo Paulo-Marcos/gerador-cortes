@@ -43,3 +43,24 @@ class MedidaDos28Dias(Base):
         DateTime, nullable=True, default=None
     )
     motivo_da_falha: Mapped[str] = mapped_column(Text, default="")
+
+
+class CurvaDeRetencao(Base):
+    """A curva do vídeo na mesma janela da medida (RN-70); guardada, não muda mais.
+
+    Só para quem tem público bastante. Vídeo medido sem linha aqui espera a vez.
+    """
+
+    __tablename__ = "curvas_de_retencao"
+
+    video_id: Mapped[str] = mapped_column(String(50), primary_key=True)
+    estado: Mapped[str] = mapped_column(String(10))
+    # Lista JSON de 100 frações, uma por 1% do vídeo; vazia na linha que falhou.
+    pontos_json: Mapped[str] = mapped_column(Text, default="[]")
+    buscada_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, default=None)
+    tentativas: Mapped[int] = mapped_column(Integer, default=0)
+    # Nula na linha que falhou = desistiu.
+    proxima_tentativa_em: Mapped[datetime | None] = mapped_column(
+        DateTime, nullable=True, default=None
+    )
+    motivo_da_falha: Mapped[str] = mapped_column(Text, default="")

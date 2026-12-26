@@ -1,6 +1,36 @@
 {
   "components": {
     "schemas": {
+      "AberturaDoVideo": {
+        "properties": {
+          "ficaram": {
+            "title": "Ficaram",
+            "type": "number"
+          },
+          "normal": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Normal"
+          },
+          "segundo": {
+            "title": "Segundo",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "segundo",
+          "ficaram",
+          "normal"
+        ],
+        "title": "AberturaDoVideo",
+        "type": "object"
+      },
       "AceitarAjusteRequest": {
         "properties": {
           "depois": {
@@ -4201,6 +4231,120 @@
         "title": "CriterioRankingResponse",
         "type": "object"
       },
+      "CurvaDeRetencaoResponse": {
+        "properties": {
+          "duracao_seg": {
+            "title": "Duracao Seg",
+            "type": "number"
+          },
+          "estado": {
+            "enum": [
+              "pronta",
+              "na_fila",
+              "falhou",
+              "pouco_publico"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "leitura": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeituraDaCurva"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "minimo_de_views": {
+            "title": "Minimo De Views",
+            "type": "integer"
+          },
+          "tenta_de_novo_em": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tenta De Novo Em"
+          },
+          "tipo": {
+            "$ref": "#/components/schemas/TipoDeVideo"
+          },
+          "titulo": {
+            "title": "Titulo",
+            "type": "string"
+          },
+          "video_id": {
+            "title": "Video Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id",
+          "titulo",
+          "tipo",
+          "duracao_seg",
+          "minimo_de_views",
+          "estado",
+          "tenta_de_novo_em",
+          "leitura"
+        ],
+        "title": "CurvaDeRetencaoResponse",
+        "type": "object"
+      },
+      "CurvaNormalDoCanal": {
+        "description": "`pontos` nulo = ainda sem base; `faltam` diz quantas curvas a completariam.",
+        "properties": {
+          "base": {
+            "title": "Base",
+            "type": "integer"
+          },
+          "base_desde": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Desde"
+          },
+          "faltam": {
+            "title": "Faltam",
+            "type": "integer"
+          },
+          "pontos": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pontos"
+          }
+        },
+        "required": [
+          "pontos",
+          "base",
+          "base_desde",
+          "faltam"
+        ],
+        "title": "CurvaNormalDoCanal",
+        "type": "object"
+      },
       "DecisaoSegmentoRequest": {
         "properties": {
           "decisao": {
@@ -6916,6 +7060,46 @@
         "title": "LayoutPresetResponse",
         "type": "object"
       },
+      "LeituraDaCurva": {
+        "properties": {
+          "abertura": {
+            "$ref": "#/components/schemas/AberturaDoVideo"
+          },
+          "normal": {
+            "$ref": "#/components/schemas/CurvaNormalDoCanal"
+          },
+          "pontos": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Pontos",
+            "type": "array"
+          },
+          "quedas": {
+            "items": {
+              "$ref": "#/components/schemas/MarcaDaCurva"
+            },
+            "title": "Quedas",
+            "type": "array"
+          },
+          "seguram": {
+            "items": {
+              "$ref": "#/components/schemas/MarcaDaCurva"
+            },
+            "title": "Seguram",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pontos",
+          "normal",
+          "abertura",
+          "quedas",
+          "seguram"
+        ],
+        "title": "LeituraDaCurva",
+        "type": "object"
+      },
       "LevantamentoDuracao": {
         "properties": {
           "avg_view_duration_media_seg": {
@@ -8258,6 +8442,30 @@
           "assuntos"
         ],
         "title": "MapaDeAssuntosResponse",
+        "type": "object"
+      },
+      "MarcaDaCurva": {
+        "description": "Um trecho do vídeo; `variacao` negativa = fração do público que saiu nele.",
+        "properties": {
+          "fim_seg": {
+            "title": "Fim Seg",
+            "type": "number"
+          },
+          "inicio_seg": {
+            "title": "Inicio Seg",
+            "type": "number"
+          },
+          "variacao": {
+            "title": "Variacao",
+            "type": "number"
+          }
+        },
+        "required": [
+          "inicio_seg",
+          "fim_seg",
+          "variacao"
+        ],
+        "title": "MarcaDaCurva",
         "type": "object"
       },
       "MarcarPublicadoRequest": {
@@ -23035,6 +23243,49 @@
           }
         },
         "summary": "Listar Frente Ao Canal",
+        "tags": [
+          "Análises"
+        ]
+      }
+    },
+    "/api/frente-ao-canal/{video_id}/curva": {
+      "get": {
+        "description": "Quanto do público seguia assistindo em cada ponto do vídeo, e o normal do canal.",
+        "operationId": "ler_curva_de_retencao_api_frente_ao_canal__video_id__curva_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "title": "Video Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurvaDeRetencaoResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ler Curva De Retencao",
         "tags": [
           "Análises"
         ]
