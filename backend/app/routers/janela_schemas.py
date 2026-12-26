@@ -15,9 +15,12 @@ class AvisoDoTrecho(BaseModel):
     `fora_do_corte`: o trecho inteiro saiu do corte, e não há o que renderizar.
     `video_tem_removido`: o vídeo pronto ainda mostra fala que saiu do corte.
     `sem_registro`: o bruto anterior não dizia de que trechos saiu, e a janela ficou no
-    segundo em que estava.
+    segundo em que estava. Vale até o operador remarcar.
+    `video_sem_registro`: pelo mesmo motivo, não se sabe se o vídeo pronto mostra fala
+    removida. Vale até renderizar de novo.
     """
 
     fora_do_corte: bool
     video_tem_removido: bool
     sem_registro: bool
+    video_sem_registro: bool

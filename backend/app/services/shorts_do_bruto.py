@@ -42,8 +42,7 @@ SAIU_DO_CORTE = (
     "O trecho deste short saiu do corte. Devolva o trecho ao corte ou marque outro na régua."
 )
 TELA_ANTIGA = (
-    "O bruto deste corte mudou mais de uma vez desde que esta tela abriu. "
-    "Recarregue a página e marque de novo."
+    "O bruto deste corte mudou desde que esta tela abriu. Recarregue a página e marque de novo."
 )
 # Início, fim e fatias como a tela mandou; `None` = não mexeu.
 JanelaDaTela = tuple[float | None, float | None, list[dict] | None]
@@ -62,7 +61,9 @@ class ShortNaLive:
     video: list[Trecho] = field(default_factory=list)
     video_seg: float = 0.0
     video_tem_removido: bool = False
+    # Não se sabe de que fala saiu a janela (até remarcar) nem o vídeo (até renderizar).
     sem_registro: bool = False
+    video_sem_registro: bool = False
 
 
 async def levar_os_shorts(db: AsyncSession, corte: Corte) -> None:
@@ -84,24 +85,34 @@ def _levar(short: Short, troca: TrocaDoBruto) -> None:
     estado = _ler(short.na_live)
     janelas = janelas_de(short)
     estado.bruto, estado.anteriores = troca.bruto, janelas
+    if janelas and not troca.antigos:
+        # Bruto de antes do registro dos trechos: não há como saber de onde a janela veio.
+        # As trocas seguintes não tiram a dúvida, porque partem desta janela.
+        estado.fatias, estado.sem_registro = [], True
+    _anotar_o_video_antigo(estado, short, troca.antigos)
     if troca.antigos:
-        if short.arquivo_short_path and not estado.video:
-            # Vídeo de antes desta coluna: mostra o que a janela cobria até agora.
-            estado.video = _fala_de(janelas, troca.antigos)
-            estado.video_seg = estado.video_seg or _soma(janelas)
         levada = levar_ao_novo_bruto(janelas, estado.fatias, troca.antigos, troca.novos)
         if levada.janelas != janelas:
             _gravar_janelas(short, levada.janelas, onde_estava(levada.fatias, troca.novos))
-        estado.fatias, estado.sem_registro = levada.fatias, False
-    elif janelas:
-        # Bruto de antes do registro dos trechos: não há como saber de onde a janela veio.
-        estado.fatias, estado.sem_registro = [], True
+        estado.fatias = levada.fatias
     estado.video_tem_removido = bool(short.arquivo_short_path) and tem_removido(
         estado.video, troca.novos
     )
     short.na_live = _para_json(estado)
     # A troca do bruto não é edição do short: a data ordena o que o operador mexeu.
     flag_modified(short, "atualizado_em")
+
+
+def _anotar_o_video_antigo(estado: ShortNaLive, short: Short, trechos: Sequence[Trecho]) -> None:
+    """O vídeo de antes desta coluna mostra o que a janela cobre, enquanto ela não muda."""
+    if not short.arquivo_short_path or estado.video or estado.video_sem_registro:
+        return
+    janelas = janelas_de(short)
+    estado.video_seg = estado.video_seg or _soma(janelas)
+    if trechos:
+        estado.video = _fala_de(janelas, trechos)
+    else:
+        estado.video_sem_registro = True
 
 
 async def _prender_as_propostas(db: AsyncSession, corte_id: str, trechos: Sequence[Trecho]) -> None:
@@ -146,15 +157,15 @@ async def levar_a_marcada(
         return marcada
     await prender_e_reler(db, corte)
     await db.refresh(short, _JANELA)
-    estado = _ler(short.na_live)
-    if estado.sem_registro:
-        # Quem remarcou já conferiu.
-        estado.sem_registro = False
-        short.na_live = _para_json(estado)
-    troca = ultima_troca(corte)
-    if _e_o_de_agora(bruto, corte, troca) or not (troca.antigos and troca.novos):
+    estado, troca = _ler(short.na_live), ultima_troca(corte)
+    if troca.novos:
+        _anotar_o_video_antigo(estado, short, troca.novos)
+    # Quem remarcou já conferiu.
+    estado.sem_registro = False
+    short.na_live = _para_json(estado)
+    if _e_o_de_agora(bruto, corte, troca):
         return marcada
-    if bruto != troca.anterior:
+    if bruto != troca.anterior or not troca.antigos:
         raise ValueError(TELA_ANTIGA)
     marcadas = _marcadas_no_anterior(marcada, estado)
     if not marcadas:
@@ -185,7 +196,7 @@ async def janela_no_bruto_de_agora(
     troca = ultima_troca(corte)
     if _e_o_de_agora(bruto, corte, troca) or not 0 <= inicio_seg < fim_seg:
         return inicio_seg, fim_seg
-    if bruto != troca.anterior:
+    if bruto != troca.anterior or not troca.antigos:
         raise ValueError(TELA_ANTIGA)
     levadas = levar_ao_novo_bruto([(inicio_seg, fim_seg)], [], troca.antigos, troca.novos).janelas
     if not levadas:
@@ -258,7 +269,7 @@ async def gravar_o_video(db: AsyncSession, short: Short, cortes: Sequence[Trecho
     trechos = trechos_de_agora(corte) if corte else []
     estado = _ler(short.na_live)
     estado.video, estado.video_seg = _fala_de(cortes, trechos), _soma(cortes)
-    estado.video_tem_removido = False
+    estado.video_tem_removido = estado.video_sem_registro = False
     short.na_live = _para_json(estado)
 
 
@@ -269,6 +280,7 @@ def ler_aviso(short: Short) -> dict[str, Any] | None:
         "fora_do_corte": bool(estado.fatias) and not janelas_de(short),
         "video_tem_removido": bool(short.arquivo_short_path) and estado.video_tem_removido,
         "sem_registro": estado.sem_registro,
+        "video_sem_registro": bool(short.arquivo_short_path) and estado.video_sem_registro,
     }
     return aviso if any(aviso.values()) else None
 
@@ -344,6 +356,7 @@ def _ler(coluna: str | None) -> ShortNaLive:
             video_seg=float(dados.get("video_seg", 0.0)),
             video_tem_removido=bool(dados.get("video_tem_removido")),
             sem_registro=bool(dados.get("sem_registro")),
+            video_sem_registro=bool(dados.get("video_sem_registro")),
         )
     except (ValueError, KeyError, TypeError, AttributeError):
         return ShortNaLive()

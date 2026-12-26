@@ -79,7 +79,8 @@ async def levar_as_regioes(
         levadas = levar_ao_novo_bruto(regioes, estado.regioes, antigos, novos)
         if levadas.regioes != regioes:
             _gravar_regioes(corte, levadas.regioes)
-        aviso = _aviso(levadas)
+        # A região de origem desconhecida segue assim até o operador salvar as regiões.
+        aviso = _aviso(levadas, sem_registro=_em_duvida(estado))
         ancoradas = levadas.ancoradas
     else:
         # Bruto de antes do registro dos trechos: não há como saber de onde a região veio.
@@ -137,10 +138,11 @@ def juntar_as_regioes(primeiro: Corte, segundo: Corte) -> RegioesJuntas:
     trechos: list[Trecho] = []
     regioes: list[dict[str, Any]] = []
     ancoradas: list[RegiaoAncorada] = []
-    desloca = 0.0
+    desloca, em_duvida = 0.0, False
     for corte in (primeiro, segundo):
         dele = _regioes(corte)
         estado = _ler(corte.layout_na_live)
+        em_duvida = em_duvida or _em_duvida(estado)
         do_bruto = estado.trechos or _trechos_do_registro(corte) or _trechos_de_hoje(corte)
         desloca = sum(fim - ini for ini, fim in trechos)
         regioes += deslocar_tempos(dele, desloca, CAMPOS_TEMPO_REGIAO)
@@ -148,7 +150,8 @@ def juntar_as_regioes(primeiro: Corte, segundo: Corte) -> RegioesJuntas:
             visiveis = [(round(i + desloca, 3), round(f + desloca, 3)) for i, f in presa.visiveis]
             ancoradas.append(RegiaoAncorada(presa.config, presa.live, visiveis))
         trechos += do_bruto
-    na_live = _para_json(LayoutNaLive(trechos=trechos, regioes=ancoradas))
+    aviso = _aviso(RegioesLevadas(regioes, ancoradas, 0, 0), sem_registro=em_duvida)
+    na_live = _para_json(LayoutNaLive(trechos=trechos, regioes=ancoradas, aviso=aviso))
     return RegioesJuntas(regioes, na_live, comeca_o_segundo=desloca)
 
 
@@ -193,13 +196,17 @@ async def prender_e_reler(db: AsyncSession, corte: Corte) -> None:
     await db.refresh(corte, _COLUNAS)
 
 
-def _aviso(levadas: RegioesLevadas) -> dict[str, Any] | None:
-    if not levadas.sumiram and not levadas.encolheram:
+def _em_duvida(estado: LayoutNaLive) -> bool:
+    return bool((estado.aviso or {}).get("sem_registro"))
+
+
+def _aviso(levadas: RegioesLevadas, sem_registro: bool = False) -> dict[str, Any] | None:
+    if not levadas.sumiram and not levadas.encolheram and not sem_registro:
         return None
     return {
         "sumiram": levadas.sumiram,
         "encolheram": levadas.encolheram,
-        "sem_registro": False,
+        "sem_registro": sem_registro,
     }
 
 

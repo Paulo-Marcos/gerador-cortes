@@ -51,6 +51,7 @@ from app.infrastructure.ffmpeg_runner import run_ffmpeg_simple
 from app.models import Corte, MetadadoCorte, MetadadoShort, Short
 from app.services.canal import capa_do_canal, editorial_scaffolds, editorial_skills
 from app.services.claude_ia import registrar_skill_usada
+from app.services.shorts_do_bruto import duracao_da_janela, duracao_do_video
 from sqlalchemy import select
 
 logger = logging.getLogger(__name__)
@@ -97,7 +98,8 @@ async def obter(short_id: str) -> dict:
             raise LookupError(f"Short {short_id!r} nao encontrado")
 
         meta = await db.scalar(select(MetadadoShort).where(MetadadoShort.short_id == short_id))
-        duracao = _duracao(short)
+        # A do VIDEO, de onde o frame sai (D-604): a janela pode ter mudado depois do render.
+        duracao = round(duracao_do_video(short), 2)
         gravado = meta.capa_path if meta else ""
 
         return {
@@ -137,7 +139,7 @@ async def gerar(short_id: str, instante_seg: float | None = None) -> dict:
         if not video.is_file():
             raise ValueError("O arquivo do short nao esta mais em disco.")
 
-        duracao = _duracao(short)
+        duracao = round(duracao_do_video(short), 2)
         instante = (
             encaixar_instante(instante_seg, duracao)
             if instante_seg is not None
@@ -160,23 +162,6 @@ async def gerar(short_id: str, instante_seg: float | None = None) -> dict:
 
     logger.info("[CapaShort] short=%s instante=%.2fs -> %s", short_id[:8], instante, destino.name)
     return resultado.como_dict()
-
-
-def _duracao(short: Short) -> float:
-    """A duracao do VIDEO do short — a soma dos segmentos, nao o span (D-604).
-
-    O instante da capa vive no tempo do SHORT (o frame sai do MP4 dele), entao
-    encaixa-lo contra o envelope deixaria a tela oferecer um instante que o
-    arquivo nao tem: num short de 0-30 + 45-60, o segundo 50 nao existe.
-    """
-    return round(
-        segmentos_short.duracao_liquida(
-            segmentos_short.de_json(short.segmentos),
-            inicio_seg=float(short.inicio_seg),
-            fim_seg=float(short.fim_seg),
-        ),
-        2,
-    )
 
 
 async def _extrair_frame(video: Path, destino: Path, instante: float) -> None:
@@ -287,7 +272,7 @@ async def montar_contexto_da_capa(short_id: str) -> ContextoDaCapa:
             tema_central=corte.tema_central or "",
             gancho_tela=sem_marcas(short.gancho_tela or ""),
             gancho_da_curadoria=short.gancho or "",
-            duracao_humana=seg_to_mmss(_duracao(short)),
+            duracao_humana=seg_to_mmss(duracao_da_janela(short)),
             texto_transcricao=_falas_em_texto(janela),
             prompt_thumbnail=(meta_corte.prompt_thumbnail if meta_corte else "") or "",
         )
