@@ -48,12 +48,12 @@ from app.domain.corte.youtube_layout import (
 )
 from app.domain.corte.zona_card import normalizar_zona_card
 from app.domain.short import gancho_short, legenda_short
-from app.models import LayoutPreset
+from app.models import Corte, LayoutPreset, Short
 from app.routers.resposta_api import RespostaApi
 from app.services import gancho_padrao_do_canal
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter()
@@ -302,6 +302,23 @@ async def atualizar_preset(
     return _serializar(preset)
 
 
+async def _soltar_quem_apontava(db: AsyncSession, preset_id: str) -> None:
+    """RN-10: vazio e "nao escolhi", e herda; o id de um preset apagado nao e nada.
+
+    O corte que apontava para o gancho apagado nao recebia nem o do canal, e a
+    tela dizia "padrao do canal". O trecho marcado com o palco apagado aparecia
+    como quem segue o padrao do corte, tendo palco proprio.
+    """
+    for coluna in (
+        Corte.palco_padrao,
+        Corte.gancho_padrao,
+        Corte.palco_short_preset,
+        Short.palco_preset,
+        Short.palco_short_preset,
+    ):
+        await db.execute(update(coluna.class_).where(coluna == preset_id).values({coluna.key: ""}))
+
+
 @router.delete("/layout/{preset_id}", status_code=204, response_class=Response)
 async def deletar_preset(
     preset_id: str,
@@ -311,6 +328,7 @@ async def deletar_preset(
     if preset is None:
         raise HTTPException(status_code=404, detail="Preset nao encontrado")
     await db.delete(preset)
+    await _soltar_quem_apontava(db, preset_id)
     # D-901: o padrão do canal não pode apontar para um preset que não existe.
     if preset_id == gancho_padrao_do_canal.ler():
         await gancho_padrao_do_canal.escolher("")
