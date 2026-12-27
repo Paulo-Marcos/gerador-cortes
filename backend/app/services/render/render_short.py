@@ -55,7 +55,12 @@ from app.services import conferencia_da_legenda, legendas_short, palco_por_escop
 from app.services.app_settings import AppSettingsService
 from app.services.cancelamento_jobs import TrabalhoEmVoo
 from app.services.render.camada_short import props_da_camada
-from app.services.render.palco_do_short import fundo_do_quadro, moldes_do_short, palco_em_png
+from app.services.render.palco_do_short import (
+    fundo_do_quadro,
+    moldes_do_short,
+    palco_em_png,
+    saiu_sem_palco,
+)
 from app.services.render.pipeline_render import _preparar_bundle_overlay
 from app.services.render.pipeline_render_helpers import (
     _build_overlay_render_cmd,
@@ -86,6 +91,7 @@ class ResultadoRender:
     fonte_legenda: str
     palavras: int
     cortes: tuple[tuple[float, float], ...] = ()  # RN-73: o que saiu do bruto
+    sem_palco: bool = False  # D-1347
 
 
 async def renderizar_previa(short_id: str) -> dict:
@@ -262,6 +268,7 @@ async def _produzir(short_id: str, *, com_filtro: bool, nome: str) -> ResultadoR
         fonte_legenda=legenda.fonte,
         palavras=legenda.total,
         cortes=tuple(contexto.cortes_do_bruto),
+        sem_palco=saiu_sem_palco(contexto.plano, contexto.moldura, contexto.palco_png),
     )
 
 
@@ -302,7 +309,6 @@ class _ContextoRender:
     # D-911/D-913: `{indice do recorte: Molde}` — cantos e contorno aplicados no
     # FFmpeg (o insert no limpo; com eco, todas as janelas). Vazio = nenhum.
     moldes: dict
-
     # D-604: as fatias do bruto que este short toca, na ordem de toque. Lista
     # vazia = a janela unica `[inicio_seg, fim_seg]`, que e o caso normal.
     segmentos: list[segmentos_short.Segmento]
@@ -633,8 +639,10 @@ async def _gravar_caminho(short_id: str, resultado: ResultadoRender, *, final: b
         if final:
             short.arquivo_short_path = resultado.caminho_relativo
             short.status = StatusShort.RENDERIZADO
+            short.video_sem_palco = resultado.sem_palco
         else:
             short.arquivo_previa_path = resultado.caminho_relativo
+            short.previa_sem_palco = resultado.sem_palco
         await gravar_o_que_mostra(db, short, resultado.cortes, final=final)
         await db.commit()
 
@@ -656,11 +664,3 @@ async def _despachar(
             id=job_id, cmd=[str(c) for c in cmd], cwd=cwd, category=category, timeout_sec=timeout
         )
     )
-
-
-def _json_lista(bruto: str | None) -> list[dict]:
-    try:
-        dados = json.loads(bruto or "[]")
-    except json.JSONDecodeError:
-        return []
-    return dados if isinstance(dados, list) else []

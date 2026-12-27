@@ -13166,6 +13166,21 @@
             "title": "Publicadas",
             "type": "array"
           },
+          "saiu_sem_palco": {
+            "anyOf": [
+              {
+                "enum": [
+                  "video",
+                  "previa"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saiu Sem Palco"
+          },
           "status": {
             "$ref": "#/components/schemas/StatusShort"
           },
@@ -13184,6 +13199,7 @@
           "inicio_seg",
           "duracao_seg",
           "aviso_do_trecho",
+          "saiu_sem_palco",
           "corte_numero",
           "corte_titulo",
           "projeto_id",
@@ -13377,6 +13393,21 @@
             "title": "Recortes Palco",
             "type": "object"
           },
+          "saiu_sem_palco": {
+            "anyOf": [
+              {
+                "enum": [
+                  "video",
+                  "previa"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saiu Sem Palco"
+          },
           "score": {
             "title": "Score",
             "type": "number"
@@ -13417,6 +13448,7 @@
           "envelope_seg",
           "bruto_da_janela",
           "aviso_do_trecho",
+          "saiu_sem_palco",
           "score",
           "justificativa",
           "status",
