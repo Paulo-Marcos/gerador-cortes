@@ -149,11 +149,15 @@ function SemMetadados({ card }: { card: ReturnType<typeof useMetadataCard> }) {
 }
 
 /** A IA reescreveu tudo: desfazer ou manter (D-746). */
-function AvisoDoDesfazer({ card }: { card: ReturnType<typeof useMetadataCard> }) {
+export function AvisoDoDesfazer({ card }: { card: ReturnType<typeof useMetadataCard> }) {
+  // RN-74: refazer os capítulos só oferece de volta a descrição.
+  const soCapitulos = Object.keys(card.desfazerIa ?? {}).join() === 'descricao_youtube';
   return (
     // D-1244: `vidro` não segura a luz da capa (§8.1); a faixa vai sobre o painel.
     <div role="status" className="flex flex-wrap items-center gap-2 rounded-bloco border border-fio bg-painel px-3 py-2 text-pequeno text-fg-2">
-      <span className="flex-1">A IA reescreveu título, texto da capa, descrição e tags.</span>
+      <span className="flex-1">
+        A IA reescreveu {soCapitulos ? 'os capítulos' : 'título, texto da capa, descrição e tags'}.
+      </span>
       <Button
         type="button"
         variant="secundario"

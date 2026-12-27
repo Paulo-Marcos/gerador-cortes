@@ -18,7 +18,7 @@ from app.domain.compartilhado.tempo_da_live import Trecho, para_live
 
 # O YouTube ignora a lista inteira se faltar uma destas.
 MINIMO_DE_CAPITULOS = 3
-_DURACAO_MINIMA_SEG = 10
+DURACAO_MINIMA_SEG = 10
 
 # Menor que isto é sobra de corte: dois capítulos cairiam no mesmo segundo.
 _VISIVEL_MINIMO_SEG = 1.0
@@ -86,6 +86,20 @@ def trocar_capitulos(texto: str, novos: Sequence[Capitulo]) -> str:
     return texto[: bloco[0].de] + quebra.join(linhas) + texto[bloco[-1].ate :]
 
 
+def por_capitulos(texto: str, novos: Sequence[Capitulo], antes_de: str = "") -> str:
+    """`trocar_capitulos`; no texto sem lista, ela entra antes de `antes_de`, ou no fim."""
+    if _bloco(texto):
+        return trocar_capitulos(texto, novos)
+    linhas = (f"{tempo_do_capitulo(c.inicio_seg)} {c.titulo}" for c in novos)
+    lista = "\n".join(["Capítulos:", *linhas])
+    # O começo basta: a lista das lives do vídeo montado muda de tamanho.
+    marco = antes_de.strip().split("\n")[0]
+    onde = texto.find(marco) if marco else -1
+    if onde < 0:
+        return f"{texto.rstrip()}\n\n{lista}"
+    return f"{texto[:onde]}{lista}\n\n{texto[onde:]}"
+
+
 def _quebra(resto: str) -> str:
     return "\r\n" if resto.startswith("\r\n") else "\n"
 
@@ -132,7 +146,7 @@ def problemas_da_lista(capitulos: Sequence[Capitulo], duracao_seg: float | None)
         problemas.append(f'"{capitulos[-1].titulo}" começa depois do fim do vídeo')
     elif curtos := _curtos(capitulos, duracao_seg):
         nomes = ", ".join(f'"{titulo}"' for titulo in curtos)
-        problemas.append(f"{nomes} tem menos de {_DURACAO_MINIMA_SEG} segundos")
+        problemas.append(f"{nomes} tem menos de {DURACAO_MINIMA_SEG} segundos")
     return problemas
 
 
@@ -143,7 +157,7 @@ def _curtos(capitulos: Sequence[Capitulo], duracao_seg: float | None) -> list[st
     return [
         capitulo.titulo
         for capitulo, fim in zip(capitulos, fins, strict=False)
-        if 0 < fim - capitulo.inicio_seg < _DURACAO_MINIMA_SEG
+        if 0 < fim - capitulo.inicio_seg < DURACAO_MINIMA_SEG
     ]
 
 
@@ -161,8 +175,8 @@ def prender_a_live(
     mudou, a lista dele manda, e dos de antes só ficam os que não aparecem neste vídeo: o
     trecho deles saiu, e eles voltam se ele voltar. Só para lista que `da_para_prender`.
     """
-    visiveis = _projetar(presos, trechos)
-    if presos and [capitulo for _, capitulo in visiveis] == list(capitulos):
+    todos, visiveis = _projetar(presos, trechos), _mostrados(presos, trechos)
+    if presos and list(capitulos) in ([c for _, c in todos], [c for _, c in visiveis]):
         return list(presos)
     fim = sum(acaba - comeca for comeca, acaba in trechos)
     # O primeiro cobre desde o começo: é assim que o YouTube o mostra.
@@ -171,7 +185,8 @@ def prender_a_live(
         CapituloNaLive(capitulo.titulo, tuple(para_live(de, ate, trechos)))
         for capitulo, (de, ate) in zip(capitulos, pairwise(inicios), strict=False)
     ]
-    aparecem = {indice for indice, _ in visiveis}
+    escritos = {capitulo.titulo for capitulo in capitulos}
+    aparecem = {i for i, _ in visiveis} | {i for i, c in todos if c.titulo in escritos}
     return novos + [preso for i, preso in enumerate(presos) if i not in aparecem]
 
 
@@ -187,6 +202,43 @@ def capitulos_no_video(
 ) -> list[Capitulo]:
     """Onde os capítulos caem no vídeo feito de `trechos`, na ordem em que tocam."""
     return [capitulo for _, capitulo in _projetar(presos, trechos)]
+
+
+def capitulos_mostrados(
+    presos: Sequence[CapituloNaLive], trechos: Sequence[Trecho]
+) -> list[Capitulo]:
+    """`capitulos_no_video` sem os que ficaram com menos de 10 s: um só faz o YouTube ignorar a
+    lista inteira. Eles seguem presos à live, e voltam se o trecho deles voltar."""
+    return [capitulo for _, capitulo in _mostrados(presos, trechos)]
+
+
+def _mostrados(
+    presos: Sequence[CapituloNaLive], trechos: Sequence[Trecho]
+) -> list[tuple[int, Capitulo]]:
+    postos = _projetar(presos, trechos)
+    fim = sum(acaba - comeca for comeca, acaba in trechos)
+    ficam = [postos[i] for i in sem_os_curtos([float(c.inicio_seg) for _, c in postos], fim)]
+    return [
+        (dono, Capitulo(c.inicio_seg if n else 0, c.titulo)) for n, (dono, c) in enumerate(ficam)
+    ]
+
+
+def sem_os_curtos(inicios: Sequence[float], fim: float) -> list[int]:
+    """Quais capítulos ficam: o de menos de 10 s se junta ao anterior, e o primeiro ao seguinte.
+
+    Exemplo:
+        >>> sem_os_curtos([0, 30, 34, 60], 100)
+        [0, 2, 3]
+    """
+    ficam = list(range(len(inicios)))
+    while ficam:
+        bordas = [0.0, *(inicios[i] for i in ficam[1:]), fim]
+        duracoes = [ate - de for de, ate in pairwise(bordas)]
+        menor = min(range(len(ficam)), key=lambda n: duracoes[n])
+        if duracoes[menor] >= DURACAO_MINIMA_SEG:
+            break
+        del ficam[menor]
+    return ficam
 
 
 def _projetar(

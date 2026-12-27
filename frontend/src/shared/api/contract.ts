@@ -2886,6 +2886,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/metadados/corte/{corte_id}/capitulos/consertar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Consertar Capitulos
+         * @description Acerta sozinho, uma vez, a lista antiga ou torta: os títulos ficam (RN-74).
+         */
+        post: operations["consertar_capitulos_api_metadados_corte__corte_id__capitulos_consertar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/metadados/corte/{corte_id}/capitulos/refazer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refazer Os Capitulos
+         * @description Troca a lista de capítulos por uma nova, e só ela (RN-74).
+         */
+        post: operations["refazer_os_capitulos_api_metadados_corte__corte_id__capitulos_refazer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/metadados/corte/{corte_id}/comprimir-thumbnail": {
         parameters: {
             query?: never;
@@ -7074,6 +7114,11 @@ export interface components {
              */
             url: string;
         };
+        /** ConsertoResponse */
+        ConsertoResponse: {
+            /** Consertou */
+            consertou: boolean;
+        };
         /** ContaDoDestino */
         ContaDoDestino: {
             /** Conta Id */
@@ -8328,6 +8373,11 @@ export interface components {
         /** ImportarMetaRequest */
         ImportarMetaRequest: {
             /**
+             * Chapters
+             * @default []
+             */
+            chapters: unknown[];
+            /**
              * Hashtags
              * @default []
              */
@@ -8349,6 +8399,11 @@ export interface components {
             sinopse: string;
             /** Titulo */
             titulo?: string | null;
+            /**
+             * Versao Da Fala
+             * @default
+             */
+            versao_da_fala: string;
         };
         /** ImportarPromptThumbnailRequest */
         ImportarPromptThumbnailRequest: {
@@ -9139,6 +9194,10 @@ export interface components {
             candidato_shorts?: boolean;
             /** Capa Tiktok Fora Do Video */
             capa_tiktok_fora_do_video?: boolean;
+            /** Capitulos A Consertar */
+            capitulos_a_consertar?: boolean;
+            /** Conserto Que Nao Deu */
+            conserto_que_nao_deu?: string;
             /** Cor Serie */
             cor_serie?: string;
             /** Corte Id */
@@ -17233,6 +17292,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MolduraAplicadaResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    consertar_capitulos_api_metadados_corte__corte_id__capitulos_consertar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                corte_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsertoResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refazer_os_capitulos_api_metadados_corte__corte_id__capitulos_refazer_post: {
+        parameters: {
+            query?: {
+                provider?: "claude" | "gemini";
+            };
+            header?: never;
+            path: {
+                corte_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MensagemResponse"];
                 };
             };
             /** @description Validation Error */
