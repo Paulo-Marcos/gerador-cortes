@@ -14,7 +14,8 @@ import type { EstadoItemLote, PublicacaoRegistrada, ShortSugerido } from './shor
 export type ShortDoLote = Pick<
   ShortSugerido,
   'id' | 'numero' | 'titulo' | 'duracao_seg' | 'status' | 'arquivo_short_path'
-> & { origem?: string; aviso_do_trecho?: ShortSugerido['aviso_do_trecho'] };
+> &
+  Partial<Pick<ShortSugerido, 'aviso_do_trecho' | 'saiu_sem_palco'>> & { origem?: string };
 
 /** O prefixo que o backend usa para saber de qual arquivo montar o pacote. */
 export const ALVO_SHORT = 'short';

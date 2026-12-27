@@ -11129,6 +11129,8 @@ export interface components {
             projeto_titulo: string;
             /** Publicadas */
             publicadas: string[];
+            /** Saiu Sem Palco */
+            saiu_sem_palco: ("video" | "previa") | null;
             status: components["schemas"]["StatusShort"];
             /** Titulo */
             titulo: string;
@@ -11216,6 +11218,8 @@ export interface components {
             recortes_palco: {
                 [key: string]: components["schemas"]["RetanguloDoPalco"];
             };
+            /** Saiu Sem Palco */
+            saiu_sem_palco: ("video" | "previa") | null;
             /** Score */
             score: number;
             /** Segmentos */

@@ -1,6 +1,7 @@
 """Short, metadado e publicação do short."""
 
 from datetime import datetime
+from typing import Literal
 
 from app.models.base import Base, StatusShort
 from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
@@ -153,6 +154,10 @@ class Short(Base):
     # e contrato (vale para a API e para os 13 registros que ja existem em
     # PROD), e o estagio se deduz sem ele — tem previa, tem final, ou nenhum.
     arquivo_previa_path: Mapped[str] = mapped_column(String(1000), default="")
+    # D-1347: o gerador do palco falhou no render deste arquivo, e ele saiu sem o fundo
+    # e a moldura do canal. O render seguinte regrava.
+    video_sem_palco: Mapped[bool] = mapped_column(Boolean, default=False)
+    previa_sem_palco: Mapped[bool] = mapped_column(Boolean, default=False)
     # E-036/D-487: o arranjo do palco deste candidato. Vazio = automatico, que
     # deduz das regioes disponiveis. Por SHORT e nao por corte porque o estilo
     # muda dentro do mesmo corte: um trecho mostra a tela, o seguinte e so fala.
@@ -267,6 +272,17 @@ class Short(Base):
         cascade="all, delete-orphan",
         lazy="selectin",
     )
+
+    @property
+    def saiu_sem_palco(self) -> Literal["video", "previa"] | None:
+        """Qual arquivo a tela avisa que saiu sem o palco por falha do gerador (D-1347).
+
+        O cartão do renderizado mostra o vídeo, e não a prévia."""
+        if self.arquivo_short_path and self.video_sem_palco:
+            return "video"
+        if self.arquivo_previa_path and self.previa_sem_palco:
+            return None if self.status == StatusShort.RENDERIZADO else "previa"
+        return None
 
 
 class MetadadoShort(Base):
