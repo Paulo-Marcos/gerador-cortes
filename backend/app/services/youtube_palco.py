@@ -388,7 +388,8 @@ async def _ensure_png_para_props(
         destino = _cache_dir() / f"{chave}.png"
 
     chave = destino.stem
-    chave_inflight = destino.name
+    # O caminho inteiro: cada tipo de corte tem a sua pasta, com o mesmo nome (RN-79).
+    chave_inflight = str(destino)
     if destino.exists() and not forcar:
         return destino
     if chave_inflight in _inflight:
