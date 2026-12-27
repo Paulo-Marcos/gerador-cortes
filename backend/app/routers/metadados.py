@@ -7,6 +7,7 @@ from app.routers import metadados_schemas as esquemas
 from app.routers.errors import erro_interno
 from app.routers.resposta_api import MensagemDoCorteResponse, MensagemResponse
 from app.services.capitulos_do_corte import avisos_dos_capitulos, descricao_da_tela
+from app.services.creditos_da_descricao import lives_sem_credito
 from app.services.metadados import MetadadosService
 from app.services.tasks import fire_and_forget
 from app.services.thumbnail import ThumbnailService
@@ -45,6 +46,13 @@ async def obter_metadado(corte_id: str, db: AsyncSession = Depends(get_db)):
         "is_fire": bool(corte.is_fire) if corte else False,
         "candidato_shorts": bool(corte.candidato_shorts) if corte else False,
     }
+    faltam = (
+        await lives_sem_credito(db, corte, meta.descricao_youtube if meta else "")
+        if corte
+        else None
+    )
+    # RN-71: só no vídeo montado; ausente no corte de uma live.
+    credito = {} if faltam is None else {"lives_sem_credito": faltam}
     if not meta:
         return {
             "id": None,
@@ -58,10 +66,12 @@ async def obter_metadado(corte_id: str, db: AsyncSession = Depends(get_db)):
             "texto_capa": "",
             "prompt_thumbnail": "",
             "thumbnail_path": "",
+            **credito,
         }
     return {
         **{c: getattr(meta, c) for c in meta.__table__.columns.keys()},
         **marcas,
+        **credito,
         "tags_youtube": lista_de_textos(meta.tags_youtube),
         "opcoes_titulo": lista_de_textos(meta.opcoes_titulo),
         "opcoes_texto_capa": lista_de_textos(meta.opcoes_texto_capa),

@@ -26,6 +26,8 @@ class MetadadoDoCorteResponse(RespostaComCamposOpcionais):
     texto_capa: str
     prompt_thumbnail: str
     thumbnail_path: str
+    # RN-71: as lives do vídeo montado que a descrição não credita. Ausente no corte de uma live.
+    lives_sem_credito: list[str] | SkipJsonSchema[None] = None
     # Só no formato com metadado: ausentes no outro, nunca nulos.
     candidato_shorts: bool | SkipJsonSchema[None] = None
     link_live_com_timestamp: str | SkipJsonSchema[None] = None

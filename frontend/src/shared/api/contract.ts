@@ -9156,6 +9156,8 @@ export interface components {
             is_fire: boolean;
             /** Link Live Com Timestamp */
             link_live_com_timestamp?: string;
+            /** Lives Sem Credito */
+            lives_sem_credito?: string[];
             /** Numero Serie */
             numero_serie?: number;
             /** Opcoes Texto Capa */
