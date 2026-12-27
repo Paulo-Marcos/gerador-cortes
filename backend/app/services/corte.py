@@ -65,6 +65,7 @@ from app.services.claude_ia import (
 )
 from app.services.juncao_recusada import recusar_juncao_invalida
 from app.services.marca_do_riscado import marcar_riscado, soltar_midia_do_riscado
+from app.services.palco_padrao import juntar_os_palcos
 from app.services.partes_do_corte import dividir_a_sincronia, juntar_a_sincronia
 from app.services.regioes_do_bruto import (
     RegioesJuntas,
@@ -159,9 +160,7 @@ def _juntar_marcacoes_de_bruto(
     )
     primeiro.layout_na_live = juntas.layout_na_live
 
-    # Palco e preset de recortes: o do primeiro manda; herda o do segundo só
-    # quando o primeiro nunca escolheu (chave vazia é herança, não decisão).
-    primeiro.palco_padrao = primeiro.palco_padrao or segundo.palco_padrao
+    # Preset de recortes: herda o do segundo só quando o primeiro nunca escolheu.
     primeiro.palco_short_preset = primeiro.palco_short_preset or segundo.palco_short_preset
 
 
@@ -1008,6 +1007,7 @@ class CorteService:
             primeiro.fim_hms = segundo.fim_hms
 
             _juntar_marcacoes_de_bruto(primeiro, segundo, offset, juntas)
+            await juntar_os_palcos(db, primeiro, segundo)  # RN-81
             _juntar_texto_editorial(primeiro, segundo)
             juntar_alertas_dos_cortes(primeiro, segundo)  # D-998
             await shorts_do_bruto.marcar_a_juncao(db, juntas.conhecidos)

@@ -49,8 +49,9 @@ from app.domain.corte.youtube_layout import (
 from app.domain.corte.zona_card import normalizar_zona_card
 from app.domain.short import gancho_short, legenda_short
 from app.models import Corte, LayoutPreset, Short
+from app.routers.palco_padrao_schemas import PalcoPadraoAcimaRequest, PalcoPadraoAcimaResponse
 from app.routers.resposta_api import RespostaApi
-from app.services import gancho_padrao_do_canal
+from app.services import gancho_padrao_do_canal, palco_padrao
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select, update
@@ -310,7 +311,6 @@ async def _soltar_quem_apontava(db: AsyncSession, preset_id: str) -> None:
     como quem segue o padrao do corte, tendo palco proprio.
     """
     for modelo, coluna in (
-        (Corte, Corte.palco_padrao),
         (Corte, Corte.gancho_padrao),
         (Corte, Corte.palco_short_preset),
         (Short, Short.palco_preset),
@@ -327,6 +327,7 @@ async def deletar_preset(
     preset = await db.get(LayoutPreset, preset_id)
     if preset is None:
         raise HTTPException(status_code=404, detail="Preset nao encontrado")
+    await palco_padrao.soltar_preset(db, preset_id)  # RN-81
     await db.delete(preset)
     await _soltar_quem_apontava(db, preset_id)
     # D-901: o padrão do canal não pode apontar para um preset que não existe.
@@ -354,3 +355,15 @@ async def ler_gancho_padrao_do_canal():
 async def escolher_gancho_padrao_do_canal(body: GanchoPadraoDoCanalRequest):
     """D-901: aponta o padrão do canal; "" tira. O corte que escolheu o seu não muda."""
     return await gancho_padrao_do_canal.escolher(body.preset_id)
+
+
+@router.put("/palco/padrao-do-canal", response_model=PalcoPadraoAcimaResponse)
+async def escolher_palco_padrao_do_canal(body: PalcoPadraoAcimaRequest):
+    """RN-81: o palco dos shorts de todo corte que não herda um mais próximo; "" tira."""
+    return await palco_padrao.escolher_do_canal(body.preset_id)
+
+
+@router.put("/palco/padrao-da-live/{projeto_id}", response_model=PalcoPadraoAcimaResponse)
+async def escolher_palco_padrao_da_live(projeto_id: str, body: PalcoPadraoAcimaRequest):
+    """RN-81: o palco dos shorts dos cortes desta live que não escolheram o próprio; "" tira."""
+    return await palco_padrao.escolher_da_live(projeto_id, body.preset_id)

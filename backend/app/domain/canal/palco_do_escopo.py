@@ -9,12 +9,16 @@ horizontal não vaza para o short, e vice-versa.
 Cascata: o corte vence o projeto, que vence o canal. Parcial (RN-10): o escopo
 guarda só o que difere do nível de cima; a chave ausente é a herança.
 
+No short, a live e o canal podem apontar um preset de palco (RN-81). Os componentes
+dele entram na cascata logo acima do nível que o apontou, sem gravar nada.
+
 Sem I/O.
 """
 
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 from typing import Any
 
 from app.domain.canal.palco_componentes import PalcoComponentes, mesclar
@@ -23,6 +27,33 @@ from app.domain.compartilhado.erros import PedidoInvalido
 logger = logging.getLogger(__name__)
 
 TIPOS = ("horizontal", "short")
+
+
+@dataclass(frozen=True)
+class PalcoHerdado:
+    """Os componentes do preset de palco que o corte herda, e o nível que o apontou."""
+
+    escopo: str
+    componentes: dict[str, Any]
+
+
+def degraus(
+    do_projeto: dict[str, Any], do_corte: dict[str, Any], herdado: PalcoHerdado | None = None
+) -> list[dict[str, Any]]:
+    """As escolhas a aplicar sobre o canal, da mais geral à mais específica.
+
+    Exemplos:
+        >>> degraus({"p": 1}, {"c": 1})
+        [{'p': 1}, {'c': 1}]
+        >>> degraus({"p": 1}, {}, PalcoHerdado("canal", {"preset": 1}))
+        [{'preset': 1}, {'p': 1}]
+        >>> degraus({"p": 1}, {"c": 1}, PalcoHerdado("projeto", {"preset": 1}))
+        [{'p': 1}, {'preset': 1}, {'c': 1}]
+    """
+    da_live = herdado is not None and herdado.escopo == "projeto"
+    preset = herdado.componentes if herdado else {}
+    ordem = [do_projeto, preset, do_corte] if da_live else [preset, do_projeto, do_corte]
+    return [escolha for escolha in ordem if escolha]
 
 
 def normalizar(dados: Any) -> dict[str, dict[str, Any]]:
@@ -95,7 +126,9 @@ def diferenca(base: dict[str, Any], novo: dict[str, Any]) -> dict[str, Any]:
     return saida
 
 
-def origem(do_projeto: dict[str, Any], do_corte: dict[str, Any]) -> str:
+def origem(
+    do_projeto: dict[str, Any], do_corte: dict[str, Any], herdado: PalcoHerdado | None = None
+) -> str:
     """De onde vem o palco que vale: do corte, do projeto ou do canal.
 
     Exemplos:
@@ -105,9 +138,11 @@ def origem(do_projeto: dict[str, Any], do_corte: dict[str, Any]) -> str:
         'projeto'
         >>> origem({}, {})
         'canal'
+        >>> origem({}, {}, PalcoHerdado("projeto", {"estilo": "limpo"}))
+        'projeto'
     """
     if do_corte:
         return "corte"
-    if do_projeto:
+    if do_projeto or (herdado and herdado.escopo == "projeto"):
         return "projeto"
     return "canal"
