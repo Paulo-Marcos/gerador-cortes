@@ -8,7 +8,7 @@ import {
   ZOOM_MINIMO,
   ampliar,
   medirEixo,
-  queryShadow,
+  pintarTocado,
 } from '@/shared/onda/eixoDaOnda';
 import { useAgulhaDaOnda } from '@/shared/onda/useAgulhaDaOnda';
 import { useZoomNaRoda } from '@/shared/onda/useZoomNaRoda';
@@ -268,11 +268,7 @@ export function ReguaDeOnda({
     respeitarAMao: true,
     // A régua abre no TRECHO, e não onde o vídeo está.
     abrirNoVideo: false,
-    aoMover: (_agulha, _segundos, fracao) => {
-      const tocado = queryShadow(caixa.current, '.progress');
-      const width = `${fracao * 100}%`;
-      if (tocado && tocado.style.width !== width) tocado.style.width = width;
-    },
+    aoMover: (_agulha, _segundos, fracao) => pintarTocado(caixa.current, fracao),
   });
 
   // O gatilho é "já HÁ picos", e não "quais picos": o array chega uma vez e não

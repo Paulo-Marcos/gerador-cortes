@@ -50,12 +50,13 @@ export function useAgulhaDaOnda(opcoes: Opcoes) {
   const agulhaRef = useRef<{ onda: WaveSurfer; agulha: HTMLElement } | null>(null);
 
   const centrar = useCallback((segundos?: number) => {
-    const { containerRef, lerOnda, lerPlayer } = atual.current;
+    const { containerRef, lerOnda, lerPlayer, respeitarAMao = false } = atual.current;
     const eixo = medirEixo(containerRef.current, lerOnda());
     if (!eixo) return;
     centrarEm(eixo, segundos ?? lerPlayer().segundos);
-    solta.current = false;
-    if (anterior.current) anterior.current.rolagem = eixo.rolador.scrollLeft;
+    // Um alvo pedido (zoom, troca de trecho) é escolha do operador, como rolar à mão. Se a agulha
+    // estiver à vista, o próximo quadro volta a segui-la.
+    solta.current = respeitarAMao && segundos !== undefined;
   }, []);
 
   const acompanhar = useCallback(() => {
@@ -79,7 +80,8 @@ export function useAgulhaDaOnda(opcoes: Opcoes) {
 
     const prev = anterior.current?.onda === onda ? anterior.current : null;
     const em = performance.now();
-    const saltou = prev ? foiSalto(segundos - prev.segundos, (em - prev.em) / 1000) : abrirNoVideo;
+    const passou = prev && (prev.tocando || tocando) ? (em - prev.em) / 1000 : 0;
+    const saltou = prev ? foiSalto(segundos - prev.segundos, passou) : abrirNoVideo;
     const leitura = { onda, segundos, tocando, em, rolagem: prev?.rolagem ?? 0 };
     anterior.current = leitura;
     // Parado e sem salto, a rolagem é do operador.

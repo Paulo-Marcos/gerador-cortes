@@ -14,6 +14,14 @@ const LARGURA = 49.8 * DURACAO;
 const VISTA = 800;
 const h = vi.hoisted(() => ({ ondas: [] as { partes: Record<string, unknown>; cargas: unknown[][] }[] }));
 
+function estiloComVariaveis() {
+  const valores: Record<string, string> = {};
+  return {
+    getPropertyValue: (nome: string) => valores[nome] ?? '',
+    setProperty: (nome: string, valor: string) => void (valores[nome] = valor),
+  };
+}
+
 vi.mock('wavesurfer.js/dist/plugins/regions.esm.js', () => ({
   default: { create: () => ({ on: () => undefined, clearRegions: () => undefined, addRegion: () => ({}), getRegions: () => [] }) },
 }));
@@ -23,6 +31,7 @@ vi.mock('wavesurfer.js', () => ({
       const partes: Record<string, unknown> = {
         '.cursor': { isConnected: true, style: { left: '' } },
         '.progress': { style: { width: '' } },
+        '.canvases': { style: estiloComVariaveis() },
         '.scroll': { scrollLeft: 0, scrollWidth: LARGURA, clientWidth: VISTA },
       };
       const cargas: unknown[][] = [];
@@ -122,6 +131,25 @@ describe('a agulha da régua segue o vídeo', () => {
     expect(parte<{ style: { width: string } }>('.progress').style.width).toBe(parte<{ style: { left: string } }>('.cursor').style.left);
   });
 
+  it('a onda por tocar começa onde a tocada termina, na ida e na volta', () => {
+    const recorte = () => Number(parte<{ style: CSSStyleDeclaration }>('.canvases').style.getPropertyValue('--waveform-progress'));
+    const tocado = () => Number.parseFloat(parte<{ style: { width: string } }>('.progress').style.width) / 100;
+    for (const instante of [40, 390, 13]) {
+      video.currentTime = instante;
+      quadro();
+      expect(tocado()).toBeCloseTo(instante / DURACAO, 9);
+      expect(recorte()).toBeCloseTo(instante / DURACAO, 9);
+    }
+  });
+
+  it('parado, buscar 3 s adiante com a tela presa por 0,6 s ainda leva a onda até lá', () => {
+    video.currentTime = 100;
+    quadro();
+    video.currentTime = 103;
+    quadro(600);
+    expect(noMeio()).toBeCloseTo(103, 6);
+  });
+
   it('a 2,5× com a tela presa por 0,4 s, a onda não pula', () => {
     video.currentTime = 40;
     video.paused = false;
@@ -168,6 +196,38 @@ describe('a mão do operador manda na rolagem', () => {
 
     video.currentTime = 100;
     quadro();
+    expect(noMeio()).toBeCloseTo(video.currentTime, 3);
+  });
+
+  it('tocando, ampliar longe da agulha não leva a vista de volta', async () => {
+    video.currentTime = 40;
+    video.paused = false;
+    quadro();
+    quadro();
+    rolagem().scrollLeft = 12_000;
+    quadro();
+    const centro = noMeio();
+    clicar(corpo.achar((no) => no.getAttribute('aria-label') === 'Aumentar o zoom da régua')!);
+    await assentar();
+    for (let i = 0; i < 5; i++) quadro();
+    expect(noMeio()).toBeCloseTo(centro, 6);
+  });
+
+  it('tocando, trocar de trecho mostra o trecho, e a agulha chegando lá volta a guiar', async () => {
+    video.currentTime = 40;
+    video.paused = false;
+    quadro();
+    quadro();
+    focar(OUTRO);
+    await assentar();
+    for (let i = 0; i < 5; i++) quadro();
+    expect(noMeio()).toBeCloseTo(300, 6);
+
+    // A agulha entra na vista (~292 s), e é ela quem leva a onda ao sair pelo outro lado.
+    video.currentTime = 300;
+    quadro();
+    const antes = rolagem().scrollLeft;
+    for (let i = 0; i < 100 && rolagem().scrollLeft === antes; i++) quadro(100, 2.5);
     expect(noMeio()).toBeCloseTo(video.currentTime, 3);
   });
 

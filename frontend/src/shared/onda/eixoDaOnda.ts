@@ -43,6 +43,22 @@ export function centrarEm({ rolador, pxPorSegundo }: Eixo, segundos: number): vo
   rolador.scrollLeft = Math.max(0, segundos * pxPorSegundo - rolador.clientWidth / 2);
 }
 
+const RECORTE = '--waveform-progress';
+
+/**
+ * Pinta a onda como tocada até `fracao`.
+ *
+ * São duas camadas: a tocada cresce com a largura, e a outra é recortada por uma variável do
+ * wavesurfer. Mexer numa só deixa as duas sobrepostas, ou um pedaço sem onda nenhuma.
+ */
+export function pintarTocado(container: HTMLElement | null, fracao: number): void {
+  const tocado = queryShadow(container, '.progress');
+  const porTocar = queryShadow(container, '.canvases');
+  const width = `${fracao * 100}%`;
+  if (tocado && tocado.style.width !== width) tocado.style.width = width;
+  const recorte = String(fracao);
+  if (porTocar && porTocar.style.getPropertyValue(RECORTE) !== recorte) porTocar.style.setProperty(RECORTE, recorte);
+}
 const SALTO_SEG = 0.75;
 /** A maior velocidade que os Ajustes aceitam (`normalizarVelocidade`). */
 const VELOCIDADE_MAXIMA = 4;
@@ -51,7 +67,8 @@ const VELOCIDADE_MAXIMA = 4;
  * O vídeo saltou, ou só tocou enquanto a tela estava ocupada?
  *
  * A 2,5×, 0,3 s sem desenhar já andam 0,75 s de vídeo: medir só a distância toma o vídeo
- * tocando por um salto, e a onda pula. O que ele podia ter tocado nesse tempo não conta.
+ * tocando por um salto, e a onda pula. O que ele podia ter tocado nesse tempo não conta;
+ * parado, ele não toca nada: passe 0.
  *
  * @example
  * foiSalto(0.9, 0.35) // false — a 2,5× é o que ele toca em 0,35 s
