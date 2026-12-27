@@ -1,6 +1,7 @@
+import { CAMPOS_DO_PALCO, decidido } from './aplicarPalco';
 import { CORES_DA_LEGENDA, FONTES_DA_LEGENDA } from './LegendaPrevia';
 import { resumoDaAparenciaPadrao, temAparenciaPropria } from './ganchoDoShort';
-import { lugarEfetivo, temLugarProprio } from './previaLegenda';
+import { lugarEfetivo } from './previaLegenda';
 import type { ShortSugerido } from './shortsApi';
 
 // O que vale no corte, dito em palavras, e por que um trecho não o segue.
@@ -62,25 +63,34 @@ export function origemDasJanelas(recortesDoPalco: object | undefined, origemNoCo
 
 const temItens = (mapa: object | null | undefined) => Object.keys(mapa ?? {}).length > 0;
 
+type CampoDoPalco = (typeof CAMPOS_DO_PALCO)[number]['noTrecho'];
+/** O nome de cada campo do palco para quem lê, na ordem em que se conta. Faltar um para o build. */
+const MOTIVO: Record<CampoDoPalco | 'palco_preset', string> = {
+  arranjo_palco: 'palco',
+  janela_cheia: 'palco',
+  ajustes_palco: 'tamanho das janelas',
+  palco_preset: 'recortes',
+  recortes_palco: 'recortes',
+  fundo_editorial: 'fundo',
+  legenda_cor: 'cor da legenda',
+  legenda_fonte: 'fonte da legenda',
+  legenda_x: 'lugar da legenda',
+  legenda_y: 'lugar da legenda',
+  legenda_largura: 'lugar da legenda',
+};
+
 /**
  * O que o trecho decidiu por conta própria, na ordem das linhas do bloco.
  *
- * Os campos são os de `_tem_palco_proprio` e `_tem_aparencia_propria`, em
- * `backend/app/services/palco_shorts.py`: é por eles que o servidor conta quem não segue.
+ * Os campos são os de `temPalcoProprio` e, no servidor, os de `_tem_palco_proprio` e
+ * `_tem_aparencia_propria` (`backend/app/services/palco_shorts.py`), que contam quem não segue.
  */
 export function porQueFoge(short: ShortSugerido, padroes: { palco: boolean; gancho: boolean }): string[] {
-  const doPalco: [string, boolean][] = [
-    ['palco', Boolean(short.arranjo_palco || short.janela_cheia)],
-    ['tamanho das janelas', temItens(short.ajustes_palco)],
-    ['recortes', Boolean(short.palco_preset) || temItens(short.recortes_palco)],
-    ['fundo', Boolean(short.fundo_editorial)],
-    ['cor da legenda', Boolean(short.legenda_cor)],
-    ['fonte da legenda', Boolean(short.legenda_fonte)],
-    ['lugar da legenda', temLugarProprio(short)],
+  const doPalco = (Object.keys(MOTIVO) as (keyof typeof MOTIVO)[])
+    .filter((campo) => decidido(short[campo]))
+    .map((campo) => MOTIVO[campo]);
+  return [
+    ...(padroes.palco ? new Set(doPalco) : []),
+    ...(padroes.gancho && temAparenciaPropria(short) ? ['gancho'] : []),
   ];
-  const motivos = [
-    ...(padroes.palco ? doPalco : []),
-    ...(padroes.gancho ? [['gancho', temAparenciaPropria(short)] as const] : []),
-  ];
-  return motivos.filter(([, foge]) => foge).map(([motivo]) => motivo);
 }
