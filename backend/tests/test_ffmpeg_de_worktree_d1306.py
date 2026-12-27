@@ -212,7 +212,9 @@ def test_processo_real_do_worktree_e_poupado_e_o_orfao_encerrado(checkouts):
     finally:
         for processo in familia:
             try:
-                processo.kill()
+                # O psutil não confere mais o PID de quem ele já viu morto.
+                if processo.is_running():
+                    processo.kill()
             except psutil.NoSuchProcess:
                 pass
         lancado.wait(timeout=10)
