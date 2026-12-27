@@ -558,8 +558,9 @@ class MetadadosService:
         sinopse = resultado.get("sinopse", "")
         canal = channels.identidade_do_canal_ativo().nome  # RN-78: assina no lugar do marcador
         hashtags = trocar_marcador_do_canal(resultado.get("hashtags"), canal)
-        # D-342: tags é lista PRÓPRIA (SEO oculto: nomes soletráveis + marca), separada
-        # das hashtags. Sem `tags` (contrato antigo), valem as hashtags.
+        # D-342: tags é lista PRÓPRIA (SEO oculto: nomes soletráveis + marca),
+        # separada das hashtags. Contrato antigo não trazia `tags` → fallback
+        # para as hashtags preserva o comportamento dos cortes já gerados.
         tags = trocar_marcador_do_canal(resultado.get("tags"), canal) or hashtags
         capitulos_str = formatar_bloco_capitulos(resultado.get("chapters"))
         hashtags_str = " ".join(f"#{tag}" for tag in hashtags)
