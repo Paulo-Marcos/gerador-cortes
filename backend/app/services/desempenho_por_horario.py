@@ -41,12 +41,12 @@ async def ler(tipo: TipoDeVideo, *, fuso: tzinfo | None = None) -> LeituraDoCana
         linhas = await db.execute(
             select(YoutubeVideoStat, MedidaDos28Dias)
             .join(MedidaDos28Dias, MedidaDos28Dias.video_id == YoutubeVideoStat.video_id)
-            .where(MedidaDos28Dias.estado == MEDIDO, YoutubeVideoStat.publicado_em.is_not(None))
+            .where(MedidaDos28Dias.estado == MEDIDO)
         )
         medidos = [
             (stat.video_id, stat.publicado_em, video_medido(medida, tipo))
             for stat, medida in linhas
-            if tipo_do_video(stat.video_id, stat.duracao_seg, sabidos) is tipo
+            if stat.publicado_em and tipo_do_video(stat.video_id, stat.duracao_seg, sabidos) is tipo
         ]
     no_horario = [
         VideoNoHorario(video, no_ar_em.replace(tzinfo=UTC).astimezone(fuso))
