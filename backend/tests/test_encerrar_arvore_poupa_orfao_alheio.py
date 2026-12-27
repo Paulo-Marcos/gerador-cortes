@@ -34,7 +34,12 @@ import pytest
 from app.core import process_runner
 
 RAIZ = Path(__file__).resolve().parents[2]
-SCRIPTS = ["dev.ps1", "clean-dev.ps1"]
+# (script, função que encerra a árvore)
+SCRIPTS = [
+    ("dev.ps1", "Stop-ProcessTree"),
+    ("clean-dev.ps1", "Stop-ProcessTree"),
+    ("iniciar-app.ps1", "Stop-ArvoreDeProcessos"),
+]
 POWERSHELL = shutil.which("powershell") or shutil.which("pwsh")
 # O python do venv no Windows é um lançador que sobe outro: mais um nível à toa.
 PY = getattr(sys, "_base_executable", None) or sys.executable
@@ -183,14 +188,14 @@ $ast.FindAll({{
     param($n)
     $n -is [System.Management.Automation.Language.CommandAst] -and
         $n.InvocationOperator -eq 'Dot' -and $n.Extent.Text -match 'dono-do-processo'
-}}, $false) | ForEach-Object {{ . ([scriptblock]::Create($_.Extent.Text)) }}
+}}, $false) | ForEach-Object {{ . ([scriptblock]::Create($_.Extent.Text.Replace('$PSScriptRoot', '$BASE'))) }}
 $ast.FindAll({{
     param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst]
-}}, $true) | Where-Object {{ $_.Name -eq 'Stop-ProcessTree' }} |
+}}, $true) | Where-Object {{ $_.Name -eq '{funcao}' }} |
     ForEach-Object {{ . ([scriptblock]::Create($_.Extent.Text)) }}
 $opcoes = @{{ ProcessId = {raiz} }}
-if ((Get-Command Stop-ProcessTree).Parameters.ContainsKey('IncludeRoot')) {{ $opcoes.IncludeRoot = $true }}
-Stop-ProcessTree @opcoes
+if ((Get-Command {funcao}).Parameters.ContainsKey('IncludeRoot')) {{ $opcoes.IncludeRoot = $true }}
+{funcao} @opcoes
 """
 
 
@@ -205,7 +210,8 @@ def _tabela_do_psutil() -> list[dict]:
     return tabela
 
 
-def _parar_pelo_script(script: str, maquina, tmp_path: Path, sem_data: int = -1) -> None:
+def _parar_pelo_script(alvo: tuple, maquina, tmp_path: Path, sem_data: int = -1) -> None:
+    script, funcao = alvo
     tabela = tmp_path / "tabela.json"
     tabela.write_text(json.dumps(_tabela_do_psutil()), encoding="utf-8")
     lancador = tmp_path / "lancador.ps1"
@@ -218,6 +224,7 @@ def _parar_pelo_script(script: str, maquina, tmp_path: Path, sem_data: int = -1)
             tabela=tabela,
             raiz_do_repo=RAIZ,
             script=script,
+            funcao=funcao,
         ),
         encoding="utf-8-sig",
     )
@@ -233,18 +240,32 @@ def _parar_pelo_script(script: str, maquina, tmp_path: Path, sem_data: int = -1)
     assert resultado.returncode == 0, resultado.stdout + resultado.stderr
 
 
+por_script = pytest.mark.parametrize("alvo", SCRIPTS, ids=[script for script, _ in SCRIPTS])
+
+
 @precisa_de_powershell
-@pytest.mark.parametrize("script", SCRIPTS)
-def test_script_encerra_a_arvore_e_poupa_o_orfao(script, maquina, tmp_path):
-    _parar_pelo_script(script, maquina, tmp_path)
+@por_script
+def test_script_encerra_a_arvore_e_poupa_o_orfao(alvo, maquina, tmp_path):
+    _parar_pelo_script(alvo, maquina, tmp_path)
     _conferir(maquina)
 
 
 @precisa_de_powershell
-@pytest.mark.parametrize("script", SCRIPTS)
-def test_script_sem_data_de_nascimento_poupa(script, maquina, tmp_path):
+@por_script
+def test_script_sem_data_do_filho_poupa(alvo, maquina, tmp_path):
     """Sem a data não há como provar que o neto é da árvore: na dúvida, ele fica."""
-    _parar_pelo_script(script, maquina, tmp_path, sem_data=maquina.neto.pid)
+    _parar_pelo_script(alvo, maquina, tmp_path, sem_data=maquina.neto.pid)
     _esperar(lambda: not _vivo(maquina.filho), "o filho sobreviveu", 10)
     assert _vivo(maquina.neto)
+    assert _vivo(maquina.orfao)
+
+
+@precisa_de_powershell
+@por_script
+def test_script_sem_data_do_pai_poupa(alvo, maquina, tmp_path):
+    """No PowerShell, `data -ge $null` é verdadeiro: sem a data do pai, todo mundo
+    passaria por filho."""
+    _parar_pelo_script(alvo, maquina, tmp_path, sem_data=maquina.raiz.pid)
+    _esperar(lambda: not _vivo(maquina.raiz), "a raiz sobreviveu", 10)
+    assert _vivo(maquina.filho)
     assert _vivo(maquina.orfao)

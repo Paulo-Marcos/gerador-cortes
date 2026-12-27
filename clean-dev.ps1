@@ -14,7 +14,6 @@ function Stop-ProcessTree {
 
     Get-FilhosDoProcesso -ProcessId $ProcessId | ForEach-Object {
         Stop-ProcessTree -ProcessId $_.ProcessId
-        try { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } catch {}
     }
 
     try { Stop-Process -Id $ProcessId -Force -ErrorAction SilentlyContinue } catch {}

@@ -110,7 +110,6 @@ function Stop-ProcessTree {
 
     Get-FilhosDoProcesso -ProcessId $ProcessId | ForEach-Object {
         Stop-ProcessTree -ProcessId $_.ProcessId -IncludeRoot
-        try { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } catch {}
     }
 
     if ($IncludeRoot) {
