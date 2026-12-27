@@ -189,7 +189,8 @@ Estilo dos títulos de capítulo:
 risco de variante. (Só as **3 primeiras** aparecem acima do título.)
 
 ### 5.2 Ordem importa (as 3 primeiras aparecem acima do título)
-1. **Posição 1 — Série/canal:** `seucanal` *(troque pelo identificador da sua série)*
+1. **Posição 1 — Canal:** escreva `seucanal`, exatamente assim. É um marcador: ao gravar,
+   o app o troca pelo nome do canal (ou o retira, se o canal não tiver nome).
 2. **Posição 2 — Tema amplo do nicho:** ex. `tecnologia`, `futebol`, `games`, `historia`…
 3. **Posição 3 — Tema específico ou nome citado.**
 

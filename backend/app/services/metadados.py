@@ -14,6 +14,7 @@ from app.domain.canal.variacao_prompt import bloco_variacao_de
 from app.domain.compartilhado.manual_prompt import pedir_resposta_json_em_bloco_codigo
 from app.domain.compartilhado.provider_ia import ProviderIA
 from app.domain.corte.capitulos import tempo_do_capitulo as _mmss
+from app.domain.corte.hashtag_do_canal import trocar_marcador_do_canal
 from app.domain.corte.metadado_corte import formatar_bloco_capitulos, so_o_que_falta
 from app.domain.corte.reading_metadata import (
     aplicar_emojis_texto_capa,
@@ -555,11 +556,12 @@ class MetadadosService:
         resultado = await com_os_capitulos_do_roteiro(corte, projeto, resultado)
         link_live = MetadadosService._gerar_link_timestampado(projeto.youtube_url, corte.inicio_seg)
         sinopse = resultado.get("sinopse", "")
-        hashtags = resultado.get("hashtags", [])
+        canal = channels.identidade_do_canal_ativo().nome  # RN-78: assina no lugar do marcador
+        hashtags = trocar_marcador_do_canal(resultado.get("hashtags"), canal)
         # D-342: tags é lista PRÓPRIA (SEO oculto: nomes soletráveis + marca),
         # separada das hashtags. Contrato antigo não trazia `tags` → fallback
         # para as hashtags preserva o comportamento dos cortes já gerados.
-        tags = resultado.get("tags") or hashtags
+        tags = trocar_marcador_do_canal(resultado.get("tags"), canal) or hashtags
         capitulos_str = formatar_bloco_capitulos(resultado.get("chapters"))
         hashtags_str = " ".join(f"#{tag}" for tag in hashtags)
         # Ordem da descrição: gancho+corpo (sinopse) → capítulos → créditos → hashtags. Os
@@ -567,8 +569,6 @@ class MetadadosService:
         # espaço que os outros blocos deixam (RN-71).
         creditos = montar_creditos(projeto, corte, link_live, sinopse, capitulos_str, hashtags_str)
         descricao = "\n\n".join(filter(None, [sinopse, capitulos_str, creditos, hashtags_str]))
-
-        cor_serie = CORES_SERIE[(corte.numero - 1) % len(CORES_SERIE)]
 
         async with AsyncSessionLocal() as db:
             existing = await db.execute(
@@ -613,7 +613,7 @@ class MetadadosService:
             meta.link_live_com_timestamp = link_live
             meta.canal_credito = projeto.canal_origem
             meta.numero_serie = corte.numero
-            meta.cor_serie = cor_serie
+            meta.cor_serie = CORES_SERIE[(corte.numero - 1) % len(CORES_SERIE)]
             await capitulos_do_corte.prender_os_da_ia(db, corte_id, meta, descricao, resultado)
             await db.commit()
 

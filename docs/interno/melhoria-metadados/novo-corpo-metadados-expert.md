@@ -3,8 +3,8 @@
 > **Como aplicar (é você quem faz):** abra a UI **`/canais`** → canal de PROD →
 > **Skills editoriais** → **"Metadados YouTube"** → edite o campo **corpo** e cole o
 > bloco entre as linhas `====` abaixo. Isso grava no **banco do canal** (fonte da
-> verdade); o `.md` é só espelho. **Ajuste a hashtag da série (seção 5.2, posição 1)**
-> para o identificador do seu canal antes de salvar.
+> verdade); o `.md` é só espelho. O `seucanal` da seção 5.2 fica como está: o app o
+> troca pelo nome do canal ao gravar.
 >
 > **Pré-requisito de código (D-342):** os campos novos `chapters` e `tags` só são
 > gravados de fato depois que as mudanças de `backend/app/services/metadados.py`
@@ -194,7 +194,8 @@ Estilo dos títulos de capítulo:
 risco de variante. (Só as **3 primeiras** aparecem acima do título.)
 
 ### 5.2 Ordem importa (as 3 primeiras aparecem acima do título)
-1. **Posição 1 — Série/canal:** `seucanal` *(troque pelo identificador da sua série)*
+1. **Posição 1 — Canal:** escreva `seucanal`, exatamente assim. É um marcador: ao gravar,
+   o app o troca pelo nome do canal (ou o retira, se o canal não tiver nome).
 2. **Posição 2 — Tema amplo:** `filosofia`, `politica`, `historia`, `cultura`…
 3. **Posição 3 — Tema específico ou nome citado.**
 
