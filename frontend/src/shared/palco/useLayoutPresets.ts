@@ -49,28 +49,36 @@ function guardarNasListas(qc: QueryClient, salvo: LayoutPreset) {
   void qc.invalidateQueries({ queryKey: LAYOUT_PRESETS_KEY });
 }
 
-export function useSaveLayoutPreset() {
+/** `aoMudar`, nos três, roda mesmo com a tela já fechada; o `onSuccess` do `mutate`, não. */
+export function useSaveLayoutPreset(aoMudar?: () => void) {
   const qc = useQueryClient();
   return useMutation<LayoutPreset, Error, CriarLayoutPresetRequest>({
     mutationFn: (body) => layoutPresetsApi.criarLayoutPreset(body),
-    onSuccess: (salvo) => guardarNasListas(qc, salvo),
+    onSuccess: (salvo) => {
+      guardarNasListas(qc, salvo);
+      aoMudar?.();
+    },
   });
 }
 
-export function useUpdateLayoutPreset() {
+export function useUpdateLayoutPreset(aoMudar?: () => void) {
   const qc = useQueryClient();
   return useMutation<LayoutPreset, Error, { id: string; body: AtualizarLayoutPresetRequest }>({
     mutationFn: ({ id, body }) => layoutPresetsApi.atualizarLayoutPreset(id, body),
-    onSuccess: (salvo) => guardarNasListas(qc, salvo),
+    onSuccess: (salvo) => {
+      guardarNasListas(qc, salvo);
+      aoMudar?.();
+    },
   });
 }
 
-export function useDeleteLayoutPreset() {
+export function useDeleteLayoutPreset(aoMudar?: () => void) {
   const qc = useQueryClient();
   return useMutation<void, Error, string>({
     mutationFn: (id) => layoutPresetsApi.deletarLayoutPreset(id),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: LAYOUT_PRESETS_KEY });
+      void qc.invalidateQueries({ queryKey: LAYOUT_PRESETS_KEY });
+      aoMudar?.();
     },
   });
 }

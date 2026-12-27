@@ -17,40 +17,39 @@ import {
   LARGURA_MAX,
   LARGURA_MIN,
   LARGURA_PASSO,
+  aparenciaEfetiva,
   lugarEfetivo,
   temLugarProprio,
   type LugarDaLegenda,
 } from './previaLegenda';
-import { useTranscricaoDoCorte } from './useShortsDoCorte';
 import { useSimulacaoDePalco } from './useSimulacaoDePalco';
 import { recorteInicial } from './arrastarSlot';
 import { EnquadramentoDaPessoa } from './EnquadramentoDaPessoa';
-import { useTamanhoDoPalco } from './useTamanhoDoPalco';
+import { useTamanhoDoPalco, type LeituraDoPlano } from './useTamanhoDoPalco';
 import { PalcoPrevia } from './PalcoPrevia';
+import { SemPalcoAinda } from './SemPalcoAinda';
 import { CabecalhoArrastavelNoShort, numerarSecoes, TexturaDoAtual } from './SecoesDoEstilo';
-import { mudancaDoArranjo, mudancaDoPalco, palcoDoShort } from './aplicarPalco';
+import { mudancaDoArranjo, mudancaDoPalco } from './aplicarPalco';
+import { useFotoDoPalco } from './fotoDoPalco';
 import { AvisoDoRosto } from './RostoNoTrecho';
-import { useArranjosDePalco, usePalcoDoCorte } from './useShortsDoCorte';
+import { useArranjosDePalco, usePalcoDoCorte, useTranscricaoDoCorte } from './useShortsDoCorte';
 import type { AtualizarShortBody, PlanoDesenhavel, Retangulo, ShortSugerido } from './shortsApi';
 import { Icon } from '@/upgrade/Icon';
 
 // D-509: um lugar só para montar a tela do short.
 //
 // "Hoje me parece tudo muito embolado." Estava: bordas, enquadramento, recortes,
-// moldura e arranjo dividiam a mesma fileira de controles, com pesos iguais e
-// sem dizer quais dependiam de quais. Cinco perguntas soltas onde havia uma:
-// COMO ESTA TELA É MONTADA.
+// moldura e arranjo dividiam a mesma fileira de controles, sem dizer quais
+// dependiam de quais. Cinco perguntas onde havia uma: COMO ESTA TELA É MONTADA.
 //
 // Aqui elas viram uma sequência, na ordem em que se decide:
-//
 //   1. como monta   — tela cheia ou dividida (o full/compartilhada do horizontal)
 //   2. de onde vem  — o recorte de cada janela sobre o quadro da live
 //   3. o tamanho    — a janela no quadro, e quanto da live entra nela
 //   4. o fundo      — a cor por trás, da paleta do canal
 //   5. preset       — guardar isso com um nome, para o próximo trecho
 //
-// E a prévia fica ao lado o tempo inteiro: decidir olhando para o resultado é o
-// que dispensa entender a mecânica.
+// E a prévia fica ao lado o tempo inteiro: decide-se olhando para o resultado.
 
 const REGIAO: Record<string, string> = {
   pessoa: 'a pessoa',
@@ -68,6 +67,7 @@ interface Props {
   corteId: string;
   /** O plano resolvido — a prévia e os recortes atuais saem dele. */
   plano: PlanoDesenhavel | null;
+  leitura?: LeituraDoPlano;
   /** A resolução medida do bruto, para o editor de recorte. */
   fonte: { largura: number; altura: number };
   /** O player do bruto: a prévia desenha os quadros dele. */
@@ -93,7 +93,7 @@ export function DefinirPalcoModal({
   onClose,
   short,
   corteId,
-  plano,
+  plano, leitura,
   fonte,
   video,
   ocupado,
@@ -131,8 +131,8 @@ export function DefinirPalcoModal({
       },
     });
 
-  /** O palco deste short, no formato que o preset guarda (ver `palcoDoShort`). */
-  const comoEstaHoje = (): PalcoShortPreset => palcoDoShort(short);
+  /** O palco que está na tela, no formato que o preset guarda. */
+  const foto = useFotoDoPalco(corteId, short, plano, leitura);
 
   // D-552: aplicar um preset COPIA os valores — e agora marca de onde vieram.
   //
@@ -187,6 +187,7 @@ export function DefinirPalcoModal({
   const palco = usePalcoNoModal(corteId, open, rascunho?.palco); // D-923/D-960: o do corte, ou o do preset em edição
   const secoes = numerarSecoes({ emPreset: Boolean(rascunho), limpo: palco.estilo === 'limpo' }); // D-937
   const quadroRef = useRef<HTMLDivElement>(null);
+  const aparencia = aparenciaEfetiva(short, planoNaTela);
   const legendaNoLugarDela = temLugarProprio(short);
 
   /** Ajuste é PARCIAL: mandar só o bloco na mão apagaria a posição dos outros. */
@@ -198,8 +199,8 @@ export function DefinirPalcoModal({
   // Redimensiona a partir dos slots RESOLVIDOS (modelo + ajustes), e não do
   // modelo cru: é assim que cada clique compõe com o anterior e com o que o
   // operador já tinha arrastado à mão. O caminho de volta é limpar os ajustes.
-  const { aplicar: onAplicar, ocupacao, podeAumentar, redimensionar, enquadramento } = useTamanhoDoPalco({
-    short, plano, fonte, ocupado, falhou: gravacaoFalhou, onAplicar: gravar,
+  const { aplicar: onAplicar, ocupacao, esperando, podeAumentar, redimensionar, enquadramento } = useTamanhoDoPalco({
+    short, plano, fonte, ocupado, falhou: gravacaoFalhou, relendo: leitura?.isFetching, onAplicar: gravar,
   });
 
   return (
@@ -393,7 +394,7 @@ export function DefinirPalcoModal({
                 size="pq"
                 variant="secundario"
                 aria-label="Diminuir o palco"
-                disabled={ocupado || !plano}
+                disabled={ocupado || !plano || esperando}
                 onClick={() => redimensionar('diminuir')}
               >
                 <Icon name="minimize-2" />
@@ -405,7 +406,7 @@ export function DefinirPalcoModal({
                 size="pq"
                 variant="secundario"
                 aria-label="Aumentar o palco"
-                disabled={ocupado || !plano || !podeAumentar}
+                disabled={ocupado || !plano || esperando || !podeAumentar}
                 onClick={() => redimensionar('aumentar')}
               >
                 <Icon name="maximize-2" />
@@ -493,7 +494,7 @@ export function DefinirPalcoModal({
                 escuro. */}
             <div className="flex flex-wrap items-center gap-1.5">
               {CORES_DA_LEGENDA.map((opcao) => {
-                const ativa = (short.legenda_cor || CORES_DA_LEGENDA[0].hex) === opcao.hex;
+                const ativa = (aparencia.cor || CORES_DA_LEGENDA[0].hex) === opcao.hex;
                 return (
                   <button
                     key={opcao.hex}
@@ -529,7 +530,7 @@ export function DefinirPalcoModal({
                 inteiramente visual. O nome sozinho não decide nada. */}
             <div className="mt-2">
               <AmostrasDeFonte
-                valor={short.legenda_fonte}
+                valor={aparencia.fonte}
                 onEscolher={(familia) => onAplicar({ legenda_fonte: familia })}
                 rotulo="Fonte da legenda"
                 classeDaEscolhida="border-campo bg-vidro-3"
@@ -624,10 +625,10 @@ export function DefinirPalcoModal({
                 agora, que so ele sabe tirar porque so ele conhece os sete
                 controles que a compoem. */}
             <PresetsDoPalco
-              comoEstaHoje={() => ({ ...comoEstaHoje(), estilo: palco.estilo, palco: palco.paraPreset() })}
+              comoEstaHoje={() => ({ ...foto.tirar(), estilo: palco.estilo, palco: palco.paraPreset() })}
               estilo={palco.estilo}
               onAplicar={aplicarPreset}
-              ocupado={ocupado}
+              ocupado={ocupado} fotoPronta={foto.pronta}
             />
           </Secao>
           )}
@@ -662,6 +663,7 @@ export function DefinirPalcoModal({
                     palavras={transcricao.data.palavras}
                     short={short}
                     tempoAtualSeg={tempoAtualSeg}
+                    aparencia={aparencia}
                     lugar={lugarDaLegenda}
                     movendo={movendo}
                     onArrastando={setArrastandoLegenda}
@@ -680,9 +682,7 @@ export function DefinirPalcoModal({
               </RascunhoDoPalcoContext.Provider>
             </div>
           ) : (
-            <p className="text-[11.5px] text-fg-2">
-              Sem região marcada, o short sai do recorte simples do quadro.
-            </p>
+            <SemPalcoAinda leitura={leitura} />
           )}
         </div>
       </div>

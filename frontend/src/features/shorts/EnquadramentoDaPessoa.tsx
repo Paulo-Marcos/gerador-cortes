@@ -44,8 +44,8 @@ export function EnquadramentoDaPessoa({
 }) {
   const temHerdado = useTemPessoaHerdada(corteId, short.palco_preset);
   if (!enquadramento) return null;
-  const { medido, daLive, podeAproximar, podeAfastar, proprio, enquadrar, voltarAoHerdado } = enquadramento;
-  const travado = ocupado || !medido;
+  const { medido, esperando, daLive, podeAproximar, podeAfastar, proprio, enquadrar, voltarAoHerdado } = enquadramento;
+  const travado = ocupado || esperando || !medido;
   const espera = medido ? undefined : 'Espere o vídeo carregar: o recorte usa a resolução dele.';
 
   return (

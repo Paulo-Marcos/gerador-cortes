@@ -10,6 +10,7 @@ export function LegendaArrastavel({
   palavras,
   short,
   tempoAtualSeg,
+  aparencia,
   lugar,
   movendo,
   onArrastando,
@@ -18,6 +19,8 @@ export function LegendaArrastavel({
   palavras: PalavraTranscrita[];
   short: ShortSugerido;
   tempoAtualSeg: number;
+  /** Já com a herança do corte resolvida (`aparenciaEfetiva`). */
+  aparencia: { cor: string; fonte: string };
   lugar: LugarDaLegenda;
   movendo: boolean;
   onArrastando: (lugar: LugarDaLegenda | null) => void;
@@ -29,8 +32,8 @@ export function LegendaArrastavel({
       inicioSeg={short.inicio_seg}
       fimSeg={short.fim_seg}
       tempoAtualSeg={tempoAtualSeg}
-      cor={short.legenda_cor}
-      fonte={short.legenda_fonte}
+      cor={aparencia.cor}
+      fonte={aparencia.fonte}
       segmentos={short.segmentos}
       lugar={lugar}
       // D-605: um gesto por vez. O editor de palco e a legenda

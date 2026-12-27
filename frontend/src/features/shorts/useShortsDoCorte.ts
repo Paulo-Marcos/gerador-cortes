@@ -337,12 +337,12 @@ export function useGuardarPresetPadrao({
 }) {
   const criar = useSaveLayoutPreset();
   const regravar = useUpdateLayoutPreset();
-  const apagarPreset = useDeleteLayoutPreset();
+  const invalidarPadroes = useInvalidarPadroes(corteId);
+  const apagarPreset = useDeleteLayoutPreset(invalidarPadroes);
   // Os dois montados sempre: escolher um só exigiria chamar hook condicionalmente.
   const definirPalco = useDefinirPalcoPadrao(corteId);
   const definirGancho = useDefinirGanchoPadrao(corteId);
   const definirPadrao = tipo === 'palco_short' ? definirPalco : definirGancho;
-  const invalidarPadroes = useInvalidarPadroes(corteId);
 
   const gravando = criar.isPending || regravar.isPending || definirPadrao.isPending;
   const erro = (criar.error ?? regravar.error ?? definirPadrao.error ?? apagarPreset.error)
@@ -372,8 +372,8 @@ export function useGuardarPresetPadrao({
       return;
     }
     apagarPreset.mutate(editando.id, {
+      // A releitura mora no hook: fechar o editor antes da resposta a perderia aqui.
       onSuccess: () => {
-        invalidarPadroes();
         onClose();
       },
     });

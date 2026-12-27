@@ -29,7 +29,7 @@ const PASSO = 1.05;
  * O plano novo pode ser igual ao anterior, e aí nada muda na tela. Por isso quem
  * troca o tamanho por outro caminho descarta o pedido à mão.
  */
-function usePedidoEmVoo<T>({ short, plano, ocupado, falhou }: Omit<Args, 'fonte' | 'onAplicar'>) {
+function usePedidoEmVoo<T>({ short, plano, ocupado, falhou }: Quem, noTrecho: unknown) {
   const pedido = useRef<T | null>(null);
   const gravando = useRef(ocupado);
   gravando.current = ocupado;
@@ -44,28 +44,49 @@ function usePedidoEmVoo<T>({ short, plano, ocupado, falhou }: Omit<Args, 'fonte'
   useEffect(() => {
     if (falhou) pedido.current = null;
   }, [falhou]);
+  // O Ctrl+Z e a gravação que falhou trocam o valor no trecho sem passar por aqui.
+  const valor = JSON.stringify(noTrecho);
+  useEffect(() => {
+    if (JSON.stringify(pedido.current) !== valor) pedido.current = null;
+  }, [valor]);
   return pedido;
 }
 
-interface Args {
+/** O que o modal precisa saber da consulta que traz o plano. */
+export interface LeituraDoPlano {
+  isFetching: boolean;
+  isError: boolean;
+}
+
+interface Quem {
   /** Quem está em edição: o trecho, ou o rascunho do preset montado sobre ele. */
   short: ShortSugerido;
   plano: PlanoDesenhavel | null;
   ocupado: boolean;
   /** A última gravação não entrou: o que ela pedia não vale. */
   falhou: boolean;
+}
+
+interface Args extends Quem {
+  /** O plano na mão pode ser o de antes da última mudança: o novo está a caminho. */
+  relendo?: boolean;
   /** A resolução medida do bruto. */
   fonte: Limites;
   onAplicar: (mudanca: AtualizarShortBody) => void;
 }
 
-export function useTamanhoDoPalco({ fonte, onAplicar, ...quem }: Args) {
+export function useTamanhoDoPalco({ fonte, relendo = false, onAplicar, ...quem }: Args) {
   const { short, plano } = quem;
   const recortesProprios: Record<string, Retangulo> = short.recortes_palco ?? {};
-  const slots: Record<string, Retangulo> = plano?.slots ?? {};
-  const pessoa: Retangulo | undefined = plano?.regioes?.pessoa;
-  const janelaPedida = usePedidoEmVoo<Record<string, Retangulo>>(quem);
-  const recortePedido = usePedidoEmVoo<Retangulo>(quem);
+  const ajustes: Record<string, Retangulo> = short.ajustes_palco ?? {};
+  // O que o trecho diz de si já vale; o resto vem do plano, e com o novo a caminho se espera.
+  // Só as janelas do plano: o trecho guarda também o ajuste das que o arranjo de agora não usa.
+  const slots: Record<string, Retangulo> = Object.fromEntries(
+    Object.entries(plano?.slots ?? {}).map(([bloco, doPlano]) => [bloco, (relendo && ajustes[bloco]) || doPlano]),
+  );
+  const pessoa: Retangulo | undefined = (relendo && recortesProprios.pessoa) || plano?.regioes?.pessoa;
+  const janelaPedida = usePedidoEmVoo<Record<string, Retangulo>>(quem, short.ajustes_palco);
+  const recortePedido = usePedidoEmVoo<Retangulo>(quem, recortesProprios.pessoa);
 
   // Os outros arranjos seguem esticando na altura: ali é como se cobre o quadro.
   const emJanela = plano?.arranjo === PESSOA_EM_JANELA;
@@ -100,12 +121,14 @@ export function useTamanhoDoPalco({ fonte, onAplicar, ...quem }: Args) {
 
   return {
     aplicar,
+    esperando: relendo && Object.keys(slots).some((bloco) => !(bloco in ajustes)),
     ocupacao: ocupacaoDoPalco(slots),
     podeAumentar: !emJanela || podeCrescer(slots, CANVAS),
     redimensionar,
     enquadramento:
       emJanela && pessoa
         ? {
+            esperando: relendo && !('pessoa' in recortesProprios),
             medido: fonte.largura > 0 && fonte.altura > 0,
             daLive: fonte.largura > 0 ? pessoa.w / fonte.largura : 0,
             podeAproximar: Math.min(pessoa.w, pessoa.h) > LADO_MINIMO,
