@@ -71,6 +71,7 @@ class ShortResponse(RespostaApi):
     # RN-73: a tela devolve o bruto junto da janela que marcou.
     bruto_da_janela: str
     aviso_do_trecho: AvisoDoTrecho | None
+    saiu_sem_palco: Literal["video", "previa"] | None
     score: float
     justificativa: str
     status: StatusShort
@@ -191,6 +192,7 @@ class ShortProntoResponse(RespostaApi):
     inicio_seg: float
     duracao_seg: float
     aviso_do_trecho: AvisoDoTrecho | None
+    saiu_sem_palco: Literal["video", "previa"] | None
     corte_numero: int
     corte_titulo: str
     projeto_id: str

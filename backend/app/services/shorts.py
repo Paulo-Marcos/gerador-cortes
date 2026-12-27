@@ -1195,13 +1195,13 @@ def _serializar(short: Short, corte: Corte | None = None) -> dict:
         "fim_seg": short.fim_seg,
         # D-604: as fatias do bruto, na ordem de toque. Vazia = a janela unica acima.
         "segmentos": [s.para_dict() for s in segmentos_short.de_json(short.segmentos)],
-        # A duracao e a LIQUIDA — o que a tela quer dizer quando pergunta "quanto
-        # dura este short". Com buraco no meio, `fim - inicio` mentiria.
+        # A duracao e a LIQUIDA: com buraco no meio, `fim - inicio` mentiria.
         "duracao_seg": round(shorts_do_bruto.duracao_da_janela(short), 2),
         # E o span: a regua desenha o envelope e os segmentos dentro dele.
         "envelope_seg": round(float(short.fim_seg) - float(short.inicio_seg), 2),
         "bruto_da_janela": shorts_do_bruto.ler_bruto(short, corte),
         "aviso_do_trecho": shorts_do_bruto.ler_aviso(short),
+        "saiu_sem_palco": short.saiu_sem_palco,
         "score": short.score,
         "justificativa": short.justificativa,
         "status": short.status,
