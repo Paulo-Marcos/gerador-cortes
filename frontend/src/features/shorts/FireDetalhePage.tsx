@@ -436,7 +436,7 @@ export default function FireDetalhePage() {
           plano={palcoDoShort.data ?? null}
           fonte={{ largura: dimensoes.largura, altura: dimensoes.altura }}
           video={video}
-          ocupado={edicao.ocupado}
+          ocupado={edicao.ocupado} gravacaoFalhou={edicao.estado === 'falhou'}
           tempoAtualSeg={tempoAtual}
           onAplicar={(mudanca) => edicao.gravar(emQuadro.id, mudanca)}
         />
