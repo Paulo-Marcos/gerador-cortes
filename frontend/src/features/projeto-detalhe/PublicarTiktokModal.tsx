@@ -14,6 +14,7 @@ import { conferirDestinoVisto, useCanalVisto, type DestinoVisto } from '@/featur
 import { RecusaDoEnvio } from '@/features/shorts/RecusaDoEnvio';
 import type { StatusExportCorte } from '@/types/models';
 import { pendentesNoTiktok } from './listasDePublicacao';
+import { CapaDeOutroVideoNaLinha } from './AvisoDaCapaDeOutroVideo';
 import { LoteDoTiktokHorizontal } from './LoteDoTiktokHorizontal';
 import { ICONE_DO_CONCEITO, Icon } from '@/upgrade/Icon';
 import { pedirGavetaDaFila } from '@/upgrade/useGavetaDaFila';
@@ -325,9 +326,8 @@ function LinhaDoCorte({
           : 'border-fio bg-painel-solido',
       )}
     >
-      {/* D-518: a capa, que o pacote copia para dentro da pasta. Aqui ela e
-          conferencia — o operador ve QUAL imagem vai subir antes de abrir o
-          explorador, e o clique abre a imagem inteira numa aba. */}
+      {/* D-518: a capa, para o operador conferir antes de abrir o explorador; o clique abre
+          a imagem inteira numa aba. */}
       {capa ? (
         <a
           href={capa}
@@ -419,6 +419,7 @@ function LinhaDoCorte({
         </>
       )}
 
+      {corte.capa_tiktok_fora_do_video && !publicado && <CapaDeOutroVideoNaLinha />}
       {assistido.isPending && (
         <span className="w-full text-micro leading-relaxed text-fg-2">
           Subindo no navegador do robô, fora da tela… num corte longo o TikTok leva minutos para

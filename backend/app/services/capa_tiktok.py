@@ -44,8 +44,10 @@ from app.infrastructure.ffmpeg_runner import probe_duracao, run_ffmpeg_simple
 from app.models import Corte, MetadadoCorte
 from app.services import estilo_da_capa, remotion_still
 from app.services.canal import capa_do_canal, editorial_scaffolds, editorial_skills
+from app.services.capa_fora_do_video import situar_quadro
 from app.services.channels import identidade_do_canal_ativo
 from app.services.claude_ia import gerar_texto, registrar_skill_usada
+from app.services.render.origem_dos_artefatos import trechos_do_final
 from sqlalchemy import select
 
 logger = logging.getLogger(__name__)
@@ -99,10 +101,8 @@ async def gerar(
     operador subiu; `"frame"` tira um still do MP4, que é o escape hatch para
     quando não há arte e o vídeo tem um plano que serve.
 
-    `etiqueta` vazia usa o `texto_capa` do metadado — o MESMO texto curado que
-    vai na thumbnail do YouTube. Não há razão para inventar outro: quem escolheu
-    aquela palavra já decidiu como o corte se chama, e uma segunda versão só
-    criaria duas identidades para o mesmo vídeo.
+    `etiqueta` vazia usa o `texto_capa` do metadado, o MESMO da thumbnail do
+    YouTube: uma segunda versão criaria duas identidades para o mesmo vídeo.
 
     Levanta `CapaTikTokError` com o motivo em português — quem chama devolve isso
     para a tela em vez de um traceback.
@@ -117,16 +117,18 @@ async def gerar(
     destino = contexto["thumb_dir"] / f"{NOME_DA_CAPA}_{corte_id[:8]}.png"
     destino.parent.mkdir(parents=True, exist_ok=True)
 
+    na_live = None
     with tempfile.TemporaryDirectory(prefix="capa-tiktok-") as tmp:
         if origem == ORIGEM_FRAME:
             imagem = Path(tmp) / "frame.jpg"
-            instante = instante_seg
-            if instante is None:
+            trechos = trechos_do_final(contexto["corte"])
+            if instante_seg is None:
                 duracao = await probe_duracao(contexto["video"]) or 0.0
-                instante = layout_capa.instante_do_frame(duracao)
+                instante_seg = layout_capa.instante_do_frame(duracao)
             await _extrair_frame(
-                contexto["video"], imagem, instante, faixas.frame.w, faixas.frame.h
+                contexto["video"], imagem, instante_seg, faixas.frame.w, faixas.frame.h
             )
+            na_live = situar_quadro(contexto["corte"], instante_seg, trechos)
         else:
             arte = _arte_existente(contexto["thumb_dir"], corte_id)
             if arte is None:
@@ -148,18 +150,15 @@ async def gerar(
     if not destino.is_file() or destino.stat().st_size == 0:
         raise CapaTikTokError("O gerador rodou mas nao escreveu a imagem.")
 
-    await _gravar_caminho(corte_id, contexto["projeto_id"], destino, etiqueta=texto)
+    await _gravar_caminho(
+        corte_id, contexto["projeto_id"], destino, etiqueta=texto, na_live=na_live
+    )
     logger.info("[CapaTikTok] %s gerada", destino.name)
     return destino
 
 
 async def salvar_upload(corte_id: str, conteudo: bytes, nome_arquivo: str) -> Path:
-    """Grava uma capa feita por fora, no lugar da montada.
-
-    Existe porque nem toda capa nasce do vídeo: uma arte específica, um frame
-    escolhido a dedo no editor de imagem. O contrato com o resto do sistema é o
-    mesmo — muda só quem desenhou.
-    """
+    """Grava uma capa feita por fora, no lugar da montada: muda só quem desenhou."""
     contexto = await _contexto(corte_id, exigir_video=False)
     extensao = (nome_arquivo.rsplit(".", 1)[-1] or "png").lower()
 
@@ -295,6 +294,7 @@ async def _contexto(corte_id: str, *, exigir_video: bool = True) -> dict:
     return {
         "projeto_id": projeto_id,
         "corte_id": corte_id,
+        "corte": corte,
         "video": video,
         "thumb_dir": projetos_dir() / projeto_id / "thumbnails",
         "selo": selo,
@@ -373,10 +373,9 @@ async def gerar_prompt_da_arte(corte_id: str, provider: ProviderIA = "claude") -
     """
     contexto = await _contexto(corte_id, exigir_video=False)
     if not contexto["prompt_thumbnail"]:
-        # A arte HERDA o estilo do prompt do YouTube: mascote, paleta, luz. Sem
-        # ele a skill compoe do zero, e o resultado e uma cena bonita de outro
-        # canal — o pior tipo de erro aqui, porque parece certo na miniatura e
-        # so quebra a identidade quando a grade e vista inteira.
+        # A arte HERDA o estilo do prompt do YouTube: mascote, paleta, luz. Sem ele sai
+        # uma cena bonita de outro canal, que parece certa na miniatura e so destoa
+        # quando a grade e vista inteira.
         raise CapaTikTokError(
             "Gere antes o prompt da thumbnail do YouTube: e dele que a arte herda "
             "o personagem, a paleta e a luz do canal."
@@ -438,13 +437,9 @@ async def _extrair_frame(
 ) -> None:
     """Um quadro do vídeo, já no tamanho exato da área da arte.
 
-    `increase` + `crop` em vez de `decrease`: melhor cortar as bordas do que
-    devolver uma imagem com tarjas dentro de uma capa que já é sobre não ter
-    tarjas.
-
-    O corte é agressivo desde a D-526 — a área virou 4:5 e o vídeo é 16:9, então
-    sobram só os 45% centrais da largura. É o preço de um escape hatch: quem
-    escolhe o frame já sabe que a arte não veio.
+    `increase` + `crop` em vez de `decrease`: melhor cortar as bordas do que devolver
+    uma imagem com tarjas. A área é 4:5 e o vídeo, 16:9: sobram os 45% centrais da
+    largura (D-526), o preço de um escape hatch.
     """
     cmd = [
         "ffmpeg",
@@ -499,13 +494,17 @@ async def _rasterizar(destino: Path, props: dict) -> None:
 
 
 async def _gravar_caminho(
-    corte_id: str, projeto_id: str, destino: Path, *, etiqueta: str | None = None
+    corte_id: str,
+    projeto_id: str,
+    destino: Path,
+    *,
+    etiqueta: str | None = None,
+    na_live: float | None = None,
 ) -> None:
     """Persiste RELATIVO ao projeto, reancorável pelo canal ativo (D-158).
 
-    A etiqueta é gravada junto porque ela alimenta o histórico do canal — sem
-    isso a skill nunca veria o vocabulário que ela mesma criou, e a coerência da
-    grade dependeria de o modelo adivinhar o mesmo nome duas vezes.
+    A etiqueta vai junto porque alimenta o histórico do canal, que a skill lê. `na_live`
+    é da capa que entra: sem ele, o ponto do quadro anterior acusaria a arte nova.
     """
     async with AsyncSessionLocal() as db:
         resultado = await db.execute(
@@ -515,6 +514,7 @@ async def _gravar_caminho(
         if not meta:
             raise CapaTikTokError("Metadados deste corte nao existem ainda.")
         meta.thumbnail_tiktok_path = para_relativo_ao_projeto(str(destino), projeto_id)
+        meta.capa_tiktok_na_live = na_live
         if etiqueta is not None:
             meta.etiqueta_tiktok = etiqueta
         await db.commit()

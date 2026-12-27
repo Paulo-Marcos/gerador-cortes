@@ -15,6 +15,7 @@ import { motivoDoErro, type EnvioAssistido } from '@/features/shorts/shortsApi';
 import { SemCapaNoLote } from '@/features/shorts/RecusaDoEnvio';
 import { useCancelarLote, useCriarLote, useLoteAtual } from '@/features/shorts/useLotePublicacao';
 import type { StatusExportCorte } from '@/types/models';
+import { AvisoDaCapaDeOutroVideo } from './AvisoDaCapaDeOutroVideo';
 import { AvisoDoFinalAntigo } from './AvisoDoFinalAntigo';
 import { alvosDoLoteNoTiktok } from './listasDePublicacao';
 import { recadoDosPulados, usePreparoDosPacotes } from './usePreparoDosPacotes';
@@ -105,6 +106,7 @@ export function LoteDoTiktokHorizontal({ projetoId, pendentes, envio, destino, o
     <div className="space-y-2 rounded-ladrilho border border-fio-2 bg-painel-solido px-2.5 py-2">
       {destino && <CanalDeDestino canal={destino.canal} />}
       <AvisoDoFinalAntigo cortes={pendentes.slice(0, alvos.length)} />
+      <AvisoDaCapaDeOutroVideo cortes={pendentes.slice(0, alvos.length)} />
       <QuandoDoLote {...quando.secao} rotuloDoAlvo={rotuloDoAlvo} />
       <SemCapaNoLote ligado={semCapa} onChange={setSemCapa} />
       <div className="flex flex-wrap items-center gap-2">

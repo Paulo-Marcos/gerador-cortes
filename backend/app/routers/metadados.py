@@ -6,6 +6,7 @@ from app.models import Corte, MetadadoCorte
 from app.routers import metadados_schemas as esquemas
 from app.routers.errors import erro_interno
 from app.routers.resposta_api import MensagemDoCorteResponse, MensagemResponse
+from app.services.capa_fora_do_video import capa_tiktok_fora_do_video
 from app.services.capitulos_do_corte import avisos_dos_capitulos, descricao_da_tela
 from app.services.creditos_da_descricao import lives_sem_credito
 from app.services.metadados import MetadadosService
@@ -78,6 +79,7 @@ async def obter_metadado(corte_id: str, db: AsyncSession = Depends(get_db)):
         "avisos_dos_capitulos": avisos_dos_capitulos(
             meta.descricao_youtube, corte.duracao_clip_seg if corte else None
         ),
+        "capa_tiktok_fora_do_video": capa_tiktok_fora_do_video(meta, corte),
     }
 
 

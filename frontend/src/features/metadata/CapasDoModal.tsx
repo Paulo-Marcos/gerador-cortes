@@ -29,15 +29,23 @@ export function CapasDoModal({
         </div>
         <CapaYoutubeDoModal card={card} cut={cut} />
       </section>
-      <CapaTikTokSlot
-        projetoId={projetoId}
-        corteId={cut.id}
-        capaPath={meta?.thumbnail_tiktok_path}
-        promptArte={meta?.prompt_capa_tiktok}
-        etiqueta={meta?.etiqueta_tiktok}
-        textoCapa={coverText}
-        onAtualizou={card.invalidate}
-      />
+      <div className="grid gap-2">
+        <CapaTikTokSlot
+          projetoId={projetoId}
+          corteId={cut.id}
+          capaPath={meta?.thumbnail_tiktok_path}
+          promptArte={meta?.prompt_capa_tiktok}
+          etiqueta={meta?.etiqueta_tiktok}
+          textoCapa={coverText}
+          onAtualizou={card.invalidate}
+        />
+        {/* RN-76: só avisa; trocar a capa, por qualquer dos botões acima, tira o aviso. */}
+        {meta?.capa_tiktok_fora_do_video && (
+          <p role="status" className="text-pequeno text-aviso">
+            A capa do TikTok é um quadro que não está mais no vídeo. Suba uma arte ou use outro quadro.
+          </p>
+        )}
+      </div>
     </aside>
   );
 }
