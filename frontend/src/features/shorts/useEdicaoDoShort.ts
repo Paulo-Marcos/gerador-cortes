@@ -54,7 +54,6 @@ export interface EdicaoDoShort {
 const SEGUNDOS_DO_SELO = 2500;
 
 export function useEdicaoDoShort(corteId: string, shorts: ShortSugerido[]): EdicaoDoShort {
-  const atualizar = useAtualizarShort(corteId);
   // O histórico mora num REF, e o state só força o re-render — o mesmo arranjo
   // do `useEditHistory` do editor de bruto (D-361), e aqui ele não é estilo: é
   // correção.
@@ -68,6 +67,13 @@ export function useEdicaoDoShort(corteId: string, shorts: ShortSugerido[]): Edic
   const historicoRef = useRef<HistoricoDeEdicao>(HISTORICO_VAZIO);
   const [, setVersao] = useState(0);
   const [estado, setEstado] = useState<EstadoDaGravacao>('parado');
+  // Por que falhou alguma gravação desta fila. É da FILA, e não da última: o "salvo"
+  // da seguinte não pode esconder o que se perdeu antes dela.
+  const falha = useRef('');
+  const atualizar = useAtualizarShort(corteId, (causa) => {
+    falha.current = mensagemErro(causa, 'não consegui salvar');
+    setEstado('falhou');
+  });
 
   const gravarHistorico = useCallback((proximo: HistoricoDeEdicao) => {
     historicoRef.current = proximo;
@@ -87,16 +93,12 @@ export function useEdicaoDoShort(corteId: string, shorts: ShortSugerido[]): Edic
 
   // D-584: o Ctrl+S desta tela.
   //
-  // Ele NÃO força gravação, e isso não é preguiça: não existe nada pendente
-  // para forçar. O que ele resolve é outra coisa — a mão vai no Ctrl+S por
-  // reflexo, vinda do editor de bruto, e sem um handler a tecla cai no
-  // navegador e abre o "salvar página". Capturá-la e responder "tudo salvo" diz
-  // a verdade e tira o diálogo do Chrome do caminho.
-  //
-  // Durante uma gravação em voo ele se cala: o selo já está dizendo "salvando…",
-  // e trocar para "tudo salvo" naquele instante seria mentir por um segundo.
+  // Ele NÃO força gravação: não existe nada pendente para forçar. A mão vai nele
+  // por reflexo, e sem um handler a tecla abre o "salvar página" do navegador.
+  // Durante uma gravação em voo, ou depois de uma que falhou, ele se cala: "tudo
+  // salvo" ali seria mentira.
   const confirmarSalvo = useCallback(() => {
-    setEstado((atual) => (atual === 'gravando' ? atual : 'em-dia'));
+    setEstado((atual) => (['gravando', 'falhou'].includes(atual) ? atual : 'em-dia'));
   }, []);
 
   useEffect(() => {
@@ -107,13 +109,11 @@ export function useEdicaoDoShort(corteId: string, shorts: ShortSugerido[]): Edic
 
   const enviar = useCallback(
     (shortId: string, mudanca: MudancaDoShort) => {
+      if (!atualizar.isPending) falha.current = '';
       setEstado('gravando');
       atualizar.mutate(
         { shortId, ...mudanca } as { shortId: string } & AtualizarShortBody,
-        {
-          onSuccess: () => setEstado('gravado'),
-          onError: () => setEstado('falhou'),
-        },
+        { onSuccess: () => setEstado(falha.current ? 'falhou' : 'gravado') },
       );
     },
     [atualizar],
@@ -162,6 +162,6 @@ export function useEdicaoDoShort(corteId: string, shorts: ShortSugerido[]): Edic
     proximoDesfazer: historico.passados.at(-1)?.rotulo ?? '',
     estado,
     ocupado: atualizar.isPending,
-    erro: atualizar.isError ? mensagemErro(atualizar.error, 'não consegui salvar') : '',
+    erro: falha.current,
   };
 }

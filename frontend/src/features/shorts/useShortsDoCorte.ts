@@ -13,6 +13,7 @@ import type {
   PalcoShortPreset,
 } from '@/types/presets';
 import { type AtualizarPostBody, type CapaDoShortApi, type GerarCapaBody, shortsApi, type AtualizarShortBody } from './shortsApi';
+import { mostrarNaLista } from './trechoNaLista';
 import { brutoNaTela, FIRES_KEY } from './useFires';
 import { relerAvisoDaCapa } from './releituraDaCapa';
 import { transcricaoDoCorteKey } from './legendasDoCorte';
@@ -44,28 +45,27 @@ interface AtualizarArgs extends AtualizarShortBody {
   shortId: string;
 }
 
-export function useAtualizarShort(corteId: string) {
+/** `aoFalhar` ouve toda gravação que falha; o `onError` do `mutate`, só a última. */
+export function useAtualizarShort(corteId: string, aoFalhar?: (erro: Error) => void) {
   const qc = useQueryClient();
+  const lista = shortsDoCorteKey(corteId);
+  const chave = ['shorts', 'atualizar', corteId];
   return useMutation({
+    mutationKey: chave,
+    // Uma de cada vez, na ordem dos gestos: em paralelo, a mais velha podia chegar por último.
+    scope: { id: chave.join('/') },
     mutationFn: ({ shortId, ...body }: AtualizarArgs) => shortsApi.atualizar(shortId, body),
-    // A lista de Fires mostra a contagem por status, entao aprovar/rejeitar aqui
-    // muda o card la tambem — invalidar as duas evita a tela mentir.
-    //
-    // O PLANO DESENHAVEL tambem entra, e essa foi a licao da D-490 se repetindo
-    // na D-493: bordas, foco, modelo e ajustes mudam o desenho, mas a chave dele
-    // nao carrega nenhum desses. Sem invalidar, o operador arrasta um bloco, o
-    // banco grava, e a tela continua mostrando o slot antigo.
-    //
-    // A regra que fica: TODA view derivada precisa ser invalidada por quem muda
-    // a origem dela — nao basta a chave carregar parte dos insumos.
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: shortsDoCorteKey(corteId) });
-      void qc.invalidateQueries({ queryKey: FIRES_KEY });
-      void qc.invalidateQueries({ queryKey: [...PALCO_KEY, 'desenho'] });
-      // Mexer no palco ou no gancho de um trecho muda quantos seguem o padrão:
-      // o "N trechos não seguem" do menu de padrões é derivado daqui.
-      void qc.invalidateQueries({ queryKey: ['shorts', 'palco-padrao', corteId] });
-      void qc.invalidateQueries({ queryKey: ganchoPadraoKey(corteId) });
+    onMutate: ({ shortId, ...body }) => mostrarNaLista(qc, lista, shortId, body),
+    onError: (erro, _, desfazerNaTela) => {
+      desfazerNaTela?.();
+      aoFalhar?.(erro);
+    },
+    // Relê o que deriva do trecho, e só a última da fila: antes, o servidor não tem tudo.
+    onSettled: () => {
+      if (qc.isMutating({ mutationKey: chave }) > 1) return;
+      const padroes = [['shorts', 'palco-padrao', corteId], ganchoPadraoKey(corteId)];
+      const releituras = [lista, FIRES_KEY, [...PALCO_KEY, 'desenho'], ...padroes];
+      for (const queryKey of releituras) void qc.invalidateQueries({ queryKey });
     },
   });
 }
