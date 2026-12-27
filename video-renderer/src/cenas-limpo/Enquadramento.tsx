@@ -119,7 +119,7 @@ export const Enquadramento: FC<{ cena: CenaRemotion; children: ReactNode }> = ({
 /** D-926: quanto o card pode crescer no "preencher" (um termo curto não vira um cartaz). */
 export const CRESCIMENTO_MAXIMO = 2.5;
 /** A folga entre o card e a borda da zona, no "preencher". */
-const MARGEM_NA_ZONA = 0.92;
+export const MARGEM_NA_ZONA = 0.92;
 
 const ALINHA = { topo: "flex-start", centro: "center", base: "flex-end", esquerda: "flex-start", direita: "flex-end" } as const;
 const ORIGEM = { topo: "top", centro: "center", base: "bottom", esquerda: "left", direita: "right" } as const;
