@@ -25,6 +25,8 @@ import { shortcutFromRegistry } from '@/shared/atalhos/shortcutsRegistry';
 import { Icon } from '@/upgrade/Icon';
 import { montarTira } from '@/upgrade/tiraDoCorte';
 import { BancadaChrome } from '@/features/editor/BancadaChrome';
+import { NotaDoBruto } from '@/features/editor/avaliacao/NotaDoBruto';
+import { brutoEmAndamento } from '@/features/editor/statusDoBruto';
 import { MetadadosDoCorteModal, statusMinimo } from '@/features/metadata/MetadadosDoCorteModal';
 import { TiraDoCorteAp } from '@/upgrade/TiraDoCorteAp';
 import { useWorkbenchQueueOptional } from '@/shared/filaGlobal/useWorkbenchQueue';
@@ -91,14 +93,13 @@ export function ScenesPostProductionPage() {
   const playerRef = useRef<PlayerHandle>(null);
   const { notify: notifyToast } = useToast();
 
-  const brutoEmGeracao =
-    statusBruto.data?.status === 'cortando' || statusBruto.data?.status === 'processando';
+  const brutoEmGeracao = brutoEmAndamento(statusBruto.data?.status);
 
   useEffect(() => {
     const anterior = ultimoStatusBrutoRef.current;
     const atual = corteQuery.data && statusBruto.data?.status;
     ultimoStatusBrutoRef.current = atual;
-    const eraProcessando = anterior === 'cortando' || anterior === 'processando';
+    const eraProcessando = brutoEmAndamento(anterior);
     if (eraProcessando && atual === 'pronto') {
       setVideoBust(Date.now());
     }
@@ -450,6 +451,7 @@ export function ScenesPostProductionPage() {
           <div className="flex flex-wrap items-center gap-2.5 px-0.5 pb-2">
             <TiraDoCorteAp tira={montarTira(exportEntry, corte.status)} />
             <span className="flex-1" />
+            <NotaDoBruto projetoId={projetoId} corteId={corte.id} brutoPronto={!brutoAusente} />
             <Button
               type="button"
               variant="secundario"

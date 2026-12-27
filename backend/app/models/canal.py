@@ -130,6 +130,12 @@ class AvaliacaoBruto(Base):
     duracao_seg: Mapped[float] = mapped_column(Float, default=0.0)
     total_emendas: Mapped[int] = mapped_column(Integer, default=0)
     removido_seg: Mapped[float] = mapped_column(Float, default=0.0)
+    # Lista JSON de [início, fim] na live: de onde saiu o texto avaliado (RN-80). Vazia nas
+    # notas de antes da D-1344.
+    trechos: Mapped[str] = mapped_column(Text, default="[]")
+    # Quando o corte foi lido para avaliar. A IA demora: um bruto novo pode sair antes de ela
+    # responder, e pela hora da resposta esta nota passaria por ser a dele.
+    lido_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, default=None)
     # Proveniência: qual modelo e qual corpo de skill produziram este parecer.
     modelo: Mapped[str] = mapped_column(String(80), default="")
     skill_sha: Mapped[str] = mapped_column(String(16), default="")

@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useFuncaoEstavel } from '@/hooks/useFuncaoEstavel';
 import { useVideoPlayer, type PlayerHandle } from '@/hooks/useVideoPlayer';
 import { useVelocidadeNoVideo } from '@/hooks/useVelocidadeNoVideo';
 import { useLipSyncPreview, type EstadoLipSync } from '@/hooks/useLipSyncPreview';
@@ -9,6 +10,7 @@ import { OuvirEmenda } from './OuvirEmenda';
 import type { Desvio } from '@/types/models';
 import { Icon } from '@/upgrade/Icon';
 import { PalcoSobreOQuadro } from './PalcoSobreOQuadro';
+import { usePontoInicial } from './pontoInicial';
 
 /** O selo de canto do palco ("BRUTO · pronto", "sem cortes"): pílula escura sobre o quadro. */
 const SELO_DO_PALCO =
@@ -147,6 +149,7 @@ export const PlayerPanel = forwardRef<PlayerHandle, Props>(function PlayerPanel(
   useImperativeHandle(ref, () => controls, [controls]);
   const lastTimeRef = useRef(0);
   const corteAbertoRef = useRef<string | null>(null);
+  const pontoInicial = usePontoInicial();
 
   // D-228: mantém a última `onTimeUpdate` num ref para não recriar o listener de
   // `timeupdate` quando o pai passa um callback novo a cada render — antes, isso
@@ -162,9 +165,8 @@ export const PlayerPanel = forwardRef<PlayerHandle, Props>(function PlayerPanel(
     proxyStartSec: audioPreviewStartSec,
     offsetMs: audioOffsetMs,
   });
-  const onEstadoRef = useRef(onEstadoDaSincronia);
-  onEstadoRef.current = onEstadoDaSincronia;
-  useEffect(() => onEstadoRef.current?.(estadoPreview), [estadoPreview]);
+  const avisarEstado = useFuncaoEstavel((estado: EstadoLipSync) => onEstadoDaSincronia?.(estado));
+  useEffect(() => avisarEstado(estadoPreview), [avisarEstado, estadoPreview]);
 
   // D-409: ultimo segundo ja persistido, para nao escrever no localStorage a
   // cada `timeupdate` (o evento dispara ~4x/s).
@@ -203,7 +205,7 @@ export const PlayerPanel = forwardRef<PlayerHandle, Props>(function PlayerPanel(
       }
     };
     const onLoaded = () => {
-      const alvo = posicaoInicialDoVideo(lerPosicaoSalva(posicaoKey), inicioSeg, fimSeg);
+      const alvo = pontoInicial ?? posicaoInicialDoVideo(lerPosicaoSalva(posicaoKey), inicioSeg, fimSeg);
       video.currentTime = alvo;
       lastTimeRef.current = alvo;
       corteAbertoRef.current = posicaoKey ?? '';
@@ -216,7 +218,7 @@ export const PlayerPanel = forwardRef<PlayerHandle, Props>(function PlayerPanel(
       video.removeEventListener('timeupdate', onTime);
       video.removeEventListener('loadedmetadata', onLoaded);
     };
-  }, [src, inicioSeg, fimSeg, desvios, smartPlay, posicaoKey]);
+  }, [src, inicioSeg, fimSeg, desvios, smartPlay, posicaoKey, pontoInicial]);
 
   // D-450: a prop `playbackRate` era so rotulo — quem aplicava era o
   // `playerRef` do EditorPage, ainda nulo quando a preferencia chega, e o

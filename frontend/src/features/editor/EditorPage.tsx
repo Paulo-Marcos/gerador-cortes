@@ -1,7 +1,7 @@
 import { Navigate } from 'react-router-dom';
 import { audioProxyUrl, waveformPeaksUrl } from '@/lib/api';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { EditorComPartes } from './fase1/EditorComPartes';
+import { EditorNoPonto } from './fase1/EditorNoPonto';
 import { TrechosManualModal } from './fase1/TrechosManualModal';
 import { BrutoContextStrip } from './fase1/BrutoContextStrip';
 import { ShortcutsHelpModal } from './ShortcutsHelpModal';
@@ -20,10 +20,16 @@ import { CabecalhoDoCorte } from './CabecalhoDoCorte';
 import { AssuntosDaLive } from './assuntos/AssuntosDaLive';
 import { GuardarParaTema } from './temas/GuardarParaTema';
 import { LinkDosTemas } from './temas/LinkDosTemas';
+import { NotaDoBruto } from './avaliacao/NotaDoBruto';
 
-function appendQueryParams(url: string, params: Record<string, string>): string {
-  const search = new URLSearchParams(params).toString();
-  return `${url}${url.includes('?') ? '&' : '?'}${search}`;
+/** Os endereços da onda com a versão da janela: janela nova, busca nova. */
+function enderecosDaOnda(corteId: string, versao: string, refazer: boolean) {
+  const comVersao = (url: string) =>
+    `${url}${url.includes('?') ? '&' : '?'}${new URLSearchParams({ v: versao })}`;
+  return {
+    audio: comVersao(audioProxyUrl(corteId, refazer)),
+    picos: comVersao(waveformPeaksUrl(corteId, refazer)),
+  };
 }
 
 interface ConsultaDoEditor {
@@ -80,15 +86,7 @@ export function EditorPage() {
     waveformWindowRef.current = next;
     return next;
   })();
-  const waveformVersion = waveformWindow.version;
-  const shouldRefreshWaveform = waveformRefreshKey > 0;
-  const waveformAudio = appendQueryParams(audioProxyUrl(corteId, shouldRefreshWaveform), {
-    v: waveformVersion,
-  });
-  const waveformPeaks = appendQueryParams(waveformPeaksUrl(corteId, shouldRefreshWaveform), {
-    v: waveformVersion,
-  });
-  const waveformOffsetSec = waveformWindow.startSec;
+  const onda = enderecosDaOnda(corteId, waveformWindow.version, waveformRefreshKey > 0);
 
   // Loading enquanto QUALQUER passo roda: vídeo+cenas (status fica "cortando" até
   // o worker inteiro terminar) OU metadados (mutation paralela do front).
@@ -195,26 +193,34 @@ export function EditorPage() {
           intervaloAberto={intervaloAberto}
           onToggleIntervalo={() => setIntervaloAberto((v) => !v)}
           onAplicarIntervalo={aplicarIntervaloManual}
+          nota={
+            <NotaDoBruto
+              projetoId={projetoId}
+              corteId={corteId}
+              brutoPronto={brutoPronto}
+              onIrAoPonto={onSeekTimeline}
+            />
+          }
           guardarParaTema={projeto.data?.video_montado ? null : <GuardarParaTema key={corteId} corte={corteUI} currentTime={currentTime} verTemas={<LinkDosTemas />} />}
         />
         <AssuntosDaLive projetoId={projetoId} currentTime={currentTime} onIrPara={onSeekTimeline} />
 
         <div className="min-h-0 flex-1">
-          <EditorComPartes
+          <EditorNoPonto
             videoSrc={videoOriginal}
-            audioSrc={waveformAudio}
-            waveformPeaksSrc={waveformPeaks}
+            audioSrc={onda.audio}
+            waveformPeaksSrc={onda.picos}
             corte={corteUI}
             proximoInicioSeg={nextCut?.inicio_seg}
             proximoNumero={nextCut?.numero}
-            audioOffsetSec={waveformOffsetSec}
+            audioOffsetSec={waveformWindow.startSec}
             currentTime={currentTime}
             playbackRate={playbackRate}
             brutoStatus={statusBruto.data}
             brutoPronto={brutoPronto}
             playerRef={playerRef}
-            audioPreviewSrc={waveformAudio}
-            audioPreviewStartSec={waveformOffsetSec}
+            audioPreviewSrc={onda.audio}
+            audioPreviewStartSec={waveformWindow.startSec}
             audioOffsetMs={corteUI.audio_offset_ms ?? 0}
             onSincroniaChange={patchDirty}
             onTimeUpdate={setCurrentTime}
