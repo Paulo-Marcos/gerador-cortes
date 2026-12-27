@@ -8,6 +8,7 @@ import { useToast } from '@/components/ui/toaster';
 import { resolveThumbUrl } from '@/lib/api';
 import { metadadosApi, type MetadadoPatch } from './api/metadados';
 import { useRascunhoDoCard } from './rascunhoDoCard';
+import { useCapitulosDoCorte } from './useCapitulosDoCorte';
 import { useVersaoDoDesfazer } from './versaoDoDesfazer';
 import { applyCoverEmojis, applyReadingTitlePrefix } from '@/lib/readingMetadata';
 import { metadataKey } from '@/shared/chavesDeCache';
@@ -129,7 +130,7 @@ export function useMetadataCard({
   // operador desfazer ou dispensar.
   // D-1064: a tela recria o card a cada corte, então o `cut.id` de quem pediu a geração
   // é o corte dela, mesmo quando ela termina com o card já desmontado.
-  const { desfazerIa, dispensarDesfazer, setDesfazerIa, terminarGeracao, versaoAntesDaIa } = useVersaoDoDesfazer(
+  const { desfazerIa, dispensarDesfazer, oferecerDesfazer, setDesfazerIa, terminarGeracao, versaoAntesDaIa } = useVersaoDoDesfazer(
     queryClient,
     cut.id,
     { textoNaoSalvo, descartarRascunho },
@@ -154,6 +155,8 @@ export function useMetadataCard({
       }),
   });
 
+  const capitulos = useCapitulosDoCorte(cut.id, meta, { reler: invalidate, textoNaoSalvo, oferecerDesfazer });
+
   // D-1064: a tela vai junto: o texto do blur de há pouco não pode ficar como rascunho e voltar a gravar.
   const desfazerGeracao = () => {
     if (!desfazerIa) return;
@@ -170,8 +173,7 @@ export function useMetadataCard({
       notify('Prompt de thumbnail gerado por IA.', { tone: 'success' });
       invalidate();
     },
-    onError: (error) =>
-      notify(mensagemErro(error, 'Erro ao gerar por IA.'), { tone: 'error' }),
+    onError: (error) => notify(mensagemErro(error, 'Erro ao gerar por IA.'), { tone: 'error' }),
   });
 
   // Uma mutation serve aos dois providers: o `variables` diz quem disparou,
@@ -179,8 +181,7 @@ export function useMetadataCard({
   const metadadosEmVoo = providerEmVoo(generateMetadataClaude);
   const promptCapaEmVoo = providerEmVoo(generatePromptThumbnailClaude);
   const ultimaMeta = useUltimaGeracao('metadados-expert', { corteId: cut.id });
-  const metaGeradaPor =
-    generateMetadataClaude.variables ?? ultimaMeta.data?.provider ?? null;
+  const metaGeradaPor = generateMetadataClaude.variables ?? ultimaMeta.data?.provider ?? null;
 
   const generateThumbnail = useMutation({
     mutationFn: () => metadadosApi.gerarThumbnail(cut.id),
@@ -325,5 +326,5 @@ export function useMetadataCard({
     }
   };
 
-  return { applyFrame, capaAmpliada, capaChegou, compressThumbnail, conferindoCapa, confirmRemoveThumbnail, copiarPromptDaCapa, copy, ...campos, desfazerGeracao, desfazerIa, dispensarDesfazer, expanded, generateMetadataClaude, generatePromptThumbnailClaude, generateThumbnail, generated, handlePasteImage, invalidate, lastSavedAt, manualKind, meta, metaGeradaPor, metaQuery, metadadosEmVoo, modal, promptCapaEmVoo, promptCopiado, promptReady, removeThumbnail, rotuloIa: rotuloDaGeracao(meta), save, saveMutation, setCapaAmpliada, setDesfazerIa, setExpanded, setManualKind, setShowDescription, setShowTags, setShowThumbSuggestions, setShowTitleSuggestions, showDescription, showTags, showThumbSuggestions, showTitleSuggestions, thumbSuggestions, thumbnailReady, thumbnailUrl, titleSuggestions, ultimaMeta, uploadThumbnail, withCoverEmojis, withReadingTitlePrefix };
+  return { applyFrame, capaAmpliada, capaChegou, capitulos, compressThumbnail, conferindoCapa, confirmRemoveThumbnail, copiarPromptDaCapa, copy, ...campos, desfazerGeracao, desfazerIa, dispensarDesfazer, expanded, generateMetadataClaude, generatePromptThumbnailClaude, generateThumbnail, generated, handlePasteImage, invalidate, lastSavedAt, manualKind, meta, metaGeradaPor, metaQuery, metadadosEmVoo, modal, promptCapaEmVoo, promptCopiado, promptReady, removeThumbnail, rotuloIa: rotuloDaGeracao(meta), save, saveMutation, setCapaAmpliada, setDesfazerIa, setExpanded, setManualKind, setShowDescription, setShowTags, setShowThumbSuggestions, setShowTitleSuggestions, showDescription, showTags, showThumbSuggestions, showTitleSuggestions, thumbSuggestions, thumbnailReady, thumbnailUrl, titleSuggestions, ultimaMeta, uploadThumbnail, withCoverEmojis, withReadingTitlePrefix };
 }

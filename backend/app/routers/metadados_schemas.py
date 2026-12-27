@@ -40,10 +40,19 @@ class MetadadoDoCorteResponse(RespostaComCamposOpcionais):
     capa_tiktok_fora_do_video: bool | SkipJsonSchema[None] = None
     # RN-74: por que o YouTube não mostraria os capítulos da descrição.
     avisos_dos_capitulos: list[str] | SkipJsonSchema[None] = None
+    # RN-74: lista antiga ou torta, que o app acerta sozinho quando o corte é aberto.
+    capitulos_a_consertar: bool | SkipJsonSchema[None] = None
+    # Por que o app não conseguiu; vazio quando não tentou ou quando acertou.
+    conserto_que_nao_deu: str | SkipJsonSchema[None] = None
     numero_serie: int | SkipJsonSchema[None] = None
     cor_serie: str | SkipJsonSchema[None] = None
     criado_em: datetime | SkipJsonSchema[None] = None
     atualizado_em: datetime | SkipJsonSchema[None] = None
+
+
+class ConsertoResponse(RespostaApi):
+    # Falso: não havia o que consertar, ou a IA não achou o lugar; o aviso diz qual.
+    consertou: bool
 
 
 class FireAlternadoResponse(RespostaApi):

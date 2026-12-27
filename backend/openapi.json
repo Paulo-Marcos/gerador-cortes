@@ -3535,6 +3535,19 @@
         "title": "ConfirmarPublicacaoRequest",
         "type": "object"
       },
+      "ConsertoResponse": {
+        "properties": {
+          "consertou": {
+            "title": "Consertou",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "consertou"
+        ],
+        "title": "ConsertoResponse",
+        "type": "object"
+      },
       "ContaDoDestino": {
         "properties": {
           "conta_id": {
@@ -6563,6 +6576,12 @@
       },
       "ImportarMetaRequest": {
         "properties": {
+          "chapters": {
+            "default": [],
+            "items": {},
+            "title": "Chapters",
+            "type": "array"
+          },
           "hashtags": {
             "default": [],
             "items": {},
@@ -6596,6 +6615,11 @@
               }
             ],
             "title": "Titulo"
+          },
+          "versao_da_fala": {
+            "default": "",
+            "title": "Versao Da Fala",
+            "type": "string"
           }
         },
         "title": "ImportarMetaRequest",
@@ -8597,6 +8621,14 @@
           "capa_tiktok_fora_do_video": {
             "title": "Capa Tiktok Fora Do Video",
             "type": "boolean"
+          },
+          "capitulos_a_consertar": {
+            "title": "Capitulos A Consertar",
+            "type": "boolean"
+          },
+          "conserto_que_nao_deu": {
+            "title": "Conserto Que Nao Deu",
+            "type": "string"
           },
           "cor_serie": {
             "title": "Cor Serie",
@@ -23637,6 +23669,106 @@
           }
         },
         "summary": "Aplicar Moldura Thumbnail",
+        "tags": [
+          "Metadados"
+        ]
+      }
+    },
+    "/api/metadados/corte/{corte_id}/capitulos/consertar": {
+      "post": {
+        "description": "Acerta sozinho, uma vez, a lista antiga ou torta: os títulos ficam (RN-74).",
+        "operationId": "consertar_capitulos_api_metadados_corte__corte_id__capitulos_consertar_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "corte_id",
+            "required": true,
+            "schema": {
+              "title": "Corte Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsertoResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Consertar Capitulos",
+        "tags": [
+          "Metadados"
+        ]
+      }
+    },
+    "/api/metadados/corte/{corte_id}/capitulos/refazer": {
+      "post": {
+        "description": "Troca a lista de capítulos por uma nova, e só ela (RN-74).",
+        "operationId": "refazer_os_capitulos_api_metadados_corte__corte_id__capitulos_refazer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "corte_id",
+            "required": true,
+            "schema": {
+              "title": "Corte Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "provider",
+            "required": false,
+            "schema": {
+              "default": "claude",
+              "enum": [
+                "claude",
+                "gemini"
+              ],
+              "title": "Provider",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MensagemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Refazer Os Capitulos",
         "tags": [
           "Metadados"
         ]
