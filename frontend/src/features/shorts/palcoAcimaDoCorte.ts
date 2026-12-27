@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { PALCO_DO_ESCOPO_KEY, useGravarPalcoDoEscopo } from '@/features/channels/palcoDoEscopo';
 import { useCorte } from '@/features/editor/useCortes';
-import type { LayoutPreset } from '@/types/presets';
-import { decidido } from './aplicarPalco';
+import type { LayoutPreset, PalcoShortPreset } from '@/types/presets';
+import { semJanela } from './janelasDoPalco';
 import { shortsApi } from './shortsApi';
 import { gravacaoKey, relerJuntas } from './trocarPadrao';
 import { PALCO_KEY, shortsDoCorteKey } from './useShortsDoCorte';
@@ -52,7 +52,7 @@ export function useUsarOsDoPalcoHerdado(corteId: string) {
 export function confirmarSemJanelaParaTodos(preset: Pick<LayoutPreset, 'nome' | 'payload'> | undefined, nivel: NivelAcima): boolean {
   const deQuem = nivel === 'live' ? 'da live' : 'do canal';
   if (!preset) return confirm(`Não consegui conferir se este palco tem janela marcada. Usar como o palco ${deQuem} assim mesmo?`);
-  if (decidido((preset.payload as { recortes?: object }).recortes)) return true;
+  if (!semJanela(preset.payload as Partial<PalcoShortPreset>)) return true;
   return confirm(
     `O palco “${preset.nome}” não tem janela marcada: nos cortes sem região marcada, o short sai sem palco, ` +
       `só com o recorte 9:16. Usar como o palco ${deQuem} assim mesmo?`,
