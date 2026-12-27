@@ -270,9 +270,9 @@ export function DefinirPalcoModal({
                 O diagnóstico vem junto, e é o que mais importa aqui: sem região
                 marcada o palco usa o quadro inteiro e a moldura da live entra
                 no short. Um short torto tem que dizer por que está torto. */}
-            <div className="mb-2 rounded-[7px] border border-fio bg-poco p-2">
+            {!rascunho && <div className="mb-2 rounded-[7px] border border-fio bg-poco p-2">
               <PalcoDoCorte corteId={corteId} />
-            </div>
+            </div>}
             {/* D-552: o preset de RECORTES do canal (o que traz as regiões)
                 mudou de lugar. Ele vivia no painel do candidato, ao lado do
                 select de palco, e os dois pareciam a mesma coisa — foi assim
@@ -326,7 +326,7 @@ export function DefinirPalcoModal({
                 ))}
                 <span className="text-[11px] text-fg-2">
                   {Object.keys(recortesDaFonte).length === 0
-                    ? 'Nenhuma região ainda: escolha um preset de recortes ou marque aqui e ajuste o retângulo sobre a live.'
+                    ? `Nenhuma região ainda: ${rascunho ? '' : 'escolha um preset de recortes ou '}marque aqui e ajuste o retângulo sobre a live.`
                     : 'A tela dividida precisa da pessoa e da tela.'}
                 </span>
               </div>
@@ -598,7 +598,7 @@ export function DefinirPalcoModal({
                     onAplicar({ legenda_x: 0, legenda_y: 0, legenda_largura: 0 })
                   }
                 >
-                  voltar ao lugar do palco
+                  {rascunho ? 'voltar ao lugar de sempre' : 'voltar ao lugar do palco'}
                 </Button>
               )}
             </div>
@@ -606,8 +606,8 @@ export function DefinirPalcoModal({
               {movendo
                 ? 'Solte "mover o palco" para arrastar a legenda: os dois usam o mesmo gesto na prévia.'
                 : legendaNoLugarDela
-                  ? 'Arraste a legenda na prévia para mudar de lugar. Este trecho já tem lugar próprio.'
-                  : 'Arraste a legenda na prévia para tirá-la de cima de quem está no quadro. Sem arrastar, ela segue o palco do corte.'}
+                  ? `Arraste a legenda na prévia para mudar de lugar. ${rascunho ? 'Este preset' : 'Este trecho'} já tem lugar próprio.`
+                  : `Arraste a legenda na prévia para tirá-la de cima de quem está no quadro. Sem arrastar, ela ${rascunho ? 'fica no lugar de sempre' : 'segue o palco do corte'}.`}
             </p>
           </Secao>
 

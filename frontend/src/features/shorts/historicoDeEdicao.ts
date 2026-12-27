@@ -156,7 +156,9 @@ export function rotuloDaMudanca(mudanca: MudancaDoShort): string {
   if (chaves.has('gancho_tela') || chaves.has('gancho_cor') || chaves.has('gancho_realce')) {
     return 'o gancho';
   }
-  if (chaves.has('legenda_cor') || chaves.has('legenda_fonte')) return 'a legenda';
+  // Aplicar um palco leva a legenda junto, e o que volta é o palco inteiro.
+  if (chaves.has('arranjo_palco')) return 'o palco';
+  if ([...chaves].some((chave) => chave.startsWith('legenda_'))) return 'a legenda';
   if (chaves.has('foco_x') || chaves.has('acompanhar_rosto')) return 'o enquadramento';
   return 'o palco';
 }
