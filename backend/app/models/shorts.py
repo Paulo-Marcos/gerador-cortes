@@ -275,14 +275,12 @@ class Short(Base):
 
     @property
     def saiu_sem_palco(self) -> Literal["video", "previa"] | None:
-        """Qual arquivo a tela avisa que saiu sem o palco por falha do gerador (D-1347).
+        """Se o arquivo que a tela mostra saiu sem o palco por falha do gerador (D-1347).
 
-        O cartão do renderizado mostra o vídeo, e não a prévia."""
-        if self.arquivo_short_path and self.video_sem_palco:
-            return "video"
-        if self.arquivo_previa_path and self.previa_sem_palco:
-            return None if self.status == StatusShort.RENDERIZADO else "previa"
-        return None
+        O cartão do renderizado mostra o vídeo; o dos outros, a prévia."""
+        if self.status == StatusShort.RENDERIZADO:
+            return "video" if self.arquivo_short_path and self.video_sem_palco else None
+        return "previa" if self.arquivo_previa_path and self.previa_sem_palco else None
 
 
 class MetadadoShort(Base):
