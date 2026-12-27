@@ -7,7 +7,8 @@ Nos dois, só as linhas de capítulo mudam.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+import asyncio
+from collections.abc import Container, Iterable, Sequence
 from dataclasses import dataclass
 
 from app.database import AsyncSessionLocal
@@ -20,6 +21,7 @@ from app.domain.corte.capitulos import (
     CapituloNaLive,
     capitulos_da_descricao,
     capitulos_no_video,
+    sem_os_curtos,
 )
 from app.domain.corte.capitulos_por_ponto import (
     CapitulosRecusados,
@@ -43,11 +45,12 @@ from app.services.capitulos_por_ponto import (
 )
 from app.services.claude_ia import SKILL_METADADOS, gerar_json
 from app.services.creditos_da_descricao import montar_creditos
-from app.services.metadados_em_geracao import reservar_ou_recusar
+from app.services.metadados_em_geracao import reservar, reservar_ou_recusar
 from app.services.regioes_do_bruto import trechos_de_hoje
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+_em_curso: dict[str, asyncio.Task[bool]] = {}
 _SEM_FALA = "A fala deste corte não tem tempo para achar os capítulos. Sincronize o corte antes."
 
 
@@ -70,9 +73,23 @@ class _Lido:
 async def consertar(corte_id: str) -> bool:
     """Acerta o tempo da lista torta ou sem registro, e diz se acertou.
 
-    A que já serve não é tocada. A que a IA não acertou não é paga outra vez.
+    A que já serve não é tocada. A que a IA não acertou não é paga outra vez. Quem chega com ele
+    em curso (o corte reaberto, o envio) recebe o mesmo resultado, até quando a IA cai.
     """
-    with reservar_ou_recusar(corte_id):
+    if corte_id not in _em_curso:
+        tarefa = asyncio.create_task(_consertar(corte_id))
+        _em_curso[corte_id] = tarefa
+        tarefa.add_done_callback(lambda _fim: _em_curso.pop(corte_id, None))
+    # Quem desiste de esperar não derruba o conserto dos outros.
+    return await asyncio.shield(_em_curso[corte_id])
+
+
+async def _consertar(corte_id: str) -> bool:
+    reserva = reservar(corte_id)
+    if reserva is None:
+        # Um Regerar ou um Refazer está trocando a lista: não há o que consertar nesta.
+        return False
+    with reserva:
         lido = await _ler(corte_id)
         if not lido.a_consertar:
             return False
@@ -117,15 +134,19 @@ async def _nos_lugares_certos(lido: _Lido) -> list[CapituloNaLive]:
     # Perto demais de uma linha que já serve, quem cede é a outra.
     longe = {i: seg for i, seg in lugares.items() if _longe(seg, firmes.values())}
     onde = longe | firmes
-    marcas = [Marca(onde[i], linha.titulo) for i, linha in enumerate(lido.linhas) if i in onde]
-    ficam = conferir(marcas, lido.fim)
     # Tirar um capítulo é do operador: ou todos têm lugar, ou a lista fica como está.
-    com_lugar = {marca.titulo for marca in ficam}
-    if sem_lugar := [c.titulo for c in lido.linhas if c.titulo not in com_lugar]:
-        raise CapitulosRecusados(f'"{sem_lugar[0]}" ficou sem um lugar certo na fala')
-    if len(ficam) != len(lido.linhas):
-        raise CapitulosRecusados("dois capítulos de mesmo título não couberam na fala")
+    _exigir_todas(lido.linhas, onde, "ficou sem um lugar certo na fala")
+    marcas = [Marca(onde[i], linha.titulo) for i, linha in enumerate(lido.linhas)]
+    ficam = conferir(marcas, lido.fim)
+    com_tempo = sem_os_curtos([marca.inicio_seg for marca in marcas], lido.fim)
+    _exigir_todas(lido.linhas, com_tempo, f"ficaria com menos de {DURACAO_MINIMA_SEG} segundos")
     return prender_as_marcas(ficam, lido.trechos)
+
+
+def _exigir_todas(linhas: Sequence[Capitulo], ficam: Container[int], falta: str) -> None:
+    for i, linha in enumerate(linhas):
+        if i not in ficam:
+            raise CapitulosRecusados(f'"{linha.titulo}" {falta}')
 
 
 def _as_que_ja_servem(lido: _Lido) -> dict[int, float]:
