@@ -73,6 +73,19 @@ export const LARGURA_MAX = 100.0;
 /** Passo da largura por clique, em pontos percentuais. */
 export const LARGURA_PASSO = 4;
 
+interface Aparencia {
+  legenda_cor?: string;
+  legenda_fonte?: string;
+}
+
+/** A cor e a fonte que saem no vídeo: as do trecho, ou as que ele herda pelo plano. */
+export function aparenciaEfetiva(trecho: Aparencia, plano: Aparencia | null) {
+  return {
+    cor: trecho.legenda_cor || plano?.legenda_cor || '',
+    fonte: trecho.legenda_fonte || plano?.legenda_fonte || '',
+  };
+}
+
 /** Onde a caixa da legenda fica, em % do quadro. 0 em qualquer campo = herda. */
 export interface LugarDaLegenda {
   x: number;

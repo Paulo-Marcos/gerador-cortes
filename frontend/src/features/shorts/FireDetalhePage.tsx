@@ -304,8 +304,8 @@ export default function FireDetalhePage() {
           inicioSeg={emQuadro.inicio_seg}
           fimSeg={emQuadro.fim_seg}
           tempoAtualSeg={tempoAtual}
-          cor={planoNaTela?.legenda_cor || emQuadro.legenda_cor}
-          fonte={planoNaTela?.legenda_fonte || emQuadro.legenda_fonte}
+          cor={emQuadro.legenda_cor || planoNaTela?.legenda_cor}
+          fonte={emQuadro.legenda_fonte || planoNaTela?.legenda_fonte}
           // D-604: a colagem, para a legenda não ler a fala do buraco e o tempo
           // do player ser traduzido pelo mapa dos segmentos.
           segmentos={emQuadro.segmentos}
@@ -433,7 +433,7 @@ export default function FireDetalhePage() {
           onClose={() => setDefinindoPalco(false)}
           short={emQuadro}
           corteId={corteId}
-          plano={palcoDoShort.data ?? null}
+          plano={palcoDoShort.data ?? null} leitura={palcoDoShort}
           fonte={{ largura: dimensoes.largura, altura: dimensoes.altura }}
           video={video}
           ocupado={edicao.ocupado} gravacaoFalhou={edicao.estado === 'falhou'}
