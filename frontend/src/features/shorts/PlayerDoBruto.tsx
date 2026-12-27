@@ -1,4 +1,4 @@
-import type { ReactNode, RefObject } from 'react';
+import { useEffect, type ReactNode, type RefObject } from 'react';
 import { brutoUrl, type PlanoDesenhavel, type ShortSugerido } from './shortsApi';
 import { MascaraEnquadramento } from './MascaraEnquadramento';
 import { PalcoPrevia } from './PalcoPrevia';
@@ -41,6 +41,16 @@ export function PlayerDoBruto({
   onTempo,
   aoBuscar,
 }: Props) {
+  const lerMetadados = (el: HTMLVideoElement) =>
+    onMetadados({ largura: el.videoWidth, altura: el.videoHeight, duracao: el.duration || 0 });
+
+  // Com o bruto em cache, os metadados podem chegar antes de a tela montar, e o
+  // evento se perde. Sem a resolução não há como marcar nem ajustar recorte.
+  useEffect(() => {
+    const el = video.current;
+    if (dimensoes.largura === 0 && el && el.videoWidth > 0) lerMetadados(el);
+  });
+
   return (
     <div className="flex min-h-0 w-full flex-[2] items-stretch justify-center gap-3">
       <div
@@ -51,13 +61,7 @@ export function PlayerDoBruto({
           ref={video}
           src={brutoUrl(corteId)}
           controls
-          onLoadedMetadata={(e) =>
-            onMetadados({
-              largura: e.currentTarget.videoWidth,
-              altura: e.currentTarget.videoHeight,
-              duracao: e.currentTarget.duration || 0,
-            })
-          }
+          onLoadedMetadata={(e) => lerMetadados(e.currentTarget)}
           onTimeUpdate={(e) => onTempo(e.currentTarget.currentTime)}
           // Mexer no cursor com a mão cancela a parada armada pelo
           // "Assistir" — senão um `pause` dispararia minutos depois, num

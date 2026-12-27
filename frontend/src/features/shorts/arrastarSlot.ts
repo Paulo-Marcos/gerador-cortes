@@ -156,6 +156,38 @@ export function redimensionarPalco(
 }
 
 /**
+ * O `fator` que cabe sem mudar a proporção dos blocos.
+ *
+ * `redimensionarPalco` trava largura e altura em separado: um bloco que já ocupa
+ * a largura inteira só cresceria na altura. Aqui o primeiro lado a encostar para
+ * os dois.
+ */
+export function fatorSemDeformar(
+  blocos: Record<string, Retangulo>,
+  fator: number,
+  limites: Limites = CANVAS,
+): number {
+  let saida = fator;
+  for (const { w, h } of Object.values(blocos)) {
+    saida = Math.max(saida, LADO_MINIMO / Math.min(w, h));
+    saida = Math.min(saida, limites.largura / w, limites.altura / h);
+  }
+  return saida;
+}
+
+/**
+ * O recorte maior (`fator` > 1, a pessoa mais longe) ou menor (mais perto), em
+ * torno do próprio centro.
+ *
+ * Na borda do quadro da live ele desliza para dentro, e ao encostar nos dois
+ * lados para de crescer: fora do quadro não há imagem, e o render recusa.
+ */
+export function enquadrarRecorte(recorte: Retangulo, fator: number, fonte: Limites): Retangulo {
+  const unico = { recorte };
+  return redimensionarPalco(unico, fatorSemDeformar(unico, fator, fonte), fonte).recorte;
+}
+
+/**
  * Quanto da LARGURA do quadro o palco ocupa hoje, de 0 a 1.
  *
  * O número que o operador vê. Sai do bloco mais largo porque é ele que decide

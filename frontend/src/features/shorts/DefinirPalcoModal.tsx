@@ -23,7 +23,9 @@ import {
 } from './previaLegenda';
 import { useTranscricaoDoCorte } from './useShortsDoCorte';
 import { useSimulacaoDePalco } from './useSimulacaoDePalco';
-import { ocupacaoDoPalco, recorteInicial, redimensionarPalco } from './arrastarSlot';
+import { recorteInicial } from './arrastarSlot';
+import { EnquadramentoDaPessoa } from './EnquadramentoDaPessoa';
+import { useTamanhoDoPalco } from './useTamanhoDoPalco';
 import { PalcoPrevia } from './PalcoPrevia';
 import { CabecalhoArrastavelNoShort, numerarSecoes, TexturaDoAtual } from './SecoesDoEstilo';
 import { mudancaDoArranjo, mudancaDoPalco, palcoDoShort } from './aplicarPalco';
@@ -43,15 +45,12 @@ import { Icon } from '@/upgrade/Icon';
 //
 //   1. como monta   — tela cheia ou dividida (o full/compartilhada do horizontal)
 //   2. de onde vem  — o recorte de cada janela sobre o quadro da live
-//   3. o fundo      — a cor por trás, da paleta do canal
-//   4. preset       — guardar isso com um nome, para o próximo trecho
+//   3. o tamanho    — a janela no quadro, e quanto da live entra nela
+//   4. o fundo      — a cor por trás, da paleta do canal
+//   5. preset       — guardar isso com um nome, para o próximo trecho
 //
 // E a prévia fica ao lado o tempo inteiro: decidir olhando para o resultado é o
 // que dispensa entender a mecânica.
-
-// 5% por clique. Menos que isso não se vê na prévia e o operador clica dez
-// vezes achando que travou; mais que isso pula o tamanho que ele queria.
-const PASSO_DO_TAMANHO = 1.05;
 
 const REGIAO: Record<string, string> = {
   pessoa: 'a pessoa',
@@ -74,6 +73,7 @@ interface Props {
   /** O player do bruto: a prévia desenha os quadros dele. */
   video: React.RefObject<HTMLVideoElement | null>;
   ocupado: boolean;
+  gravacaoFalhou?: boolean;
   /** D-563: onde o player parou — a legenda da prévia desenha ESTE instante. */
   tempoAtualSeg: number;
   onAplicar: (mudanca: AtualizarShortBody) => void;
@@ -97,8 +97,9 @@ export function DefinirPalcoModal({
   fonte,
   video,
   ocupado,
+  gravacaoFalhou = false,
   tempoAtualSeg,
-  onAplicar,
+  onAplicar: gravar,
   rascunho,
 }: Props) {
   const arranjos = useArranjosDePalco(corteId);
@@ -196,14 +197,10 @@ export function DefinirPalcoModal({
   //
   // Redimensiona a partir dos slots RESOLVIDOS (modelo + ajustes), e não do
   // modelo cru: é assim que cada clique compõe com o anterior e com o que o
-  // operador já tinha arrastado à mão. O caminho de volta é limpar os ajustes,
-  // que devolve o tamanho do arranjo sem precisar guardar percentual nenhum —
-  // uma coluna a mais aqui seria um segundo lugar dizendo a mesma coisa, e os
-  // dois divergiriam no primeiro arraste.
-  const slotsAgora = plano?.slots ?? {};
-  const ocupacao = ocupacaoDoPalco(slotsAgora);
-  const redimensionar = (fator: number) =>
-    onAplicar({ ajustes_palco: redimensionarPalco(slotsAgora, fator) });
+  // operador já tinha arrastado à mão. O caminho de volta é limpar os ajustes.
+  const { aplicar: onAplicar, ocupacao, podeAumentar, redimensionar, enquadramento } = useTamanhoDoPalco({
+    short, plano, fonte, ocupado, falhou: gravacaoFalhou, onAplicar: gravar,
+  });
 
   return (
     <Modal
@@ -391,12 +388,13 @@ export function DefinirPalcoModal({
               palco — que é o único onde ele age. */}
           <Secao numero={3} titulo="O tamanho e o lugar na tela">
             <div className="flex flex-wrap items-center gap-1.5">
+              {enquadramento && <span className="font-code text-micro text-fg-2">janela</span>}
               <Button
                 size="pq"
                 variant="secundario"
                 aria-label="Diminuir o palco"
                 disabled={ocupado || !plano}
-                onClick={() => redimensionar(1 / PASSO_DO_TAMANHO)}
+                onClick={() => redimensionar('diminuir')}
               >
                 <Icon name="minimize-2" />
               </Button>
@@ -407,8 +405,8 @@ export function DefinirPalcoModal({
                 size="pq"
                 variant="secundario"
                 aria-label="Aumentar o palco"
-                disabled={ocupado || !plano}
-                onClick={() => redimensionar(PASSO_DO_TAMANHO)}
+                disabled={ocupado || !plano || !podeAumentar}
+                onClick={() => redimensionar('aumentar')}
               >
                 <Icon name="maximize-2" />
               </Button>
@@ -440,6 +438,8 @@ export function DefinirPalcoModal({
               fundo não aparece; abaixo disso o palco do canal fica visível em volta.
               {movendo && ' Arraste os blocos na prévia ao lado; os cantos redimensionam.'}
             </p>
+
+            <EnquadramentoDaPessoa {...{ enquadramento, corteId, short }} emPreset={Boolean(rascunho)} ocupado={ocupado} />
 
             {/* D-562: os números vieram junto do arraste, e pelo mesmo motivo.
                 Eles eram a metade PRECISA do mesmo gesto e viviam na página; se
