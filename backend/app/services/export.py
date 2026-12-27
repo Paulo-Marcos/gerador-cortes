@@ -37,6 +37,7 @@ from app.infrastructure.espera_do_bruto import esperar_o_bruto
 from app.infrastructure.render.bruto_pipeline import RemendoDaWebcam, build_bruto_pipeline
 from app.infrastructure.worker_queue import em_voo, escrever_json_atomico, esperar_o_anterior_parar
 from app.models import Corte, Projeto, StatusCorte
+from app.services.bruto_em_quadros import preparar_trechos
 from app.services.bruto_progress import BrutoProgress
 from app.services.cenas_da_cadeia import gerar_cenas_da_cadeia
 from app.services.cenas_em_geracao import ReservaDeCenas, recusa_ao_bruto, reservar
@@ -164,27 +165,31 @@ class ExportService(
                     segmentos,
                 )
 
-            remendo = await preparar_remendo_da_webcam(corte, projeto, video_path, segmentos)
+            trechos = await preparar_trechos(corte.id, video_path, segmentos)  # RN-81
+            remendo = trechos.levar_remendo(
+                await preparar_remendo_da_webcam(corte, projeto, video_path, segmentos)
+            )
             erro = await _renderizar_no_worker(
-                corte.id, video_path, out_path, out_dir, segmentos, log_path, remendo
+                corte.id, video_path, out_path, out_dir, trechos.pedidos, log_path, remendo
             )
             if erro:
                 return erro
 
-            # F-063: corrige o lip-sync no bruto, se o corte tiver offset. Aplicado
-            # ANTES do probe de duração para que duracao_clip_seg reflita o arquivo
-            # final. No-op quando offset=0 — cortes sem ajuste ficam idênticos.
+            # F-063: o lip-sync do corte com offset. ANTES do probe de duração, para que
+            # duracao_clip_seg reflita o arquivo final. Sem offset, não faz nada.
             await cls._aplicar_audio_offset(out_path, int(corte.audio_offset_ms or 0))
 
-            # Garantia 2: duração real está dentro de tolerância da esperada.
+            # Garantia 2: a duração é a da edição, que não encurta com a live truncada.
             duracao_esperada = sum(sf - si for si, sf in segmentos)
             duracao_real = await cls._probe_duracao(out_path)
             erro = _recusar_duracao_divergente(duracao_esperada, duracao_real)
             if erro:
                 return erro
 
-            async with troca_do_bruto(db, corte, out_path, segmentos):  # RN-72, RN-73
-                _gravar_bruto_no_corte(corte, out_path, duracao_real, segmentos, remendo)
+            async with troca_do_bruto(db, corte, out_path, trechos.cortados):  # RN-72, RN-73
+                _gravar_bruto_no_corte(
+                    corte, out_path, duracao_real, trechos.cortados, remendo, trechos.editados
+                )
                 await db.commit()
                 _apagar_brutos_antigos(out_dir, out_path)
             BrutoProgress.marcar(corte_id, "render", "concluido")
@@ -240,8 +245,7 @@ def _caminho_do_novo_bruto(out_dir: Path) -> Path:
 
 
 def _apagar_brutos_antigos(out_dir: Path, out_path: Path) -> None:
-    # Só com o novo pronto (D-1300): cancelar uma regeração não deixa o corte sem bruto.
-    # O que o player segura fica para a próxima geração.
+    # Só com o novo pronto (D-1300). O que o player segura fica para a próxima geração.
     for old in out_dir.glob("clip_raw*.mkv"):
         if old == out_path:
             continue
@@ -267,8 +271,7 @@ def _desvios_do_corte(corte: Corte, corte_id: str) -> list[dict]:
 
 def _intervalo_dentro_do_video(corte: Corte, projeto: Projeto) -> tuple[float, float]:
     # Limita fim_seg à duração real do vídeo para evitar segmentos além do final
-    inicio_seg = float(corte.inicio_seg)
-    fim_seg = float(corte.fim_seg)
+    inicio_seg, fim_seg = float(corte.inicio_seg), float(corte.fim_seg)
     if projeto.duracao_segundos:
         fim_seg = min(fim_seg, float(projeto.duracao_segundos))
     return inicio_seg, fim_seg
@@ -332,8 +335,7 @@ def _enfileirar_bruto(
     remendo: RemendoDaWebcam | None = None,
 ) -> Path:
     """Grava o pedido na fila do worker e devolve onde a resposta vai aparecer."""
-    # Despacho para o Native Worker (fila JSON evita NotImplementedError do
-    # asyncio.create_subprocess_exec em Windows + SelectorEventLoop).
+    # Pela fila: o loop do uvicorn no Windows não abre subprocesso.
     fila_dir = projetos_dir() / "fila_remotion"
     fila_dir.mkdir(parents=True, exist_ok=True)
 
@@ -344,8 +346,7 @@ def _enfileirar_bruto(
     req_file.unlink(missing_ok=True)
     res_file.unlink(missing_ok=True)
 
-    # Pipeline única: per-segment com PTS contíguo + concat estilo
-    # LosslessCut.  Detalhes em app.infrastructure.render.bruto_pipeline.
+    # Um corte por trecho e a junção: app.infrastructure.render.bruto_pipeline.
     with pasta_de_rerender(out_dir, job_id) as tmp_dir:
         pipeline = build_bruto_pipeline(
             video_path=video_path,
@@ -372,9 +373,8 @@ def _enfileirar_bruto(
 
         if _log_detalhado():
             logger.info(f"[ExportService] Enfileirando geração de bruto para {corte_id}...")
-        # Escrita ATÔMICA (.tmp + rename): o worker reage à CRIAÇÃO do arquivo, e um
-        # `open(...,'w')`, que trunca antes de gravar, fazia o `JSON.parse` estourar
-        # com "Unexpected end of JSON input" e o job ser descartado.
+        # Escrita ATÔMICA (.tmp + rename): o worker reage à CRIAÇÃO do arquivo, e lido
+        # pela metade o `JSON.parse` estourava e o job era descartado.
         escrever_json_atomico(req_file, job_data)
     return res_file
 
@@ -422,11 +422,11 @@ def _gravar_bruto_no_corte(
     duracao_real: float | None,
     segmentos: list[tuple[float, float]],
     remendo: RemendoDaWebcam | None = None,
+    editados: list[tuple[float, float]] | None = None,
 ) -> None:
     corte.arquivo_clip_path = para_relativo_ao_projeto(str(out_path), corte.projeto_id)
-    registrar_o_bruto(corte, out_path, segmentos, remendo)  # D-1024
-    # Persiste a duração REAL do arquivo (ffprobe): o frontend mostra o valor
-    # exato, não "11:48" para um arquivo de 11:49.343.
+    registrar_o_bruto(corte, out_path, segmentos, remendo, editados)  # D-1024
+    # A duração REAL do arquivo (ffprobe): a tela mostra 11:49, e não a conta (11:48).
     if duracao_real is not None:
         corte.duracao_clip_seg = float(duracao_real)
         if _log_detalhado():

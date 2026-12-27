@@ -31,7 +31,7 @@ _FOLGA_SEG = 0.01
 def sincronia_ficou_para_tras(corte: Corte, bruto: Path) -> bool:
     """`True` quando a sincronia do corte mudou depois do bruto: a do corte inteiro ou a
     das partes que o bruto mostra. Parte fora dos trechos dele não muda vídeo nenhum."""
-    trechos = trechos_do_bruto.ler_trechos(bruto)
+    trechos = trechos_do_bruto.ler_editados(bruto)
     if trechos is None:
         return False
     ajuste_do_bruto = trechos_do_bruto.ler_audio_offset_ms(bruto)
@@ -65,7 +65,7 @@ def bruto_ficou_para_tras(corte: Corte, projeto: Projeto, bruto: Path) -> bool:
     que foi cortado, avisar seria chute. O mesmo vale para o desvio ilegível: o aviso
     não pode derrubar a rota de status, que a tela lê para saber da geração.
     """
-    cortados = trechos_do_bruto.ler_trechos(bruto)
+    cortados = trechos_do_bruto.ler_editados(bruto)
     if cortados is None:
         return False
     try:

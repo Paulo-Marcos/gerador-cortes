@@ -13,7 +13,12 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from app.domain.compartilhado.tempo_da_live import Trecho, para_bruto, para_live
+from app.domain.compartilhado.tempo_da_live import (
+    Trecho,
+    encostar_nas_emendas,
+    para_bruto,
+    para_live,
+)
 
 # A régua regrava a janela com duas casas decimais: até aqui, é a mesma janela.
 _MESMO_TEMPO_SEG = 0.06
@@ -50,7 +55,10 @@ def levar_ao_novo_bruto(
     presas = _prender(janelas, fatias, antigos)
     if list(antigos) == list(novos):
         return JanelaLevada(list(janelas), presas)
-    levadas = [FatiaNaLive(p.live, para_bruto(p.live, novos)) for p in presas]
+    postas = encostar_nas_emendas([para_bruto(p.live, novos) for p in presas], novos)
+    levadas = [
+        FatiaNaLive(presa.live, visiveis) for presa, visiveis in zip(presas, postas, strict=True)
+    ]
     return JanelaLevada([v for fatia in levadas for v in fatia.visiveis], levadas)
 
 
