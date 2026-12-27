@@ -5,19 +5,19 @@ import { PX_POR_SEGUNDO } from './eixoDaOnda';
 interface Aparencia {
   zoom: number;
   altura: number | 'auto';
-  cor: string;
-  corTocada: string;
-  corDaAgulha: string;
+  waveColor: string;
+  progressColor: string;
+  cursorColor: string;
 }
 
 /** A onda das duas telas: as mesmas barras e a mesma escala, muda e sem rolar por conta própria. */
-export function criarOnda(container: HTMLElement, { zoom, altura, cor, corTocada, corDaAgulha }: Aparencia) {
+export function criarOnda(container: HTMLElement, { zoom, altura, waveColor, progressColor, cursorColor }: Aparencia) {
   const regioes = criarRegioes();
   const onda = WaveSurfer.create({
     container,
-    waveColor: cor,
-    progressColor: corTocada,
-    cursorColor: corDaAgulha,
+    waveColor,
+    progressColor,
+    cursorColor,
     cursorWidth: 2,
     barWidth: 1.5,
     barGap: 0.6,

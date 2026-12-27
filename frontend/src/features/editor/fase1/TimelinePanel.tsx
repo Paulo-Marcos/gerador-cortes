@@ -323,9 +323,9 @@ function Waveform({
     const { onda: ws, regioes: regions } = criarOnda(containerRef.current, {
       zoom: latestRef.current.zoomLevel,
       altura: 'auto',
-      cor: corDaOnda,
-      corTocada: withAlpha(corDaOnda, FORCA_DO_TOCADO),
-      corDaAgulha: `var(${TOKEN_DA_AGULHA})`,
+      waveColor: corDaOnda,
+      progressColor: withAlpha(corDaOnda, FORCA_DO_TOCADO),
+      cursorColor: `var(${TOKEN_DA_AGULHA})`,
     });
     regionsRef.current = regions;
     repintarRef.current = ligarCoresDaOnda(ws, regions, containerRef.current);

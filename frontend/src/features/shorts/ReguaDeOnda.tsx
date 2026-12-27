@@ -288,9 +288,9 @@ export function ReguaDeOnda({
     const { onda: ws, regioes: plugin } = criarOnda(caixa.current, {
       zoom: atual.current.zoom,
       altura: ALTURA_DA_ONDA,
-      cor: corDaOnda(85),
-      corTocada: corDaOnda(42),
-      corDaAgulha: 'var(--cc-iris-2)',
+      waveColor: corDaOnda(85),
+      progressColor: corDaOnda(42),
+      cursorColor: 'var(--cc-iris-2)',
     });
     regioes.current = plugin;
     onda.current = ws;
