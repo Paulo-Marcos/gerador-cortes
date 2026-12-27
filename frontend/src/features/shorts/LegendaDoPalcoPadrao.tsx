@@ -22,9 +22,9 @@ export function LegendaDoPalcoPadrao({
   if (!palco) return null;
 
   const id = palco.palco_padrao;
-  const escolhido = oEscolhidoNaLista(presets, id);
+  const escolhido = oEscolhidoNaLista(presets, id, palco.disponiveis);
   const preset = escolhido.data;
-  const falta = id ? oQueFalta(escolhido) : null;
+  const falta = escolhido.sumiu ? 'não consegui ler: o palco não existe mais' : id ? oQueFalta(escolhido) : null;
   const legenda = resumoDaLegenda(preset?.payload as LegendaDoPreset | undefined);
   const semPalco = id ? undefined : 'Escolha ou crie um palco antes: a legenda faz parte dele.';
 
