@@ -23,6 +23,8 @@ interface DefinirSplitButtonProps {
   presetTipo?: LayoutPresetTipo;
   /** Tom do botão (cor de destaque). */
   tone?: string;
+  /** Por que o botão principal não serve agora: trava só ele e vira a dica. */
+  impedimento?: string;
   /** Pending durante mutation/save. */
   pending?: boolean;
   /** Compacto: usado em RegionItem. */
@@ -34,6 +36,7 @@ export function DefinirSplitButton({
   onOpenModal,
   onApplyPreset,
   presetTipo = 'posicionamento',
+  impedimento,
   pending,
   compact = false,
 }: DefinirSplitButtonProps) {
@@ -46,7 +49,8 @@ export function DefinirSplitButton({
         variant="secundario"
         size="pq"
         onClick={onOpenModal}
-        disabled={pending}
+        disabled={pending || Boolean(impedimento)}
+        title={impedimento}
         className={cn('rounded-r-none border-r-0', compact && 'h-6 px-2 text-micro')}
       >
         {pending ? <Icon name="loader-2" className="animate-spin" /> : null}

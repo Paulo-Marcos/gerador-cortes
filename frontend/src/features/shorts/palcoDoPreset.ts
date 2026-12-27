@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useCorte } from '@/features/editor/useCortes';
 import type { PalcoDoEscopoEdicao } from '@/features/channels/api/canais';
-import { useGravarPalcoDoEscopo } from '@/features/channels/palcoDoEscopo';
+import { PALCO_DO_ESCOPO_KEY, useGravarPalcoDoEscopo } from '@/features/channels/palcoDoEscopo';
 import type { EstiloDoPalco } from '@/shared/palco/presetsPorEstilo';
 import type { PalcoShortPreset } from '@/types/presets';
 import { usePalcoDoShort } from './PalcoDoShortNoModal';
@@ -112,6 +112,7 @@ export function useGuardarPresetDePalco({
   jaEhPadrao: boolean;
   onClose: () => void;
 }) {
+  const qc = useQueryClient();
   const levar = useLevarPalcoDoPresetAoCorte(corteId);
   const levarAoSalvar = useRef<unknown>(null);
   const guarda = useGuardarPresetPadrao({
@@ -119,6 +120,8 @@ export function useGuardarPresetDePalco({
     corteId,
     editando,
     onClose: () => {
+      // RN-81: o corte que herda este preset lê dele o nome, o @ e o contorno.
+      void qc.invalidateQueries({ queryKey: PALCO_DO_ESCOPO_KEY });
       if (levarAoSalvar.current) levar(levarAoSalvar.current);
       onClose();
     },

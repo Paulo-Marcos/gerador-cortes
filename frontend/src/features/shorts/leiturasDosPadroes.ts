@@ -2,6 +2,7 @@ import { useMutationState, useQuery } from '@tanstack/react-query';
 import type { PalcoDoEscopoEdicao } from '@/features/channels/api/canais';
 import { api, dados } from '@/shared/api';
 import { useLayoutPresets } from '@/shared/palco/useLayoutPresets';
+import type { PalcoPadrao } from './shortsApi';
 import { palcoLevadoKey, useEscolhaEmGravacao } from './trocarPadrao';
 import { useArranjosDePalco, useGanchoPadrao, usePalcoDoCorte, usePalcoPadrao, useShortsDoCorte } from './useShortsDoCorte';
 
@@ -23,6 +24,28 @@ export function usePalcoNaTela(corteId: string) {
   const { data } = usePalcoPadrao(corteId);
   const gravando = useEscolhaEmGravacao(corteId, 'palco', 'padrao');
   return { palco: data && { ...data, palco_padrao: gravando ?? data.palco_padrao }, gravando: gravando !== undefined };
+}
+
+/** O palco que vale no corte e o nível de onde ele vem (RN-81); tudo vazio = o automático. */
+export interface PalcoQueVale {
+  id: string;
+  nome: string;
+  origem: 'corte' | 'live' | 'canal' | '';
+}
+
+const NENHUM_PALCO: PalcoQueVale = { id: '', nome: '', origem: '' };
+
+/** De quem é o palco, do jeito que se lê: "padrão da live", "palco do canal". */
+export const DO_NIVEL = { corte: 'do corte', live: 'da live', canal: 'do canal' } as const;
+
+/**
+ * A escolha do corte, ou o que ele herda. Quem resolve a herança é o servidor (`herda`); aqui só
+ * se olha se o corte escolheu, porque a escolha aparece na tela antes de a releitura chegar.
+ */
+export function palcoQueVale(palco: Pick<PalcoPadrao, 'palco_padrao' | 'herda' | 'disponiveis'> | undefined): PalcoQueVale {
+  if (!palco?.palco_padrao) return palco?.herda ?? NENHUM_PALCO;
+  const nome = palco.disponiveis?.find((preset) => preset.id === palco.palco_padrao)?.nome ?? '';
+  return { id: palco.palco_padrao, nome, origem: 'corte' };
 }
 
 interface Leitura {

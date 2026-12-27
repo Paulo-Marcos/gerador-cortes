@@ -1,6 +1,6 @@
 import { porQueFoge } from './resumoDosPadroes';
 import type { ShortSugerido } from './shortsApi';
-import { usePalcoNaTela } from './leiturasDosPadroes';
+import { palcoQueVale, usePalcoNaTela } from './leiturasDosPadroes';
 import { useGanchoPadrao } from './useShortsDoCorte';
 
 /** Quem não segue os padrões, e por quê. Só há de que fugir onde o corte tem um padrão. */
@@ -17,7 +17,7 @@ export function TrechosForaDoPadrao({
   const gancho = useGanchoPadrao(corteId).data;
   if (!palco || !gancho || shorts.length === 0) return null;
 
-  const padroes = { palco: Boolean(palco.palco_padrao), gancho: Boolean(gancho.nome) };
+  const padroes = { palco: Boolean(palcoQueVale(palco).id), gancho: Boolean(gancho.nome) };
   if (!padroes.palco && !padroes.gancho) return null;
   const fogem = shorts
     .map((short, indice) => ({ short, numero: indice + 1, motivos: porQueFoge(short, padroes) }))

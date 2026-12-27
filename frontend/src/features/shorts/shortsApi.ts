@@ -243,6 +243,19 @@ export const shortsApi = {
       api.PUT('/api/shorts/corte/{corte_id}/palco-padrao', { ...doCorte(corteId), body: { preset_id: presetId } }),
     ),
 
+  /** RN-81: o palco dos cortes da live que não escolheram o deles; '' tira. */
+  definirPalcoDaLive: (projetoId: string, presetId: string) =>
+    dados(
+      api.PUT('/api/presets/palco/padrao-da-live/{projeto_id}', {
+        params: { path: { projeto_id: projetoId } },
+        body: { preset_id: presetId },
+      }),
+    ),
+
+  /** RN-81: o palco de quem não herda um da live; '' tira. */
+  definirPalcoDoCanal: (presetId: string) =>
+    dados(api.PUT('/api/presets/palco/padrao-do-canal', { body: { preset_id: presetId } })),
+
   /** Todos os trechos voltam a seguir o palco padrão. Bordas e gancho ficam. */
   seguirPalcoPadrao: (corteId: string) =>
     dados(api.POST('/api/shorts/corte/{corte_id}/palco-padrao/seguir', doCorte(corteId))),

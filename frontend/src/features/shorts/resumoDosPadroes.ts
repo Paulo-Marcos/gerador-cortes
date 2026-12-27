@@ -82,8 +82,8 @@ const MOTIVO: Record<CampoDoPalco | 'palco_preset', string> = {
 /**
  * O que o trecho decidiu por conta própria, na ordem das linhas do bloco.
  *
- * Os campos são os de `temPalcoProprio` e, no servidor, os de `_tem_palco_proprio` e
- * `_tem_aparencia_propria` (`backend/app/services/palco_shorts.py`), que contam quem não segue.
+ * Os campos são os de `temPalcoProprio` e, no servidor, os de `tem_palco_proprio`
+ * (`backend/app/services/palco_padrao.py`) e `_tem_aparencia_propria` (`palco_shorts.py`), que contam quem não segue.
  */
 export function porQueFoge(short: ShortSugerido, padroes: { palco: boolean; gancho: boolean }): string[] {
   const doPalco = (Object.keys(MOTIVO) as (keyof typeof MOTIVO)[])

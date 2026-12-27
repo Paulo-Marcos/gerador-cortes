@@ -365,7 +365,7 @@ export function CandidatoCard({
           vereditoDoRosto={vereditoDoRosto}
           onPalco={onPalco}
           onSeguirPadrao={onSeguirPadrao}
-          nomeDoPadrao={palcoPadrao.data?.nome ?? ''}
+          palcoDoCorte={palcoPadrao.data}
           onDefinirPalco={onDefinirPalco}
         />
       )}
