@@ -9,8 +9,10 @@ export function linhaDoCortePath(projetoId: string, corteId: string): string {
   return `/projetos/${projetoId}?corte=${corteId}`;
 }
 
-export function rawEditorPath(projetoId: string, corteId: string): string {
-  return `/projetos/${projetoId}/cortes/${corteId}?fase=1`;
+/** `pontoSeg` (tempo da live) abre o vídeo nesse instante, e não no início do corte (D-1344). */
+export function rawEditorPath(projetoId: string, corteId: string, pontoSeg?: number): string {
+  const ponto = pontoSeg === undefined ? '' : `&ponto=${pontoSeg}`;
+  return `/projetos/${projetoId}/cortes/${corteId}?fase=1${ponto}`;
 }
 
 export function postProductionPath(

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -56,6 +57,15 @@ def gravar(
             **({"sincronia": asdict(sincronia)} if sincronia else {}),
         },
     )
+
+
+def gravado_em(bruto: Path) -> datetime | None:
+    """Quando este bruto foi cortado, em UTC sem fuso (como no banco); `None` sem registro."""
+    try:
+        carimbo = arquivo_do_registro(bruto).stat().st_mtime
+    except OSError:
+        return None
+    return datetime.fromtimestamp(carimbo, UTC).replace(tzinfo=None)
 
 
 def ler(bruto: Path) -> list[float] | None:
