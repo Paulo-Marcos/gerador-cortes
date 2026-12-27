@@ -171,7 +171,9 @@ async def _acompanhar(
         except OSError:
             continue  # o ffmpeg ainda não o criou
         if instantes := re.findall(r"out_time_us=(\d+)", escrito):
-            ao_avancar(min(int(instantes[-1]) / 1_000_000, segundos))
+            # O maior, e não o último: o ffmpeg às vezes informa um tempo menor que o anterior,
+            # e o número pode ser lido pela metade.
+            ao_avancar(min(max(map(int, instantes)) / 1_000_000, segundos))
 
 
 def _comando_da_parte(pedaco: Pedaco, saida: Path) -> list[str]:
