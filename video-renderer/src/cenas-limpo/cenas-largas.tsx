@@ -2,9 +2,10 @@ import { useContext, type FC, type ReactNode } from "react";
 import type { CenaRemotion } from "../schema";
 import { COR_DO_ACENTO } from "../youtube-bg/palco-limpo";
 import { Bloco, COLUNA, LarguraNaCaixaContext, GIZ_35, GIZ_55, Kicker, TIPO, Traco, linhasDoBloco } from "./Bloco";
-import { Enquadramento, estaNaZona } from "./Enquadramento";
+import { CRESCIMENTO_MAXIMO, Enquadramento, estaNaZona } from "./Enquadramento";
 import { useEstiloDasCenas } from "./estilo-das-cenas";
-import { VAO_ENTRE_MARCOS, desenhoDaLinhaDoTempo } from "./orientacao-da-linha-do-tempo";
+import type { EstiloDasCenas } from "./estilo-das-cenas-schema";
+import { VAO_ENTRE_MARCOS, desenhoDaLinhaDoTempo, type EspacoDoCard } from "./orientacao-da-linha-do-tempo";
 
 // D-916: as cenas LARGAS, de quadro e de rodapé no estilo limpo (canvas
 // "Catálogo B"). Na coluna do palco compartilhado elas encolhem para 440 —
@@ -122,15 +123,22 @@ export const CenaLinhaTempoLimpo: FC<Cena> = ({ cena }) => (
   </Enquadramento>
 );
 
+/**
+ * O retângulo em que o card senta: a zona da compartilhada, que no "preencher" o
+ * deixa crescer e ignora a escala do canal, ou a caixa do vídeo cheio, onde ele só encolhe.
+ */
+function espacoDoCard(cena: CenaRemotion, estilo: EstiloDasCenas): EspacoDoCard | null {
+  if (estaNaZona(cena) && cena.layout_card_zone) {
+    return { ...cena.layout_card_zone, escala: 1, crescimento: estilo.ajuste === "preencher" ? CRESCIMENTO_MAXIMO : 1 };
+  }
+  return estilo.zona_no_cheio && { ...estilo.zona_no_cheio, escala: estilo.escala, crescimento: 1 };
+}
+
 // Filho do Enquadramento, como o comparativo: só aqui existe a largura da caixa.
 const LinhaDoTempoDoCard: FC<Cena> = ({ cena }) => {
-  const { zona_no_cheio: caixa, escala } = useEstiloDasCenas();
-  const larguraPedida = useContext(LarguraNaCaixaContext);
   const marcos = (cena.marcos ?? []).slice(0, 5);
-  const naZona = estaNaZona(cena);
-  // Na zona da compartilhada a escala do canal não entra: ela é só do vídeo cheio.
-  const espaco = naZona ? (cena.layout_card_zone ?? null) : caixa;
-  const { emPe, largura } = desenhoDaLinhaDoTempo(Math.max(1, marcos.length), espaco, naZona ? 1 : escala, larguraPedida);
+  const espaco = espacoDoCard(cena, useEstiloDasCenas());
+  const { emPe, largura } = desenhoDaLinhaDoTempo(Math.max(1, marcos.length), espaco, useContext(LarguraNaCaixaContext));
   return (
     <div style={{ width: largura, display: "flex", flexDirection: "column", gap: 24 }}>
       {cena.texto ? <Kicker>{cena.texto}</Kicker> : null}
