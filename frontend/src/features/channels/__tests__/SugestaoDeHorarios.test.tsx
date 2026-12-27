@@ -138,6 +138,13 @@ describe('o cartão', () => {
     expect(html).toContain('Usar estes horários');
   });
 
+  it('com o mapa de fábrica, diz que é o padrão e convida a gravar o do canal', () => {
+    const html = desenhar(sugestao({ origem: 'grade_padrao' }));
+    expect(html).toContain('mapa de público padrão');
+    expect(html).toContain('grave a do seu canal');
+    expect(desenhar(sugestao())).not.toContain('grave a do seu canal');
+  });
+
   it('não oferece trocar pelo que já se usa, mesmo com outro intervalo', () => {
     const atual = { ...SUGERIDO, intervalo_minimo_min: 60 };
     expect(mesmosHorarios(atual, SUGERIDO)).toBe(true);

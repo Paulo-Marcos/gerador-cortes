@@ -58,10 +58,17 @@ def _gravar_grade() -> None:
 
 
 @pytest.mark.asyncio
-async def test_canal_sem_nada_tem_sugestao_de_estudo_com_fonte_em_toda_rede(client):
+async def test_canal_sem_nada_usa_a_grade_de_fabrica_no_youtube_e_o_estudo_nas_outras(client):
     redes = await _sugestoes(client)
     assert len(redes) == 5
-    assert {r["origem"] for r in redes.values()} == {"estudos"}
+    assert {nome: r["origem"] for nome, r in redes.items()} == {
+        "youtube": "grade_padrao",
+        "youtube_shorts": "grade_padrao",
+        "tiktok": "estudos",
+        "tiktok_horizontal": "estudos",
+        "instagram_reels": "estudos",
+    }
+    assert redes["youtube"]["parametros"]["blocos"] == LONGOS
     assert all(r["estudo"]["url"] and r["estudo"]["lido_em"] for r in redes.values())
     assert redes["youtube"]["canal"]["videos"] == 0
     assert redes["tiktok"]["canal"] is None
@@ -140,4 +147,4 @@ async def test_o_desempenho_do_canal_manda_quando_conclui_e_aparece_na_resposta(
     assert len(acima) == 1
     assert acima[0]["resultado"]["diferenca"] > 0
     assert any(int(b[:2]) == acima[0]["inicio"] for b in longo["parametros"]["blocos"])
-    assert redes["youtube_shorts"]["origem"] == "estudos"
+    assert redes["youtube_shorts"]["origem"] == "grade_padrao"

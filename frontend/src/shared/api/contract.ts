@@ -9718,7 +9718,7 @@ export interface components {
          * Origem
          * @enum {string}
          */
-        Origem: "canal" | "grade" | "estudos";
+        Origem: "canal" | "grade" | "grade_padrao" | "estudos";
         /** OutrosShorts */
         OutrosShorts: {
             /** Mantidos */

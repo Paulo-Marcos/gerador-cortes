@@ -9496,6 +9496,7 @@
         "enum": [
           "canal",
           "grade",
+          "grade_padrao",
           "estudos"
         ],
         "title": "Origem",

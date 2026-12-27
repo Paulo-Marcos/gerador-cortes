@@ -119,7 +119,7 @@ def resolver_referencia(
 def referencia_gravada(
     *, db_path: Path | None = None, channel_id: str | None = None
 ) -> tuple[FaixaDoPublico, ...] | None:
-    """As faixas que o canal gravou, ou `None`: o padrão foi lido em outro canal."""
+    """As faixas que o canal gravou, ou `None` quando ele segue o padrão."""
     db, cid = _banco_e_canal(db_path, channel_id)
     gravado = escalonamento_store.ler(db, cid, CHAVE_PUBLICO)
     if gravado is None:

@@ -73,6 +73,9 @@ def test_um_por_dia_sai_no_meio_do_pico_e_nao_na_ponta():
 def test_a_ordem_de_forca_das_origens():
     acima = _desempenho(h20=Situacao.ACIMA)
     assert _sugerir().origem is Origem.ESTUDOS
+    assert _sugerir(grade_padrao=PADRAO_DO_PUBLICO).origem is Origem.GRADE_PADRAO
+    as_duas = _sugerir(grade=[], grade_padrao=PADRAO_DO_PUBLICO)
+    assert as_duas.origem is Origem.GRADE
     assert _sugerir(grade=PADRAO_DO_PUBLICO).origem is Origem.GRADE
     assert _sugerir(grade=PADRAO_DO_PUBLICO, desempenho=acima).origem is Origem.CANAL
 

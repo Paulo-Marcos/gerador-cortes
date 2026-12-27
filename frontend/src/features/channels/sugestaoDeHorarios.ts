@@ -16,6 +16,8 @@ export function seloDaOrigem({ origem, canal, grade_aproximada }: SugestaoDoDest
       return grade_aproximada
         ? 'da grade do público (lida no YouTube: aproximação)'
         : 'da grade do público';
+    case 'grade_padrao':
+      return 'do mapa de público padrão (canal de tarde e noite, lido em outubro de 2026)';
     case 'estudos':
       return 'de estudos externos';
   }

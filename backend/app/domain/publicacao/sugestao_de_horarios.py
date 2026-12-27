@@ -1,7 +1,8 @@
 """Os horários que cada rede deveria usar, e de onde vem a sugestão (RN-86).
 
 A evidência mais forte manda: o desempenho do próprio canal, depois a grade do público
-que o operador gravou, depois os estudos externos. O desempenho corrige a de baixo em vez
+que o operador gravou, a de fábrica (só no YouTube, onde foi lida) e os estudos externos. O
+desempenho corrige a de baixo em vez
 de substituí-la, porque só fala das horas que o canal já usou.
 
 Sugere, nunca aplica. Sem I/O.
@@ -36,6 +37,7 @@ _PESO_ACIMA = 3
 class Origem(StrEnum):
     CANAL = "canal"
     GRADE = "grade"
+    GRADE_PADRAO = "grade_padrao"
     ESTUDOS = "estudos"
 
 
@@ -50,16 +52,22 @@ def sugerir_horarios(
     *,
     estudo: Sequence[FaixaDoPublico],
     grade: Sequence[FaixaDoPublico] | None = None,
+    grade_padrao: Sequence[FaixaDoPublico] | None = None,
     desempenho: DesempenhoPorHorario | None = None,
     outra_fila: ParametrosDoDestino | None = None,
 ) -> SugestaoDeHorarios:
     """A mesma quantidade por dia de hoje, um item por vez, nas melhores horas.
 
-    `grade` é nula quando o canal nunca gravou a dele: a de fábrica foi lida em outro
-    canal. `outra_fila` é o ritmo da fila que divide a conta com esta.
+    `grade` é a que o canal gravou, nula se nunca gravou; `grade_padrao`, a de fábrica, nula
+    na rede em que ela não vale. `outra_fila` é o ritmo da fila que divide a conta com esta.
     """
-    pesos = _pesos_por_hora(grade if grade is not None else estudo, atual.dias_ativos)
-    origem = Origem.GRADE if grade is not None else Origem.ESTUDOS
+    if grade is not None:
+        origem, faixas = Origem.GRADE, grade
+    elif grade_padrao is not None:
+        origem, faixas = Origem.GRADE_PADRAO, grade_padrao
+    else:
+        origem, faixas = Origem.ESTUDOS, estudo
+    pesos = _pesos_por_hora(faixas, atual.dias_ativos)
     if desempenho and _corrigir_pelo_canal(pesos, desempenho, len(atual.dias_ativos)):
         origem = Origem.CANAL
     ocupados = _minutos_do_dia(outra_fila) if outra_fila else []

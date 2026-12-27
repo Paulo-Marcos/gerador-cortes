@@ -59,6 +59,11 @@ export function SugestaoDeHorarios({ rotulo, atual, sugestao, diasDaSemana, onUs
           </Button>
         )}
       </div>
+      {sugestao.origem === 'grade_padrao' && (
+        <p className="text-fg-2">
+          Confira "Quando o público está lá" e grave a do seu canal: a sugestão passa a seguir ela.
+        </p>
+      )}
       <PorQue sugestao={sugestao} diasDaSemana={diasDaSemana} />
     </section>
   );

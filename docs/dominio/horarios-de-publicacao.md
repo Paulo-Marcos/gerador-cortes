@@ -1,7 +1,8 @@
 # Horários de publicação: fontes e limites
 
 De onde sai a sugestão de horários de cada rede (RN-86) e até onde ela vale. A ordem de força
-é: o desempenho do próprio canal, a grade do público que o operador gravou, os estudos externos.
+é: o desempenho do próprio canal, a grade do público que o operador gravou, a grade de fábrica (só
+no YouTube, onde foi lida, num canal de tarde e noite) e os estudos externos.
 
 **Como foi lido:** em 27/12/2026, pelos trechos que a busca devolve das páginas de origem, e não
 pelas páginas inteiras. Os números dos estudos estão em

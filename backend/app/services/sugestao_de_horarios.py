@@ -7,7 +7,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from app.domain.publicacao.escalonamento import DESTINOS_ESCALONADOS, ParametrosDoDestino
+from app.domain.publicacao.escalonamento import (
+    DESTINOS_ESCALONADOS,
+    PADRAO_DO_PUBLICO,
+    ParametrosDoDestino,
+)
 from app.domain.publicacao.estudos_de_horario import ESTUDOS, Estudo
 from app.domain.publicacao.frente_ao_canal import TipoDeVideo
 from app.domain.publicacao.sugestao_de_horarios import Origem, sugerir_horarios
@@ -42,6 +46,8 @@ async def sugerir_por_rede() -> list[SugestaoDaRede]:
             escalonamento_settings.resolver_parametros(destino),
             estudo=ESTUDOS[destino].faixas,
             grade=grade,
+            # Lida no YouTube: nas outras redes, o estudo da própria rede diz mais.
+            grade_padrao=PADRAO_DO_PUBLICO if formato else None,
             desempenho=canal.desempenho if canal else None,
             outra_fila=escalonamento_settings.resolver_parametros(outra) if outra else None,
         )
