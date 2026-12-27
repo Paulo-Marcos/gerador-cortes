@@ -18,6 +18,7 @@ import logging
 from app.domain.compartilhado.erros import (
     ConfiguracaoAusente,
     ErroDeDominio,
+    GravacaoFalhou,
     NaoEncontrado,
     PedidoInvalido,
     ServicoExternoFalhou,
@@ -50,6 +51,7 @@ _STATUS_POR_SIGNIFICADO: dict[type[ErroDeDominio], int] = {
     NaoEncontrado: 404,
     ServicoExternoFalhou: 502,
     ConfiguracaoAusente: 500,
+    GravacaoFalhou: 500,
 }
 
 
