@@ -7,11 +7,12 @@ import {
   useArranjosDePalco,
   useDefinirPalcoPadrao,
   usePalcoDoCorte,
-  usePalcoPadrao,
   useSeguirPalcoPadrao,
 } from './useShortsDoCorte';
 import { Icon, ICONE_DO_CONCEITO } from '@/upgrade/Icon';
 import { ErroDoPadrao } from './ErroDoPadrao';
+import { oQueFalta, usePalcoNaTela } from './leiturasDosPadroes';
+import { PalcoNaoLevado } from './PalcoNaoLevado';
 
 // D-570: o palco que vale para TODOS os shorts deste corte.
 //
@@ -54,23 +55,26 @@ interface Props {
 }
 
 export function PalcoPadraoDoCorte({ corteId, podeEditar, onEditar }: Props) {
-  const padrao = usePalcoPadrao(corteId);
+  const { palco: padrao, gravando } = usePalcoNaTela(corteId);
   const seguir = useSeguirPalcoPadrao(corteId);
   // D-960: só os palcos do estilo ativo, e escolher um leva o palco dele ao corte.
   const doEstilo = useLayoutPresetsDoEstilo({ tipo: 'palco_short' }).data;
-  const presets = useLayoutPresets({ tipo: 'palco_short' }).data;
-  const arranjos = useArranjosDePalco(corteId).data;
-  const recortes = usePalcoDoCorte(corteId).data;
+  const presets = useLayoutPresets({ tipo: 'palco_short' });
+  const arranjos = useArranjosDePalco(corteId);
+  const recortes = usePalcoDoCorte(corteId);
   const levar = useLevarPalcoDoPresetAoCorte(corteId);
   const definir = useDefinirPalcoPadrao(corteId, (id) =>
     levar(doEstilo.find((preset) => preset.id === id)?.payload),
   );
 
-  if (padrao.isLoading || padrao.isError) return null;
+  if (!padrao) return null;
 
-  const escolhido = padrao.data?.palco_padrao ?? '';
-  const disponiveis = opcoesDoPalcoPadrao(padrao.data?.disponiveis ?? [], doEstilo, escolhido);
-  const customizados = padrao.data?.customizados ?? 0;
+  const escolhido = padrao.palco_padrao;
+  // Sem a lista não se sabe o estilo de cada palco: o escolhido não vira "outro estilo" por isso.
+  const disponiveis = presets.data
+    ? opcoesDoPalcoPadrao(padrao.disponiveis, doEstilo, escolhido)
+    : padrao.disponiveis.filter((preset) => preset.id === escolhido);
+  const customizados = padrao.customizados;
 
   // Aplicar um palco num trecho COPIA os valores (D-552): o trecho parece
   // seguir o padrão, mas congelou. Sem este aviso, trocar o padrão "não muda
@@ -83,8 +87,15 @@ export function PalcoPadraoDoCorte({ corteId, podeEditar, onEditar }: Props) {
     if (confirm(pergunta)) seguir.mutate();
   };
 
-  const doPreset = presets?.find((preset) => preset.id === escolhido)?.payload as { arranjo?: string; recortes?: object } | undefined;
-  const arranjo = arranjos?.arranjos.find((a) => a.chave === doPreset?.arranjo)?.nome;
+  const doPreset = presets.data?.find((preset) => preset.id === escolhido)?.payload as { arranjo?: string; recortes?: object } | undefined;
+  const arranjo = arranjos.data?.arranjos.find((a) => a.chave === doPreset?.arranjo)?.nome;
+  const temRecortes = Object.keys(doPreset?.recortes ?? {}).length > 0;
+  // Só o que decide a frase: o palco que não escolhe arranjo não espera a lista deles.
+  const falta = oQueFalta(
+    ...(escolhido ? [presets] : []),
+    ...(doPreset?.arranjo ? [arranjos] : []),
+    ...(temRecortes ? [] : [recortes]),
+  );
   const impedimento = podeEditar ? undefined : SEM_TRECHO;
 
   return (
@@ -95,7 +106,7 @@ export function PalcoPadraoDoCorte({ corteId, podeEditar, onEditar }: Props) {
         <select name="palco_padrao"
           aria-label="Palco padrão deste corte — vale também para a legenda"
           value={escolhido}
-          disabled={definir.isPending}
+          disabled={gravando}
           onChange={(e) => definir.mutate(e.target.value)}
           className={SELECT_DO_PADRAO}
         >
@@ -120,11 +131,12 @@ export function PalcoPadraoDoCorte({ corteId, podeEditar, onEditar }: Props) {
           <AcaoDoPadrao icone={<Icon name="plus" />} nome="Criar um palco novo" impedimento={impedimento} onClick={() => onEditar(null)} />
         </>
       }
-      resumo={arranjo ?? 'o app monta pelo que há no quadro'}
-      origem={origemDasJanelas(doPreset?.recortes, recortes?.origem)}
+      resumo={falta ?? arranjo ?? 'o app monta pelo que há no quadro'}
+      origem={falta ? undefined : origemDasJanelas(doPreset?.recortes, recortes.data?.origem)}
     >
-      {escolhido && <FazerTodosSeguirem quantos={customizados} gravando={seguir.isPending} onSeguir={fazerTodosSeguirem} />}
+      {escolhido && <FazerTodosSeguirem oQue="o palco" quantos={customizados} gravando={seguir.isPending} onSeguir={fazerTodosSeguirem} />}
       <ErroDoPadrao gravacoes={[definir, seguir]} />
+      <PalcoNaoLevado corteId={corteId} />
     </LinhaDoPadrao>
   );
 }

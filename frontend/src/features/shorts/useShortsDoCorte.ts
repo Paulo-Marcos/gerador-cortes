@@ -16,7 +16,7 @@ import { type AtualizarPostBody, type CapaDoShortApi, type GerarCapaBody, shorts
 import { mostrarNaLista } from './trechoNaLista';
 import { brutoNaTela, FIRES_KEY } from './useFires';
 import { relerAvisoDaCapa } from './releituraDaCapa';
-import { padroesDoCorteKey, relerJuntas, trocarNaHora } from './trocarPadrao';
+import { escolhaKey, guardarEscolha, padroesDoCorteKey, relerJuntas } from './trocarPadrao';
 import { transcricaoDoCorteKey } from './legendasDoCorte';
 import type { ProviderIA } from '@/lib/providerIa';
 
@@ -217,9 +217,9 @@ function invalidarPalco(qc: ReturnType<typeof useQueryClient>, corteId: string) 
 export function useDefinirPalcoPadrao(corteId: string, aoDefinir?: (presetId: string) => void) {
   const qc = useQueryClient();
   return useMutation({
-    mutationKey: padroesDoCorteKey(corteId),
+    mutationKey: escolhaKey(corteId, 'palco_padrao'),
     mutationFn: (presetId: string) => shortsApi.definirPalcoPadrao(corteId, presetId),
-    ...trocarNaHora(qc, ['shorts', 'palco-padrao', corteId], 'palco_padrao', () => invalidarPalco(qc, corteId), aoDefinir),
+    ...guardarEscolha(qc, ['shorts', 'palco-padrao', corteId], 'palco_padrao', () => invalidarPalco(qc, corteId), aoDefinir),
   });
 }
 
@@ -252,9 +252,9 @@ function invalidarGancho(qc: ReturnType<typeof useQueryClient>, corteId: string)
 export function useDefinirGanchoPadrao(corteId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationKey: padroesDoCorteKey(corteId),
+    mutationKey: escolhaKey(corteId, 'gancho_padrao'),
     mutationFn: (presetId: string) => shortsApi.definirGanchoPadrao(corteId, presetId),
-    ...trocarNaHora(qc, ganchoPadraoKey(corteId), 'gancho_padrao', () => invalidarGancho(qc, corteId)),
+    ...guardarEscolha(qc, ganchoPadraoKey(corteId), 'gancho_padrao', () => invalidarGancho(qc, corteId)),
   });
 }
 

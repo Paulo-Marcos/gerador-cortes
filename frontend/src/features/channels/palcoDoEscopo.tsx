@@ -38,6 +38,8 @@ export function useGravarPalcoDoEscopo(mutationKey?: MutationKey) {
   const canal = useCanalAtivoId();
   return useMutation({
     mutationKey,
+    // Quem acompanha de fora precisa achar a falha mesmo com a tela que a disparou já fechada.
+    ...(mutationKey && { gcTime: Infinity }),
     mutationFn: (body: PalcoDoEscopoEdicao) => palcoApi.gravarDoEscopo(canal ?? '', body),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['palco-do-escopo'] }),
   });

@@ -2,7 +2,7 @@ import { useLayoutPresets } from '@/shared/palco/useLayoutPresets';
 import { Icon, ICONE_DO_CONCEITO } from '@/upgrade/Icon';
 import { AcaoDoPadrao, AmostraDaCor, LinhaDoPadrao } from './LinhaDoPadrao';
 import { resumoDaLegenda, SEM_TRECHO, type LegendaDoPreset } from './resumoDosPadroes';
-import { usePalcoPadrao } from './useShortsDoCorte';
+import { oQueFalta, usePalcoNaTela } from './leiturasDosPadroes';
 
 /**
  * A legenda que os trechos herdam. Ela é do PALCO, e isso não se via: quem a procurava nos
@@ -17,12 +17,13 @@ export function LegendaDoPalcoPadrao({
   podeEditar: boolean;
   onEditarPalco: (presetId: string) => void;
 }) {
-  const palco = usePalcoPadrao(corteId).data;
-  const presets = useLayoutPresets({ tipo: 'palco_short' }).data;
-  if (!palco || !presets) return null;
+  const { palco } = usePalcoNaTela(corteId);
+  const presets = useLayoutPresets({ tipo: 'palco_short' });
+  if (!palco) return null;
 
   const id = palco.palco_padrao;
-  const preset = presets.find((p) => p.id === id);
+  const falta = id ? oQueFalta(presets) : null;
+  const preset = presets.data?.find((p) => p.id === id);
   const legenda = resumoDaLegenda(preset?.payload as LegendaDoPreset | undefined);
   const semPalco = id ? undefined : 'Escolha ou crie um palco antes: a legenda faz parte dele.';
 
@@ -31,9 +32,9 @@ export function LegendaDoPalcoPadrao({
       icone="captions"
       rotulo="Legenda"
       escolha={
-        <span className="min-w-0 flex-1 truncate text-micro text-fg" title={legenda.texto}>
+        <span className="min-w-0 flex-1 truncate text-micro text-fg" title={falta ?? legenda.texto}>
           {legenda.cor && <AmostraDaCor cor={legenda.cor} />}
-          {legenda.texto}
+          {falta ?? legenda.texto}
         </span>
       }
       acoes={
@@ -44,7 +45,7 @@ export function LegendaDoPalcoPadrao({
           onClick={() => onEditarPalco(id)}
         />
       }
-      origem={legenda.doPalco && preset ? `vem do palco “${preset.nome}”` : 'a do canal'}
+      origem={falta ? undefined : legenda.doPalco && preset ? `vem do palco “${preset.nome}”` : 'a do canal'}
     />
   );
 }

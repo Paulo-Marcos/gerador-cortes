@@ -1,10 +1,10 @@
 import { GanchoPadraoDoCorte } from './GanchoPadraoDoCorte';
 import { LegendaDoPalcoPadrao } from './LegendaDoPalcoPadrao';
+import { useLeiturasDosPadroes } from './leiturasDosPadroes';
 import { PalcoPadraoDoCorte } from './PalcoPadraoDoCorte';
 import { SeloDosPadroes } from './SeloDosPadroes';
 import type { ShortSugerido } from './shortsApi';
 import { TrechosForaDoPadrao } from './TrechosForaDoPadrao';
-import { useGanchoPadrao, usePalcoPadrao } from './useShortsDoCorte';
 
 interface Props {
   corteId: string;
@@ -17,8 +17,8 @@ interface Props {
 
 /** O que vale para TODOS os trechos do corte, de onde vem, e quem não segue. */
 export function PadroesDoCorte({ corteId, shorts, onIrAoTrecho, onEditarPalco, onEditarGancho }: Props) {
-  const consultas = [usePalcoPadrao(corteId), useGanchoPadrao(corteId)];
-  const semResposta = consultas.filter((consulta) => consulta.isError && !consulta.data);
+  const { falharam } = useLeiturasDosPadroes(corteId);
+  const semNada = falharam.some((leitura) => leitura.data === undefined);
   // Sem trecho não há quadro da live para montar um palco em cima.
   const podeEditar = shorts.length > 0;
 
@@ -33,12 +33,14 @@ export function PadroesDoCorte({ corteId, shorts, onIrAoTrecho, onEditarPalco, o
         <LegendaDoPalcoPadrao corteId={corteId} podeEditar={podeEditar} onEditarPalco={onEditarPalco} />
         <GanchoPadraoDoCorte corteId={corteId} onEditar={onEditarGancho} />
       </div>
-      {semResposta.length > 0 && (
+      {falharam.length > 0 && (
         <p role="alert" className="py-1.5 text-micro text-fg-2">
-          Não consegui carregar os padrões.{' '}
+          {semNada
+            ? 'Não consegui carregar os padrões.'
+            : 'Não consegui reler os padrões: o que aparece pode estar desatualizado.'}{' '}
           <button
             type="button"
-            onClick={() => semResposta.forEach((consulta) => void consulta.refetch())}
+            onClick={() => falharam.forEach((leitura) => void leitura.refetch())}
             className="text-iris underline decoration-fg-3 underline-offset-2 hover:decoration-current focus-visible:ring-2 focus-visible:ring-foco"
           >
             tentar de novo

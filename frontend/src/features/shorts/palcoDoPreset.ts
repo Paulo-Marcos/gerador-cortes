@@ -5,7 +5,7 @@ import { useGravarPalcoDoEscopo } from '@/features/channels/palcoDoEscopo';
 import type { EstiloDoPalco } from '@/shared/palco/presetsPorEstilo';
 import type { PalcoShortPreset } from '@/types/presets';
 import { usePalcoDoShort } from './PalcoDoShortNoModal';
-import { padroesDoCorteKey } from './trocarPadrao';
+import { palcoLevadoKey } from './trocarPadrao';
 import { useGuardarPresetPadrao, type GuardaDePreset } from './useShortsDoCorte';
 
 // D-960: o preset do short leva o palco do estilo, e não só o arranjo.
@@ -41,7 +41,7 @@ export function corpoDoPalcoNoCorte(
 /** Grava no corte o palco do preset que virou o padrão dele. */
 export function useLevarPalcoDoPresetAoCorte(corteId: string) {
   const projetoId = useCorte(corteId).data?.projeto_id;
-  const gravar = useGravarPalcoDoEscopo(padroesDoCorteKey(corteId));
+  const gravar = useGravarPalcoDoEscopo(palcoLevadoKey(corteId));
   return (payload: unknown) => {
     const corpo = corpoDoPalcoNoCorte(payload, { corteId, projetoId });
     if (corpo) gravar.mutate(corpo);

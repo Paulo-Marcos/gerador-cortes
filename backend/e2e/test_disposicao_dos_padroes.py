@@ -212,6 +212,82 @@ def test_a_falha_devolve_o_anterior_e_avisa(
     assert _no_banco(api, "palco-padrao")["palco_padrao"] == ids["rosto"]
 
 
+def _falhar(pagina: Page, endereco: str, metodo: str) -> None:  # noqa: F811
+    """Só aquele método do endereço passa a falhar; o resto chega ao servidor."""
+    pagina.route(
+        endereco,
+        lambda r: (
+            r.fulfill(status=500, json={"detail": "banco ocupado"})
+            if r.request.method == metodo
+            else r.fallback()
+        ),
+    )
+
+
+def test_gravou_mas_nao_releu_a_linha_fica_e_o_selo_nao_diz_salvo(
+    pagina: Page,  # noqa: F811
+    api: str,  # noqa: F811
+    ids: dict[str, str],
+    bloco: Locator,
+) -> None:
+    selo = bloco.get_by_role("status")
+    expect(selo).to_have_text("salvo")
+    _falhar(pagina, "**/palco-padrao", "GET")
+    _palco(bloco).select_option(ids["dividida"])
+    expect(selo).to_have_text("não conferido", timeout=20_000)
+    expect(_palco(bloco)).to_have_value(ids["dividida"])
+    assert _no_banco(api, "palco-padrao")["palco_padrao"] == ids["dividida"]
+    pagina.unroute("**/palco-padrao")
+    bloco.get_by_role("button", name="tentar de novo").click()
+    expect(selo).to_have_text("salvo")
+
+
+def test_sem_a_lista_de_palcos_a_linha_nao_inventa_o_palco(
+    pagina: Page,  # noqa: F811
+    bloco: Locator,
+) -> None:
+    _falhar(pagina, "**/presets/layout?tipo=palco_short", "GET")
+    pagina.reload()
+    expect(_palco(bloco)).to_be_visible()
+    expect(bloco).to_contain_text("carregando…")
+    expect(bloco).to_contain_text("não consegui ler", timeout=20_000)
+    expect(bloco).not_to_contain_text("o app monta pelo que há no quadro")
+    expect(bloco).not_to_contain_text("outro estilo")
+    expect(bloco.get_by_role("button", name="Editar a legenda padrão")).to_be_visible()
+
+
+def test_o_palco_do_preset_que_nao_chega_ao_corte_segue_avisado(
+    pagina: Page,  # noqa: F811
+    api: str,  # noqa: F811
+    ids: dict[str, str],
+    bloco: Locator,
+) -> None:
+    corpo = {
+        "nome": "com cabeçalho",
+        "tipo": "palco_short",
+        "payload": {"arranjo": "cheia", "palco": {"nome": {"visivel": False}}},
+    }
+    preset = _pedir(f"{api}/presets/layout", "POST", corpo)["id"]
+    try:
+        pagina.reload()
+        _falhar(pagina, "**/palco/do-escopo*", "PUT")
+        _palco(bloco).select_option(preset)
+        selo, aviso = bloco.get_by_role("status"), bloco.get_by_role("alert")
+        expect(aviso).to_contain_text("não chegaram ao corte: banco ocupado")
+        _gancho(bloco).select_option(ids["rosa"])
+        expect(selo).to_have_text("salvando…")
+        expect(selo).to_have_text("não salvou")
+        expect(aviso).to_be_visible()
+        pagina.unroute("**/palco/do-escopo*")
+        bloco.get_by_role("button", name="levar de novo").click()
+        expect(selo).to_have_text("salvo")
+        expect(aviso).to_have_count(0)
+    finally:
+        _palco(bloco).select_option(ids["rosto"])
+        _esperar_salvar(bloco)
+        _pedir(f"{api}/presets/layout/{preset}", "DELETE")
+
+
 def test_o_clique_no_trecho_que_foge_leva_ate_ele(
     pagina: Page,  # noqa: F811
     bloco: Locator,

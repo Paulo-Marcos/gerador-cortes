@@ -6,6 +6,7 @@ import { corteKey } from '@/shared/chavesDeCache';
 import { PadroesDoCorte } from '../PadroesDoCorte';
 import { origemDasJanelas, porQueFoge, resumoDaLegenda, resumoDoGancho } from '../resumoDosPadroes';
 import type { ShortSugerido } from '../shortsApi';
+import { shortsDoCorteKey } from '../useShortsDoCorte';
 
 // O bloco dos padrões do corte: o que vale, de onde vem, se está salvo e quem não segue.
 // A rede é de mentira: cada pedido, de leitura ou gravação, espera a resposta que o teste der.
@@ -21,9 +22,12 @@ const h = vi.hoisted(() => {
   return estado;
 });
 
+/** A lista de trechos: o endereço é o começo de vários outros, e só vale inteiro. */
+const TRECHOS = '/shorts/corte/c1';
+
 /** O primeiro pedido ainda sem resposta daquele método e endereço. */
 function pedido(metodo: string, trecho: string): Pedido {
-  const achado = h.pedidos.find((p) => p.metodo === metodo && p.url.includes(trecho));
+  const achado = h.pedidos.find((p) => p.metodo === metodo && (p.url.endsWith(trecho) || (trecho !== TRECHOS && p.url.includes(trecho))));
   if (!achado) throw new Error(`sem pedido ${metodo} ${trecho}: ${h.pedidos.map((p) => `${p.metodo} ${p.url}`).join(', ')}`);
   h.pedidos.splice(h.pedidos.indexOf(achado), 1);
   return {
@@ -50,16 +54,20 @@ let qc: QueryClient;
 const editarPalco = vi.fn();
 const irAoTrecho = vi.fn();
 
-async function montar(shorts: ShortSugerido[], palco: object = PALCO, gancho: object = GANCHO) {
+const DO_CORTE = { origem: 'nenhuma' };
+const ARRANJOS = { arranjos: [{ chave: 'cheia', nome: 'Tela cheia' }, { chave: 'dividida', nome: 'Dividida' }] };
+
+/** `semLer`: a leitura que ainda não chegou quando o bloco abre. */
+async function montar(shorts: ShortSugerido[], palco: object = PALCO, gancho: object = GANCHO, semLer: readonly unknown[] = []) {
   qc = clienteSemRede((cliente) => {
     cliente.setQueryData(['shorts', 'palco-padrao', 'c1'], palco);
     cliente.setQueryData(['shorts', 'gancho-padrao', 'c1'], gancho);
     cliente.setQueryData(['shorts', 'gancho-padrao-do-canal'], 'g1');
     cliente.setQueryData(['layout-presets', 'palco_short'], PALCOS);
-    cliente.setQueryData(['shorts', 'palco', 'arranjos', 'c1'], {
-      arranjos: [{ chave: 'cheia', nome: 'Tela cheia' }, { chave: 'dividida', nome: 'Dividida' }],
-    });
-    cliente.setQueryData(['shorts', 'palco', 'corte', 'c1'], { origem: 'nenhuma' });
+    cliente.setQueryData(['shorts', 'palco', 'arranjos', 'c1'], ARRANJOS);
+    cliente.setQueryData(['shorts', 'palco', 'corte', 'c1'], DO_CORTE);
+    cliente.setQueryData(shortsDoCorteKey('c1'), { shorts });
+    if (semLer.length) cliente.removeQueries({ queryKey: semLer, exact: true });
   });
   tela = await montarDialogo(
     <PadroesDoCorte corteId="c1" shorts={shorts} onIrAoTrecho={irAoTrecho} onEditarPalco={editarPalco} onEditarGancho={vi.fn()} />,
@@ -68,6 +76,8 @@ async function montar(shorts: ShortSugerido[], palco: object = PALCO, gancho: ob
 }
 const campo = (nome: string) => tela.achar((no) => no.props.name === nome)[0];
 const botao = (rotulo: string) => tela.achar((no) => no.props['aria-label'] === rotulo && no.nodeName === 'BUTTON')[0];
+/** A releitura da lista de trechos, que toda gravação dos padrões pede. */
+const relerTrechos = () => pedido('GET', TRECHOS).responder(200, { shorts: [] });
 const selo = () => tela.achar((no) => no.props.role === 'status')[0].textContent;
 
 beforeEach(() => {
@@ -131,6 +141,8 @@ describe('salvamento', () => {
     await pedido('PUT', 'palco-padrao').responder(200);
     expect(selo()).toBe('salvando…');
     await pedido('GET', 'palco-padrao').responder(200, { ...PALCO, palco_padrao: 'p2', nome: 'Dividida' });
+    expect(selo()).toBe('salvando…');
+    await relerTrechos();
     expect(campo('palco_padrao').props.value).toBe('p2');
     expect(selo()).toBe('salvo');
   });
@@ -164,6 +176,7 @@ describe('salvamento', () => {
     await pedido('PUT', 'gancho-padrao').responder(200);
     expect(selo()).toBe('salvando…');
     await pedido('GET', 'gancho-padrao').responder(200, { ...GANCHO, gancho_padrao: 'g2', nome: 'Rosa', payload: { cor: '#ff5a72' } });
+    await relerTrechos();
     expect(tela.texto()).toContain('rosa · Véu · 2,5 s — escolhido neste corte');
     expect(selo()).toBe('salvo');
   });
@@ -179,7 +192,147 @@ describe('salvamento', () => {
   });
 });
 
+describe('a gravação deu certo, mas a releitura falhou', () => {
+  it('palco: a linha fica com o que foi gravado, o selo não diz salvo, e tentar de novo resolve', async () => {
+    await montar([trecho('a')]);
+    await tela.digitar(campo('palco_padrao'), 'p2');
+    await pedido('PUT', 'palco-padrao').responder(200);
+    await pedido('GET', 'palco-padrao').responder(500);
+    await relerTrechos();
+    expect(campo('palco_padrao').props.value).toBe('p2');
+    expect(selo()).toBe('não conferido');
+    expect(tela.texto()).toContain('o que aparece pode estar desatualizado');
+    await tela.disparar(tela.botao('tentar de novo'), 'onClick');
+    await pedido('GET', 'palco-padrao').responder(200, { ...PALCO, palco_padrao: 'p2' });
+    expect(selo()).toBe('salvo');
+  });
+
+  it('gancho: não mostra a aparência do anterior como se fosse a do novo', async () => {
+    await montar([trecho('a')]);
+    await tela.digitar(campo('gancho_padrao'), 'g2');
+    await pedido('PUT', 'gancho-padrao').responder(200);
+    await pedido('GET', 'gancho-padrao').responder(500);
+    await relerTrechos();
+    expect(campo('gancho_padrao').props.value).toBe('g2');
+    expect(tela.texto()).toContain('não consegui ler como ele está');
+    expect(tela.texto()).not.toContain('amarelo · Caixa');
+    expect(selo()).toBe('não conferido');
+  });
+
+  it('depois de uma gravação que falhou, quem diz o que ficou é o servidor', async () => {
+    await montar([trecho('a')]);
+    await tela.digitar(campo('palco_padrao'), 'p2');
+    await pedido('PUT', 'palco-padrao').responder(500);
+    await pedido('GET', 'palco-padrao').responder(200, { ...PALCO, palco_padrao: 'p2' });
+    expect(campo('palco_padrao').props.value).toBe('p2');
+  });
+});
+
+describe('o que ainda não chegou não vira valor', () => {
+  it.each([
+    ['a lista de palcos', ['layout-presets', 'palco_short'], '/presets/layout', 'o app monta pelo que há no quadro'],
+    ['a lista de arranjos', ['shorts', 'palco', 'arranjos', 'c1'], 'arranjos', 'o app monta pelo que há no quadro'],
+  ])('%s: a linha diz que está carregando, e depois que não leu', async (_, chave, url, falso) => {
+    await montar([trecho('a')], PALCO, GANCHO, chave);
+    expect(tela.texto()).toContain('carregando…');
+    expect(tela.texto()).not.toContain(falso);
+    expect(tela.texto()).toContain('Legenda');
+    await pedido('GET', url).responder(500);
+    expect(tela.texto()).toContain('não consegui ler');
+    expect(tela.texto()).not.toContain(falso);
+    expect(tela.texto()).not.toContain('outro estilo');
+    expect(tela.texto()).toContain('tentar de novo');
+    expect(selo()).toBe('não conferido');
+  });
+
+  it('sem saber o gancho do canal, não diz que ele não tem padrão', async () => {
+    await montar([trecho('a')], PALCO, GANCHO, ['shorts', 'gancho-padrao-do-canal']);
+    expect(tela.texto()).toContain('— do canal');
+    expect(tela.texto()).not.toContain('o de sempre');
+    expect(botao('Usar como gancho padrão do canal').props.title).toContain('carregando…');
+    await pedido('GET', 'padrao-do-canal').responder(500);
+    expect(botao('Editar o gancho padrão').props.title).toContain('não consegui ler');
+  });
+});
+
+describe('duas gravações ao mesmo tempo', () => {
+  it('a releitura pedida pela estrela não devolve o select ao gancho antigo', async () => {
+    const antigo = { ...GANCHO, gancho_padrao: 'g1' };
+    await montar([trecho('a')], PALCO, antigo);
+    await tela.digitar(campo('gancho_padrao'), 'g2');
+    await tela.disparar(botao('Usar como gancho padrão do canal'), 'onClick');
+    await pedido('PUT', 'padrao-do-canal').responder(200);
+    await pedido('GET', '/gancho-padrao').responder(200, antigo);
+    expect(campo('gancho_padrao').props.value).toBe('g2');
+    expect(campo('gancho_padrao').props.disabled).toBe(true);
+    expect(selo()).toBe('salvando…');
+  });
+
+  it('a estrela só diz salvo depois de reler', async () => {
+    await montar([trecho('a')], PALCO, { ...GANCHO, gancho_padrao: 'g2' });
+    await tela.disparar(botao('Usar como gancho padrão do canal'), 'onClick');
+    await pedido('PUT', 'padrao-do-canal').responder(200);
+    expect(selo()).toBe('salvando…');
+    await pedido('GET', 'padrao-do-canal').responder(200, { preset_id: 'g2' });
+    await pedido('GET', '/gancho-padrao').responder(200, { ...GANCHO, gancho_padrao: 'g2' });
+    await relerTrechos();
+    expect(selo()).toBe('salvo');
+  });
+});
+
+describe('o palco do preset que não chega ao corte', () => {
+  const COM_PALCO = { ...PALCOS[1], payload: { palco: { nome: { visivel: true } } } };
+  const falharAoLevar = async () => {
+    await montar([trecho('a')]);
+    qc.setQueryData(corteKey('c1'), { id: 'c1', projeto_id: 'live1' });
+    qc.setQueryData(['layout-presets', 'palco_short'], [PALCOS[0], COM_PALCO]);
+    await assentar();
+    await tela.digitar(campo('palco_padrao'), 'p2');
+    await pedido('PUT', 'palco-padrao').responder(200);
+    expect(selo()).toBe('salvando…');
+    await pedido('PUT', 'do-escopo').responder(500, { detail: 'banco ocupado' });
+    await pedido('GET', 'palco-padrao').responder(200, { ...PALCO, palco_padrao: 'p2' });
+    await relerTrechos();
+  };
+  const AVISO = 'não chegaram ao corte: banco ocupado';
+
+  it('avisa por escrito, e trocar o gancho com sucesso não esconde', async () => {
+    await falharAoLevar();
+    expect(tela.texto()).toContain(AVISO);
+    await tela.digitar(campo('gancho_padrao'), 'g2');
+    await pedido('PUT', 'gancho-padrao').responder(200);
+    await pedido('GET', 'gancho-padrao').responder(200, { ...GANCHO, gancho_padrao: 'g2' });
+    await relerTrechos();
+    expect(tela.texto()).toContain(AVISO);
+    expect(selo()).toBe('não salvou');
+  });
+
+  it('levar de novo manda o mesmo palco, e aí sim está salvo', async () => {
+    await falharAoLevar();
+    await tela.disparar(tela.botao('levar de novo'), 'onClick');
+    await pedido('PUT', 'do-escopo').responder(200);
+    expect(tela.texto()).not.toContain(AVISO);
+    expect(selo()).toBe('salvo');
+  });
+
+  it('escolher outro palco encerra o aviso do anterior', async () => {
+    await falharAoLevar();
+    await new Promise((passar) => setTimeout(passar, 5));
+    await tela.digitar(campo('palco_padrao'), 'p1');
+    await pedido('PUT', 'palco-padrao').responder(200);
+    await pedido('GET', 'palco-padrao').responder(200, PALCO);
+    await relerTrechos();
+    expect(tela.texto()).not.toContain(AVISO);
+    expect(selo()).toBe('salvo');
+  });
+});
+
 describe('quem não segue', () => {
+  it('um só fora, entre vários: o plural acompanha o total', async () => {
+    await montar([trecho('a'), trecho('b', { legenda_y: 40 })]);
+    expect(tela.texto()).toContain('1 de 2 trechos foge do padrão');
+  });
+
   it('lista o trecho com o motivo, e o clique leva até ele', async () => {
     await montar([trecho('a'), trecho('b', { legenda_y: 40 }), trecho('c', { arranjo_palco: 'cheia', gancho_cor: '#fff' })]);
     const texto = tela.texto();

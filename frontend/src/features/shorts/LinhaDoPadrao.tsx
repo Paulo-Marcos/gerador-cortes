@@ -15,7 +15,8 @@ interface Props {
   escolha: ReactNode;
   acoes: ReactNode;
   resumo?: ReactNode;
-  origem: string;
+  /** De onde vem o que vale; sem ela, a linha ainda não sabe. */
+  origem?: string;
   /** O que a linha ainda pede: devolver os trechos ao padrão, ou o motivo de não ter salvado. */
   children?: ReactNode;
 }
@@ -34,7 +35,7 @@ export function LinhaDoPadrao({ icone, rotulo, escolha, acoes, resumo, origem, c
       <div className="col-start-2 text-micro leading-snug text-fg-2">
         {resumo}
         <span className="text-fg-3">
-          {resumo ? ' — ' : ''}
+          {resumo && origem ? ' — ' : ''}
           {origem}
         </span>
         {children}
@@ -85,7 +86,7 @@ export function AmostraDaCor({ cor }: { cor: string }) {
 }
 
 /** Devolve ao padrão os trechos que decidiram por conta própria. Só aparece quando há algum. */
-export function FazerTodosSeguirem({ quantos, gravando, onSeguir }: { quantos: number; gravando: boolean; onSeguir: () => void }) {
+export function FazerTodosSeguirem({ oQue, quantos, gravando, onSeguir }: { oQue: string; quantos: number; gravando: boolean; onSeguir: () => void }) {
   if (quantos === 0) return null;
   return (
     <span className="block">
@@ -93,6 +94,7 @@ export function FazerTodosSeguirem({ quantos, gravando, onSeguir }: { quantos: n
       <button
         type="button"
         disabled={gravando}
+        aria-label={`fazer todos seguirem ${oQue}`}
         onClick={onSeguir}
         className="text-iris underline decoration-fg-3 underline-offset-2 hover:decoration-current focus-visible:ring-2 focus-visible:ring-foco disabled:opacity-45"
       >

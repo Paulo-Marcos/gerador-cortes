@@ -1,41 +1,48 @@
-import type { QueryClient, QueryKey } from '@tanstack/react-query';
+import { useMutationState, type QueryClient, type QueryKey } from '@tanstack/react-query';
 
 /** Toda gravação dos padrões do corte: é por ela que o selo do bloco sabe se salvou. */
 export const padroesDoCorteKey = (corteId: string) => ['shorts', 'padroes', corteId] as const;
 
-type Padrao = { disponiveis: { id: string; nome: string }[] };
+/** O que se escolhe nas linhas: o palco e o gancho do corte, e o gancho do canal. */
+type Escolha = 'palco_padrao' | 'gancho_padrao' | 'gancho_do_canal';
+export const escolhaKey = (corteId: string, escolha: Escolha) => [...padroesDoCorteKey(corteId), escolha] as const;
+/** O palco que o preset escolhido leva ao corte: a única gravação que a tela não mostra. */
+export const palcoLevadoKey = (corteId: string) => [...padroesDoCorteKey(corteId), 'palco_levado'] as const;
 
 /**
- * O padrão escolhido vale na tela já no clique, e volta ao anterior se a gravação falhar.
+ * O que está sendo gravado agora, para a tela mostrar já no clique.
  *
- * Esperando a resposta, o select mostrava o preset ANTIGO enquanto gravava o novo.
+ * Sai da própria gravação, e não do cache da leitura: no cache, a releitura disparada por OUTRO
+ * controle trazia o valor antigo de volta no meio da gravação.
+ */
+export function useEscolhaEmGravacao(corteId: string, escolha: Escolha): string | undefined {
+  return useMutationState({
+    filters: { mutationKey: escolhaKey(corteId, escolha), status: 'pending' },
+    select: ({ state }) => state.variables as string,
+  }).at(-1);
+}
+
+/**
+ * Guarda o que o servidor aceitou e só então relê: se a releitura falhar, a tela fica com o
+ * valor gravado, e não com o antigo.
+ *
  * `aoGravar` mora aqui, e não no `mutate`: lá, sair da tela antes da resposta o perderia.
  */
-export function trocarNaHora(
+export function guardarEscolha(
   qc: QueryClient,
   chave: QueryKey,
-  campo: 'palco_padrao' | 'gancho_padrao',
+  escolha: 'palco_padrao' | 'gancho_padrao',
   reler: () => Promise<unknown>,
   aoGravar?: (presetId: string) => void,
 ) {
   return {
-    onMutate: async (presetId: string) => {
-      await qc.cancelQueries({ queryKey: chave });
-      const anterior = qc.getQueryData<Padrao>(chave);
-      if (anterior) {
-        const nome = anterior.disponiveis.find((preset) => preset.id === presetId)?.nome ?? '';
-        qc.setQueryData(chave, { ...anterior, [campo]: presetId, nome });
-      }
-      return { anterior };
-    },
     onSuccess: (_resposta: unknown, presetId: string) => {
+      qc.setQueryData(chave, (lido: object | undefined) => lido && { ...lido, [escolha]: presetId });
       aoGravar?.(presetId);
       return reler();
     },
-    onError: (_erro: Error, _presetId: string, antes: { anterior: Padrao | undefined } | undefined) => {
-      if (antes?.anterior) qc.setQueryData(chave, antes.anterior);
-      void qc.invalidateQueries({ queryKey: chave });
-    },
+    // A resposta pode ter se perdido depois de gravar: quem diz o que ficou é o servidor.
+    onError: () => void qc.invalidateQueries({ queryKey: chave }),
   };
 }
 

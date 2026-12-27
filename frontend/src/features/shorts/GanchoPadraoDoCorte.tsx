@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, dados } from '@/shared/api';
 import { AcaoDoPadrao, AmostraDaCor, FazerTodosSeguirem, LinhaDoPadrao, SELECT_DO_PADRAO } from './LinhaDoPadrao';
 import { resumoDoGancho } from './resumoDosPadroes';
@@ -8,7 +8,8 @@ import {
   useGanchoPadrao,
   useSeguirGanchoPadrao,
 } from './useShortsDoCorte';
-import { padroesDoCorteKey, relerJuntas } from './trocarPadrao';
+import { GANCHO_DO_CANAL_KEY, oQueFalta, URL_DO_GANCHO_DO_CANAL, useGanchoDoCanal } from './leiturasDosPadroes';
+import { escolhaKey, relerJuntas, useEscolhaEmGravacao } from './trocarPadrao';
 import { Icon, ICONE_DO_CONCEITO } from '@/upgrade/Icon';
 import { ErroDoPadrao } from './ErroDoPadrao';
 
@@ -32,23 +33,14 @@ import { ErroDoPadrao } from './ErroDoPadrao';
 // do select) herda o do canal, e a estrela marca qual é. A herança é resolvida
 // no backend, na leitura: trocar o do canal muda todo corte que não escolheu.
 
-const GANCHO_DO_CANAL_KEY = ['shorts', 'gancho-padrao-do-canal'] as const;
-const URL_DO_CANAL = '/api/presets/gancho/padrao-do-canal';
-
-function useGanchoDoCanal() {
-  return useQuery({
-    queryKey: GANCHO_DO_CANAL_KEY,
-    queryFn: async () => (await dados(api.GET(URL_DO_CANAL))).preset_id,
-  });
-}
-
 /** Muda o padrão do canal: o gancho RESOLVIDO de todo corte que herda muda junto. */
 function useEscolherGanchoDoCanal(corteId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationKey: padroesDoCorteKey(corteId),
-    mutationFn: (presetId: string) => dados(api.PUT(URL_DO_CANAL, { body: { preset_id: presetId } })),
-    onSuccess: () => {
+    mutationKey: escolhaKey(corteId, 'gancho_do_canal'),
+    mutationFn: (presetId: string) => dados(api.PUT(URL_DO_GANCHO_DO_CANAL, { body: { preset_id: presetId } })),
+    onSuccess: (_resposta, presetId) => {
+      qc.setQueryData(GANCHO_DO_CANAL_KEY, presetId);
       // O prefixo de `ganchoPadraoKey`: o padrão resolvido de TODO corte aberto.
       const resolvidos = ['shorts', 'gancho-padrao'];
       return relerJuntas(qc, GANCHO_DO_CANAL_KEY, resolvidos, shortsDoCorteKey(corteId));
@@ -69,16 +61,19 @@ export function GanchoPadraoDoCorte({ corteId, onEditar }: Props) {
   const doCanal = useGanchoDoCanal();
   const escolherDoCanal = useEscolherGanchoDoCanal(corteId);
 
-  if (padrao.isLoading || padrao.isError) return null;
+  const gravandoDoCorte = useEscolhaEmGravacao(corteId, 'gancho_padrao');
+  const gravandoDoCanal = useEscolhaEmGravacao(corteId, 'gancho_do_canal');
 
-  const escolhido = padrao.data?.gancho_padrao ?? '';
-  const canal = (escolherDoCanal.isPending ? escolherDoCanal.variables : doCanal.data) ?? '';
+  if (!padrao.data) return null;
+
+  const escolhido = gravandoDoCorte ?? padrao.data.gancho_padrao;
+  const canal = gravandoDoCanal ?? doCanal.data ?? '';
   // O que vale no corte: o dele, ou o do canal quando ele segue o canal.
   const efetivo = escolhido || canal;
   const ehDoCanal = Boolean(efetivo) && efetivo === canal;
-  const disponiveis = padrao.data?.disponiveis ?? [];
+  const disponiveis = padrao.data.disponiveis;
   const nomeDoCanal = disponiveis.find((p) => p.id === canal)?.nome;
-  const customizados = padrao.data?.customizados ?? 0;
+  const customizados = padrao.data.customizados;
 
   const fazerTodosSeguirem = () => {
     const pergunta =
@@ -88,9 +83,12 @@ export function GanchoPadraoDoCorte({ corteId, onEditar }: Props) {
     if (confirm(pergunta)) seguir.mutate();
   };
 
-  const vale = padrao.data?.nome ? padrao.data.payload : null;
+  const vale = padrao.data.nome ? padrao.data.payload : null;
   // A aparência que vale quem resolve é o servidor: até ele responder, a linha não a inventa.
-  const trocando = definir.isPending || escolherDoCanal.isPending;
+  const trocando = gravandoDoCorte !== undefined || gravandoDoCanal !== undefined;
+  // Sem a leitura do canal, não dá para dizer que ele não tem padrão.
+  const faltaOCanal = oQueFalta(doCanal);
+  const herdaDoCanal = Boolean(efetivo || padrao.data.nome);
 
   return (
     <LinhaDoPadrao
@@ -100,11 +98,11 @@ export function GanchoPadraoDoCorte({ corteId, onEditar }: Props) {
         <select name="gancho_padrao"
           aria-label="Gancho padrão deste corte — cor, destaque, fonte, tamanho e duração"
           value={escolhido}
-          disabled={definir.isPending}
+          disabled={gravandoDoCorte !== undefined}
           onChange={(e) => definir.mutate(e.target.value)}
           className={SELECT_DO_PADRAO}
         >
-          <option value="">{nomeDoCanal ? `padrão do canal (${nomeDoCanal})` : 'cada trecho decide'}</option>
+          <option value="">{nomeDoCanal ? `padrão do canal (${nomeDoCanal})` : faltaOCanal ? 'padrão do canal' : 'cada trecho decide'}</option>
           {disponiveis.map((preset) => (
             <option key={preset.id} value={preset.id}>
               {preset.nome}
@@ -118,7 +116,7 @@ export function GanchoPadraoDoCorte({ corteId, onEditar }: Props) {
             icone={<Icon name="star" className={ehDoCanal ? 'fill-current text-iris' : undefined} />}
             nome="Usar como gancho padrão do canal"
             aria-pressed={ehDoCanal}
-            impedimento={escolherDoCanal.isPending ? 'Salvando…' : efetivo ? undefined : 'Escolha um gancho para torná-lo o do canal.'}
+            impedimento={gravandoDoCanal !== undefined ? 'Salvando…' : faltaOCanal ? `Gancho do canal: ${faltaOCanal}` : efetivo ? undefined : 'Escolha um gancho para torná-lo o do canal.'}
             dica={
               ehDoCanal
                 ? 'É o gancho padrão do canal — clique para o canal deixar de ter padrão.'
@@ -129,21 +127,21 @@ export function GanchoPadraoDoCorte({ corteId, onEditar }: Props) {
           <AcaoDoPadrao
             icone={<Icon name={ICONE_DO_CONCEITO.editar} />}
             nome="Editar o gancho padrão"
-            impedimento={efetivo ? undefined : 'Escolha um gancho para editar.'}
+            impedimento={efetivo ? undefined : faltaOCanal ? `Gancho do canal: ${faltaOCanal}` : 'Escolha um gancho para editar.'}
             onClick={() => onEditar(efetivo)}
           />
           <AcaoDoPadrao icone={<Icon name="plus" />} nome="Criar um gancho novo" onClick={() => onEditar(null)} />
         </>
       }
       resumo={
-        trocando ? 'aplicando…' : <>
+        trocando ? 'aplicando…' : padrao.isError ? 'não consegui ler como ele está' : <>
           {vale?.cor && <AmostraDaCor cor={vale.cor} />}
           {resumoDoGancho(vale)}
         </>
       }
-      origem={escolhido ? 'escolhido neste corte' : efetivo ? 'do canal' : 'o de sempre'}
+      origem={escolhido ? 'escolhido neste corte' : herdaDoCanal ? 'do canal' : 'o de sempre'}
     >
-      {efetivo && <FazerTodosSeguirem quantos={customizados} gravando={seguir.isPending} onSeguir={fazerTodosSeguirem} />}
+      {efetivo && <FazerTodosSeguirem oQue="o gancho" quantos={customizados} gravando={seguir.isPending} onSeguir={fazerTodosSeguirem} />}
       <ErroDoPadrao gravacoes={[definir, seguir, escolherDoCanal]} />
     </LinhaDoPadrao>
   );
