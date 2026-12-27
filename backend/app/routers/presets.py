@@ -327,10 +327,14 @@ async def _soltar_quem_apontava(db: AsyncSession, preset_id: str) -> None:
 async def deletar_preset(
     preset_id: str,
     db: AsyncSession = Depends(get_db),
+    so_se_livre: bool = False,
 ) -> Response:
+    """`so_se_livre` (RN-81): recusa apagar o palco que um corte, uma live ou o canal segue."""
     preset = await db.get(LayoutPreset, preset_id)
     if preset is None:
         raise HTTPException(status_code=404, detail="Preset nao encontrado")
+    if so_se_livre:
+        await palco_padrao.exigir_sem_seguidores(db, preset_id)
     await palco_padrao.soltar_preset(db, preset_id)  # RN-81
     await db.delete(preset)
     await _soltar_quem_apontava(db, preset_id)

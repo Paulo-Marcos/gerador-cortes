@@ -25087,6 +25087,7 @@
     },
     "/api/presets/layout/{preset_id}": {
       "delete": {
+        "description": "`so_se_livre` (RN-81): recusa apagar o palco que um corte, uma live ou o canal segue.",
         "operationId": "deletar_preset_api_presets_layout__preset_id__delete",
         "parameters": [
           {
@@ -25096,6 +25097,16 @@
             "schema": {
               "title": "Preset Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "so_se_livre",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "So Se Livre",
+              "type": "boolean"
             }
           }
         ],

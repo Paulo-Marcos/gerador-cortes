@@ -50,9 +50,11 @@ export function useUsarOsDoPalcoHerdado(corteId: string) {
 
 /** Preset sem janela marcada só monta onde o corte tem região marcada; `false` = o operador desistiu. */
 export function confirmarSemJanelaParaTodos(preset: Pick<LayoutPreset, 'nome' | 'payload'> | undefined, nivel: NivelAcima): boolean {
-  if (!preset || decidido((preset.payload as { recortes?: object }).recortes)) return true;
+  const deQuem = nivel === 'live' ? 'da live' : 'do canal';
+  if (!preset) return confirm(`Não consegui conferir se este palco tem janela marcada. Usar como o palco ${deQuem} assim mesmo?`);
+  if (decidido((preset.payload as { recortes?: object }).recortes)) return true;
   return confirm(
     `O palco “${preset.nome}” não tem janela marcada: nos cortes sem região marcada, o short sai sem palco, ` +
-      `só com o recorte 9:16. Usar como o palco ${nivel === 'live' ? 'da live' : 'do canal'} assim mesmo?`,
+      `só com o recorte 9:16. Usar como o palco ${deQuem} assim mesmo?`,
   );
 }

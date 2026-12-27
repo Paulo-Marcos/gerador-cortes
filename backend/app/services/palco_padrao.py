@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from app.core import channel_paths
 from app.database import AsyncSessionLocal
 from app.domain.canal.palco_do_escopo import PalcoHerdado
-from app.domain.compartilhado.erros import NaoEncontrado
+from app.domain.compartilhado.erros import NaoEncontrado, PedidoInvalido
 from app.domain.short import cascata_do_palco
 from app.infrastructure import gancho_padrao_store
 from app.models import Corte, LayoutPreset, Projeto, Short
@@ -221,6 +221,20 @@ async def quem_segue(preset_id: str) -> dict:
     return ajustes_do_palco.quem_segue(cortes, lives or 0, preset_id == do_canal(), componentes)
 
 
+class PalcoEmUso(PedidoInvalido):
+    """O preset ainda é o palco padrão de alguém; a tela pergunta e pede de novo."""
+
+    codigo = "palco_em_uso"
+
+
+async def exigir_sem_seguidores(db: AsyncSession, preset_id: str) -> None:
+    """Quem conta e quem apaga é o servidor: a tela pode pedir antes de saber quem segue."""
+    corte = await db.scalar(select(Corte.id).where(Corte.palco_padrao == preset_id).limit(1))
+    live = await db.scalar(select(Projeto.id).where(Projeto.palco_padrao == preset_id).limit(1))
+    if corte or live or preset_id == do_canal():
+        raise PalcoEmUso("Este preset é o palco padrão de um corte, de uma live ou do canal.")
+
+
 async def soltar_preset(db: AsyncSession, preset_id: str) -> None:
     """Antes de o preset sair: quem o seguia volta a herdar, sem restos dele."""
     cortes = await db.scalars(select(Corte).where(Corte.palco_padrao == preset_id))
@@ -249,7 +263,8 @@ async def descrever(db: AsyncSession, corte: Corte) -> dict:
     vale = cascata.vale
     proprio = vale.origem == cascata_do_palco.ORIGEM_CORTE
     return {
-        "palco_padrao": cascata.do_corte,
+        # Id de um preset que não existe mais não é escolha: o corte já herda (RN-81).
+        "palco_padrao": cascata.do_corte if proprio else "",
         "nome": vale.resumo()["nome"],
         "herda": cascata.herda.resumo(),
         "da_live": cascata.da_live,

@@ -3433,7 +3433,10 @@ export interface paths {
         /** Atualizar Preset */
         put: operations["atualizar_preset_api_presets_layout__preset_id__put"];
         post?: never;
-        /** Deletar Preset */
+        /**
+         * Deletar Preset
+         * @description `so_se_livre` (RN-81): recusa apagar o palco que um corte, uma live ou o canal segue.
+         */
         delete: operations["deletar_preset_api_presets_layout__preset_id__delete"];
         options?: never;
         head?: never;
@@ -18382,7 +18385,9 @@ export interface operations {
     };
     deletar_preset_api_presets_layout__preset_id__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                so_se_livre?: boolean;
+            };
             header?: never;
             path: {
                 preset_id: string;

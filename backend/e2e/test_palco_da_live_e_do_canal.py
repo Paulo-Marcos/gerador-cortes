@@ -8,7 +8,7 @@ import pytest
 from playwright.sync_api import Locator, Page, expect
 
 from e2e.dados import FIRE
-from e2e.test_padroes_do_corte import _pedir
+from e2e.test_padroes_do_corte import _abrir_o_palco, _pedir
 from e2e.test_telas import (  # noqa: F401 — `api`, `app`, `navegador` e `pagina` são as fixtures da suíte
     TELAS,
     _abrir,
@@ -106,3 +106,28 @@ def test_o_corte_herda_da_live_e_do_canal_sem_nada_gravado_nele(
     expect(vazia).to_have_text("padrão do canal (Rosa)")
     bloco.get_by_role("button", name="Tirar o palco do canal").click()
     expect(vazia).to_have_text("cada trecho decide")
+
+
+def test_apagar_o_palco_herdado_atualiza_o_modal_aberto(
+    pagina: Page,  # noqa: F811
+    api: str,  # noqa: F811
+) -> None:
+    """O contorno da live chega ao modal; apagado o preset, vale o do canal, sem nada no corte."""
+    payload = {"recortes": _RECORTES, "palco": {"contorno_short": 7}}
+    novo = {"nome": "Sete", "tipo": "palco_short", "payload": payload}
+    preset = _pedir(f"{api}/presets/layout", "POST", novo)["id"]
+    projeto = _pedir(f"{api}/cortes/{FIRE}")["projeto_id"]
+    _pedir(f"{api}/presets/palco/padrao-da-live/{projeto}", "PUT", {"preset_id": preset})
+
+    _abrir(pagina, TELAS["fire"])
+    _abrir_o_palco(pagina)
+    contorno = pagina.locator("#palco-contorno")
+    expect(contorno).to_have_value("7")
+    avisos: list[str] = []
+    pagina.on("dialog", lambda d: (avisos.append(d.message), d.accept()))
+    pagina.get_by_role("button", name="Apagar Sete").click()
+    expect(contorno).not_to_have_value("7")
+    assert "1 live" in avisos[0]
+    pagina.wait_for_timeout(1200)  # a folga da gravação automática
+    lido = _padrao(api)
+    assert (lido["da_live"], lido["ajustes_do_corte"]) == ("", False)

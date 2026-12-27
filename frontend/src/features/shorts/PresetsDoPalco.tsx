@@ -10,7 +10,7 @@ import {
 } from '@/shared/palco/useLayoutPresets';
 import type { PalcoShortPreset } from '@/types/presets';
 import { ICONE_DO_CONCEITO, Icon } from '@/upgrade/Icon';
-import { useApagarPalco } from './apagarPalco';
+import { useApagarPalco, type PalcoAberto } from './apagarPalco';
 import { useRelerOPalco } from './relerOPalco';
 
 // D-567: o CRUD de presets sai de dentro do modal do palco.
@@ -41,9 +41,11 @@ interface Props {
   antesDeGuardar?: (payload: PalcoShortPreset, anterior?: PalcoShortPreset) => boolean;
   /** D-921: só os presets montados neste estilo do palco aparecem. */
   estilo?: EstiloDoPalco;
+  /** RN-81: apagar o preset que o corte segue muda o palco dele, que está em rascunho no modal. */
+  palcoAberto?: PalcoAberto;
 }
 
-export function PresetsDoPalco({ comoEstaHoje, onAplicar, ocupado, fotoPronta = true, antesDeGuardar = () => true, estilo = 'atual' }: Props) {
+export function PresetsDoPalco({ comoEstaHoje, onAplicar, ocupado, fotoPronta = true, antesDeGuardar = () => true, estilo = 'atual', palcoAberto }: Props) {
   const doEstilo = presetsDoEstilo(useLayoutPresets({ tipo: 'palco_short' }).data ?? [], estilo);
   const reler = useRelerOPalco();
   const salvar = useSaveLayoutPreset(reler);
@@ -51,7 +53,7 @@ export function PresetsDoPalco({ comoEstaHoje, onAplicar, ocupado, fotoPronta = 
   // D-561: instância separada da do rename de propósito: compartilhá-las faria o
   // aviso de "regravado" piscar também ao renomear.
   const regravar = useUpdateLayoutPreset(reler);
-  const { apagar, apagando } = useApagarPalco(doEstilo);
+  const { apagar, apagando } = useApagarPalco({ soPerguntaSeUsado: true, aberto: palcoAberto });
 
   const [nomeNovo, setNomeNovo] = useState('');
   const [renomeando, setRenomeando] = useState<string | null>(null);

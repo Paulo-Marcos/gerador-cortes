@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { queryOptions, useQueries, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
+import { PALCO_DO_ESCOPO_KEY } from '@/features/channels/palcoDoEscopo';
 import { mensagemErro } from '@/lib/mensagemErro';
+import { ErroDaApi } from '@/shared/api/problem';
 import { useDeleteLayoutPreset } from '@/shared/palco/useLayoutPresets';
 import { useRelerOPalco } from './relerOPalco';
 import { shortsApi } from './shortsApi';
@@ -26,45 +28,63 @@ export function perguntaDeApagar(nome: string, quem: QuemSegue | null): string {
   return frases.join(' ');
 }
 
-// Sob o prefixo do palco padrão: o que relê o padrão dos cortes relê também quem segue cada preset.
-const lerQuemSegue = (id: string) =>
-  queryOptions({
-    queryKey: ['shorts', 'palco-padrao', 'quem-segue', id],
-    queryFn: () => shortsApi.quemSegueOPalco(id),
-    staleTime: 0,
-  });
-
-const SEM_LISTA: readonly { id: string }[] = [];
+interface Opcoes {
+  /** Na lista, o que ninguém segue sai no clique, como sempre saiu; quem sabe se alguém segue é o servidor. */
+  soPerguntaSeUsado?: boolean;
+  /** O palco do corte aberto no modal, se houver. */
+  aberto?: PalcoAberto;
+}
 
 /**
- * Apaga um preset de palco depois de dizer quem o segue.
- *
- * `daLista`: os presets que têm o botão à vista. Quem os segue já é lido com a lista aberta, e o
- * que ninguém segue sai no clique, como sempre saiu.
+ * O rascunho do palco do corte nasce do que valia ao abrir. Apagado o preset que ele seguia, a
+ * gravação automática poria o palco apagado de volta no corte: por isso ele grava o que falta
+ * antes, e recomeça do que passou a valer depois.
  */
-export function useApagarPalco(daLista = SEM_LISTA) {
+export interface PalcoAberto {
+  gravarPendente?: () => Promise<unknown>;
+  refazer?: () => void;
+}
+
+/** Apaga um preset de palco depois de dizer quem o segue. */
+export function useApagarPalco({ soPerguntaSeUsado = false, aberto }: Opcoes = {}) {
   const qc = useQueryClient();
   const remover = useDeleteLayoutPreset(useRelerOPalco());
   const [conferindo, setConferindo] = useState(false);
-  useQueries({ queries: daLista.map(({ id }) => lerQuemSegue(id)) });
 
-  const podeApagar = async ({ id, nome }: Preset) => {
-    const lida = daLista.some((preset) => preset.id === id) && qc.getQueryState<QuemSegue>(lerQuemSegue(id).queryKey);
-    if (lida) {
-      const segue = lida.data && alguemSegue(lida.data);
-      return !(segue || lida.status === 'error') || confirm(perguntaDeApagar(nome, lida.data ?? null));
+  const apagarSeLivre = async (id: string) => {
+    try {
+      await remover.mutateAsync({ id, soSeLivre: true });
+      return true;
+    } catch (erro) {
+      if (!(erro instanceof ErroDaApi) || erro.codigo !== 'palco_em_uso') throw erro;
+      remover.reset();
+      return false;
     }
-    setConferindo(true);
-    const quem = await qc.fetchQuery(lerQuemSegue(id)).catch(() => null);
-    setConferindo(false);
-    return confirm(perguntaDeApagar(nome, quem));
+  };
+  const perguntarEApagar = async ({ id, nome }: Preset, aoApagar?: () => void) => {
+    const quem = await shortsApi.quemSegueOPalco(id).catch(() => null);
+    if (!confirm(perguntaDeApagar(nome, quem))) return;
+    await remover.mutateAsync(id);
+    aoApagar?.();
+    // Quem seguia o preset perdeu o nome, o @ e o contorno dele.
+    await qc.invalidateQueries({ queryKey: PALCO_DO_ESCOPO_KEY });
+    aberto?.refazer?.();
   };
   const apagar = async (preset: Preset, aoApagar?: () => void) => {
-    if (await podeApagar(preset)) remover.mutate(preset.id, { onSuccess: aoApagar });
+    setConferindo(true);
+    try {
+      await aberto?.gravarPendente?.();
+      if (soPerguntaSeUsado && (await apagarSeLivre(preset.id))) aoApagar?.();
+      else await perguntarEApagar(preset, aoApagar);
+    } catch {
+      // O erro de apagar fica em `erro`; o de gravar o palco, no modal que o grava.
+    } finally {
+      setConferindo(false);
+    }
   };
   return {
     apagar,
-    apagando: conferindo || remover.isPending,
+    apagando: conferindo,
     erro: remover.error ? mensagemErro(remover.error, 'erro desconhecido') : undefined,
   };
 }

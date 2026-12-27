@@ -7,6 +7,7 @@ import { corteKey } from '@/shared/chavesDeCache';
 import { CAMPOS_DO_PALCO } from '../aplicarPalco';
 import { transcricaoDoCorteKey } from '../legendasDoCorte';
 import { perguntaDeApagar } from '../apagarPalco';
+import { confirmarSemJanelaParaTodos } from '../palcoAcimaDoCorte';
 import { palcoQueVale } from '../leiturasDosPadroes';
 import { LinhaDeAjuste } from '../LinhaDeAjuste';
 import { PadroesDoCorte } from '../PadroesDoCorte';
@@ -28,6 +29,8 @@ const h = vi.hoisted(() => {
     const corpo = pedido.method === 'GET' ? {} : JSON.parse((await pedido.text()) || '{}');
     estado.pedidos.push({ metodo: pedido.method, url: pedido.url, corpo });
     if (estado.quemSegue && pedido.url.endsWith('/quem-segue')) return new Response(JSON.stringify(estado.quemSegue));
+    const seguido = Boolean((estado.quemSegue as { cortes?: number } | null)?.cortes);
+    if (seguido && pedido.url.endsWith('so_se_livre=true')) return new Response(JSON.stringify({ detail: 'em uso', codigo: 'palco_em_uso' }), { status: 400 });
     if (pedido.method === 'GET') return new Promise<Response>(() => {});
     return new Response(JSON.stringify(estado.recusar ? { detail: 'banco ocupado' } : { id: 'p1', ...corpo }), { status: estado.recusar ? 500 : 200 });
   }) as typeof fetch;
@@ -359,6 +362,12 @@ describe('o lápis num palco herdado edita o preset de todos', () => {
     expect(fechou).toHaveBeenCalledOnce();
   });
 
+  it('sem a lista de presets lida, definir para todos também pergunta', () => {
+    confirmar.mockReturnValue(false);
+    expect(confirmarSemJanelaParaTodos(undefined, 'live')).toBe(false);
+    expect(confirmar).toHaveBeenCalledWith(expect.stringContaining('Não consegui conferir'));
+  });
+
   it('na lista de presets, só pergunta pelo que alguém segue', async () => {
     const abrirLista = async (cortes: number) => {
       h.quemSegue = { cortes, cortes_com_ajustes: 0, lives: 0, canal: false };
@@ -370,7 +379,8 @@ describe('o lápis num palco herdado edita o preset de todos', () => {
     confirmar.mockReturnValue(false);
     await abrirLista(3);
     expect(confirmar).toHaveBeenCalledWith(expect.stringContaining('3 cortes'));
-    expect(gravados()).toHaveLength(0);
+    expect(gravados().every((p) => p.url.endsWith('so_se_livre=true'))).toBe(true);
+    h.pedidos.length = 0;
     await tela.limpar();
     confirmar.mockClear();
     await abrirLista(0);
