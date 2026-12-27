@@ -81,6 +81,10 @@ export interface PalcoShortPreset {
   legenda_cor: string;
   /** D-563: família da fonte da legenda. Vazio = a do canal. */
   legenda_fonte: string;
+  /** Onde a legenda senta, em % do quadro: centro, base e largura. 0 ou ausente = não decide. */
+  legenda_x?: number;
+  legenda_y?: number;
+  legenda_largura?: number;
 }
 
 /**

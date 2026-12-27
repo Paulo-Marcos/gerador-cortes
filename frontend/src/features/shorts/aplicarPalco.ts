@@ -1,5 +1,6 @@
 import type { PalcoShortPreset } from '@/types/presets';
 import { recorteInicial, type Limites, type Retangulo } from './arrastarSlot';
+import { temLugarProprio } from './previaLegenda';
 import type { AtualizarShortBody, ShortSugerido } from './shortsApi';
 
 // D-552: o que gravar quando o operador escolhe um palco salvo.
@@ -62,6 +63,11 @@ export function mudancaDoPalco(
     // faria o preset entregar o palco certo com o realce do trecho anterior.
     legenda_cor: payload.legenda_cor ?? '',
     legenda_fonte: payload.legenda_fonte ?? '',
+    // E o lugar dela também. Zero é "este preset não decide": o trecho volta a
+    // herdar, em vez de ficar com o lugar que tinha no palco anterior.
+    legenda_x: payload.legenda_x ?? 0,
+    legenda_y: payload.legenda_y ?? 0,
+    legenda_largura: payload.legenda_largura ?? 0,
     // D-594: a aparência do gancho SAIU daqui. Ela tem preset próprio, e um
     // palco que a carregasse daria dois donos para a cor do mesmo letreiro.
   };
@@ -81,6 +87,7 @@ export function temPalcoProprio(short: ShortSugerido): boolean {
       short.fundo_editorial ||
       short.legenda_cor ||
       short.legenda_fonte ||
+      temLugarProprio(short) ||
       short.palco_preset ||
       Object.keys(short.ajustes_palco ?? {}).length > 0 ||
       Object.keys(short.recortes_palco ?? {}).length > 0,
@@ -100,6 +107,9 @@ export const SEGUIR_O_PALCO_PADRAO: AtualizarShortBody = {
   fundo_editorial: '',
   legenda_cor: '',
   legenda_fonte: '',
+  legenda_x: 0,
+  legenda_y: 0,
+  legenda_largura: 0,
   palco_preset: '',
 };
 
@@ -166,5 +176,8 @@ export function palcoDoShort(short: ShortSugerido): PalcoShortPreset {
     fundo: short.fundo_editorial ?? '',
     legenda_cor: short.legenda_cor ?? '',
     legenda_fonte: short.legenda_fonte ?? '',
+    legenda_x: short.legenda_x ?? 0,
+    legenda_y: short.legenda_y ?? 0,
+    legenda_largura: short.legenda_largura ?? 0,
   };
 }

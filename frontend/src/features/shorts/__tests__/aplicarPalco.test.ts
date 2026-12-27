@@ -34,6 +34,9 @@ describe('mudancaDoPalco', () => {
       fundo_editorial: 'topographic',
       legenda_cor: '#6aaa84',
       legenda_fonte: 'Anton',
+      legenda_x: 0,
+      legenda_y: 0,
+      legenda_largura: 0,
     });
   });
 
