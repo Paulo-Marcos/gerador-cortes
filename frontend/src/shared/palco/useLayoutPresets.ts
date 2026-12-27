@@ -74,8 +74,11 @@ export function useUpdateLayoutPreset(aoMudar?: () => void) {
 
 export function useDeleteLayoutPreset(aoMudar?: () => void) {
   const qc = useQueryClient();
-  return useMutation<void, Error, string>({
-    mutationFn: (id) => layoutPresetsApi.deletarLayoutPreset(id),
+  return useMutation<void, Error, string | { id: string; soSeLivre: boolean }>({
+    mutationFn: (alvo) =>
+      typeof alvo === 'string'
+        ? layoutPresetsApi.deletarLayoutPreset(alvo)
+        : layoutPresetsApi.deletarLayoutPreset(alvo.id, alvo.soSeLivre),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: LAYOUT_PRESETS_KEY });
       aoMudar?.();

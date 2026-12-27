@@ -22,11 +22,13 @@ function useCanalAtivoId(): string | undefined {
   return useCanais().data?.canais.find((c) => c.ativo)?.id;
 }
 
+export const PALCO_DO_ESCOPO_KEY = ['palco-do-escopo'] as const;
+
 /** O palco que vale no corte (ou no projeto) para o tipo, e de onde ele vem. */
 export function usePalcoDoEscopo(tipo: TipoDoPalco, projetoId: string | undefined, corteId?: string) {
   const canal = useCanalAtivoId();
   return useQuery<PalcoDoEscopo>({
-    queryKey: ['palco-do-escopo', canal ?? '', tipo, projetoId ?? '', corteId ?? ''],
+    queryKey: [...PALCO_DO_ESCOPO_KEY, canal ?? '', tipo, projetoId ?? '', corteId ?? ''],
     queryFn: () => palcoApi.doEscopo(canal ?? '', tipo, projetoId ?? '', corteId),
     enabled: Boolean(canal && projetoId),
     staleTime: 5_000,
@@ -38,7 +40,11 @@ export function useGravarPalcoDoEscopo() {
   const canal = useCanalAtivoId();
   return useMutation({
     mutationFn: (body: PalcoDoEscopoEdicao) => palcoApi.gravarDoEscopo(canal ?? '', body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['palco-do-escopo'] }),
+    // O palco padrão do corte (RN-81) diz o que há de próprio nele: muda com esta gravação.
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['shorts', 'palco-padrao'] });
+      return qc.invalidateQueries({ queryKey: PALCO_DO_ESCOPO_KEY });
+    },
   });
 }
 

@@ -1,6 +1,7 @@
 import { useLayoutPresets } from '@/shared/palco/useLayoutPresets';
 import type { PalcoShortPreset } from '@/types/presets';
 import { palcoDoShort } from './aplicarPalco';
+import { palcoQueVale } from './leiturasDosPadroes';
 import type { PlanoDesenhavel, ShortSugerido } from './shortsApi';
 import type { LeituraDoPlano } from './useTamanhoDoPalco';
 import { usePalcoPadrao } from './useShortsDoCorte';
@@ -20,7 +21,7 @@ function herdaOTamanho(arranjo: string, doPadrao: string | undefined) {
 
 /**
  * O palco como está na tela, para guardar num preset: o do trecho, e no que ele não decidiu, o
- * padrão do corte. Só com o do trecho, regravar o preset a partir de um que o SEGUE o esvaziava,
+ * palco que ele herda. Só com o do trecho, regravar o preset a partir de um que o SEGUE o esvaziava,
  * e todos os que seguem o preset perdiam o palco junto.
  *
  * O trecho com preset de recortes próprio não herda as regiões do padrão, e também não as tem em
@@ -53,7 +54,7 @@ export function fotoDoPalco(
 export function useFotoDoPalco(corteId: string, short: ShortSugerido, plano: PlanoDesenhavel | null, leitura?: LeituraDoPlano) {
   const corte = usePalcoPadrao(corteId);
   const presets = useLayoutPresets({ tipo: 'palco_short' });
-  const padrao = presets.data?.find((preset) => preset.id === corte.data?.palco_padrao);
+  const padrao = presets.data?.find((preset) => preset.id === palcoQueVale(corte.data).id);
   const planoEmDia = Boolean(plano?.regioes) && !leitura?.isFetching && !leitura?.isError;
   return {
     pronta: Boolean(corte.data && presets.data) && (!short.palco_preset || planoEmDia),

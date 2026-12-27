@@ -5,7 +5,7 @@ import { useMutationState, useQueryClient, type QueryClient, type QueryKey } fro
 export const padroesDoCorteKey = (corteId: string) => ['shorts', 'padroes', corteId] as const;
 
 export type LinhaDeGravacao = 'palco' | 'gancho';
-type Gesto = 'padrao' | 'seguir' | 'canal';
+type Gesto = 'padrao' | 'seguir' | 'live' | 'canal' | 'ajustes';
 /** O que cada controle grava. A linha vem antes do gesto: é por ela que se acha o erro a mostrar. */
 export const gravacaoKey = (corteId: string, linha: LinhaDeGravacao, ...gesto: Gesto[]) =>
   [...padroesDoCorteKey(corteId), linha, ...gesto] as const;
@@ -18,7 +18,7 @@ export const palcoLevadoKey = (corteId: string) => [...padroesDoCorteKey(corteId
  * Sai da própria gravação, e não do cache da leitura: no cache, a releitura disparada por OUTRO
  * controle trazia o valor antigo de volta no meio da gravação.
  */
-export function useEscolhaEmGravacao(corteId: string, linha: LinhaDeGravacao, gesto: 'padrao' | 'canal'): string | undefined {
+export function useEscolhaEmGravacao(corteId: string, linha: LinhaDeGravacao, gesto: 'padrao' | 'live' | 'canal'): string | undefined {
   return useMutationState({
     filters: { mutationKey: gravacaoKey(corteId, linha, gesto), status: 'pending' },
     select: ({ state }) => state.variables as string,

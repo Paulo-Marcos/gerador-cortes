@@ -170,7 +170,7 @@ export function lugarDaLegenda(
  * O trecho já decidiu onde a legenda senta, em vez de herdar do palco do corte?
  *
  * Zero é a herança, então basta um campo preenchido. Espelha o trecho novo de
- * `palco_shorts._tem_palco_proprio`.
+ * `palco_padrao.tem_palco_proprio`.
  */
 export function temLugarProprio(short: {
   legenda_x?: number | null;

@@ -67,6 +67,9 @@ class Projeto(Base):
     sombra_nivel_padrao: Mapped[str] = mapped_column(String(20), default="nenhuma")
     layout_card_padrao: Mapped[str] = mapped_column(String(20), default="vertical")
     layout_youtube_padrao: Mapped[str] = mapped_column(Text, default="{}")
+    # RN-81: o preset de PALCO que os shorts desta live herdam quando o corte não
+    # escolheu o dele. Nulo = herda o do canal. Resolve na leitura; nada é copiado.
+    palco_padrao: Mapped[str | None] = mapped_column(String(200), nullable=True, default=None)
     # Preset tipografico dos cards/cenas Remotion v2.
     fonte_preset: Mapped[str] = mapped_column(String(30), default="atual")
     # F-052: pontuação herdada da tela de Ranking de Lives no momento do download.
@@ -258,6 +261,8 @@ class Corte(Base):
     # mesma regra do resto da cascata de layout — chave ausente e heranca, e
     # materializar o default ao GRAVAR congelaria o palco do dia em que foi
     # escolhido.
+    #
+    # RN-81: vazio herda o palco da live (`Projeto.palco_padrao`), e sem ele o do canal.
     palco_padrao: Mapped[str] = mapped_column(String(200), default="")
     # D-594: o preset de GANCHO que vale para todos os shorts do corte — cor,
     # realce, fonte, tamanho e duracao. Mesma heranca viva do `palco_padrao`:

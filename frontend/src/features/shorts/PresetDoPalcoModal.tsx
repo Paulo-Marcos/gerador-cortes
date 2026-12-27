@@ -10,8 +10,9 @@ import { DefinirPalcoModal } from './DefinirPalcoModal';
 import { CAMPOS_DO_PALCO, mudancaDoPalco } from './aplicarPalco';
 import { fotoDoPalco } from './fotoDoPalco';
 import { confirmarSemJanela } from './janelasDoPalco';
+import { DO_NIVEL, palcoQueVale } from './leiturasDosPadroes';
 import { presetComPalco, useGuardarPresetDePalco, usePalcoDoPresetEmEdicao } from './palcoDoPreset';
-import { shortsApi, type AtualizarShortBody, type ShortSugerido } from './shortsApi';
+import { shortsApi, type AtualizarShortBody, type PalcoPadrao, type ShortSugerido } from './shortsApi';
 import { PALCO_KEY, usePalcoPadrao } from './useShortsDoCorte';
 import { Icon } from '@/upgrade/Icon';
 
@@ -51,23 +52,30 @@ const fotoDosCampos = (short: ShortSugerido) => JSON.stringify(CAMPOS_DO_RASCUNH
  */
 function RodapeDoPreset(props: {
   nome: string;
-  virarPadrao: boolean;
+  /** O "usar como padrão" mudou desde que o editor abriu. */
+  padraoMexido: boolean;
   rascunho: ShortSugerido;
   base: ShortSugerido;
   origem: PresetCarregado | null;
   editando: PresetCarregado | null;
   palcoMexido: boolean;
+  deTodos: string[];
   children: React.ReactNode;
 }) {
-  const { nome, virarPadrao, rascunho, base, origem, editando } = props;
+  const { nome, padraoMexido, rascunho, base, origem, editando } = props;
   const partida = partirDe(base, origem);
   useAlteracaoPendente(
     nome !== (editando?.nome ?? '') ||
-      !virarPadrao ||
+      padraoMexido ||
       props.palcoMexido ||
       fotoDosCampos(rascunho) !== fotoDosCampos(partida),
   );
-  return <div className="space-y-2">{props.children}</div>;
+  return (
+    <div className="space-y-2">
+      {props.children}
+      <AvisoDoPalcoDeTodos deTodos={props.deTodos} />
+    </div>
+  );
 }
 
 interface Props {
@@ -88,13 +96,20 @@ interface PresetCarregado {
   payload: Partial<PalcoShortPreset>;
 }
 
+/** Os níveis acima do corte que apontam para este preset (RN-81): editá-lo mexe em outros cortes. */
+const deQuemEOPreset = (palco: PalcoPadrao | undefined, id: string) => [
+  ...(palco?.da_live === id ? [DO_NIVEL.live] : []),
+  ...(palco?.do_canal === id ? [DO_NIVEL.canal] : []),
+];
+
 export function PresetDoPalcoModal(props: Props) {
   const presets = useLayoutPresets({ tipo: 'palco_short' });
   const padrao = usePalcoPadrao(props.corteId);
 
   // O rascunho nasce do preset — ou, num preset novo, do padrão atual. Montar
   // o editor antes de os dois chegarem o faria nascer com o palco errado.
-  const idDeOrigem = props.presetId ?? padrao.data?.palco_padrao ?? '';
+  const vale = palcoQueVale(padrao.data);
+  const idDeOrigem = props.presetId ?? vale.id;
   const achado = (presets.data ?? []).find((p) => p.id === idDeOrigem);
   const esperando = presets.isLoading || padrao.isLoading;
 
@@ -123,7 +138,30 @@ export function PresetDoPalcoModal(props: Props) {
       origem={origem}
       editando={props.presetId ? origem : null}
       jaEhPadrao={props.presetId === padrao.data?.palco_padrao}
+      herdado={vale.origem !== 'corte' && props.presetId === vale.id}
+      deTodos={props.presetId ? deQuemEOPreset(padrao.data, props.presetId) : []}
     />
+  );
+}
+
+interface PropsDoEditor extends Props {
+  origem: PresetCarregado | null;
+  editando: PresetCarregado | null;
+  jaEhPadrao: boolean;
+  /** O corte segue este preset sem o ter escolhido. */
+  herdado: boolean;
+  /** Os níveis acima do corte que usam este preset: "da live", "do canal". */
+  deTodos: string[];
+}
+
+/** Editar o palco da live ou do canal mexe em cortes que não estão na tela. */
+function AvisoDoPalcoDeTodos({ deTodos }: { deTodos: string[] }) {
+  if (deTodos.length === 0) return null;
+  return (
+    <p className="text-micro leading-relaxed text-aviso">
+      Este é o palco {deTodos.join(' e ')}: salvar ou apagar muda todos os cortes que o herdam. Para mudar só
+      este corte, crie um palco novo.
+    </p>
   );
 }
 
@@ -135,11 +173,11 @@ function EditorDoPresetDePalco({
   video,
   tempoAtualSeg,
   origem,
-  editando, jaEhPadrao,
-}: Props & { origem: PresetCarregado | null; editando: PresetCarregado | null; jaEhPadrao: boolean }) {
+  editando, jaEhPadrao, herdado, deTodos,
+}: PropsDoEditor) {
   const [rascunho, setRascunho] = useState<ShortSugerido>(() => partirDe(base, origem));
   const [nome, setNome] = useState(editando?.nome ?? '');
-  const [virarPadrao, setVirarPadrao] = useState(true);
+  const [virarPadrao, setVirarPadrao] = useState(!herdado);
 
   const campos = useMemo(
     () => Object.fromEntries(CAMPOS_DO_RASCUNHO.map((campo) => [campo, rascunho[campo]])),
@@ -164,7 +202,7 @@ function EditorDoPresetDePalco({
   };
 
   const rodape = (
-    <RodapeDoPreset {...{ nome, virarPadrao, rascunho, base, origem, editando }} palcoMexido={palco.editado}>
+    <RodapeDoPreset {...{ nome, rascunho, base, origem, editando, deTodos }} padraoMexido={virarPadrao === herdado} palcoMexido={palco.editado}>
       <div className="flex flex-wrap items-center gap-1.5">
         <Input name="nome"
           value={nome}
@@ -218,7 +256,7 @@ function EditorDoPresetDePalco({
       rascunho={{
         campos,
         titulo: editando
-          ? `Editar o palco "${editando.nome}"`
+          ? `Editar o palco "${editando.nome}"${deTodos.length > 0 ? ` — ${deTodos.join(' e ')}` : ''}`
           : origem
             ? `Novo palco — partindo de "${origem.nome}"`
             : 'Novo palco para o corte',

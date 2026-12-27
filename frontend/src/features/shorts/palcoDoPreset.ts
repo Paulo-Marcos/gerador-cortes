@@ -2,9 +2,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useCorte } from '@/features/editor/useCortes';
 import type { PalcoDoEscopoEdicao } from '@/features/channels/api/canais';
-import { useGravarPalcoDoEscopo } from '@/features/channels/palcoDoEscopo';
+import { PALCO_DO_ESCOPO_KEY, useGravarPalcoDoEscopo } from '@/features/channels/palcoDoEscopo';
 import type { EstiloDoPalco } from '@/shared/palco/presetsPorEstilo';
 import type { PalcoShortPreset } from '@/types/presets';
+import { useApagarPalco } from './apagarPalco';
 import { usePalcoDoShort } from './PalcoDoShortNoModal';
 import type { PalcoLevado } from './leiturasDosPadroes';
 import { palcoLevadoKey } from './trocarPadrao';
@@ -112,6 +113,7 @@ export function useGuardarPresetDePalco({
   jaEhPadrao: boolean;
   onClose: () => void;
 }) {
+  const qc = useQueryClient();
   const levar = useLevarPalcoDoPresetAoCorte(corteId);
   const levarAoSalvar = useRef<unknown>(null);
   const guarda = useGuardarPresetPadrao({
@@ -119,15 +121,25 @@ export function useGuardarPresetDePalco({
     corteId,
     editando,
     onClose: () => {
+      // RN-81: o corte que herda este preset lê dele o nome, o @ e o contorno.
+      void qc.invalidateQueries({ queryKey: PALCO_DO_ESCOPO_KEY });
       if (levarAoSalvar.current) levar(levarAoSalvar.current);
       onClose();
     },
   });
+  // RN-81: o do preset em geral não sabe quem o segue, e aqui apagar pode mudar outros cortes.
+  const { apagar, apagando, erro } = useApagarPalco();
   const salvar = (nome: string, payload: GuardaDePreset['payload'], virarPadrao: boolean) => {
     levarAoSalvar.current = virarPadrao || jaEhPadrao ? payload : null;
     return guarda.salvar(nome, payload, virarPadrao);
   };
-  return { ...guarda, salvar };
+  return {
+    ...guarda,
+    salvar,
+    apagando,
+    erro: guarda.erro ?? erro,
+    apagar: () => void (editando && apagar(editando, onClose)),
+  };
 }
 
 interface Opcao {

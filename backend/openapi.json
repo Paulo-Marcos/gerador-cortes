@@ -9807,6 +9807,30 @@
         "title": "PalcoDoEscopoResponse",
         "type": "object"
       },
+      "PalcoPadraoAcimaRequest": {
+        "properties": {
+          "preset_id": {
+            "default": "",
+            "title": "Preset Id",
+            "type": "string"
+          }
+        },
+        "title": "PalcoPadraoAcimaRequest",
+        "type": "object"
+      },
+      "PalcoPadraoAcimaResponse": {
+        "properties": {
+          "preset_id": {
+            "title": "Preset Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "preset_id"
+        ],
+        "title": "PalcoPadraoAcimaResponse",
+        "type": "object"
+      },
       "PalcoPadraoRequest": {
         "properties": {
           "preset_id": {
@@ -9826,9 +9850,24 @@
       },
       "PalcoPadraoResponse": {
         "properties": {
+          "ajustes_a_mao": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Ajustes A Mao",
+            "type": "array"
+          },
+          "ajustes_do_corte": {
+            "title": "Ajustes Do Corte",
+            "type": "boolean"
+          },
           "customizados": {
             "title": "Customizados",
             "type": "integer"
+          },
+          "da_live": {
+            "title": "Da Live",
+            "type": "string"
           },
           "disponiveis": {
             "items": {
@@ -9836,6 +9875,13 @@
             },
             "title": "Disponiveis",
             "type": "array"
+          },
+          "do_canal": {
+            "title": "Do Canal",
+            "type": "string"
+          },
+          "herda": {
+            "$ref": "#/components/schemas/PalcoResolvidoResponse"
           },
           "nome": {
             "title": "Nome",
@@ -9849,10 +9895,44 @@
         "required": [
           "palco_padrao",
           "nome",
+          "herda",
+          "da_live",
+          "do_canal",
+          "ajustes_do_corte",
+          "ajustes_a_mao",
           "disponiveis",
           "customizados"
         ],
         "title": "PalcoPadraoResponse",
+        "type": "object"
+      },
+      "PalcoResolvidoResponse": {
+        "description": "Um palco e o nível que o escolheu; tudo vazio quando ninguém escolheu.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "nome": {
+            "title": "Nome",
+            "type": "string"
+          },
+          "origem": {
+            "enum": [
+              "live",
+              "canal",
+              ""
+            ],
+            "title": "Origem",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nome",
+          "origem"
+        ],
+        "title": "PalcoResolvidoResponse",
         "type": "object"
       },
       "PaletaModel": {
@@ -11637,6 +11717,35 @@
           "altura"
         ],
         "title": "QuadroCapa",
+        "type": "object"
+      },
+      "QuemSegueOPalcoResponse": {
+        "description": "Quem passa a herdar se o preset for apagado.",
+        "properties": {
+          "canal": {
+            "title": "Canal",
+            "type": "boolean"
+          },
+          "cortes": {
+            "title": "Cortes",
+            "type": "integer"
+          },
+          "cortes_com_ajustes": {
+            "title": "Cortes Com Ajustes",
+            "type": "integer"
+          },
+          "lives": {
+            "title": "Lives",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cortes",
+          "cortes_com_ajustes",
+          "lives",
+          "canal"
+        ],
+        "title": "QuemSegueOPalcoResponse",
         "type": "object"
       },
       "RaiaDoLote": {
@@ -18416,7 +18525,7 @@
     },
     "/api/channels/{canal_id}/palco/do-escopo": {
       "get": {
-        "description": "D-923: o palco que vale no corte (ou no projeto) para o tipo, e de onde ele vem.",
+        "description": "D-923: o palco que vale no corte (ou no projeto) para o tipo, e de onde ele vem.\n`com_heranca` conta o palco do preset que os shorts do corte herdam (RN-81).",
         "operationId": "obter_palco_do_escopo_api_channels__canal_id__palco_do_escopo_get",
         "parameters": [
           {
@@ -18464,6 +18573,16 @@
                 }
               ],
               "title": "Corte Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "com_heranca",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Com Heranca",
+              "type": "boolean"
             }
           }
         ],
@@ -24968,6 +25087,7 @@
     },
     "/api/presets/layout/{preset_id}": {
       "delete": {
+        "description": "`so_se_livre` (RN-81): recusa apagar o palco que um corte, uma live ou o canal segue.",
         "operationId": "deletar_preset_api_presets_layout__preset_id__delete",
         "parameters": [
           {
@@ -24977,6 +25097,16 @@
             "schema": {
               "title": "Preset Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "so_se_livre",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "So Se Livre",
+              "type": "boolean"
             }
           }
         ],
@@ -25046,6 +25176,144 @@
           }
         },
         "summary": "Atualizar Preset",
+        "tags": [
+          "Presets"
+        ]
+      }
+    },
+    "/api/presets/palco/padrao-da-live/{projeto_id}": {
+      "put": {
+        "description": "RN-81: o palco dos shorts dos cortes desta live que não escolheram o próprio; \"\" tira.",
+        "operationId": "escolher_palco_padrao_da_live_api_presets_palco_padrao_da_live__projeto_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projeto_id",
+            "required": true,
+            "schema": {
+              "title": "Projeto Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PalcoPadraoAcimaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PalcoPadraoAcimaResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Escolher Palco Padrao Da Live",
+        "tags": [
+          "Presets"
+        ]
+      }
+    },
+    "/api/presets/palco/padrao-do-canal": {
+      "put": {
+        "description": "RN-81: o palco dos shorts de todo corte que não herda um mais próximo; \"\" tira.",
+        "operationId": "escolher_palco_padrao_do_canal_api_presets_palco_padrao_do_canal_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PalcoPadraoAcimaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PalcoPadraoAcimaResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Escolher Palco Padrao Do Canal",
+        "tags": [
+          "Presets"
+        ]
+      }
+    },
+    "/api/presets/palco/{preset_id}/quem-segue": {
+      "get": {
+        "description": "RN-81: quantos cortes e lives, e se o canal, passam a herdar se o preset for apagado.",
+        "operationId": "ler_quem_segue_o_palco_api_presets_palco__preset_id__quem_segue_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "preset_id",
+            "required": true,
+            "schema": {
+              "title": "Preset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuemSegueOPalcoResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ler Quem Segue O Palco",
         "tags": [
           "Presets"
         ]

@@ -74,6 +74,7 @@ export function usePalcoDoModal({
     if (!aberto) setRascunho(null);
     else if (efetivo && !rascunho) setRascunho(rascunhoDe(efetivo));
   }, [aberto, efetivo, rascunho]);
+  const mudou = Boolean(rascunho && efetivo && JSON.stringify(edicaoDe(rascunho)) !== JSON.stringify(edicaoDe(rascunhoDe(efetivo))));
   return {
     efetivo,
     rascunho,
@@ -96,6 +97,14 @@ export function usePalcoDoModal({
       const corpo = { escopo: alvo, tipo, projeto_id: projetoId, corte_id: corteId ?? null };
       gravar.mutate({ ...corpo, componentes: edicaoDe(rascunho) }, { onSuccess: aoTerminar });
     },
+    /** No corte ou no projeto, grava já o que mudou, e só termina depois de relido. */
+    gravarPendente: async () => {
+      if (!mudou || !rascunho || doCanal || !projetoId) return;
+      const corpo = { escopo: alvo, tipo, projeto_id: projetoId, corte_id: corteId ?? null };
+      await gravar.mutateAsync({ ...corpo, componentes: edicaoDe(rascunho) });
+    },
+    /** Larga o rascunho e recomeça do que vale agora, já relido. */
+    refazer: () => setRascunho(null),
     /** Esquece o que o corte (ou o projeto) ajustou: volta a valer o nível de cima. */
     herdar: () => {
       if (alvo === 'global' || alvo === 'canal' || !projetoId) return;
@@ -106,7 +115,7 @@ export function usePalcoDoModal({
     },
     salvando: gravar.isPending || gravarNoCanal.isPending,
     /** O rascunho difere do que está gravado (há o que salvar). */
-    mudou: Boolean(rascunho && efetivo && JSON.stringify(edicaoDe(rascunho)) !== JSON.stringify(edicaoDe(rascunhoDe(efetivo)))),
+    mudou,
   };
 }
 

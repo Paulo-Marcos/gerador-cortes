@@ -747,6 +747,7 @@ export interface paths {
         /**
          * Obter Palco Do Escopo
          * @description D-923: o palco que vale no corte (ou no projeto) para o tipo, e de onde ele vem.
+         *     `com_heranca` conta o palco do preset que os shorts do corte herdam (RN-81).
          */
         get: operations["obter_palco_do_escopo_api_channels__canal_id__palco_do_escopo_get"];
         /**
@@ -3432,8 +3433,71 @@ export interface paths {
         /** Atualizar Preset */
         put: operations["atualizar_preset_api_presets_layout__preset_id__put"];
         post?: never;
-        /** Deletar Preset */
+        /**
+         * Deletar Preset
+         * @description `so_se_livre` (RN-81): recusa apagar o palco que um corte, uma live ou o canal segue.
+         */
         delete: operations["deletar_preset_api_presets_layout__preset_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/presets/palco/padrao-da-live/{projeto_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Escolher Palco Padrao Da Live
+         * @description RN-81: o palco dos shorts dos cortes desta live que não escolheram o próprio; "" tira.
+         */
+        put: operations["escolher_palco_padrao_da_live_api_presets_palco_padrao_da_live__projeto_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/presets/palco/padrao-do-canal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Escolher Palco Padrao Do Canal
+         * @description RN-81: o palco dos shorts de todo corte que não herda um mais próximo; "" tira.
+         */
+        put: operations["escolher_palco_padrao_do_canal_api_presets_palco_padrao_do_canal_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/presets/palco/{preset_id}/quem-segue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ler Quem Segue O Palco
+         * @description RN-81: quantos cortes e lives, e se o canal, passam a herdar se o preset for apagado.
+         */
+        get: operations["ler_quem_segue_o_palco_api_presets_palco__preset_id__quem_segue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -9605,6 +9669,19 @@ export interface components {
              */
             tipo: "horizontal" | "short";
         };
+        /** PalcoPadraoAcimaRequest */
+        PalcoPadraoAcimaRequest: {
+            /**
+             * Preset Id
+             * @default
+             */
+            preset_id: string;
+        };
+        /** PalcoPadraoAcimaResponse */
+        PalcoPadraoAcimaResponse: {
+            /** Preset Id */
+            preset_id: string;
+        };
         /** PalcoPadraoRequest */
         PalcoPadraoRequest: {
             /** Preset Id */
@@ -9612,14 +9689,38 @@ export interface components {
         };
         /** PalcoPadraoResponse */
         PalcoPadraoResponse: {
+            /** Ajustes A Mao */
+            ajustes_a_mao: string[];
+            /** Ajustes Do Corte */
+            ajustes_do_corte: boolean;
             /** Customizados */
             customizados: number;
+            /** Da Live */
+            da_live: string;
             /** Disponiveis */
             disponiveis: components["schemas"]["PresetDisponivel"][];
+            /** Do Canal */
+            do_canal: string;
+            herda: components["schemas"]["PalcoResolvidoResponse"];
             /** Nome */
             nome: string;
             /** Palco Padrao */
             palco_padrao: string;
+        };
+        /**
+         * PalcoResolvidoResponse
+         * @description Um palco e o nível que o escolheu; tudo vazio quando ninguém escolheu.
+         */
+        PalcoResolvidoResponse: {
+            /** Id */
+            id: string;
+            /** Nome */
+            nome: string;
+            /**
+             * Origem
+             * @enum {string}
+             */
+            origem: "live" | "canal" | "";
         };
         /** PaletaModel */
         PaletaModel: {
@@ -10356,6 +10457,20 @@ export interface components {
             altura: number;
             /** Largura */
             largura: number;
+        };
+        /**
+         * QuemSegueOPalcoResponse
+         * @description Quem passa a herdar se o preset for apagado.
+         */
+        QuemSegueOPalcoResponse: {
+            /** Canal */
+            canal: boolean;
+            /** Cortes */
+            cortes: number;
+            /** Cortes Com Ajustes */
+            cortes_com_ajustes: number;
+            /** Lives */
+            lives: number;
         };
         /** RaiaDoLote */
         RaiaDoLote: {
@@ -13738,6 +13853,7 @@ export interface operations {
                 projeto_id: string;
                 tipo: "horizontal" | "short";
                 corte_id?: string | null;
+                com_heranca?: boolean;
             };
             header?: never;
             path: {
@@ -18269,7 +18385,9 @@ export interface operations {
     };
     deletar_preset_api_presets_layout__preset_id__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                so_se_livre?: boolean;
+            };
             header?: never;
             path: {
                 preset_id: string;
@@ -18284,6 +18402,105 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    escolher_palco_padrao_da_live_api_presets_palco_padrao_da_live__projeto_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projeto_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PalcoPadraoAcimaRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PalcoPadraoAcimaResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    escolher_palco_padrao_do_canal_api_presets_palco_padrao_do_canal_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PalcoPadraoAcimaRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PalcoPadraoAcimaResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ler_quem_segue_o_palco_api_presets_palco__preset_id__quem_segue_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                preset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuemSegueOPalcoResponse"];
+                };
             };
             /** @description Validation Error */
             422: {

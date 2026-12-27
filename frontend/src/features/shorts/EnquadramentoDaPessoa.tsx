@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/button';
 import { useLayoutPresets } from '@/shared/palco/useLayoutPresets';
 import type { PalcoShortPreset } from '@/types/presets';
 import { Icon } from '@/upgrade/Icon';
+import { palcoQueVale } from './leiturasDosPadroes';
 import type { ShortSugerido } from './shortsApi';
 import { usePalcoDoCorte, usePalcoPadrao } from './useShortsDoCorte';
 import type { EnquadramentoEmUso } from './useTamanhoDoPalco';
@@ -14,7 +15,7 @@ import type { EnquadramentoEmUso } from './useTamanhoDoPalco';
  */
 function useTemPessoaHerdada(corteId: string, presetDeRecortes: string): boolean {
   const corte = usePalcoDoCorte(corteId).data;
-  const padrao = usePalcoPadrao(corteId).data?.palco_padrao;
+  const padrao = palcoQueVale(usePalcoPadrao(corteId).data).id;
   const presets = useLayoutPresets({ tipo: 'palco_short' }).data;
   const doTrecho = corte?.presets_disponiveis.find((preset) => preset.id === presetDeRecortes);
   if (doTrecho) return doTrecho.regioes.includes('pessoa');

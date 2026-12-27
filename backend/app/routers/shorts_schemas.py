@@ -14,6 +14,8 @@ from app.routers.cortes_schemas import PassoDoBruto
 from app.routers.fabrica_schemas import FiresResponse as FiresResponse
 from app.routers.janela_schemas import AvisoDoTrecho
 from app.routers.janela_schemas import MarcadaNoBruto as MarcadaNoBruto
+from app.routers.palco_padrao_schemas import PalcoPadraoResponse as PalcoPadraoResponse
+from app.routers.palco_padrao_schemas import PresetDisponivel
 from app.routers.resposta_api import RespostaApi, RespostaComCamposOpcionais
 from pydantic import BaseModel, ConfigDict
 from pydantic.json_schema import SkipJsonSchema
@@ -242,11 +244,6 @@ class RetanguloEmPixels(RespostaApi):
     h: int | float
 
 
-class PresetDisponivel(RespostaApi):
-    id: str
-    nome: str
-
-
 class PresetComRegioes(PresetDisponivel):
     regioes: list[str]
 
@@ -259,14 +256,6 @@ class EstadoDoPalcoResponse(RespostaApi):
     regioes: dict[str, RetanguloEmPixels]
     arranjo_sugerido: str
     presets_disponiveis: list[PresetComRegioes]
-
-
-class PalcoPadraoResponse(RespostaApi):
-    palco_padrao: str
-    nome: str
-    disponiveis: list[PresetDisponivel]
-    # Quantos trechos já têm palco próprio — e não seguem o padrão.
-    customizados: int
 
 
 class GanchoPadraoResponse(RespostaApi):

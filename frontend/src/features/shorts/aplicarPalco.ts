@@ -95,7 +95,7 @@ export const decidido = (valor: unknown) =>
   valor && typeof valor === 'object' ? Object.keys(valor).length > 0 : Boolean(valor);
 
 /**
- * O trecho decidiu alguma parte do palco — espelho de `_tem_palco_proprio`.
+ * O trecho decidiu alguma parte do palco — espelho de `tem_palco_proprio`.
  *
  * Sem nenhuma, ele SEGUE o palco padrão do corte, e o select tem de dizer isso.
  * Dizia "ajustado à mão": o vazio da marca de preset era lido como mão, e o

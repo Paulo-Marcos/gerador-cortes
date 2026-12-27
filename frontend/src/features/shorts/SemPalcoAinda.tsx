@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button';
+import { DO_NIVEL, palcoQueVale } from './leiturasDosPadroes';
 import { usePalcoPadrao } from './useShortsDoCorte';
 import type { LeituraDoPlano } from './useTamanhoDoPalco';
 
@@ -21,7 +22,8 @@ export function SemPalcoAinda({ leitura }: { leitura?: LeituraDoPlano }) {
 /**
  * O plano chegou sem janela: sai o recorte 9:16, e a prévia ao lado some. Sem dizer, parece defeito.
  *
- * Com palco padrão no corte, é nele que se marca: um conserto só, e todos os trechos voltam.
+ * Com palco padrão, do corte ou herdado (RN-81), é nele que se marca: um conserto só, e todos os
+ * trechos voltam. O editor avisa quando o preset é da live ou do canal.
  */
 export function SemJanelaMarcada({
   corteId,
@@ -30,8 +32,8 @@ export function SemJanelaMarcada({
   corteId: string;
   onMarcar: (presetDoCorte: string | null) => void;
 }) {
-  const corte = usePalcoPadrao(corteId).data;
-  const padrao = corte?.disponiveis.find((preset) => preset.id === corte.palco_padrao);
+  const { id, nome, origem } = palcoQueVale(usePalcoPadrao(corteId).data);
+  const padrao = nome && origem ? { id, nome, dono: DO_NIVEL[origem] } : null;
   return (
     <div className="flex w-[180px] flex-none flex-col items-start justify-center gap-2">
       <p role="status" className="text-pequeno text-fg-2">
@@ -39,7 +41,7 @@ export function SemJanelaMarcada({
         recorte 9:16. Marque a pessoa ou a tela para ver o short montado aqui.
       </p>
       <Button type="button" variant="secundario" size="pq" onClick={() => onMarcar(padrao?.id ?? null)}>
-        {padrao ? 'Marcar no palco do corte' : 'Marcar neste trecho'}
+        {padrao ? `Marcar no palco ${padrao.dono}` : 'Marcar neste trecho'}
       </Button>
     </div>
   );

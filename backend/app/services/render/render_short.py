@@ -51,7 +51,7 @@ from app.infrastructure.worker_queue import (
     WorkerJobCategory,
 )
 from app.models import Corte, Short, StatusShort
-from app.services import conferencia_da_legenda, legendas_short, palco_por_escopo
+from app.services import conferencia_da_legenda, legendas_short, palco_padrao, palco_por_escopo
 from app.services.app_settings import AppSettingsService
 from app.services.cancelamento_jobs import TrabalhoEmVoo
 from app.services.render.camada_short import props_da_camada
@@ -349,8 +349,9 @@ async def _montar_contexto(short_id: str) -> _ContextoRender:
             )
 
         origem = await _medir(bruto)
+        herdado = await palco_padrao.componentes_herdados(db, corte)
 
-    palco = await palco_por_escopo.resolver_palco_do_short(short_id, corte)
+    palco = await palco_por_escopo.resolver_palco_do_short(short_id, corte, herdado)
 
     async with AsyncSessionLocal() as db:
         short = await db.get(Short, short_id)
@@ -378,8 +379,7 @@ async def _montar_contexto(short_id: str) -> _ContextoRender:
             # sairia com um realce que a previa nao mostrou.
             legenda_cor=palco.get("legenda_cor", ""),
             legenda_fonte=palco.get("legenda_fonte", ""),
-            # D-605: do PLANO tambem, pelo mesmo motivo do paragrafo acima — e la
-            # que a heranca do palco padrao do corte foi resolvida.
+            # D-605: do PLANO tambem, pelo mesmo motivo do paragrafo acima.
             legenda_lugar=lugar_da_legenda.para_payload(
                 palco.get("legenda_x", 0.0),
                 palco.get("legenda_y", 0.0),

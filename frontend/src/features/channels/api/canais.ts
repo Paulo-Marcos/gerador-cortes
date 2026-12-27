@@ -101,10 +101,11 @@ export const palcoApi = {
     dados(api.DELETE('/api/channels/{canal_id}/palco/imagem', doCanal(id))),
 
   // D-923: o palco de um projeto ou de um corte, por tipo (o do canal não muda).
+  /** No short conta o palco que o corte herda da live ou do canal (RN-81). */
   doEscopo: (id: string, tipo: TipoDoPalco, projetoId: string, corteId?: string) =>
     dados(
       api.GET('/api/channels/{canal_id}/palco/do-escopo', {
-        params: { path: { canal_id: id }, query: { projeto_id: projetoId, corte_id: corteId, tipo } },
+        params: { path: { canal_id: id }, query: { projeto_id: projetoId, corte_id: corteId, tipo, com_heranca: tipo === 'short' } },
       }),
     ),
 
