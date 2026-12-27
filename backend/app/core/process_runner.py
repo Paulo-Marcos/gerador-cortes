@@ -133,16 +133,34 @@ class VigiaDeSilencio:
                 return
 
 
+def _descendentes(processo: psutil.Process) -> list[psutil.Process]:
+    """Filhos, netos e adiante, cada um conferido contra o pai IMEDIATO.
+
+    O Windows mantém anotado o PID do pai que já morreu, e reaproveita PIDs: um
+    órfão alheio (a PROD, que sobrevive a quem a lançou) pode parecer filho de quem
+    recebeu o número. Filho não nasce antes do pai, e o `children` do psutil confere
+    isso; mas com `recursive=True` ele só compara com a raiz, e o órfão passa.
+    Mesmo critério do `bin/servidores.py` e do `bin/dono-do-processo.ps1`.
+    """
+    try:
+        filhos = processo.children()
+    except psutil.NoSuchProcess:
+        return []
+    return [p for filho in filhos for p in (*_descendentes(filho), filho)]
+
+
 def _matar_arvore(pid: int) -> None:
     """Encerra o processo e todos os descendentes, partindo do PID dele."""
     try:
         pai = psutil.Process(pid)
-        processos = [*pai.children(recursive=True), pai]
     except psutil.NoSuchProcess:
         return
+    processos = [*_descendentes(pai), pai]
     for processo in processos:
         try:
-            processo.kill()
+            # O psutil não confere mais o PID de quem ele já viu morto.
+            if processo.is_running():
+                processo.kill()
         except psutil.NoSuchProcess:
             pass
     psutil.wait_procs(processos, timeout=_ESPERA_DEPOIS_DE_MATAR_S)

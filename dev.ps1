@@ -108,9 +108,8 @@ function Stop-ProcessTree {
         [switch]$IncludeRoot
     )
 
-    Get-CimInstance Win32_Process -Filter "ParentProcessId=$ProcessId" -ErrorAction SilentlyContinue | ForEach-Object {
+    Get-FilhosDoProcesso -ProcessId $ProcessId | ForEach-Object {
         Stop-ProcessTree -ProcessId $_.ProcessId -IncludeRoot
-        try { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } catch {}
     }
 
     if ($IncludeRoot) {
