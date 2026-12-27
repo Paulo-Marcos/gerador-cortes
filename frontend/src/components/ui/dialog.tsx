@@ -44,7 +44,9 @@ const CENTRADO =
 
 const MOVIMENTO_DA_CAIXA =
   'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:duration-[240ms] data-[state=closed]:duration-200 ' +
-  'data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 motion-reduce:animate-none';
+  'data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 ' +
+  // Com o estado junto: sem ele, a regra perde para a da animação, que é mais específica.
+  'motion-reduce:data-[state=open]:animate-none motion-reduce:data-[state=closed]:animate-none';
 
 export type TamanhoDoDialogo = 'sm' | 'md' | 'lg' | 'xl' | 'lateral';
 

@@ -15,4 +15,5 @@ export const MOVIMENTO_FLUTUANTE =
   'data-[state=open]:duration-150 data-[state=closed]:duration-150 ' +
   'data-[side=bottom]:slide-in-from-top-1 data-[side=top]:slide-in-from-bottom-1 ' +
   'data-[side=left]:slide-in-from-right-1 data-[side=right]:slide-in-from-left-1 ' +
-  'motion-reduce:animate-none';
+  // Com o estado junto: sem ele, a regra perde para a da animação, que é mais específica.
+  'motion-reduce:data-[state=open]:animate-none motion-reduce:data-[state=closed]:animate-none';
