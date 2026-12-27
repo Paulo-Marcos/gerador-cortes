@@ -57,7 +57,7 @@ export function lerAvisoDoTrecho(aviso: Aviso | undefined): Frase[] {
 const SEM_PALCO: Record<'video' | 'previa', Frase> = {
   video: {
     titulo: 'Este vídeo saiu sem o palco do canal.',
-    explicacao: 'O fundo e a moldura falharam na hora do render. Renderize de novo antes de publicar. O botão fica no menu do cartão, na tela do corte.',
+    explicacao: 'O fundo e a moldura falharam na hora do render. Renderize de novo antes de publicar. O botão fica no menu do cartão, na edição dos shorts.',
   },
   previa: {
     titulo: 'Esta prévia saiu sem o palco do canal.',
