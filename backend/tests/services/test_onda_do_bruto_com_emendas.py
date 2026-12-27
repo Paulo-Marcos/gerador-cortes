@@ -109,6 +109,24 @@ async def test_o_silencio_depois_da_voz_tambem_conta(monkeypatch, tmp_path):
     assert max(picos[int(len(picos) * 0.77) :]) == 0
 
 
+@pytest.mark.asyncio
+async def test_sem_a_duracao_do_arquivo_a_onda_sai_mas_nao_fica_em_disco(monkeypatch, tmp_path):
+    """Uma falha passageira do ffprobe não pode virar a onda definitiva do bruto."""
+    arquivo = tmp_path / "clip_raw_1.mkv"
+    _rodar(f'ffmpeg -y -v error -f lavfi -i sine=duration=3 -c:a pcm_s16le "{arquivo}"')
+
+    async def sem_resposta(_caminho):
+        return None
+
+    with monkeypatch.context() as falha:
+        falha.setattr(waveform_bruto, "probe_duracao", sem_resposta)
+        assert (await _onda(falha, arquivo))["peaks"]
+    assert not list(tmp_path.glob("waveform_bruto_*"))
+
+    await _onda(monkeypatch, arquivo)
+    assert len(list(tmp_path.glob("waveform_bruto_*.json"))) == 1
+
+
 def test_a_onda_antiga_em_disco_nao_e_reaproveitada(tmp_path):
     """O cache da conta velha tem a onda sem os buracos: o nome precisa mudar."""
     import hashlib

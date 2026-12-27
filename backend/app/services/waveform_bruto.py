@@ -164,7 +164,8 @@ async def picos_do_bruto(corte_id: str, *, force: bool = False, pontos: int | No
             if pronto is not None:
                 return pronto
 
-        filtro = filtro_do_audio(await probe_duracao(bruto))
+        duracao_do_arquivo = await probe_duracao(bruto)
+        filtro = filtro_do_audio(duracao_do_arquivo)
         # Em thread: `_decode_proxy_to_f32` roda `subprocess.run`, que bloqueia
         # o event loop — e no Windows sob uvicorn o caminho async falha (D-369).
         try:
@@ -191,6 +192,12 @@ async def picos_do_bruto(corte_id: str, *, force: bool = False, pontos: int | No
             "peaks": picos,
             "cached": False,
         }
+
+        if duracao_do_arquivo is None:
+            # O ffprobe falhou: a onda serve agora, mas pode estar sem o silêncio do fim. Gravada,
+            # ela ficaria assim até o bruto mudar.
+            logger.warning("[WaveformBruto] sem a duração de %s; onda fora do cache", bruto.name)
+            return payload
 
         temporario = cache.with_suffix(f".{time.time_ns()}.tmp")
         try:
