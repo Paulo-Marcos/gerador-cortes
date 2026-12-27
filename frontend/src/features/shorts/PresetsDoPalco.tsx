@@ -37,11 +37,13 @@ interface Props {
   ocupado: boolean;
   /** `false` = ainda não se sabe tudo o que a foto leva: guardar gravaria um preset incompleto. */
   fotoPronta?: boolean;
+  /** A última palavra antes de gravar, com o que o preset tinha; `false` = não grava. */
+  antesDeGuardar?: (payload: PalcoShortPreset, anterior?: PalcoShortPreset) => boolean;
   /** D-921: só os presets montados neste estilo do palco aparecem. */
   estilo?: EstiloDoPalco;
 }
 
-export function PresetsDoPalco({ comoEstaHoje, onAplicar, ocupado, fotoPronta = true, estilo = 'atual' }: Props) {
+export function PresetsDoPalco({ comoEstaHoje, onAplicar, ocupado, fotoPronta = true, antesDeGuardar = () => true, estilo = 'atual' }: Props) {
   const doEstilo = presetsDoEstilo(useLayoutPresets({ tipo: 'palco_short' }).data ?? [], estilo);
   const reler = useRelerOPalco();
   const salvar = useSaveLayoutPreset(reler);
@@ -57,6 +59,16 @@ export function PresetsDoPalco({ comoEstaHoje, onAplicar, ocupado, fotoPronta = 
   const nomeEmEdicao = doEstilo.find((p) => p.id === renomeando)?.nome;
   useAlteracaoPendente(Boolean(nomeNovo.trim()) || (renomeando !== null && nomeEditado !== nomeEmEdicao));
 
+  const guardarNovo = () => {
+    const payload = comoEstaHoje();
+    if (!antesDeGuardar(payload)) return;
+    salvar.mutate({ nome: nomeNovo.trim(), tipo: 'palco_short', payload }, { onSuccess: () => setNomeNovo('') });
+  };
+  const regravarEm = (id: string, anterior: PalcoShortPreset) => {
+    const payload = comoEstaHoje();
+    if (antesDeGuardar(payload, anterior)) regravar.mutate({ id, body: { payload } });
+  };
+
   return (
     <>
       <div className="flex flex-wrap items-center gap-1.5">
@@ -69,12 +81,7 @@ export function PresetsDoPalco({ comoEstaHoje, onAplicar, ocupado, fotoPronta = 
         <Button variant="secundario"
           size="pq"
           disabled={ocupado || !nomeNovo.trim() || !fotoPronta || salvar.isPending} title={fotoPronta ? undefined : FOTO_INCOMPLETA}
-          onClick={() =>
-            salvar.mutate(
-              { nome: nomeNovo.trim(), tipo: 'palco_short', payload: comoEstaHoje() },
-              { onSuccess: () => setNomeNovo('') },
-            )
-          }
+          onClick={guardarNovo}
         >
           {salvar.isPending ? <Icon name="loader-2" className="animate-spin" /> : <Icon name="save" />}
           Salvar
@@ -123,23 +130,18 @@ export function PresetsDoPalco({ comoEstaHoje, onAplicar, ocupado, fotoPronta = 
                   aplicar
                 </Button>
                 {/* D-561: regravar o preset com o palco de agora.
-                    Sem isto, MUDAR um preset era salvar outro com nome parecido,
-                    e a lista virava quatro variações da mesma ideia, sem dizer
-                    qual valia. O endpoint sempre aceitou payload. */}
+                    Sem isto, MUDAR um preset era salvar outro com nome parecido. */}
                 <Button
                   size="pq"
                   variant="fantasma"
                   title={fotoPronta ? 'Grava neste preset o palco que está montado agora' : FOTO_INCOMPLETA}
                   disabled={ocupado || !fotoPronta || regravar.isPending}
-                  onClick={() => regravar.mutate({ id: preset.id, body: { payload: comoEstaHoje() } })}
+                  onClick={() => regravarEm(preset.id, preset.payload as unknown as PalcoShortPreset)}
                 >
                   <Icon name="refresh-cw" />
                   regravar
                 </Button>
-                {/* Regravar não muda nada visível — o nome continua o mesmo. Sem
-                    este aviso, o clique fica indistinguível de um botão
-                    quebrado, que é a mesma lição do veredito do rosto e da
-                    régua lisa. */}
+                {/* Regravar não muda nada visível: sem este aviso, o botão parece quebrado. */}
                 {regravar.isSuccess && regravar.variables?.id === preset.id && (
                   <span className="font-code text-micro text-iris-2">
                     regravado
