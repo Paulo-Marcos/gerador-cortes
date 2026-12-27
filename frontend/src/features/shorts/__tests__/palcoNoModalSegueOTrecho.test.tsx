@@ -26,6 +26,7 @@ const h = vi.hoisted(() => {
     foraDoArranjo: [] as string[],
     planosPresos: null as null | (() => void)[],
     planoFalha: false,
+    padraoFalha: false,
     gravacoes: [] as Record<string, unknown>[],
     leituras: [] as string[],
     legenda: null as unknown,
@@ -57,7 +58,7 @@ const h = vi.hoisted(() => {
     }
     estado.leituras.push(caminho);
     if (caminho === '/shorts/corte/c1') return json({ shorts: [estado.banco] });
-    if (caminho === '/shorts/corte/c1/palco-padrao') return json({ palco_padrao: 'p1' });
+    if (caminho === '/shorts/corte/c1/palco-padrao') return estado.padraoFalha ? json({}, 500) : json({ palco_padrao: 'p1' });
     if (caminho === '/shorts/s1/palco') {
       if (estado.planoFalha) return json({ detail: 'sem banco' }, 500);
       const resposta = json(plano());
@@ -106,7 +107,7 @@ function Mesa() {
 
 /** O preset que o corte segue. */
 const DO_CORTE = {
-  arranjo: 'cheia', janela_cheia: 'pessoa', fundo: 'linho', legenda_cor: h.AMARELO, legenda_fonte: 'Anton',
+  arranjo: 'cheia', janela_cheia: 'pessoa', fundo: 'linho', legenda_cor: h.AMARELO, legenda_fonte: 'Anton', legenda_y: 60,
   recortes: { pessoa: { x: 1, y: 2, w: 300, h: 400 } }, ajustes: { pessoa: { ...INTEIRA, w: 900 } },
 };
 
@@ -140,7 +141,7 @@ beforeEach(() => {
       fundo_editorial: '', legenda_cor: '', legenda_fonte: '', legenda_x: 0, legenda_y: 0, legenda_largura: 0,
     },
     doArranjo: { pessoa: INTEIRA }, foraDoArranjo: [], presets: [],
-    planosPresos: null, planoFalha: false, gravacoes: [], leituras: [], legenda: null,
+    planosPresos: null, planoFalha: false, padraoFalha: false, gravacoes: [], leituras: [], legenda: null,
   });
 });
 afterEach(() => tela.limpar());
@@ -267,4 +268,35 @@ it('regravar o preset a partir de um trecho que o segue não o esvazia', async (
   await montar(<Mesa />);
   await clicar('regravar');
   expect(h.presets).toEqual([expect.objectContaining(DO_CORTE)]);
+});
+
+const nomear = () =>
+  tela.disparar(tela.achar((n) => n.props.placeholder === 'ex.: rosto cheio da live de terça')[0], 'onChange', { target: { value: 'Novo' } });
+
+it.each(['regravar', 'Salvar'])('"%s" num trecho com preset de recortes próprio guarda as regiões da tela', async (gesto) => {
+  h.banco.palco_preset = 'p9';
+  await montar(<Mesa />);
+  await nomear();
+  await clicar(gesto);
+  expect(h.presets).toEqual([expect.objectContaining({ recortes: { pessoa: { x: 600, y: 200, w: 600, h: 600 } } })]);
+});
+
+it('com as regiões ainda a caminho, guardar espera; aplicar, não', async () => {
+  h.banco.palco_preset = 'p9';
+  h.planosPresos = [];
+  await montar(<Mesa />);
+  await nomear();
+  expect([botao('regravar').props.disabled, botao('Salvar').props.disabled]).toEqual([true, true]);
+  expect(botao('aplicar').props.disabled).toBe(false);
+  await chegarOPlano();
+  expect([botao('regravar').props.disabled, botao('Salvar').props.disabled]).toEqual([false, false]);
+});
+
+it('sem conseguir ler o padrão do corte, não se guarda um preset vazio', async () => {
+  h.padraoFalha = true;
+  await montar(<Mesa />);
+  await nomear();
+  expect([botao('regravar').props.disabled, botao('Salvar').props.disabled]).toEqual([true, true]);
+  expect(botao('Salvar').props.title).toContain('padrão do corte');
+  expect(botao('aplicar').props.disabled).toBe(false);
 });

@@ -29,8 +29,10 @@ describe('a foto do palco para guardar num preset', () => {
     expect(fotoDoPalco(trecho({ fundo_editorial: 'linho' }), undefined)).toMatchObject({ arranjo: '', fundo: 'linho', recortes: {} });
   });
 
-  it('quem escolheu o próprio preset de recortes não herda os do corte', () => {
-    expect(fotoDoPalco(trecho({ palco_preset: 'p9' }), PADRAO).recortes).toEqual({});
+  it('quem escolheu o próprio preset de recortes guarda as regiões que a tela mostra', () => {
+    const doPlano = { pessoa: TELA };
+    const foto = fotoDoPalco(trecho({ palco_preset: 'p9', recortes_palco: { tela: PESSOA } }), PADRAO, doPlano);
+    expect(foto.recortes).toEqual({ pessoa: TELA, tela: PESSOA });
   });
 
   it.each([

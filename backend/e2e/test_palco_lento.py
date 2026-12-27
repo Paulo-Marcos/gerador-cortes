@@ -95,3 +95,31 @@ def test_regravar_o_preset_num_trecho_que_o_segue_nao_o_esvazia(
     depois = do_preset()
     assert {campo: depois.get(campo) for campo in antes} == antes
     assert _pedir(f"{api}/shorts/corte/{FIRE}/palco-padrao")["palco_padrao"] == padrao
+
+
+def test_regravar_com_outro_preset_de_recortes_nao_tira_o_palco_de_quem_segue(
+    pagina: Page,  # noqa: F811
+    api: str,  # noqa: F811
+    padrao: str,  # noqa: F811
+) -> None:
+    regiao = {"x": 10, "y": 20, "w": 300, "h": 300}
+    corpo = {"nome": "Recortes", "tipo": "palco_short", "payload": {"recortes": {"pessoa": regiao}}}
+    outro = _pedir(f"{api}/presets/layout", "POST", corpo)["id"]
+    try:
+        _pedir(f"{api}/shorts/{_TRECHO}", "PATCH", {"palco_preset": outro})
+        mostrado = _pedir(f"{api}/shorts/{_TRECHO}/palco")["regioes"]
+        assert mostrado
+        _abrir_o_trecho(pagina)
+        _atrasar_o_plano(pagina)
+        _abrir_o_palco(pagina)
+        linha = pagina.get_by_role("dialog").get_by_role("listitem").filter(has_text="Azul")
+        with pagina.expect_response(lambda r: r.request.method in ("PATCH", "PUT")):
+            linha.get_by_role("button", name="regravar").click()
+        presets = _pedir(f"{api}/presets/layout?tipo=palco_short")
+        payload = next(p for p in presets if p["id"] == padrao)["payload"]
+        assert payload["recortes"] == mostrado
+        assert _pedir(f"{api}/shorts/short-aprovado/palco")["regioes"]
+    finally:
+        pagina.unroute_all(behavior="ignoreErrors")
+        _pedir(f"{api}/shorts/{_TRECHO}", "PATCH", {"palco_preset": ""})
+        _pedir(f"{api}/presets/layout/{outro}", "DELETE")

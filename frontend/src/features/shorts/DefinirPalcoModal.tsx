@@ -132,7 +132,7 @@ export function DefinirPalcoModal({
     });
 
   /** O palco que está na tela, no formato que o preset guarda. */
-  const foto = useFotoDoPalco(corteId, short);
+  const foto = useFotoDoPalco(corteId, short, plano, leitura);
 
   // D-552: aplicar um preset COPIA os valores — e agora marca de onde vieram.
   //
@@ -628,7 +628,7 @@ export function DefinirPalcoModal({
               comoEstaHoje={() => ({ ...foto.tirar(), estilo: palco.estilo, palco: palco.paraPreset() })}
               estilo={palco.estilo}
               onAplicar={aplicarPreset}
-              ocupado={ocupado || !foto.pronta}
+              ocupado={ocupado} fotoPronta={foto.pronta}
             />
           </Secao>
           )}

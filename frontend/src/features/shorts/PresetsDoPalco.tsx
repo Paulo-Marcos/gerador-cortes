@@ -27,17 +27,21 @@ import { useRelerOPalco } from './relerOPalco';
 // tirar a foto do palco de agora (`comoEstaHoje`), que é dele por natureza: só
 // ele conhece os sete controles que compõem o palco.
 
+const FOTO_INCOMPLETA = 'Falta ler o palco do trecho e o padrão do corte para guardar o preset inteiro.';
+
 interface Props {
   /** A foto do palco de agora — o que "Salvar" e "regravar" gravam. */
   comoEstaHoje: () => PalcoShortPreset;
   /** Aplicar COPIA os valores e marca a origem (D-552). */
   onAplicar: (id: string, payload: PalcoShortPreset) => void;
   ocupado: boolean;
+  /** `false` = ainda não se sabe tudo o que a foto leva: guardar gravaria um preset incompleto. */
+  fotoPronta?: boolean;
   /** D-921: só os presets montados neste estilo do palco aparecem. */
   estilo?: EstiloDoPalco;
 }
 
-export function PresetsDoPalco({ comoEstaHoje, onAplicar, ocupado, estilo = 'atual' }: Props) {
+export function PresetsDoPalco({ comoEstaHoje, onAplicar, ocupado, fotoPronta = true, estilo = 'atual' }: Props) {
   const doEstilo = presetsDoEstilo(useLayoutPresets({ tipo: 'palco_short' }).data ?? [], estilo);
   const reler = useRelerOPalco();
   const salvar = useSaveLayoutPreset(reler);
@@ -64,7 +68,7 @@ export function PresetsDoPalco({ comoEstaHoje, onAplicar, ocupado, estilo = 'atu
         />
         <Button variant="secundario"
           size="pq"
-          disabled={!nomeNovo.trim() || salvar.isPending}
+          disabled={!nomeNovo.trim() || !fotoPronta || salvar.isPending} title={fotoPronta ? undefined : FOTO_INCOMPLETA}
           onClick={() =>
             salvar.mutate(
               { nome: nomeNovo.trim(), tipo: 'palco_short', payload: comoEstaHoje() },
@@ -125,8 +129,8 @@ export function PresetsDoPalco({ comoEstaHoje, onAplicar, ocupado, estilo = 'atu
                 <Button
                   size="pq"
                   variant="fantasma"
-                  title="Grava neste preset o palco que está montado agora"
-                  disabled={ocupado || regravar.isPending}
+                  title={fotoPronta ? 'Grava neste preset o palco que está montado agora' : FOTO_INCOMPLETA}
+                  disabled={ocupado || !fotoPronta || regravar.isPending}
                   onClick={() => regravar.mutate({ id: preset.id, body: { payload: comoEstaHoje() } })}
                 >
                   <Icon name="refresh-cw" />
