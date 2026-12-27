@@ -134,3 +134,6 @@ export function tomDaNota(short: ShortSugerido): TomDoSelo {
 export function foiCancelado({ concluido, erro, passos }: ProgressoRender): boolean {
   return concluido && !erro && passos.some((passo) => passo.status !== 'concluido');
 }
+
+/** O id do card na página: quem leva a um trecho rola a coluna até ele. */
+export const idDoCard = (shortId: string) => `trecho-${shortId}`;
