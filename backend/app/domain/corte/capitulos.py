@@ -100,6 +100,26 @@ def por_capitulos(texto: str, novos: Sequence[Capitulo], antes_de: str = "") -> 
     return f"{texto[:onde]}{lista}\n\n{texto[onde:]}"
 
 
+def sem_capitulos(texto: str) -> str:
+    """O texto sem lista nenhuma e sem o "Capítulos:" de cima; o resto fica byte a byte."""
+    while bloco := _bloco(texto):
+        texto = _sem_o_bloco(texto, bloco)
+    return texto
+
+
+def _sem_o_bloco(texto: str, bloco: list[_LinhaDeCapitulo]) -> str:
+    antes, depois = texto[: bloco[0].de], texto[bloco[-1].ate :]
+    linhas = antes.rstrip().splitlines(keepends=True)
+    if linhas and _e_cabecalho(linhas[-1]):
+        antes = "".join(linhas[:-1])
+    # As linhas em branco dos dois lados da lista virariam um buraco.
+    return antes + depois.lstrip("\r\n") if depois.strip() else antes.rstrip()
+
+
+def _e_cabecalho(linha: str) -> bool:
+    return re.findall(r"\w+", linha.lower()) in _CABECALHOS
+
+
 def _quebra(resto: str) -> str:
     return "\r\n" if resto.startswith("\r\n") else "\n"
 
@@ -124,7 +144,7 @@ def _bloco(texto: str) -> list[_LinhaDeCapitulo]:
         elif linha.strip():
             if bloco:
                 break
-            sob_o_cabecalho = re.findall(r"\w+", linha.lower()) in _CABECALHOS
+            sob_o_cabecalho = _e_cabecalho(linha)
     return bloco
 
 
@@ -205,18 +225,22 @@ def capitulos_no_video(
 
 
 def capitulos_mostrados(
-    presos: Sequence[CapituloNaLive], trechos: Sequence[Trecho]
+    presos: Sequence[CapituloNaLive], trechos: Sequence[Trecho], emenda_seg: float = 0.0
 ) -> list[Capitulo]:
     """`capitulos_no_video` sem os que ficaram com menos de 10 s: um só faz o YouTube ignorar a
-    lista inteira. Eles seguem presos à live, e voltam se o trecho deles voltar."""
-    return [capitulo for _, capitulo in _mostrados(presos, trechos)]
+    lista inteira. Eles seguem presos à live, e voltam se o trecho deles voltar.
+
+    `emenda_seg` é quanto cada trecho dura a mais no arquivo do que na conta: o render o fecha
+    num quadro inteiro, e com dezenas de emendas isso passa de um segundo.
+    """
+    return [capitulo for _, capitulo in _mostrados(presos, trechos, emenda_seg)]
 
 
 def _mostrados(
-    presos: Sequence[CapituloNaLive], trechos: Sequence[Trecho]
+    presos: Sequence[CapituloNaLive], trechos: Sequence[Trecho], emenda_seg: float = 0.0
 ) -> list[tuple[int, Capitulo]]:
-    postos = _projetar(presos, trechos)
-    fim = sum(acaba - comeca for comeca, acaba in trechos)
+    postos = _projetar(presos, trechos, emenda_seg)
+    fim = sum(acaba - comeca + emenda_seg for comeca, acaba in trechos)
     ficam = [postos[i] for i in sem_os_curtos([float(c.inicio_seg) for _, c in postos], fim)]
     return [
         (dono, Capitulo(c.inicio_seg if n else 0, c.titulo)) for n, (dono, c) in enumerate(ficam)
@@ -242,7 +266,7 @@ def sem_os_curtos(inicios: Sequence[float], fim: float) -> list[int]:
 
 
 def _projetar(
-    presos: Sequence[CapituloNaLive], trechos: Sequence[Trecho]
+    presos: Sequence[CapituloNaLive], trechos: Sequence[Trecho], emenda_seg: float = 0.0
 ) -> list[tuple[int, Capitulo]]:
     trocas: list[tuple[int, float]] = []
     acumulado = 0.0
@@ -253,7 +277,7 @@ def _projetar(
             # O que nenhum capítulo cobre segue no que está tocando.
             if dono is not None and (not trocas or trocas[-1][0] != dono):
                 trocas.append((dono, acumulado + de - comeca))
-        acumulado += acaba - comeca
+        acumulado += acaba - comeca + emenda_seg
     return _sem_sobras(presos, trocas, acumulado)
 
 

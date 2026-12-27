@@ -15,7 +15,7 @@ from app.infrastructure import youtube_api
 from app.models import Corte, MetadadoCorte, Projeto
 from app.services import capa_do_envio, conta_do_destino, envio_unico, studio_youtube, trava_de_capa
 from app.services import depois_do_envio as passos
-from app.services.capitulos_do_corte import descricao_do_final
+from app.services import descricao_do_envio as da_descricao
 from app.services.media_retention import MediaRetentionService
 from app.services.validacao_publicacao import ValidacaoPublicacaoService
 from google.auth.transport.requests import Request
@@ -394,13 +394,19 @@ class YouTubeService:
             sem_capa=sem_capa,
         )
 
+        operational_info("YouTube", "Logando como API do Google...")
+        # D-645: rede, fora do loop. Antes dos capítulos: a IA demora, e o canal pode mudar (RN-31).
+        creds, err_msg = await asyncio.to_thread(YouTubeService._get_credentials)
+        if not creds:
+            return {"status": "erro", "mensagem": err_msg}
+
         # Do banco (fonte de verdade): o título sem o 🔥, os capítulos no tempo do vídeo (RN-74).
         if meta_db:
+            meta_db, descricao = await da_descricao.para_subir(meta_db, corte)
             titulo_raw = meta_db.titulo_youtube or ""
             titulo = (
                 titulo_raw.lstrip("🔥 ").strip() if titulo_raw.startswith("🔥 ") else titulo_raw
             )
-            descricao = (await asyncio.to_thread(descricao_do_final, meta_db, corte)).texto
             tags = json.loads(meta_db.tags_youtube or "[]")
         else:
             # Fallback: tenta ler do metadados.txt se existir
@@ -430,15 +436,9 @@ class YouTubeService:
                         descricao += line + "\n"
                     elif current_section == "tags":
                         tags.extend([t.strip() for t in line_str.split(",") if t.strip()])
-            descricao = descricao.strip()
+            descricao = da_descricao.do_arquivo(descricao)
 
         operational_info("YouTube", f"Título que será enviado: {titulo!r}")
-        operational_info("YouTube", "Logando como API do Google...")
-        # D-645: renovar o token é uma chamada de REDE ao Google — fora do loop.
-        creds, err_msg = await asyncio.to_thread(YouTubeService._get_credentials)
-        if not creds:
-            return {"status": "erro", "mensagem": err_msg}
-
         try:
 
             def _run_upload():
