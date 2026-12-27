@@ -1,6 +1,5 @@
 import type { PalcoShortPreset } from '@/types/presets';
 import { recorteInicial, type Limites, type Retangulo } from './arrastarSlot';
-import { temLugarProprio } from './previaLegenda';
 import type { AtualizarShortBody, ShortSugerido } from './shortsApi';
 
 // D-552: o que gravar quando o operador escolhe um palco salvo.
@@ -17,6 +16,47 @@ import type { AtualizarShortBody, ShortSugerido } from './shortsApi';
 // Esta função é a tradução preset → PATCH, e mora fora do componente porque é
 // onde um erro caberia: trocar um campo por outro aqui produz um palco
 // plausível e errado, que ninguém percebe olhando a tela.
+
+/**
+ * Os campos do palco: o nome no preset, o nome no trecho e o vazio, que é "não decidiu, herda".
+ *
+ * Campo novo do palco entra AQUI, e só aqui: aplicar, fotografar, seguir o padrão e simular saem
+ * desta lista. Cada um tinha a sua, e o tamanho das janelas (D-561) e o lugar da legenda
+ * se perderam por faltar numa delas.
+ */
+export const CAMPOS_DO_PALCO = [
+  { noPreset: 'arranjo', noTrecho: 'arranjo_palco', vazio: '' },
+  { noPreset: 'janela_cheia', noTrecho: 'janela_cheia', vazio: '' },
+  { noPreset: 'recortes', noTrecho: 'recortes_palco', vazio: {} },
+  { noPreset: 'ajustes', noTrecho: 'ajustes_palco', vazio: {} },
+  // `fundo` no preset é a TEXTURA (D-552), e não a cor da paleta que `fundo_palco` guarda. Preset
+  // mais antigo traz uma chave de cor aqui: ela não casa com textura nenhuma e cai no padrão do canal.
+  { noPreset: 'fundo', noTrecho: 'fundo_editorial', vazio: '' },
+  // D-563: a legenda faz parte do palco — é a camada que vai por cima dele, e a cor do realce foi
+  // escolhida OLHANDO para o fundo.
+  { noPreset: 'legenda_cor', noTrecho: 'legenda_cor', vazio: '' },
+  { noPreset: 'legenda_fonte', noTrecho: 'legenda_fonte', vazio: '' },
+  { noPreset: 'legenda_x', noTrecho: 'legenda_x', vazio: 0 },
+  { noPreset: 'legenda_y', noTrecho: 'legenda_y', vazio: 0 },
+  { noPreset: 'legenda_largura', noTrecho: 'legenda_largura', vazio: 0 },
+  // D-594: a aparência do gancho NÃO entra. Ela tem preset próprio, e um palco que a carregasse
+  // daria dois donos para a cor do mesmo letreiro.
+] as const satisfies readonly {
+  noPreset: keyof PalcoShortPreset;
+  noTrecho: keyof AtualizarShortBody & keyof ShortSugerido;
+  vazio: unknown;
+}[];
+
+type CampoNoPreset = (typeof CAMPOS_DO_PALCO)[number]['noPreset'];
+// O campo que entrar no tipo do preset e faltar na lista para o build aqui, com o nome dele.
+type ForaDaLista = Exclude<keyof PalcoShortPreset, CampoNoPreset | 'estilo' | 'palco'>;
+const _nenhumFora: ForaDaLista extends never ? true : ForaDaLista = true;
+void _nenhumFora;
+
+/** O trecho que não decide nada do palco. */
+const PALCO_VAZIO: AtualizarShortBody = Object.fromEntries(
+  CAMPOS_DO_PALCO.map(({ noTrecho, vazio }) => [noTrecho, vazio]),
+);
 
 /**
  * O corpo do PATCH para aplicar `payload` como palco deste short.
@@ -40,38 +80,18 @@ export function mudancaDoPalco(
 ): AtualizarShortBody {
   if (!payload) return { palco_short_preset: presetId };
 
+  // Todos os campos, com o vazio explícito: um preset antigo pode não ter a chave, e `undefined`
+  // no PATCH significa "não mexa" — deixaria o short com metade do palco novo e metade do antigo.
   return {
     palco_short_preset: presetId,
-    // Cada campo com o seu default explícito: um preset antigo pode não ter a
-    // chave, e `undefined` no PATCH significa "não mexa" — o que deixaria o
-    // short com metade do palco novo e metade do antigo.
-    arranjo_palco: payload.arranjo ?? '',
-    janela_cheia: payload.janela_cheia ?? '',
-    recortes_palco: payload.recortes ?? {},
-    // D-561: o tamanho das janelas vem junto. Sem isto o preset descrevia meio
-    // palco — arranjo e recortes vinham, o tamanho voltava ao do arranjo — e
-    // parecia ter funcionado. Preset antigo não tem a chave, e `{}` é a
-    // resposta certa: nenhum ajuste, ou seja, o tamanho que o arranjo monta.
-    ajustes_palco: payload.ajustes ?? {},
-    // `fundo` no preset é a TEXTURA (D-552), e não a cor da paleta que o campo
-    // guardava quando a D-509 o criou. Presets salvos antes disso trazem uma
-    // chave de cor aqui; ela não casa com nenhuma textura e o resolvedor cai no
-    // padrão do canal — degradar para o default é melhor que recusar o preset.
-    fundo_editorial: payload.fundo ?? '',
-    // D-563: a legenda faz parte do palco — é a camada que vai por cima dele, e
-    // a cor do realce foi escolhida OLHANDO para o fundo. Deixá-la de fora
-    // faria o preset entregar o palco certo com o realce do trecho anterior.
-    legenda_cor: payload.legenda_cor ?? '',
-    legenda_fonte: payload.legenda_fonte ?? '',
-    // E o lugar dela também. Zero é "este preset não decide": o trecho volta a
-    // herdar, em vez de ficar com o lugar que tinha no palco anterior.
-    legenda_x: payload.legenda_x ?? 0,
-    legenda_y: payload.legenda_y ?? 0,
-    legenda_largura: payload.legenda_largura ?? 0,
-    // D-594: a aparência do gancho SAIU daqui. Ela tem preset próprio, e um
-    // palco que a carregasse daria dois donos para a cor do mesmo letreiro.
+    ...Object.fromEntries(
+      CAMPOS_DO_PALCO.map(({ noPreset, noTrecho, vazio }) => [noTrecho, payload[noPreset] ?? vazio]),
+    ),
   };
 }
+
+const decidido = (valor: unknown) =>
+  valor && typeof valor === 'object' ? Object.keys(valor).length > 0 : Boolean(valor);
 
 /**
  * O trecho decidiu alguma parte do palco — espelho de `_tem_palco_proprio`.
@@ -81,17 +101,7 @@ export function mudancaDoPalco(
  * operador via "ajustado" num trecho em que nunca tinha tocado.
  */
 export function temPalcoProprio(short: ShortSugerido): boolean {
-  return Boolean(
-    short.arranjo_palco ||
-      short.janela_cheia ||
-      short.fundo_editorial ||
-      short.legenda_cor ||
-      short.legenda_fonte ||
-      temLugarProprio(short) ||
-      short.palco_preset ||
-      Object.keys(short.ajustes_palco ?? {}).length > 0 ||
-      Object.keys(short.recortes_palco ?? {}).length > 0,
-  );
+  return Boolean(short.palco_preset) || CAMPOS_DO_PALCO.some(({ noTrecho }) => decidido(short[noTrecho]));
 }
 
 /**
@@ -99,17 +109,8 @@ export function temPalcoProprio(short: ShortSugerido): boolean {
  * decidiu sobre o palco, e só isso — bordas e gancho não são do palco.
  */
 export const SEGUIR_O_PALCO_PADRAO: AtualizarShortBody = {
+  ...PALCO_VAZIO,
   palco_short_preset: '',
-  arranjo_palco: '',
-  janela_cheia: '',
-  recortes_palco: {},
-  ajustes_palco: {},
-  fundo_editorial: '',
-  legenda_cor: '',
-  legenda_fonte: '',
-  legenda_x: 0,
-  legenda_y: 0,
-  legenda_largura: 0,
   palco_preset: '',
 };
 
@@ -166,18 +167,7 @@ export function mudancaDoArranjo(
  * entrasse — foi assim que `fundo` e `ajustes` chegaram errados na D-561.
  */
 export function palcoDoShort(short: ShortSugerido): PalcoShortPreset {
-  return {
-    arranjo: short.arranjo_palco,
-    janela_cheia: short.janela_cheia,
-    recortes: short.recortes_palco ?? {},
-    ajustes: short.ajustes_palco ?? {},
-    // `fundo` no preset é a TEXTURA (`fundo_editorial`), não a chave de cor
-    // da paleta que `fundo_palco` guarda — a troca que a D-561 corrigiu.
-    fundo: short.fundo_editorial ?? '',
-    legenda_cor: short.legenda_cor ?? '',
-    legenda_fonte: short.legenda_fonte ?? '',
-    legenda_x: short.legenda_x ?? 0,
-    legenda_y: short.legenda_y ?? 0,
-    legenda_largura: short.legenda_largura ?? 0,
-  };
+  return Object.fromEntries(
+    CAMPOS_DO_PALCO.map(({ noPreset, noTrecho, vazio }) => [noPreset, short[noTrecho] ?? vazio]),
+  ) as unknown as PalcoShortPreset;
 }
