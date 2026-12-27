@@ -309,14 +309,14 @@ async def _soltar_quem_apontava(db: AsyncSession, preset_id: str) -> None:
     tela dizia "padrao do canal". O trecho marcado com o palco apagado aparecia
     como quem segue o padrao do corte, tendo palco proprio.
     """
-    for coluna in (
-        Corte.palco_padrao,
-        Corte.gancho_padrao,
-        Corte.palco_short_preset,
-        Short.palco_preset,
-        Short.palco_short_preset,
+    for modelo, coluna in (
+        (Corte, Corte.palco_padrao),
+        (Corte, Corte.gancho_padrao),
+        (Corte, Corte.palco_short_preset),
+        (Short, Short.palco_preset),
+        (Short, Short.palco_short_preset),
     ):
-        await db.execute(update(coluna.class_).where(coluna == preset_id).values({coluna.key: ""}))
+        await db.execute(update(modelo).where(coluna == preset_id).values({coluna: ""}))
 
 
 @router.delete("/layout/{preset_id}", status_code=204, response_class=Response)
