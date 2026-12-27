@@ -1,6 +1,5 @@
 import {
   memo,
-  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -11,22 +10,24 @@ import {
 import { createPortal } from 'react-dom';
 import { useEscFecha } from '@/hooks/useEscFecha';
 import { useFuncaoEstavel } from '@/hooks/useFuncaoEstavel';
-import WaveSurfer from 'wavesurfer.js';
-import { criarRegioes } from '@/shared/onda/criarRegioes';
+import type WaveSurfer from 'wavesurfer.js';
+import { criarOnda } from '@/shared/onda/criarOnda';
+import { PX_POR_SEGUNDO, ampliar, queryShadow } from '@/shared/onda/eixoDaOnda';
+import { useAgulhaDaOnda } from '@/shared/onda/useAgulhaDaOnda';
+import { useZoomNaRoda } from '@/shared/onda/useZoomNaRoda';
 import type { AlertaConferir, Desvio } from '@/types/models';
 import { drawRegions, type RegionsInstance } from './regioesDaOnda';
 import {
-  ATRIBUTO_DA_AGULHA,
   TOKEN_DA_AGULHA,
   atualizarRotuloDaAgulha,
-  criarRotuloDaAgulha,
+  garantirRotuloDaAgulha,
   marcarSobAgulha,
   textoDaAgulha,
   trechoSobAgulha,
 } from './agulhaDaOnda';
 import { AlertasConferir } from './AlertasConferir';
 import { LegendaDaTimeline } from './LegendaDaTimeline';
-import { queryShadow, useArrastoDaOnda } from './arrastoDaOnda';
+import { useArrastoDaOnda } from './arrastoDaOnda';
 import { FORCA_DO_TOCADO, ligarCoresDaOnda, useOndaNoTema } from './ondaPorEstado';
 import type { PlayerHandle } from '@/hooks/useVideoPlayer';
 import { Tooltip } from '@/components/ui/tooltip';
@@ -99,9 +100,6 @@ const SEM_ALERTAS: AlertaConferir[] = [];
 // D-1150 (§3.3): o que fica é aceso, sem véu. D-1272 (Paulo, opção A): íris suave, não o vidro branco.
 const COR_DO_CORTE = 'var(--cc-iris-suave)';
 const TIMECODE_SLOTS = 7;
-const ZOOM_MIN = 0.1;
-const ZOOM_MAX = 20;
-const ZOOM_STEP_WHEEL = 1.1;
 // AUDITORIA-v2 §7 (CP7): opcoes de velocidade do menu ⚙ do Workbench.
 const SPEED_OPTIONS = [0.5, 1, 1.5, 2] as const;
 // WaveSurfer aceita 'auto' para preencher o container, e a onda ocupa a altura
@@ -215,14 +213,12 @@ function Waveform({
 }: WaveformProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
-  const cursorRef = useRef<HTMLElement | null>(null);
   // D-1150: o trecho sob a agulha ganha o contorno `cc-aviso` (§7.3); -1 = no que fica.
   const sobAgulhaRef = useRef(-1);
   const wsRef = useRef<WaveSurfer | null>(null);
   const regionsRef = useRef<RegionsInstance | null>(null);
   const repintarRef = useRef<(() => void) | null>(null);
   const wsReadyRef = useRef(false);
-  const lastVideoTimeRef = useRef<{ onda: WaveSurfer; tempo: number } | null>(null);
   const ctrlClickRef = useRef(false);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -324,26 +320,15 @@ function Waveform({
     // estado por cima. A agulha (D-1150) é CSS: o `var()` dela acompanha a troca de tema.
     const corDaOnda = root.getPropertyValue('--cc-onda').trim() || 'gray';
 
-    const regions = criarRegioes();
-    regionsRef.current = regions;
-
-    const ws = WaveSurfer.create({
-      container: containerRef.current,
-      waveColor: corDaOnda,
-      progressColor: withAlpha(corDaOnda, FORCA_DO_TOCADO),
-      cursorColor: `var(${TOKEN_DA_AGULHA})`,
-      cursorWidth: 2,
-      barWidth: 1.5,
-      barGap: 0.6,
-      height: 'auto',
-      autoCenter: false,
-      autoScroll: false,
-      minPxPerSec: 50 * latestRef.current.zoomLevel,
+    const { onda: ws, regioes: regions } = criarOnda(containerRef.current, {
+      zoom: latestRef.current.zoomLevel,
+      altura: 'auto',
+      cor: corDaOnda,
+      corTocada: withAlpha(corDaOnda, FORCA_DO_TOCADO),
+      corDaAgulha: `var(${TOKEN_DA_AGULHA})`,
     });
-
-    ws.registerPlugin(regions);
+    regionsRef.current = regions;
     repintarRef.current = ligarCoresDaOnda(ws, regions, containerRef.current);
-    ws.setVolume(0);
     wsRef.current = ws;
 
     const container = containerRef.current;
@@ -368,13 +353,6 @@ function Waveform({
       latestRef.current.onLoadingChange?.(false);
       const l = latestRef.current;
       drawRegions(regions, l.inicioSeg, l.fimSeg, l.desvios, l.audioOffsetSec, l.locked, l.alertas, COR_DO_CORTE, sobAgulhaRef.current);
-      requestAnimationFrame(() => {
-        const cursor = queryShadow(containerRef.current, '.cursor');
-        cursorRef.current = cursor;
-        if (!cursor || cursor.querySelector(`[${ATRIBUTO_DA_AGULHA}]`)) return;
-        cursor.style.overflow = 'visible';
-        cursor.appendChild(criarRotuloDaAgulha());
-      });
     });
 
     ws.on('error', () => {
@@ -412,78 +390,24 @@ function Waveform({
     };
   }, [audioSrc, waveformPeaksSrc]);
 
-  useEffect(() => {
-    let frame = 0;
-    const tick = () => {
-      frame = requestAnimationFrame(tick);
-      const ws = wsRef.current;
-      if (!ws || !wsReadyRef.current) return;
-      let cursor = cursorRef.current;
-      if (!cursor || !cursor.isConnected) {
-        cursor = queryShadow(containerRef.current, '.cursor');
-        cursorRef.current = cursor;
-        if (cursor && !cursor.querySelector(`[${ATRIBUTO_DA_AGULHA}]`)) {
-          cursor.style.overflow = 'visible';
-          cursor.appendChild(criarRotuloDaAgulha());
-        }
-      }
-      if (!cursor) return;
-      const duration = ws.getDuration();
-      if (duration <= 0) return;
+  const { centrar } = useAgulhaDaOnda({
+    containerRef,
+    lerOnda: () => (wsReadyRef.current ? wsRef.current : null),
+    lerPlayer: () => {
       const player = latestRef.current.playerRef?.current;
       const videoTime = player ? player.getCurrentTime() : latestRef.current.currentTime;
-      const wsTime = videoTime - latestRef.current.audioOffsetSec;
-      const progress = Math.max(0, Math.min(1, wsTime / duration));
-      // D-659: só escreve quando a posição muda. Compara com o DOM, e não com
-      // o último valor escrito aqui: o wavesurfer também move o cursor (clique
-      // na onda), e uma cópia local ficaria velha — o cursor grudaria.
-      const left = `${progress * 100}%`;
-      if (cursor.style.left !== left) cursor.style.left = left;
-      atualizarRotuloDaAgulha(cursor, textoDaAgulha(videoTime, latestRef.current.inicioSeg));
+      return { segundos: videoTime - latestRef.current.audioOffsetSec, tocando: player?.isPlaying() ?? false };
+    },
+    aoMover: (agulha, segundos) => {
+      const videoTime = segundos + latestRef.current.audioOffsetSec;
+      garantirRotuloDaAgulha(agulha);
+      atualizarRotuloDaAgulha(agulha, textoDaAgulha(videoTime, latestRef.current.inicioSeg));
       const sob = trechoSobAgulha(latestRef.current.desvios, videoTime);
-      if (sob !== sobAgulhaRef.current) {
-        sobAgulhaRef.current = sob;
-        marcarSobAgulha(regionsRef.current?.getRegions() ?? [], sob);
-      }
-
-      // A primeira leitura de cada onda também conta como salto: se o vídeo chegou ao
-      // corte antes de ela ficar pronta (ou o áudio foi recarregado com ele parado),
-      // o salto já passou, e a onda ficaria no começo do áudio.
-      const prev = lastVideoTimeRef.current;
-      lastVideoTimeRef.current = { onda: ws, tempo: videoTime };
-      const jumped = prev?.onda !== ws || Math.abs(videoTime - prev.tempo) > 0.75;
-      const playing = player?.isPlaying() ?? false;
-      if (!jumped && !playing) return;
-
-      const scroller = queryShadow(containerRef.current, '.scroll');
-      if (!scroller) return;
-      const cursorPx = progress * scroller.scrollWidth;
-
-      const viewLeft = scroller.scrollLeft;
-      const viewRight = viewLeft + scroller.clientWidth;
-      const margin = 16;
-      if (jumped || cursorPx < viewLeft + margin || cursorPx > viewRight - margin) {
-        scroller.scrollLeft = Math.max(0, cursorPx - scroller.clientWidth / 2);
-      }
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, []);
-
-  const centerWaveformOnCursor = useCallback(() => {
-    if (!wsReadyRef.current) return;
-    const scroller = queryShadow(containerRef.current, '.scroll');
-    const ws = wsRef.current;
-    if (!scroller || !ws) return;
-    const duration = ws.getDuration();
-    if (duration <= 0) return;
-    const player = latestRef.current.playerRef?.current;
-    const videoTime = player ? player.getCurrentTime() : latestRef.current.currentTime;
-    const wsTime = videoTime - latestRef.current.audioOffsetSec;
-    const progress = Math.max(0, Math.min(1, wsTime / duration));
-    const cursorPx = progress * scroller.scrollWidth;
-    scroller.scrollLeft = Math.max(0, cursorPx - scroller.clientWidth / 2);
-  }, []);
+      if (sob === sobAgulhaRef.current) return;
+      sobAgulhaRef.current = sob;
+      marcarSobAgulha(regionsRef.current?.getRegions() ?? [], sob);
+    },
+  });
 
   useEffect(() => {
     const regions = regionsRef.current;
@@ -493,30 +417,19 @@ function Waveform({
 
   useEffect(() => {
     if (!wsReadyRef.current) return;
-    wsRef.current?.zoom(50 * zoomLevel);
-    requestAnimationFrame(() => requestAnimationFrame(centerWaveformOnCursor));
-  }, [centerWaveformOnCursor, zoomLevel]);
+    wsRef.current?.zoom(PX_POR_SEGUNDO * zoomLevel);
+    requestAnimationFrame(() => requestAnimationFrame(() => centrar()));
+  }, [centrar, zoomLevel]);
 
   useEffect(() => {
-    centerWaveformOnCursor();
-  }, [centerWaveformOnCursor, scrollToCursorNonce]);
+    centrar();
+  }, [centrar, scrollToCursorNonce]);
 
-  useEffect(() => {
-    const node = wrapperRef.current;
-    if (!node) return;
-    const handler = (e: WheelEvent) => {
-      if (!(e.ctrlKey || e.metaKey)) return;
-      e.preventDefault();
-      e.stopPropagation();
-      const factor = e.deltaY < 0 ? ZOOM_STEP_WHEEL : 1 / ZOOM_STEP_WHEEL;
-      const current = latestRef.current.zoomLevel;
-      const next = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, current * factor));
-      if (next !== current) latestRef.current.onZoomChange(next);
-    };
-    node.addEventListener('wheel', handler, { passive: false, capture: true });
-    return () =>
-      node.removeEventListener('wheel', handler, { capture: true } as EventListenerOptions);
-  }, []);
+  useZoomNaRoda(wrapperRef, (fator) => {
+    const atual = latestRef.current.zoomLevel;
+    const proximo = ampliar(atual, fator);
+    if (proximo !== atual) latestRef.current.onZoomChange(proximo);
+  });
 
   const timecodes = useMemo(() => buildTimecodes(inicioSeg, fimSeg), [inicioSeg, fimSeg]);
 
@@ -1079,11 +992,11 @@ export function TimelinePanel({
   }
 
   function handleZoomIn() {
-    setZoomLevel((v) => Math.min(v * 1.5, ZOOM_MAX));
+    setZoomLevel((v) => ampliar(v, 1.5));
   }
 
   function handleZoomOut() {
-    setZoomLevel((v) => Math.max(v / 1.5, ZOOM_MIN));
+    setZoomLevel((v) => ampliar(v, 1 / 1.5));
   }
 
   function handleRefreshAudio() {

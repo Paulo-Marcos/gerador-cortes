@@ -1,6 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import WaveSurfer from 'wavesurfer.js';
-import { criarRegioes } from '@/shared/onda/criarRegioes';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import type WaveSurfer from 'wavesurfer.js';
+import type { criarRegioes } from '@/shared/onda/criarRegioes';
+import { criarOnda } from '@/shared/onda/criarOnda';
+import {
+  PX_POR_SEGUNDO,
+  ZOOM_MAXIMO,
+  ZOOM_MINIMO,
+  ampliar,
+  medirEixo,
+  queryShadow,
+} from '@/shared/onda/eixoDaOnda';
+import { useAgulhaDaOnda } from '@/shared/onda/useAgulhaDaOnda';
+import { useZoomNaRoda } from '@/shared/onda/useZoomNaRoda';
 import { Button } from '@/components/ui/button';
 import {
   arrasteDoSegmento,
@@ -34,10 +45,10 @@ import { Icon } from '@/upgrade/Icon';
 // pin — e travadas por duas features. Generalizá-lo para servir a dois donos
 // faria dele o lugar onde os dois quebram juntos.
 //
-// O que se compartilha é a BIBLIOTECA e as convenções: mesmo wavesurfer, mesmo
-// plugin de regiões, mesma escala de zoom (50px/s × nível), mesmos picos vindos
-// prontos do backend. O operador reconhece o instrumento; o código não herda a
-// bagagem.
+// O que se compartilha é o MOTOR (`shared/onda`): criar a onda, o eixo de tempo, a agulha
+// quadro a quadro, a rolagem e o zoom. Cada tela fica com as suas regiões e botões. Quando
+// cada uma tinha o próprio motor, a agulha daqui andava em degraus atrás do som e a onda pulava.
+//
 // ## D-558: a régua tinha zoom, e mesmo assim não dava para trabalhar nela
 //
 // A D-551 fez zoom 1 = "o corte inteiro cabendo na régua", medindo px/s como
@@ -59,17 +70,8 @@ import { Icon } from '@/upgrade/Icon';
 // resposta certa não era espremer a onda até tudo caber — era ROLAR até o
 // trecho em foco, que é o que o editor faz e o que `centrarEm` faz aqui.
 
-/** O px/s do editor de bruto (`TimelinePanel`). Zoom 1 = a escala de lá. */
-const PX_POR_SEGUNDO = 50;
-
-const ZOOM_MINIMO = 0.1;
-const ZOOM_MAXIMO = 20;
-/** Passo dos botões e da roda — multiplicativo, como no editor. */
+/** Passo dos botões — multiplicativo, como no editor. */
 const FATOR_DO_BOTAO = 1.5;
-const FATOR_DA_RODA = 1.1;
-
-/** Quanto o cursor pode chegar perto da borda antes da janela correr atrás. */
-const MARGEM_DO_CURSOR = 24;
 
 // A onda em altura FIXA, e a caixa um pouco maior que ela.
 //
@@ -103,6 +105,9 @@ interface Props {
   picos: readonly number[];
   shorts: ShortSugerido[];
   emFoco: ShortSugerido | null;
+  /** O player do bruto: a agulha lê o tempo direto dele, a cada quadro. */
+  video?: RefObject<HTMLVideoElement | null>;
+  /** O tempo que a tela conhece, para a régua sem player. */
   tempoAtual: number;
   onSeek: (segundos: number) => void;
   onBordas: (shortId: string, bordas: Partial<Bordas>, focar?: Borda) => void;
@@ -200,25 +205,13 @@ function desenhar(plugin: Plugin, shorts: ShortSugerido[], emFoco: ShortSugerido
   }
 }
 
-/**
- * Rola a régua até `segundos` ficar no meio da janela visível.
- *
- * É a peça que substitui o "cabe tudo" da D-551. Com a onda maior que o painel,
- * abrir no minuto zero mostraria silêncio — e os blocos, que são virtualizados,
- * nem entrariam no DOM. Rolar até o trecho em foco resolve os dois de uma vez.
- */
-function centrarEm(ws: WaveSurfer, segundos: number, zoom: number): void {
-  const visivel = ws.getWidth();
-  if (visivel <= 0) return;
-  ws.setScroll(Math.max(0, segundos * PX_POR_SEGUNDO * zoom - visivel / 2));
-}
-
 export function ReguaDeOnda({
   corteId,
   duracaoSeg,
   picos,
   shorts,
   emFoco,
+  video,
   tempoAtual,
   onSeek,
   onBordas,
@@ -263,6 +256,25 @@ export function ReguaDeOnda({
     zoom,
   };
 
+  // ── a agulha segue o player, e a vista segue a agulha ──────────────────
+  const { acompanhar, centrar } = useAgulhaDaOnda({
+    containerRef: caixa,
+    lerOnda: () => (pronta.current ? onda.current : null),
+    lerPlayer: () => {
+      const el = video?.current;
+      return { segundos: el ? el.currentTime : tempoAtual, tocando: el ? !el.paused : false };
+    },
+    aCadaQuadro: Boolean(video),
+    respeitarAMao: true,
+    // A régua abre no TRECHO, e não onde o vídeo está.
+    abrirNoVideo: false,
+    aoMover: (_agulha, _segundos, fracao) => {
+      const tocado = queryShadow(caixa.current, '.progress');
+      const width = `${fracao * 100}%`;
+      if (tocado && tocado.style.width !== width) tocado.style.width = width;
+    },
+  });
+
   // O gatilho é "já HÁ picos", e não "quais picos": o array chega uma vez e não
   // muda, e depender do conteúdo dele reintroduziria a recriação que a D-548
   // passou a tarde caçando.
@@ -273,26 +285,14 @@ export function ReguaDeOnda({
     if (!caixa.current || !temPicos) return;
 
     let cancelado = false;
-    const plugin = criarRegioes();
-    regioes.current = plugin;
-
-    const ws = WaveSurfer.create({
-      container: caixa.current,
-      waveColor: corDaOnda(85),
-      progressColor: corDaOnda(42),
-      cursorColor: 'var(--cc-iris-2)',
-      cursorWidth: 2,
-      barWidth: 1.5,
-      barGap: 0.6,
-      height: ALTURA_DA_ONDA,
-      autoCenter: false,
-      autoScroll: false,
-      minPxPerSec: PX_POR_SEGUNDO * atual.current.zoom,
+    const { onda: ws, regioes: plugin } = criarOnda(caixa.current, {
+      zoom: atual.current.zoom,
+      altura: ALTURA_DA_ONDA,
+      cor: corDaOnda(85),
+      corTocada: corDaOnda(42),
+      corDaAgulha: 'var(--cc-iris-2)',
     });
-    ws.registerPlugin(plugin);
-    // Mudo: quem toca é o `<video>` ao lado. Dois áudios do mesmo arquivo
-    // tocando juntos sairiam em eco e fora de fase.
-    ws.setVolume(0);
+    regioes.current = plugin;
     onda.current = ws;
 
     ws.on('interaction', (segundos: number) => atual.current.onSeek(segundos));
@@ -319,7 +319,7 @@ export function ReguaDeOnda({
         // A régua abre NO TRECHO, e não no minuto zero. A 50px/s um bruto de
         // sete minutos tem 21 mil pixels, e o bloco que interessa quase nunca
         // cai nos primeiros mil.
-        centrarEm(ws, atual.current.emFoco?.inicio_seg ?? 0, atual.current.zoom);
+        centrar(atual.current.emFoco?.inicio_seg ?? 0);
         setProntidao((n) => n + 1);
         return;
       }
@@ -376,9 +376,8 @@ export function ReguaDeOnda({
       atual.current.onBordas(alvo.id, travadas, borda);
     });
 
-    // Os picos vêm prontos do backend; o arquivo entra só para o wavesurfer ter
-    // duração e poder posicionar o cursor. O navegador já o tem em cache — é o
-    // mesmo `src` do player ao lado.
+    // Os picos vêm prontos do backend; o arquivo entra só para o wavesurfer ter duração, que é
+    // a mesma dos picos: o backend os mede sobre o arquivo inteiro.
     void ws.load(
       brutoUrl(corteId),
       [atual.current.picos as number[]],
@@ -404,7 +403,12 @@ export function ReguaDeOnda({
     // órfão: o plugin listava as cinco, nenhuma tinha pai, nada aparecia.
     //
     // Um refino de milissegundo na duração não justifica recarregar a onda.
-  }, [corteId, temPicos]);
+  }, [corteId, temPicos, centrar]);
+
+  // Sem player, a agulha anda quando a tela avisa.
+  useEffect(() => {
+    if (!video) acompanhar();
+  }, [video, tempoAtual, acompanhar]);
 
   // ── zoom, sem recarregar nada ──────────────────────────────────────────
   //
@@ -420,33 +424,25 @@ export function ReguaDeOnda({
   // de mudar a escala e repõe-se ele no meio depois. O trecho em foco continua
   // mandando na abertura da régua e na troca de candidato, que são os dois
   // momentos em que ele é, de fato, o assunto.
-  const zoomAnterior = useRef(zoom);
   useEffect(() => {
     const ws = onda.current;
-    if (!pronta.current || !ws) return;
+    const eixo = pronta.current ? medirEixo(caixa.current, ws) : null;
     try {
-      const visivel = ws.getWidth();
-      const centroSeg =
-        visivel > 0
-          ? (ws.getScroll() + visivel / 2) / (PX_POR_SEGUNDO * zoomAnterior.current)
-          : (atual.current.emFoco?.inicio_seg ?? 0);
-      ws.zoom(PX_POR_SEGUNDO * zoom);
-      centrarEm(ws, centroSeg, zoom);
+      const centroSeg = eixo && (eixo.rolador.scrollLeft + eixo.rolador.clientWidth / 2) / eixo.pxPorSegundo;
+      if (pronta.current) ws?.zoom(PX_POR_SEGUNDO * zoom);
+      if (centroSeg !== null) centrar(centroSeg);
     } catch {
       // `zoom` levanta se a onda ainda não tem duração. Não é motivo para
       // derrubar a tela: o próximo clique acerta.
     }
-    zoomAnterior.current = zoom;
-  }, [zoom]);
+  }, [zoom, centrar]);
 
   // ── trocar de trecho leva a janela junto ───────────────────────────────
   const idEmFoco = emFoco?.id;
   useEffect(() => {
-    const ws = onda.current;
-    if (!pronta.current || !ws || !idEmFoco) return;
     const alvo = atual.current.shorts.find((s) => s.id === idEmFoco);
-    if (alvo) centrarEm(ws, alvo.inicio_seg, atual.current.zoom);
-  }, [idEmFoco, prontidao]);
+    if (pronta.current && alvo) centrar(alvo.inicio_seg);
+  }, [idEmFoco, prontidao, centrar]);
 
   // ── os blocos, redesenhados quando os trechos mudam ────────────────────
   useEffect(() => {
@@ -456,53 +452,8 @@ export function ReguaDeOnda({
     desenhar(plugin, shorts, emFoco);
   }, [shorts, emFoco, prontidao]);
 
-  // ── o cursor segue o player, e a janela segue o cursor ─────────────────
-  const tempoAnterior = useRef(tempoAtual);
-  useEffect(() => {
-    const ws = onda.current;
-    if (!pronta.current || !ws) return;
-    const duracao = ws.getDuration() || 0;
-    if (duracao <= 0) return;
-    const instante = Math.min(tempoAtual, duracao);
-    ws.setTime(instante);
-
-    // Correr atrás do cursor SÓ quando ele sai da janela.
-    //
-    // Recentrar a cada quadro brigaria com o scroll que o operador acabou de
-    // dar com a mão: ele arrasta para ver o fim da frase, o player avança
-    // meio segundo, e a régua o joga de volta. Aqui a janela só se mexe
-    // quando de fato perdeu o cursor de vista — ou quando ele pulou.
-    const visivel = ws.getWidth();
-    const scroll = ws.getScroll();
-    const x = instante * PX_POR_SEGUNDO * atual.current.zoom;
-    const pulou = Math.abs(instante - tempoAnterior.current) > 0.75;
-    tempoAnterior.current = instante;
-    if (pulou || x < scroll + MARGEM_DO_CURSOR || x > scroll + visivel - MARGEM_DO_CURSOR) {
-      centrarEm(ws, instante, atual.current.zoom);
-    }
-  }, [tempoAtual]);
-
-  // Passo MULTIPLICATIVO, como o editor: somar 1 em 12 níveis é imperceptível,
-  // e somar 1 em 0,1 é um salto de dez vezes. Multiplicar dá o mesmo degrau
-  // percebido em toda a faixa.
-  const mudarZoom = useCallback((fator: number) => {
-    setZoom((n) => Math.min(ZOOM_MAXIMO, Math.max(ZOOM_MINIMO, n * fator)));
-  }, []);
-
-  // Ctrl+roda sobre a onda — o mesmo gesto do editor de bruto. `passive: false`
-  // porque precisamos do `preventDefault`: sem ele o navegador dá zoom na
-  // página inteira em vez de na régua.
-  useEffect(() => {
-    const alvo = caixa.current;
-    if (!alvo) return;
-    const naRoda = (evento: WheelEvent) => {
-      if (!evento.ctrlKey && !evento.metaKey) return;
-      evento.preventDefault();
-      mudarZoom(evento.deltaY < 0 ? FATOR_DA_RODA : 1 / FATOR_DA_RODA);
-    };
-    alvo.addEventListener('wheel', naRoda, { passive: false });
-    return () => alvo.removeEventListener('wheel', naRoda);
-  }, [mudarZoom]);
+  const mudarZoom = useCallback((fator: number) => setZoom((n) => ampliar(n, fator)), []);
+  useZoomNaRoda(caixa, mudarZoom);
 
   if (picos.length === 0) return null;
 
