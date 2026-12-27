@@ -49,15 +49,25 @@ export function useAgulhaDaOnda(opcoes: Opcoes) {
   // Guardada: procurá-la no shadow a cada quadro seria varrê-lo 60 vezes por segundo.
   const agulhaRef = useRef<{ onda: WaveSurfer; agulha: HTMLElement } | null>(null);
 
+  /** Sem alvo, vai à agulha e volta a segui-la. Com alvo (o zoom), quem seguia segue e quem soltou fica. */
   const centrar = useCallback((segundos?: number) => {
-    const { containerRef, lerOnda, lerPlayer, respeitarAMao = false } = atual.current;
+    const { containerRef, lerOnda, lerPlayer } = atual.current;
     const eixo = medirEixo(containerRef.current, lerOnda());
     if (!eixo) return;
     centrarEm(eixo, segundos ?? lerPlayer().segundos);
-    // Um alvo pedido (zoom, troca de trecho) é escolha do operador, como rolar à mão. Se a agulha
-    // estiver à vista, o próximo quadro volta a segui-la.
-    solta.current = respeitarAMao && segundos !== undefined;
+    if (segundos === undefined) solta.current = false;
+    // Fomos nós que rolamos: sem anotar, o próximo quadro tomaria isto pela mão do operador.
+    if (anterior.current) anterior.current.rolagem = eixo.rolador.scrollLeft;
   }, []);
+
+  /** Leva a vista a um ponto e solta a onda, como rolar à mão. Com a agulha à vista, ela volta a guiar. */
+  const mostrar = useCallback(
+    (segundos: number) => {
+      centrar(segundos);
+      solta.current = true;
+    },
+    [centrar],
+  );
 
   const acompanhar = useCallback(() => {
     const { containerRef, lerOnda, lerPlayer, respeitarAMao = false, abrirNoVideo = true, aoMover } = atual.current;
@@ -113,5 +123,5 @@ export function useAgulhaDaOnda(opcoes: Opcoes) {
     return () => cancelAnimationFrame(quadro);
   }, [aCadaQuadro, acompanhar]);
 
-  return { acompanhar, centrar };
+  return { acompanhar, centrar, mostrar };
 }

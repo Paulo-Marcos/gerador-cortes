@@ -257,7 +257,7 @@ export function ReguaDeOnda({
   };
 
   // ── a agulha segue o player, e a vista segue a agulha ──────────────────
-  const { acompanhar, centrar } = useAgulhaDaOnda({
+  const { acompanhar, centrar, mostrar } = useAgulhaDaOnda({
     containerRef: caixa,
     lerOnda: () => (pronta.current ? onda.current : null),
     lerPlayer: () => {
@@ -315,7 +315,7 @@ export function ReguaDeOnda({
         // A régua abre NO TRECHO, e não no minuto zero. A 50px/s um bruto de
         // sete minutos tem 21 mil pixels, e o bloco que interessa quase nunca
         // cai nos primeiros mil.
-        centrar(atual.current.emFoco?.inicio_seg ?? 0);
+        mostrar(atual.current.emFoco?.inicio_seg ?? 0);
         setProntidao((n) => n + 1);
         return;
       }
@@ -399,7 +399,7 @@ export function ReguaDeOnda({
     // órfão: o plugin listava as cinco, nenhuma tinha pai, nada aparecia.
     //
     // Um refino de milissegundo na duração não justifica recarregar a onda.
-  }, [corteId, temPicos, centrar]);
+  }, [corteId, temPicos, mostrar]);
 
   // Sem player, a agulha anda quando a tela avisa.
   useEffect(() => {
@@ -437,8 +437,8 @@ export function ReguaDeOnda({
   const idEmFoco = emFoco?.id;
   useEffect(() => {
     const alvo = atual.current.shorts.find((s) => s.id === idEmFoco);
-    if (pronta.current && alvo) centrar(alvo.inicio_seg);
-  }, [idEmFoco, prontidao, centrar]);
+    if (pronta.current && alvo) mostrar(alvo.inicio_seg);
+  }, [idEmFoco, prontidao, mostrar]);
 
   // ── os blocos, redesenhados quando os trechos mudam ────────────────────
   useEffect(() => {

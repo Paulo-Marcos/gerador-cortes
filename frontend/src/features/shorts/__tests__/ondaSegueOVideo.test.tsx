@@ -159,6 +159,17 @@ describe('a agulha da régua segue o vídeo', () => {
     expect(rolagem().scrollLeft).toBe(antes);
   });
 
+  it('o vídeo que pausa durante um quadro atrasado também não pula', () => {
+    video.currentTime = 40;
+    video.paused = false;
+    quadro();
+    const antes = rolagem().scrollLeft;
+    video.currentTime += 1;
+    video.paused = true;
+    quadro(400);
+    expect(rolagem().scrollLeft).toBe(antes);
+  });
+
   it('rola quando a agulha chega à beira da vista, e só aí', () => {
     video.currentTime = 40;
     video.paused = false;
@@ -211,6 +222,23 @@ describe('a mão do operador manda na rolagem', () => {
     await assentar();
     for (let i = 0; i < 5; i++) quadro();
     expect(noMeio()).toBeCloseTo(centro, 6);
+  });
+
+  it('tocando, ampliar com a agulha perto da beira continua a segui-la', async () => {
+    video.currentTime = 40;
+    video.paused = false;
+    quadro();
+    // Sete segundos a 49,8 px/s: a agulha ainda está à vista, e o zoom a empurra para fora.
+    for (let i = 0; i < 70; i++) quadro(100);
+    expect(video.currentTime).toBeGreaterThan(46);
+    clicar(corpo.achar((no) => no.getAttribute('aria-label') === 'Aumentar o zoom da régua')!);
+    await assentar();
+    for (let i = 0; i < 5; i++) {
+      quadro();
+      const px = (video.currentTime / DURACAO) * rolagem().scrollWidth - rolagem().scrollLeft;
+      expect(px).toBeGreaterThan(0);
+      expect(px).toBeLessThan(VISTA);
+    }
   });
 
   it('tocando, trocar de trecho mostra o trecho, e a agulha chegando lá volta a guiar', async () => {

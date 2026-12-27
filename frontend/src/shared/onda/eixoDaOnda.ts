@@ -59,6 +59,7 @@ export function pintarTocado(container: HTMLElement | null, fracao: number): voi
   const recorte = String(fracao);
   if (porTocar && porTocar.style.getPropertyValue(RECORTE) !== recorte) porTocar.style.setProperty(RECORTE, recorte);
 }
+
 const SALTO_SEG = 0.75;
 /** A maior velocidade que os Ajustes aceitam (`normalizarVelocidade`). */
 const VELOCIDADE_MAXIMA = 4;
