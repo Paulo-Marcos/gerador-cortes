@@ -3,6 +3,7 @@ import {
   ALTURA_DO_CABECALHO,
   CabecalhoDoCanal as CabecalhoDoRenderer,
   SOMBRA_DA_JANELA,
+  type MarcasDoCorte,
 } from '@video-renderer/public-api';
 
 // D-911: o palco "limpo" da prévia. Diferente do chrome atual (que tem uma
@@ -20,7 +21,6 @@ export {
   CABECALHO_SHORT_X,
   CONTORNO_DO_SHORT,
   COMPONENTES_PADRAO as COMPONENTES_PADRAO_DO_RENDERER,
-  COR_DO_ACENTO,
   COR_DO_FUNDO,
   COR_DO_TEXTO,
   FUNDO_PADRAO_DO_LIMPO,
@@ -32,6 +32,7 @@ export {
   RAIO_DA_TELA,
   SombraDaJanela,
   janelaComContorno,
+  luzesDoCorte,
   posicaoDaPlaca,
   posicaoDaPlacaDe,
   posicaoDoCabecalho,
@@ -87,6 +88,8 @@ export interface ComponentesDoPalco {
     /** D-1102: até onde vai o texto do card, em px; 0 ou ausente = automática. */
     largura_do_texto?: number;
   };
+  /** D-1343: as marcas do corte, que dão a cor do limpo; ausente (tela de Canais) = normal. */
+  marcas?: MarcasDoCorte;
 }
 
 export const COMPONENTES_PADRAO: ComponentesDoPalco = {
@@ -191,6 +194,6 @@ export function estiloDasCenasDe(componentes: ComponentesDoPalco = COMPONENTES_P
   // D-926: os modos na zona só existem no estilo limpo.
   const zona_no_cheio = componentes.cards.zona_no_cheio ?? null;
   return componentes.estilo === 'limpo'
-    ? { ...base, ajuste, alinhamento_vertical, alinhamento_horizontal, zona_no_cheio, largura_do_texto }
+    ? { ...base, ajuste, alinhamento_vertical, alinhamento_horizontal, zona_no_cheio, largura_do_texto, ...(componentes.marcas ? { marcas: componentes.marcas } : {}) }
     : base;
 }

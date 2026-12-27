@@ -55,7 +55,7 @@ export function PalcoLimpoCompartilhado({
 
   return (
     <AbsoluteFill>
-      <FundoLimpo fundo={palco.fundo} />
+      <FundoLimpo fundo={palco.fundo} marcas={palco.marcas} />
       <JanelaLimpa janela={janelaTela} raio={RAIO_DA_TELA}>
         {conteudo(config.crop_tela, config.slot_tela, false)}
       </JanelaLimpa>
@@ -84,6 +84,7 @@ export function PalcoLimpoCompartilhado({
           papel={placa.papel}
           sobreVideo={posicaoPlaca.dentroDaTela}
           escala={palco.placa.escala}
+          marcas={palco.marcas}
         />
       ) : null}
     </AbsoluteFill>

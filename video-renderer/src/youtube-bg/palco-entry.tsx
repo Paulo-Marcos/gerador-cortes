@@ -230,7 +230,7 @@ const PalcoLimpo: FC<PalcoProps & { componentes: ComponentesDoPalco }> = ({
 
       {/* Fundo chapado + sombras das janelas, recortados pela máscara. */}
       <div style={{ position: "absolute", inset: 0, maskImage: "url(#palcoLimpoCut)", WebkitMaskImage: "url(#palcoLimpoCut)" }}>
-        <FundoLimpo fundo={componentes.fundo} />
+        <FundoLimpo fundo={componentes.fundo} marcas={componentes.marcas} />
         <SombraDaJanela janela={janelaTela} raio={RAIO_DA_TELA} />
         {hasFacecam ? <SombraDaJanela janela={janelaFace} raio={RAIO_DA_FACECAM} /> : null}
       </div>
@@ -264,6 +264,7 @@ const PlacaDoLimpo: FC<{
       papel={placa.papel}
       sobreVideo={posicao.dentroDaTela}
       escala={componentes.placa.escala}
+      marcas={componentes.marcas}
     />
   );
 };

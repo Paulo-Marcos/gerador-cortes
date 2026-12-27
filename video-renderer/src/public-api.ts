@@ -32,7 +32,6 @@ export {
   CONTORNO_DO_SHORT,
   CabecalhoDoCanal,
   COMPONENTES_PADRAO,
-  COR_DO_ACENTO,
   COR_DO_FUNDO,
   COR_DO_TEXTO,
   FundoLimpo,
@@ -58,6 +57,9 @@ export {
   type Janela,
   type PosicaoDoComponente,
 } from "./youtube-bg/palco-limpo";
+
+// D-1343: a cor das luzes e do acento pelas marcas do corte (Fire, Leitura).
+export { luzesDoCorte, type LuzesDoPalco, type MarcasDoCorte } from "./youtube-bg/luzes-do-palco";
 
 // D-933: a capa do TikTok — a prévia do modal de estilo monta a mesma
 // composição que o gerador rasteriza.

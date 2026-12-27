@@ -1,6 +1,6 @@
 import type { PalcoComponentes, PalcoComponentesEdicao } from '@/features/channels/api/canais';
 import { PALETTE } from '@/shared/palco/youtubeBackgrounds';
-import { COR_DO_ACENTO, COR_DO_FUNDO, COR_DO_TEXTO } from '@/shared/palco/palcoLimpo';
+import { COR_DO_FUNDO, COR_DO_TEXTO, luzesDoCorte } from '@/shared/palco/palcoLimpo';
 import { CartaoDeOpcao } from '@/components/ui/cartao-de-opcao';
 import { GrupoDeRadio } from '@/components/ui/radio';
 import type { EstiloDaLegenda, FundoDoShort, PosicaoEditavel } from './ControlesDoPalco';
@@ -192,7 +192,7 @@ function AmostraDoEstilo({ estilo }: { estilo: Estilo }) {
         <rect x="8" y="56" width="30" height="24" rx="3" fill={janela} />
         <circle cx="12" cy="13" r="4" fill={PALETTE.bracket} />
         <rect x="19" y="10" width="16" height="3" rx="1.5" fill={COR_DO_TEXTO} />
-        <rect x="8" y="28" width="2" height="18" rx="1" fill={COR_DO_ACENTO} />
+        <rect x="8" y="28" width="2" height="18" rx="1" fill={luzesDoCorte().acento} />
         <rect x="13" y="29" width="22" height="3" rx="1.5" fill={COR_DO_TEXTO} />
         <rect x="13" y="36" width="18" height="2" rx="1" fill={COR_DO_TEXTO} opacity="0.6" />
       </svg>

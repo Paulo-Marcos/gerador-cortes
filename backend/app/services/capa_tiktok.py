@@ -39,6 +39,7 @@ from app.database import AsyncSessionLocal
 from app.domain.compartilhado.provider_ia import ProviderIA
 from app.domain.corte import capa_tiktok as layout_capa
 from app.domain.corte.capa_tiktok import etiqueta_da_resposta, etiqueta_herdada, prompt_da_arte
+from app.domain.corte.marcas_do_corte import marcas_para_renderer
 from app.domain.corte.youtube_layout import FUNDO_PADRAO
 from app.infrastructure.ffmpeg_runner import probe_duracao, run_ffmpeg_simple
 from app.models import Corte, MetadadoCorte
@@ -143,7 +144,7 @@ async def gerar(
             "etiqueta": texto,
             "selo": contexto["selo"],
             "frameDataUri": estilo_da_capa.data_uri(imagem),
-            **estilo_da_capa.props_da_capa(desenho),
+            **estilo_da_capa.props_da_capa(desenho, contexto.get("marcas")),
         }
         await _rasterizar(destino, props)
 
@@ -278,8 +279,6 @@ async def _contexto(corte_id: str, *, exigir_video: bool = True) -> dict:
             select(MetadadoCorte).where(MetadadoCorte.corte_id == corte_id)
         )
         meta = resultado.scalar_one_or_none()
-        texto_capa = etiqueta_herdada((meta.texto_capa if meta else "") or "")  # D-909
-        prompt_thumbnail = (meta.prompt_thumbnail if meta else "") or ""
 
     video = projetos_dir() / projeto_id / "cortes" / corte_id / "upload_ready" / "video.mp4"
     if exigir_video and not video.is_file():
@@ -298,8 +297,9 @@ async def _contexto(corte_id: str, *, exigir_video: bool = True) -> dict:
         "video": video,
         "thumb_dir": projetos_dir() / projeto_id / "thumbnails",
         "selo": selo,
-        "texto_capa": texto_capa,
-        "prompt_thumbnail": prompt_thumbnail,
+        "texto_capa": etiqueta_herdada((meta.texto_capa if meta else "") or ""),  # D-909
+        "prompt_thumbnail": (meta.prompt_thumbnail if meta else "") or "",
+        "marcas": marcas_para_renderer(corte.is_fire, corte.is_leitura),
     }
 
 

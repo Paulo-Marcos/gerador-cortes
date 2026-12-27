@@ -1,5 +1,5 @@
 import { Thumbnail } from '@remotion/player';
-import { ALTURA_DA_CAPA, CapaTikTok, LARGURA_DA_CAPA } from '@video-renderer/public-api';
+import { ALTURA_DA_CAPA, CapaTikTok, LARGURA_DA_CAPA, type MarcasDoCorte } from '@video-renderer/public-api';
 import { BlocosArrastaveis } from '@/features/shorts/BlocosArrastaveis';
 import type { Retangulo } from '@/features/shorts/arrastarSlot';
 import type { ComponenteDaCapa } from '@/types/presets';
@@ -18,12 +18,15 @@ export function PreviaDaCapa({
   painel,
   etiqueta,
   arte,
+  marcas,
   onSoltar,
 }: {
   painel: PainelDaCapa;
   etiqueta: string;
   /** A arte do corte em data URI, do GET do painel. */
   arte: string;
+  /** D-1343: Fire e Leitura do corte, que dão a cor do estilo limpo. */
+  marcas?: MarcasDoCorte;
   onSoltar: (componente: ComponenteDaCapa, retangulo: Retangulo) => void;
 }) {
   const { quadro, faixa_segura: seguro } = painel;
@@ -39,7 +42,7 @@ export function PreviaDaCapa({
     >
       <Thumbnail
         component={CapaTikTok}
-        inputProps={propsDaPrevia(painel, etiqueta, arte)}
+        inputProps={propsDaPrevia(painel, etiqueta, arte, marcas)}
         compositionWidth={LARGURA_DA_CAPA}
         compositionHeight={ALTURA_DA_CAPA}
         frameToDisplay={0}

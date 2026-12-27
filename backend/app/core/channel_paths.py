@@ -288,10 +288,18 @@ def palco_cache_dir() -> Path:
 # Vazio (o padrão, fora de um render) = só o canal.
 PALCO_DO_CORTE_NO_RENDER: ContextVar[str] = ContextVar("palco_do_corte_no_render", default="")
 
+# D-1343: as marcas do corte em render (Fire, Leitura, em JSON), que dão a cor do
+# palco limpo. Vazio = o estilo não usa as marcas, ou não há corte em render.
+MARCAS_DO_CORTE_NO_RENDER: ContextVar[str] = ContextVar("marcas_do_corte_no_render", default="")
+
 
 def palco_cache_dir_do_render() -> Path:
-    """A pasta do cache do palco para o render em curso (uma por escolha, D-923)."""
-    escolha = PALCO_DO_CORTE_NO_RENDER.get()
+    """A pasta do cache do palco para o render em curso.
+
+    Uma por escolha (D-923) e, no palco limpo, por marcas do corte (D-1343): um
+    Fire e um normal de mesmo layout têm a mesma chave de PNG e cores diferentes.
+    """
+    escolha = PALCO_DO_CORTE_NO_RENDER.get() + MARCAS_DO_CORTE_NO_RENDER.get()
     if not escolha:
         return palco_cache_dir()
     return palco_cache_dir() / f"escopo-{hashlib.sha1(escolha.encode()).hexdigest()[:12]}"

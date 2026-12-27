@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, type CSSProperties, type FC, type ReactNode } from "react";
 import { fontFamily as familiaInter, loadFont as loadInter } from "@remotion/google-fonts/Inter";
 import { useEsperarFontes } from "../theme-v2";
-import { COR_DO_ACENTO, COR_DO_TEXTO } from "../youtube-bg/palco-limpo";
+import { COR_DO_TEXTO } from "../youtube-bg/palco-limpo";
+import { useAcento } from "./estilo-das-cenas";
 import { opacidadeDeSaida, progressoDoTraco } from "./movimento";
 import { Linha, useTempoDaCena } from "./tempo-da-cena";
 
@@ -50,14 +51,15 @@ export function useFonteDoLimpo(): string {
  * O traço: cresce de cima para baixo nos 6 primeiros quadros (D-918). No morph
  * ele já está cheio e não sai — é a parte que fica de uma cena para a outra.
  */
-export const Traco: FC<{ cor?: string; espessura?: number }> = ({ cor = COR_DO_ACENTO, espessura = 6 }) => {
+export const Traco: FC<{ cor?: string; espessura?: number }> = ({ cor, espessura = 6 }) => {
+  const acento = useAcento();
   const { quadro, fim, daAnterior, naProxima } = useTempoDaCena();
   return (
     <div
       style={{
         width: espessura,
         borderRadius: espessura / 2,
-        background: cor,
+        background: cor ?? acento,
         alignSelf: "stretch",
         flex: "0 0 auto",
         transformOrigin: "50% 0",
@@ -68,9 +70,10 @@ export const Traco: FC<{ cor?: string; espessura?: number }> = ({ cor = COR_DO_A
   );
 };
 
-export const Kicker: FC<{ children: ReactNode; cor?: string }> = ({ children, cor = COR_DO_ACENTO }) => (
-  <div style={{ ...TIPO.kicker, color: cor, textTransform: "uppercase" }}>{children}</div>
-);
+export const Kicker: FC<{ children: ReactNode; cor?: string }> = ({ children, cor }) => {
+  const acento = useAcento();
+  return <div style={{ ...TIPO.kicker, color: cor ?? acento, textTransform: "uppercase" }}>{children}</div>;
+};
 
 export interface BlocoProps {
   kicker?: ReactNode;

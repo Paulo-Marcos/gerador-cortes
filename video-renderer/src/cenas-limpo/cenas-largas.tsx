@@ -1,9 +1,8 @@
 import { useContext, type FC, type ReactNode } from "react";
 import type { CenaRemotion } from "../schema";
-import { COR_DO_ACENTO } from "../youtube-bg/palco-limpo";
 import { Bloco, COLUNA, LarguraNaCaixaContext, GIZ_35, GIZ_55, Kicker, TIPO, Traco, linhasDoBloco } from "./Bloco";
 import { CRESCIMENTO_MAXIMO, Enquadramento, estaNaZona } from "./Enquadramento";
-import { useEstiloDasCenas } from "./estilo-das-cenas";
+import { useAcento, useEstiloDasCenas } from "./estilo-das-cenas";
 import type { EstiloDasCenas } from "./estilo-das-cenas-schema";
 import { VAO_ENTRE_MARCOS, desenhoDaLinhaDoTempo, type EspacoDoCard } from "./orientacao-da-linha-do-tempo";
 
@@ -23,8 +22,8 @@ const Lado: FC<{ rotulo: string; texto?: string; corpo?: string; principal: bool
 }) => (
   <Bloco
     largura={largura}
-    corDoTraco={principal ? COR_DO_ACENTO : GIZ_35}
-    corDoKicker={principal ? COR_DO_ACENTO : GIZ_55}
+    corDoTraco={principal ? undefined : GIZ_35}
+    corDoKicker={principal ? undefined : GIZ_55}
     kicker={rotulo}
     titulo={texto}
     tituloStyle={{ fontSize: 36, fontWeight: 800, lineHeight: 1.05, letterSpacing: "-0.03em" }}
@@ -95,26 +94,29 @@ const ComparativoDoCard: FC<Cena> = ({ cena }) => {
 };
 
 /** Lista: os números são o traço. */
-export const CenaListaLimpo: FC<Cena> = ({ cena }) => (
-  <Enquadramento cena={cena}>
-    <div style={{ display: "flex", flexDirection: "column", gap: 22, width: COLUNA }}>
-      {linhasDoBloco([
-        cena.texto ? <Kicker key="k">{cena.texto}</Kicker> : null,
-        ...(cena.itens ?? []).slice(0, 5).map((item, i) => (
-        <div key={`${i}-${item.titulo}`} style={{ display: "flex", gap: 22 }}>
-          <div style={{ fontSize: 20, fontWeight: 800, color: COR_DO_ACENTO, width: 36, paddingTop: 6, flex: "0 0 auto" }}>
-            {String(i + 1).padStart(2, "0")}
+export const CenaListaLimpo: FC<Cena> = ({ cena }) => {
+  const acento = useAcento();
+  return (
+    <Enquadramento cena={cena}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 22, width: COLUNA }}>
+        {linhasDoBloco([
+          cena.texto ? <Kicker key="k">{cena.texto}</Kicker> : null,
+          ...(cena.itens ?? []).slice(0, 5).map((item, i) => (
+          <div key={`${i}-${item.titulo}`} style={{ display: "flex", gap: 22 }}>
+            <div style={{ fontSize: 20, fontWeight: 800, color: acento, width: 36, paddingTop: 6, flex: "0 0 auto" }}>
+              {String(i + 1).padStart(2, "0")}
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.15, letterSpacing: "-0.02em" }}>{item.titulo}</div>
+              {item.detalhe ? <div style={{ fontSize: 20, fontWeight: 500, color: "rgba(243,242,238,0.7)", marginTop: 4 }}>{item.detalhe}</div> : null}
+            </div>
           </div>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.15, letterSpacing: "-0.02em" }}>{item.titulo}</div>
-            {item.detalhe ? <div style={{ fontSize: 20, fontWeight: 500, color: "rgba(243,242,238,0.7)", marginTop: 4 }}>{item.detalhe}</div> : null}
-          </div>
-        </div>
-        )),
-      ])}
-    </div>
-  </Enquadramento>
-);
+          )),
+        ])}
+      </div>
+    </Enquadramento>
+  );
+};
 
 /** Linha do tempo: o traço vira trilho de 2 px com pontos no acento (o último em giz). */
 export const CenaLinhaTempoLimpo: FC<Cena> = ({ cena }) => (
@@ -136,6 +138,7 @@ function espacoDoCard(cena: CenaRemotion, estilo: EstiloDasCenas): EspacoDoCard 
 
 // Filho do Enquadramento, como o comparativo: só aqui existe a largura da caixa.
 const LinhaDoTempoDoCard: FC<Cena> = ({ cena }) => {
+  const acento = useAcento();
   const marcos = (cena.marcos ?? []).slice(0, 5);
   const espaco = espacoDoCard(cena, useEstiloDasCenas());
   const { emPe, largura } = desenhoDaLinhaDoTempo(Math.max(1, marcos.length), espaco, useContext(LarguraNaCaixaContext));
@@ -149,7 +152,7 @@ const LinhaDoTempoDoCard: FC<Cena> = ({ cena }) => {
             const ultimo = i === marcos.length - 1 && marcos.length > 2;
             return (
               <div key={`${i}-${marco.data}`} style={{ position: "relative", overflowWrap: "break-word", color: ultimo ? GIZ_55 : undefined }}>
-                <div style={{ position: "absolute", width: 12, height: 12, borderRadius: "50%", background: ultimo ? GIZ_35 : COR_DO_ACENTO, ...(emPe ? { left: -24, top: 10 } : { left: 0, top: -20 }) }} />
+                <div style={{ position: "absolute", width: 12, height: 12, borderRadius: "50%", background: ultimo ? GIZ_35 : acento, ...(emPe ? { left: -24, top: 10 } : { left: 0, top: -20 }) }} />
                 <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: "-0.02em" }}>{marco.data}</div>
                 <div style={{ fontSize: 20, fontWeight: 700, lineHeight: 1.2, marginTop: 4 }}>{marco.titulo}</div>
                 {marco.detalhe ? <div style={{ fontSize: 16, color: GIZ_55, marginTop: 4 }}>{marco.detalhe}</div> : null}
@@ -163,43 +166,49 @@ const LinhaDoTempoDoCard: FC<Cena> = ({ cena }) => {
 };
 
 /** Fonte: um rodapé pequeno, traço de 4 px. */
-export const CenaFonteLimpo: FC<Cena> = ({ cena }) => (
-  <Enquadramento cena={cena}>
-    <div style={{ display: "flex", gap: 16, alignItems: "center", width: 360 }}>
-      <Traco espessura={4} />
-      <div>
-        {linhasDoBloco([
-          <div key="f">
-            <div style={{ fontSize: 16, fontWeight: 800, letterSpacing: 3, color: COR_DO_ACENTO }}>FONTE</div>
-            <div style={{ fontSize: 20, fontWeight: 500, color: "rgba(243,242,238,0.7)" }}>{cena.fonte ?? cena.texto}</div>
-            {cena.subtexto ? <div style={{ ...TIPO.rodape, fontSize: 16, color: GIZ_55 }}>{cena.subtexto}</div> : null}
-          </div>,
-        ])}
+export const CenaFonteLimpo: FC<Cena> = ({ cena }) => {
+  const acento = useAcento();
+  return (
+    <Enquadramento cena={cena}>
+      <div style={{ display: "flex", gap: 16, alignItems: "center", width: 360 }}>
+        <Traco espessura={4} />
+        <div>
+          {linhasDoBloco([
+            <div key="f">
+              <div style={{ fontSize: 16, fontWeight: 800, letterSpacing: 3, color: acento }}>FONTE</div>
+              <div style={{ fontSize: 20, fontWeight: 500, color: "rgba(243,242,238,0.7)" }}>{cena.fonte ?? cena.texto}</div>
+              {cena.subtexto ? <div style={{ ...TIPO.rodape, fontSize: 16, color: GIZ_55 }}>{cena.subtexto}</div> : null}
+            </div>,
+          ])}
+        </div>
       </div>
-    </div>
-  </Enquadramento>
-);
+    </Enquadramento>
+  );
+};
 
 /** Barra inferior: nome e papel de quem fala, no rodapé, com o papel no acento. */
-export const CenaBarraInferiorLimpo: FC<Cena> = ({ cena }) => (
-  <Enquadramento cena={cena}>
-    <div style={{ display: "flex", gap: 20, width: COLUNA }}>
-      <Traco espessura={4} />
-      <div>
-        {linhasDoBloco([
-          <div key="n" style={{ fontSize: 30, fontWeight: 800, letterSpacing: "-0.01em" }}>
-            {cena.texto}
-          </div>,
-          cena.subtexto ? (
-            <div key="p" style={{ fontSize: 20, fontWeight: 600, color: COR_DO_ACENTO }}>
-              {cena.subtexto}
-            </div>
-          ) : null,
-        ])}
+export const CenaBarraInferiorLimpo: FC<Cena> = ({ cena }) => {
+  const acento = useAcento();
+  return (
+    <Enquadramento cena={cena}>
+      <div style={{ display: "flex", gap: 20, width: COLUNA }}>
+        <Traco espessura={4} />
+        <div>
+          {linhasDoBloco([
+            <div key="n" style={{ fontSize: 30, fontWeight: 800, letterSpacing: "-0.01em" }}>
+              {cena.texto}
+            </div>,
+            cena.subtexto ? (
+              <div key="p" style={{ fontSize: 20, fontWeight: 600, color: acento }}>
+                {cena.subtexto}
+              </div>
+            ) : null,
+          ])}
+        </div>
       </div>
-    </div>
-  </Enquadramento>
-);
+    </Enquadramento>
+  );
+};
 
 /**
  * Chamada final: no lugar do card, como as outras (D-951). Ela ocupava o meio da
