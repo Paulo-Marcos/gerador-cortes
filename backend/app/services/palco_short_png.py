@@ -23,6 +23,7 @@ semanas a este projeto (D-384).
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -31,6 +32,7 @@ import tempfile
 from pathlib import Path
 
 from app.core import channel_paths
+from app.core.por_loop import PorLoop
 from app.services import remotion_still
 from app.services.render.pipeline_render_helpers import fingerprint_do_bundle_async
 
@@ -54,8 +56,9 @@ _SAIDA_TAIL = 1200
 
 # Um render de Remotion por vez para o mesmo palco. Sem isto, dois shorts com o
 # mesmo arranjo disparam dois `remotion still` sobre o MESMO arquivo — e o
-# segundo lê um PNG pela metade.
-_em_voo: set[str] = set()
+# segundo lê um PNG pela metade. Quem chega depois espera e usa o PNG pronto:
+# seguir sem ele deixaria o short pronto sem o palco, sem ninguém saber (D-1343).
+_vez_de_gerar: PorLoop[dict[Path, asyncio.Lock]] = PorLoop(dict)
 
 
 def _cache_dir() -> Path:
@@ -106,23 +109,12 @@ async def obter(fundo: str, janelas: list[dict]) -> Path | None:
     componentes = _componentes_do_canal()
     chave = chave_de(fundo, janelas, componentes)
     destino = _cache_dir() / f"short-{chave}.png"
-    if destino.is_file() and destino.stat().st_size > 0:
-        return destino
-
-    if chave in _em_voo:
-        # Outro render está gerando este mesmo palco. Esperar seria melhor, mas
-        # exigiria um lock de verdade; seguir sem moldura desta vez é o preço, e
-        # na próxima o arquivo já está no cache.
-        logger.info("[PalcoShort] %s ja esta sendo gerado; este render segue sem moldura", chave)
-        return None
-
-    _em_voo.add(chave)
-    try:
+    async with _vez_de_gerar.obter().setdefault(destino, asyncio.Lock()):
+        if destino.is_file() and destino.stat().st_size > 0:
+            return destino
         return await _gerar(
             chave, destino, {"fundo": fundo, "janelas": janelas, "componentes": componentes}
         )
-    finally:
-        _em_voo.discard(chave)
 
 
 def _componentes_do_canal() -> dict:

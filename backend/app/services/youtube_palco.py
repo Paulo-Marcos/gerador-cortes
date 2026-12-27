@@ -389,8 +389,6 @@ async def _ensure_png_para_props(
         )
         destino = _cache_dir() / f"{chave}.png"
 
-    if destino.exists() and not forcar:
-        return destino
     async with _vez_de_gerar.obter().setdefault(destino, asyncio.Lock()):
         if destino.exists() and not forcar:
             return destino
