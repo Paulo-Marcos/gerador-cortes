@@ -49,7 +49,11 @@ from app.domain.corte.youtube_layout import (
 from app.domain.corte.zona_card import normalizar_zona_card
 from app.domain.short import gancho_short, legenda_short
 from app.models import Corte, LayoutPreset, Short
-from app.routers.palco_padrao_schemas import PalcoPadraoAcimaRequest, PalcoPadraoAcimaResponse
+from app.routers.palco_padrao_schemas import (
+    PalcoPadraoAcimaRequest,
+    PalcoPadraoAcimaResponse,
+    QuemSegueOPalcoResponse,
+)
 from app.routers.resposta_api import RespostaApi
 from app.services import gancho_padrao_do_canal, palco_padrao
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -367,3 +371,9 @@ async def escolher_palco_padrao_do_canal(body: PalcoPadraoAcimaRequest):
 async def escolher_palco_padrao_da_live(projeto_id: str, body: PalcoPadraoAcimaRequest):
     """RN-81: o palco dos shorts dos cortes desta live que não escolheram o próprio; "" tira."""
     return await palco_padrao.escolher_da_live(projeto_id, body.preset_id)
+
+
+@router.get("/palco/{preset_id}/quem-segue", response_model=QuemSegueOPalcoResponse)
+async def ler_quem_segue_o_palco(preset_id: str):
+    """RN-81: quantos cortes e lives, e se o canal, passam a herdar se o preset for apagado."""
+    return await palco_padrao.quem_segue(preset_id)

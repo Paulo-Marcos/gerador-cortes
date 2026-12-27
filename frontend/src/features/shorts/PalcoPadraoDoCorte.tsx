@@ -12,6 +12,7 @@ import {
   useSeguirPalcoPadrao,
 } from './useShortsDoCorte';
 import { Icon, ICONE_DO_CONCEITO } from '@/upgrade/Icon';
+import type { PalcoPadrao } from './shortsApi';
 import { ErroDoPadrao } from './ErroDoPadrao';
 import { AjustesPorCimaDoPalco } from './AjustesPorCimaDoPalco';
 import { comOEscolhido, deQuemHerda, DO_NIVEL, oEscolhidoNaLista, oQueFalta, palcoQueVale, usePalcoNaTela } from './leiturasDosPadroes';
@@ -62,8 +63,18 @@ interface Props {
   onEditar: (presetId: string | null) => void;
 }
 
+/** Voltar a herdar solta o palco gravado no corte; pergunta só se há nele algo feito à mão. */
+function confirmarPerdaDosAjustes({ ajustes_a_mao: ajustes = [], herda }: PalcoPadrao) {
+  if (ajustes.length === 0) return true;
+  const passaAValer = herda?.origem ? `o palco ${DO_NIVEL[herda.origem]} (${herda.nome})` : 'o automático de cada trecho';
+  return confirm(
+    `Este corte tem ajustes feitos à mão no palco: ${ajustes.join(', ')}. ` +
+      `Eles saem, e passa a valer ${passaAValer}. Continuar?`,
+  );
+}
+
 /** A escolha do corte, com o palco do preset indo junto; `''` volta a herdar. */
-function useEscolherPalcoDoCorte(corteId: string, doEstilo: LayoutPreset[]) {
+function useEscolherPalcoDoCorte(corteId: string, doEstilo: LayoutPreset[], padrao: PalcoPadrao | undefined) {
   const qc = useQueryClient();
   const levar = useLevarPalcoDoPresetAoCorte(corteId);
   // Voltar a herdar com o palco ainda a caminho do corte o deixaria preso lá.
@@ -73,7 +84,10 @@ function useEscolherPalcoDoCorte(corteId: string, doEstilo: LayoutPreset[]) {
     // O nome, o @ e o contorno também mudam de dono, mesmo quando nada é levado.
     void qc.invalidateQueries({ queryKey: PALCO_DO_ESCOPO_KEY });
   });
-  return { definir, levando };
+  const escolher = (id: string) => {
+    if (id || !padrao || confirmarPerdaDosAjustes(padrao)) definir.mutate(id);
+  };
+  return { escolher, levando };
 }
 
 export function PalcoPadraoDoCorte({ corteId, podeEditar, onEditar }: Props) {
@@ -84,7 +98,7 @@ export function PalcoPadraoDoCorte({ corteId, podeEditar, onEditar }: Props) {
   const presets = useLayoutPresets({ tipo: 'palco_short' });
   const arranjos = useArranjosDePalco(corteId);
   const recortes = usePalcoDoCorte(corteId);
-  const { definir, levando } = useEscolherPalcoDoCorte(corteId, doEstilo);
+  const { escolher, levando } = useEscolherPalcoDoCorte(corteId, doEstilo, padrao);
 
   if (!padrao) return null;
 
@@ -133,7 +147,7 @@ export function PalcoPadraoDoCorte({ corteId, podeEditar, onEditar }: Props) {
           aria-label="Palco padrão deste corte — vale também para a legenda"
           value={escolhido}
           disabled={gravando || levando}
-          onChange={(e) => definir.mutate(e.target.value)}
+          onChange={(e) => escolher(e.target.value)}
           className={SELECT_DO_PADRAO}
         >
           {/* "cada trecho decide" e não "nenhum": sem padrão o short não fica sem

@@ -40,7 +40,11 @@ export function useGravarPalcoDoEscopo() {
   const canal = useCanalAtivoId();
   return useMutation({
     mutationFn: (body: PalcoDoEscopoEdicao) => palcoApi.gravarDoEscopo(canal ?? '', body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: PALCO_DO_ESCOPO_KEY }),
+    // O palco padrão do corte (RN-81) diz o que há de próprio nele: muda com esta gravação.
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['shorts', 'palco-padrao'] });
+      return qc.invalidateQueries({ queryKey: PALCO_DO_ESCOPO_KEY });
+    },
   });
 }
 

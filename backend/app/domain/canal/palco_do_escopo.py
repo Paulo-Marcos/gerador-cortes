@@ -126,6 +126,41 @@ def diferenca(base: dict[str, Any], novo: dict[str, Any]) -> dict[str, Any]:
     return saida
 
 
+# O nome que o operador lê, na ordem em que se conta. O que só existe no horizontal fica de fora.
+_NOMES_DO_CABECALHO = {
+    "nome": "nome",
+    "mostrar_nome": "nome",
+    "handle": "@",
+    "mostrar_handle": "@",
+    "mostrar_imagem": "imagem",
+    "ativo": "cabeçalho",
+    "escala": "cabeçalho",
+    "posicao_short": "cabeçalho",
+}
+_NOMES = {
+    "contorno_short": "contorno",
+    "fundo_short": "fundo",
+    "fundo": "fundo",
+    "estilo_da_legenda": "estilo da legenda",
+    "estilo": "estilo",
+}
+
+
+def nomes_no_short(diferenca_do_palco: dict[str, Any]) -> list[str]:
+    """O que uma diferença muda no short, sem repetir.
+
+    Exemplos:
+        >>> nomes_no_short({"contorno_short": 0, "cabecalho": {"nome": "X", "mostrar_nome": True}})
+        ['nome', 'contorno']
+        >>> nomes_no_short({"placa": {"ativo": False}})
+        []
+    """
+    cabecalho = diferenca_do_palco.get("cabecalho", {})
+    nomes = [nome for campo, nome in _NOMES_DO_CABECALHO.items() if campo in cabecalho]
+    nomes += [nome for campo, nome in _NOMES.items() if campo in diferenca_do_palco]
+    return list(dict.fromkeys(nomes))
+
+
 def origem(
     do_projeto: dict[str, Any], do_corte: dict[str, Any], herdado: PalcoHerdado | None = None
 ) -> str:

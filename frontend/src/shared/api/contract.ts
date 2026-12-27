@@ -3480,6 +3480,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/presets/palco/{preset_id}/quem-segue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ler Quem Segue O Palco
+         * @description RN-81: quantos cortes e lives, e se o canal, passam a herdar se o preset for apagado.
+         */
+        get: operations["ler_quem_segue_o_palco_api_presets_palco__preset_id__quem_segue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projetos": {
         parameters: {
             query?: never;
@@ -9666,6 +9686,8 @@ export interface components {
         };
         /** PalcoPadraoResponse */
         PalcoPadraoResponse: {
+            /** Ajustes A Mao */
+            ajustes_a_mao: string[];
             /** Ajustes Do Corte */
             ajustes_do_corte: boolean;
             /** Customizados */
@@ -10432,6 +10454,20 @@ export interface components {
             altura: number;
             /** Largura */
             largura: number;
+        };
+        /**
+         * QuemSegueOPalcoResponse
+         * @description Quem passa a herdar se o preset for apagado.
+         */
+        QuemSegueOPalcoResponse: {
+            /** Canal */
+            canal: boolean;
+            /** Cortes */
+            cortes: number;
+            /** Cortes Com Ajustes */
+            cortes_com_ajustes: number;
+            /** Lives */
+            lives: number;
         };
         /** RaiaDoLote */
         RaiaDoLote: {
@@ -18428,6 +18464,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PalcoPadraoAcimaResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ler_quem_segue_o_palco_api_presets_palco__preset_id__quem_segue_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                preset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuemSegueOPalcoResponse"];
                 };
             };
             /** @description Validation Error */

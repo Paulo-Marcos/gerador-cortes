@@ -4,13 +4,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAlteracaoPendente } from '@/components/ui/dialog';
 import {
-  useDeleteLayoutPreset,
   useLayoutPresets,
   useSaveLayoutPreset,
   useUpdateLayoutPreset,
 } from '@/shared/palco/useLayoutPresets';
 import type { PalcoShortPreset } from '@/types/presets';
 import { ICONE_DO_CONCEITO, Icon } from '@/upgrade/Icon';
+import { useApagarPalco } from './apagarPalco';
 import { useRelerOPalco } from './relerOPalco';
 
 // D-567: o CRUD de presets sai de dentro do modal do palco.
@@ -51,7 +51,7 @@ export function PresetsDoPalco({ comoEstaHoje, onAplicar, ocupado, fotoPronta = 
   // D-561: instância separada da do rename de propósito: compartilhá-las faria o
   // aviso de "regravado" piscar também ao renomear.
   const regravar = useUpdateLayoutPreset(reler);
-  const apagar = useDeleteLayoutPreset(reler);
+  const { apagar, apagando } = useApagarPalco(doEstilo);
 
   const [nomeNovo, setNomeNovo] = useState('');
   const [renomeando, setRenomeando] = useState<string | null>(null);
@@ -162,8 +162,8 @@ export function PresetsDoPalco({ comoEstaHoje, onAplicar, ocupado, fotoPronta = 
                   size="pq"
                   variant="fantasma"
                   aria-label={`Apagar ${preset.nome}`}
-                  disabled={apagar.isPending}
-                  onClick={() => apagar.mutate(preset.id)}
+                  disabled={apagando}
+                  onClick={() => void apagar(preset)}
                 >
                   <Icon name="trash-2" />
                 </Button>

@@ -5,6 +5,7 @@ import type { PalcoDoEscopoEdicao } from '@/features/channels/api/canais';
 import { PALCO_DO_ESCOPO_KEY, useGravarPalcoDoEscopo } from '@/features/channels/palcoDoEscopo';
 import type { EstiloDoPalco } from '@/shared/palco/presetsPorEstilo';
 import type { PalcoShortPreset } from '@/types/presets';
+import { useApagarPalco } from './apagarPalco';
 import { usePalcoDoShort } from './PalcoDoShortNoModal';
 import type { PalcoLevado } from './leiturasDosPadroes';
 import { palcoLevadoKey } from './trocarPadrao';
@@ -126,11 +127,19 @@ export function useGuardarPresetDePalco({
       onClose();
     },
   });
+  // RN-81: o do preset em geral não sabe quem o segue, e aqui apagar pode mudar outros cortes.
+  const { apagar, apagando, erro } = useApagarPalco();
   const salvar = (nome: string, payload: GuardaDePreset['payload'], virarPadrao: boolean) => {
     levarAoSalvar.current = virarPadrao || jaEhPadrao ? payload : null;
     return guarda.salvar(nome, payload, virarPadrao);
   };
-  return { ...guarda, salvar };
+  return {
+    ...guarda,
+    salvar,
+    apagando,
+    erro: guarda.erro ?? erro,
+    apagar: () => void (editando && apagar(editando, onClose)),
+  };
 }
 
 interface Opcao {

@@ -6,9 +6,11 @@ import { campo, clienteSemRede, fecharNoX, marcar, montarDialogo, perguntou, typ
 import { corteKey } from '@/shared/chavesDeCache';
 import { CAMPOS_DO_PALCO } from '../aplicarPalco';
 import { transcricaoDoCorteKey } from '../legendasDoCorte';
+import { perguntaDeApagar } from '../apagarPalco';
 import { palcoQueVale } from '../leiturasDosPadroes';
 import { LinhaDeAjuste } from '../LinhaDeAjuste';
 import { PadroesDoCorte } from '../PadroesDoCorte';
+import { PresetsDoPalco } from '../PresetsDoPalco';
 import { PresetDoPalcoModal } from '../PresetDoPalcoModal';
 import type { PalcoPadrao, ShortSugerido } from '../shortsApi';
 import { palcoLevadoKey } from '../trocarPadrao';
@@ -21,10 +23,11 @@ interface Pedido { metodo: string; url: string; corpo: Record<string, unknown> }
 const h = vi.hoisted(() => {
   vi.stubEnv('VITE_API_URL', 'http://api.test/api');
   globalThis.requestAnimationFrame = () => 0;
-  const estado = { pedidos: [] as { metodo: string; url: string; corpo: Record<string, unknown> }[], recusar: false };
+  const estado = { pedidos: [] as { metodo: string; url: string; corpo: Record<string, unknown> }[], recusar: false, quemSegue: null as object | null };
   globalThis.fetch = (async (pedido: Request) => {
     const corpo = pedido.method === 'GET' ? {} : JSON.parse((await pedido.text()) || '{}');
     estado.pedidos.push({ metodo: pedido.method, url: pedido.url, corpo });
+    if (estado.quemSegue && pedido.url.endsWith('/quem-segue')) return new Response(JSON.stringify(estado.quemSegue));
     if (pedido.method === 'GET') return new Promise<Response>(() => {});
     return new Response(JSON.stringify(estado.recusar ? { detail: 'banco ocupado' } : { id: 'p1', ...corpo }), { status: estado.recusar ? 500 : 200 });
   }) as typeof fetch;
@@ -61,7 +64,7 @@ const PRESETS = [
 ];
 const NADA = { id: '', nome: '', origem: '' } as const;
 const semPadrao: PalcoPadrao = {
-  palco_padrao: '', nome: '', herda: NADA, da_live: '', do_canal: '', ajustes_do_corte: false, disponiveis: PRESETS, customizados: 0,
+  palco_padrao: '', nome: '', herda: NADA, da_live: '', do_canal: '', ajustes_do_corte: false, ajustes_a_mao: [], disponiveis: PRESETS, customizados: 0,
 };
 const daLive: PalcoPadrao = { ...semPadrao, nome: 'Rosto cheio', da_live: 'p1', herda: { id: 'p1', nome: 'Rosto cheio', origem: 'live' } };
 const doCanal: PalcoPadrao = { ...semPadrao, nome: 'Dividida', do_canal: 'p2', herda: { id: 'p2', nome: 'Dividida', origem: 'canal' } };
@@ -106,6 +109,7 @@ const definirDe = (degrau: number) => tela.achar((n) => n.nodeName === 'BUTTON' 
 beforeEach(() => {
   h.pedidos.length = 0;
   h.recusar = false;
+  h.quemSegue = null;
   editarPalco.mockReset();
   confirmar.mockReset().mockReturnValue(true);
 });
@@ -176,6 +180,29 @@ describe('voltar a herdar', () => {
     expect(gravados()).toHaveLength(1);
     expect(gravados()[0].url).toContain('/shorts/corte/c1/palco-padrao');
     expect(Object.values(gravados()[0].corpo)).toEqual(['']);
+  });
+
+  it('sem ajuste à mão, troca direto; com ajuste, diz o que sai e espera a resposta', async () => {
+    await abrirPadroes(proprio);
+    await tela.digitar(campo(tela, 'palco_padrao'), '');
+    expect(confirmar).not.toHaveBeenCalled();
+    await tela.limpar();
+    h.pedidos.length = 0;
+
+    confirmar.mockReturnValue(false);
+    await abrirPadroes({ ...proprio, ajustes_a_mao: ['nome', 'contorno'] });
+    await tela.digitar(campo(tela, 'palco_padrao'), '');
+    await assentar();
+    expect(confirmar).toHaveBeenCalledWith(
+      'Este corte tem ajustes feitos à mão no palco: nome, contorno. Eles saem, e passa a valer o palco da live (Rosto cheio). Continuar?',
+    );
+    expect(gravados()).toHaveLength(0);
+    expect(campo(tela, 'palco_padrao').props.value).toBe('p2');
+
+    confirmar.mockReturnValue(true);
+    await tela.digitar(campo(tela, 'palco_padrao'), '');
+    await assentar();
+    expect(gravados()).toHaveLength(1);
   });
 
   it('o nome, o @ e o contorno são relidos: os do preset antigo saíram', async () => {
@@ -313,6 +340,49 @@ describe('o lápis num palco herdado edita o preset de todos', () => {
     await abrirEditor(daLive, 'p1');
     await fecharNoX(tela);
     expect(fechou).toHaveBeenCalledOnce();
+  });
+
+  it('apagar diz quem segue o preset, e só apaga com a resposta', async () => {
+    h.quemSegue = { cortes: 2, cortes_com_ajustes: 1, lives: 1, canal: true };
+    await abrirEditor(daLive, 'p1');
+    confirmar.mockReturnValue(false);
+    await tela.disparar(tela.botao('apagar'), 'onClick');
+    await assentar();
+    expect(confirmar).toHaveBeenCalledOnce();
+    expect(confirmar).toHaveBeenCalledWith(expect.stringContaining('2 cortes, 1 live e o canal'));
+    expect(gravados()).toHaveLength(0);
+
+    confirmar.mockReturnValue(true);
+    await tela.disparar(tela.botao('apagar'), 'onClick');
+    await assentar();
+    expect(gravados().map((p) => p.metodo)).toEqual(['DELETE']);
+    expect(fechou).toHaveBeenCalledOnce();
+  });
+
+  it('na lista de presets, só pergunta pelo que alguém segue', async () => {
+    const abrirLista = async (cortes: number) => {
+      h.quemSegue = { cortes, cortes_com_ajustes: 0, lives: 0, canal: false };
+      tela = await montarDialogo(<PresetsDoPalco comoEstaHoje={() => ({}) as never} onAplicar={() => undefined} ocupado={false} />, cliente(daLive));
+      await assentar();
+      await tela.disparar(rotulado('Apagar Rosto cheio'), 'onClick');
+      await assentar();
+    };
+    confirmar.mockReturnValue(false);
+    await abrirLista(3);
+    expect(confirmar).toHaveBeenCalledWith(expect.stringContaining('3 cortes'));
+    expect(gravados()).toHaveLength(0);
+    await tela.limpar();
+    confirmar.mockClear();
+    await abrirLista(0);
+    expect(confirmar).not.toHaveBeenCalled();
+    expect(gravados().map((p) => p.metodo)).toEqual(['DELETE']);
+  });
+
+  it('a pergunta de apagar: ninguém usa, ajustes que saem junto, e quando não deu para conferir', () => {
+    const ninguem = { cortes: 0, cortes_com_ajustes: 0, lives: 0, canal: false };
+    expect(perguntaDeApagar('X', ninguem)).toBe('Apagar o preset de palco "X"?');
+    expect(perguntaDeApagar('X', { ...ninguem, cortes: 1, cortes_com_ajustes: 1 })).toContain('1 corte tem ajustes feitos à mão no palco, que saem junto');
+    expect(perguntaDeApagar('X', null)).toContain('Não consegui conferir');
   });
 
   it('o palco do corte que também é o do canal avisa igual', async () => {

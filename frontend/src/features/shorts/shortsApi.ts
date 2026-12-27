@@ -252,6 +252,10 @@ export const shortsApi = {
       }),
     ),
 
+  /** RN-81: quem passa a herdar se este preset for apagado. */
+  quemSegueOPalco: (presetId: string) =>
+    dados(api.GET('/api/presets/palco/{preset_id}/quem-segue', { params: { path: { preset_id: presetId } } })),
+
   /** RN-81: o palco de quem não herda um da live; '' tira. */
   definirPalcoDoCanal: (presetId: string) =>
     dados(api.PUT('/api/presets/palco/padrao-do-canal', { body: { preset_id: presetId } })),

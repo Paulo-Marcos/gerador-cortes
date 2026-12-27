@@ -92,7 +92,7 @@ def catalogo_arranjos(regioes: dict | None = None) -> list[dict]:
     return catalogo_de_arranjos(regioes)
 
 
-def _payload_do_preset(presets: list, preset_id: str, tipo: str = TIPO_GANCHO) -> dict | None:
+def _payload_do_preset(presets: list, preset_id: str, tipo: str = TIPO_PALCO) -> dict | None:
     """O payload do preset apontado, do tipo pedido, ou None quando nao ha.
 
     Preset apagado depois de escolhido devolve None, e o short volta aos
@@ -603,7 +603,7 @@ async def resolver_para_render(
         # fundo que o preset nao guarda, e aplicado noutro corte ele sairia
         # diferente do que foi aprovado.
         vale = (await palco_padrao.ler_cascata(db, corte, presets)).vale
-        padrao = None if palco_rascunho is not None else vale.payload
+        padrao = None if palco_rascunho is not None else _payload_do_preset(presets, vale.id)
         herdado = com_palco_do_corte(
             {
                 "arranjo": campos["arranjo_palco"],
@@ -627,7 +627,7 @@ async def resolver_para_render(
                 "y": short.gancho_y,
                 "largura": short.gancho_largura,
             },
-            _payload_do_preset(presets, gancho_efetivo(corte.gancho_padrao)),
+            _payload_do_preset(presets, gancho_efetivo(corte.gancho_padrao), TIPO_GANCHO),
         )
         # D-499: o recorte DESTE short vence o do preset, região a região. O
         # preset segue sendo o atalho que preenche tudo — quem não quer mexer

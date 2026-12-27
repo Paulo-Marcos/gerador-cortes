@@ -9850,6 +9850,13 @@
       },
       "PalcoPadraoResponse": {
         "properties": {
+          "ajustes_a_mao": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Ajustes A Mao",
+            "type": "array"
+          },
           "ajustes_do_corte": {
             "title": "Ajustes Do Corte",
             "type": "boolean"
@@ -9892,6 +9899,7 @@
           "da_live",
           "do_canal",
           "ajustes_do_corte",
+          "ajustes_a_mao",
           "disponiveis",
           "customizados"
         ],
@@ -11709,6 +11717,35 @@
           "altura"
         ],
         "title": "QuadroCapa",
+        "type": "object"
+      },
+      "QuemSegueOPalcoResponse": {
+        "description": "Quem passa a herdar se o preset for apagado.",
+        "properties": {
+          "canal": {
+            "title": "Canal",
+            "type": "boolean"
+          },
+          "cortes": {
+            "title": "Cortes",
+            "type": "integer"
+          },
+          "cortes_com_ajustes": {
+            "title": "Cortes Com Ajustes",
+            "type": "integer"
+          },
+          "lives": {
+            "title": "Lives",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cortes",
+          "cortes_com_ajustes",
+          "lives",
+          "canal"
+        ],
+        "title": "QuemSegueOPalcoResponse",
         "type": "object"
       },
       "RaiaDoLote": {
@@ -25223,6 +25260,49 @@
           }
         },
         "summary": "Escolher Palco Padrao Do Canal",
+        "tags": [
+          "Presets"
+        ]
+      }
+    },
+    "/api/presets/palco/{preset_id}/quem-segue": {
+      "get": {
+        "description": "RN-81: quantos cortes e lives, e se o canal, passam a herdar se o preset for apagado.",
+        "operationId": "ler_quem_segue_o_palco_api_presets_palco__preset_id__quem_segue_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "preset_id",
+            "required": true,
+            "schema": {
+              "title": "Preset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuemSegueOPalcoResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ler Quem Segue O Palco",
         "tags": [
           "Presets"
         ]

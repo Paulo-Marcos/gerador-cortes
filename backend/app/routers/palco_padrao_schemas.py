@@ -28,9 +28,21 @@ class PalcoPadraoResponse(RespostaApi):
     do_canal: str
     # O corte tem nome, @ ou cabeçalho próprios por cima do palco.
     ajustes_do_corte: bool
+    # O que o corte mudou à mão no palco que escolheu ("nome", "contorno"): sai se voltar a herdar.
+    ajustes_a_mao: list[str]
     disponiveis: list[PresetDisponivel]
     # Quantos trechos já têm palco próprio — e não seguem o padrão.
     customizados: int
+
+
+class QuemSegueOPalcoResponse(RespostaApi):
+    """Quem passa a herdar se o preset for apagado."""
+
+    cortes: int
+    # Destes, os que têm ajuste feito à mão, que sai junto.
+    cortes_com_ajustes: int
+    lives: int
+    canal: bool
 
 
 class PalcoPadraoAcimaResponse(RespostaApi):

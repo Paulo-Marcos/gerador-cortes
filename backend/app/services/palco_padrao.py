@@ -23,8 +23,8 @@ from app.domain.compartilhado.erros import NaoEncontrado
 from app.domain.short import cascata_do_palco
 from app.infrastructure import gancho_padrao_store
 from app.models import Corte, LayoutPreset, Projeto, Short
-from app.services import escolha_do_palco
-from sqlalchemy import select
+from app.services import ajustes_do_palco, escolha_do_palco
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 TIPO_PALCO = "palco_short"
@@ -63,6 +63,12 @@ def tem_palco_proprio(short: Short) -> bool:
     )
 
 
+def componentes_do(payload: dict | None) -> dict:
+    """O palco que viaja no preset (D-923), ou {}."""
+    palco = (payload or {}).get("palco")
+    return palco if isinstance(palco, dict) else {}
+
+
 @dataclass(frozen=True)
 class PalcoResolvido:
     """O preset que vale num nível, e de onde ele veio (`""` = ninguém escolheu)."""
@@ -71,15 +77,24 @@ class PalcoResolvido:
     origem: str = cascata_do_palco.SEM_ORIGEM
 
     @property
+    def id(self) -> str:
+        return self.preset.id if self.preset else ""
+
+    @property
     def payload(self) -> dict | None:
         """O que o preset guarda; None quando não há preset."""
         if self.preset is None:
             return None
         return _json_dict(self.preset.payload)
 
+    @property
+    def componentes(self) -> dict:
+        """O nome, o @ e o resto do palco que o preset leva; {} no preset antigo, sem eles."""
+        return componentes_do(self.payload)
+
     def resumo(self) -> dict:
         return {
-            "id": self.preset.id if self.preset else "",
+            "id": self.id,
             "nome": self.preset.nome if self.preset else "",
             "origem": self.origem,
         }
@@ -140,11 +155,10 @@ async def componentes_herdados(db: AsyncSession, corte: Corte | None) -> PalcoHe
     if corte is None:
         return None
     vale = (await ler_cascata(db, corte)).vale
-    componentes = (vale.payload or {}).get("palco")
-    if vale.origem == cascata_do_palco.ORIGEM_CORTE or not isinstance(componentes, dict):
+    if vale.origem == cascata_do_palco.ORIGEM_CORTE or not vale.componentes:
         return None
     escopo = "projeto" if vale.origem == cascata_do_palco.ORIGEM_LIVE else "canal"
-    return PalcoHerdado(escopo, componentes)
+    return PalcoHerdado(escopo, vale.componentes)
 
 
 async def herdado_no_tipo(corte_id: str | None, tipo: str) -> PalcoHerdado | None:
@@ -155,10 +169,16 @@ async def herdado_no_tipo(corte_id: str | None, tipo: str) -> PalcoHerdado | Non
         return await componentes_herdados(db, await db.get(Corte, corte_id))
 
 
-async def _exigir_preset(db: AsyncSession, preset_id: str) -> None:
-    preset = await db.get(LayoutPreset, preset_id) if preset_id else None
-    if preset_id and (preset is None or preset.tipo != TIPO_PALCO):
+async def _preset_de_palco(db: AsyncSession, preset_id: str) -> LayoutPreset:
+    preset = await db.get(LayoutPreset, preset_id)
+    if preset is None or preset.tipo != TIPO_PALCO:
         raise NaoEncontrado(f"Preset de palco {preset_id!r} não encontrado")
+    return preset
+
+
+async def _exigir_preset(db: AsyncSession, preset_id: str) -> None:
+    if preset_id:
+        await _preset_de_palco(db, preset_id)
 
 
 async def escolher_da_live(projeto_id: str, preset_id: str) -> dict:
@@ -189,6 +209,18 @@ def soltar_componentes(corte_id: str) -> None:
     escolha_do_palco.gravar("corte", corte_id, "short", {})
 
 
+async def quem_segue(preset_id: str) -> dict:
+    """Quem aponta para o preset: é quem passa a herdar se ele for apagado."""
+    async with AsyncSessionLocal() as db:
+        preset = await _preset_de_palco(db, preset_id)
+        cortes = (await db.scalars(select(Corte).where(Corte.palco_padrao == preset_id))).all()
+        lives = await db.scalar(
+            select(func.count()).select_from(Projeto).where(Projeto.palco_padrao == preset_id)
+        )
+        componentes = componentes_do(_json_dict(preset.payload))
+    return ajustes_do_palco.quem_segue(cortes, lives or 0, preset_id == do_canal(), componentes)
+
+
 async def soltar_preset(db: AsyncSession, preset_id: str) -> None:
     """Antes de o preset sair: quem o seguia volta a herdar, sem restos dele."""
     cortes = await db.scalars(select(Corte).where(Corte.palco_padrao == preset_id))
@@ -214,12 +246,15 @@ async def juntar_os_palcos(db: AsyncSession, primeiro: Corte, segundo: Corte) ->
 async def descrever(db: AsyncSession, corte: Corte) -> dict:
     """O palco que vale no corte, de onde vem, e o que cada nível escolheu."""
     cascata = await ler_cascata(db, corte)
+    vale = cascata.vale
+    proprio = vale.origem == cascata_do_palco.ORIGEM_CORTE
     return {
         "palco_padrao": cascata.do_corte,
-        "nome": cascata.vale.resumo()["nome"],
+        "nome": vale.resumo()["nome"],
         "herda": cascata.herda.resumo(),
         "da_live": cascata.da_live,
         "do_canal": cascata.do_canal,
         "ajustes_do_corte": bool(escolha_do_palco.ler("corte", corte.id, "short")),
+        "ajustes_a_mao": ajustes_do_palco.ajustes_a_mao(corte, vale.componentes) if proprio else [],
         "disponiveis": [{"id": p.id, "nome": p.nome} for p in cascata.presets],
     }
