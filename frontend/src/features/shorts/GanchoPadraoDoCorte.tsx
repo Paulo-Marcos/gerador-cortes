@@ -8,6 +8,7 @@ import {
   useSeguirGanchoPadrao,
 } from './useShortsDoCorte';
 import { Icon, ICONE_DO_CONCEITO } from '@/upgrade/Icon';
+import { ErroDoPadrao } from './ErroDoPadrao';
 
 // D-594: o gancho que vale para TODOS os shorts deste corte.
 //
@@ -152,6 +153,7 @@ export function GanchoPadraoDoCorte({ corteId, onEditar }: Props) {
           </button>
         </p>
       )}
+      <ErroDoPadrao erro={definir.error ?? seguir.error ?? escolherDoCanal.error} />
     </div>
   );
 }

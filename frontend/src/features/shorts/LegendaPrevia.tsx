@@ -183,21 +183,21 @@ export function LegendaPrevia({
 
     const partida = { x: evento.clientX, y: evento.clientY };
     const inicial = onde;
-    let ultimo = inicial;
+    // `null` = não saiu do lugar. Clicar não é mover: gravar o lugar herdado como se
+    // fosse do trecho o tirava do padrão do corte sem ninguém ter mexido em nada.
+    let ultimo: LugarDaLegenda | null = null;
 
     const mover = (e: PointerEvent) => {
-      ultimo = lugarArrastado(
-        inicial,
-        ((e.clientX - partida.x) / caixa.width) * 100,
-        ((e.clientY - partida.y) / caixa.height) * 100,
-      );
+      const [dx, dy] = [e.clientX - partida.x, e.clientY - partida.y];
+      if (!ultimo && !dx && !dy) return;
+      ultimo = lugarArrastado(inicial, (dx / caixa.width) * 100, (dy / caixa.height) * 100);
       onMover(ultimo);
     };
     const soltar = () => {
       setArrastando(false);
       window.removeEventListener('pointermove', mover);
       window.removeEventListener('pointerup', soltar);
-      onSoltar?.(ultimo);
+      if (ultimo) onSoltar?.(ultimo);
     };
     window.addEventListener('pointermove', mover);
     window.addEventListener('pointerup', soltar);

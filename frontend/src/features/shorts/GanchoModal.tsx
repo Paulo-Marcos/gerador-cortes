@@ -256,8 +256,8 @@ export function GanchoModal({
           inicioSeg={short.inicio_seg}
           fimSeg={short.fim_seg}
           tempoAtualSeg={tempoDaPrevia}
-          cor={short.legenda_cor}
-          fonte={short.legenda_fonte}
+          cor={short.legenda_cor || plano?.legenda_cor}
+          fonte={short.legenda_fonte || plano?.legenda_fonte}
           segmentos={short.segmentos}
           // D-605: a legenda aparece aqui para o operador julgar a COEXISTÊNCIA
           // com o gancho — e para isso ela tem de estar no lugar em que o
