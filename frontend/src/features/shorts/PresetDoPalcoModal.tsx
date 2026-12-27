@@ -7,7 +7,7 @@ import { Modal } from '@/components/ui/modal';
 import { useLayoutPresets } from '@/shared/palco/useLayoutPresets';
 import type { PalcoShortPreset } from '@/types/presets';
 import { DefinirPalcoModal } from './DefinirPalcoModal';
-import { mudancaDoPalco, palcoDoShort } from './aplicarPalco';
+import { CAMPOS_DO_PALCO, mudancaDoPalco, palcoDoShort } from './aplicarPalco';
 import { presetComPalco, useGuardarPresetDePalco, usePalcoDoPresetEmEdicao } from './palcoDoPreset';
 import { shortsApi, type AtualizarShortBody, type ShortSugerido } from './shortsApi';
 import { PALCO_KEY, usePalcoPadrao } from './useShortsDoCorte';
@@ -26,20 +26,7 @@ import { Icon } from '@/upgrade/Icon';
 // sem tocar no banco — a mesma conta do render, servida pelo `simular`.
 
 /** Os campos do trecho que descrevem o palco — os que o rascunho manda simular. */
-const CAMPOS_DO_RASCUNHO = [
-  'arranjo_palco',
-  'janela_cheia',
-  'ajustes_palco',
-  'recortes_palco',
-  'fundo_editorial',
-  'legenda_cor',
-  'legenda_fonte',
-  'legenda_x',
-  'legenda_y',
-  'legenda_largura',
-  'palco_preset',
-  'moldura',
-] as const;
+const CAMPOS_DO_RASCUNHO = [...CAMPOS_DO_PALCO.map((campo) => campo.noTrecho), 'palco_preset', 'moldura'] as const;
 
 const fotoDosCampos = (short: ShortSugerido) => JSON.stringify(CAMPOS_DO_RASCUNHO.map((campo) => short[campo]));
 
@@ -120,6 +107,7 @@ export function PresetDoPalcoModal(props: Props) {
       {...props}
       origem={origem}
       editando={props.presetId ? origem : null}
+      jaEhPadrao={props.presetId === padrao.data?.palco_padrao}
     />
   );
 }
@@ -132,8 +120,8 @@ function EditorDoPresetDePalco({
   video,
   tempoAtualSeg,
   origem,
-  editando,
-}: Props & { origem: PresetCarregado | null; editando: PresetCarregado | null }) {
+  editando, jaEhPadrao,
+}: Props & { origem: PresetCarregado | null; editando: PresetCarregado | null; jaEhPadrao: boolean }) {
   const [rascunho, setRascunho] = useState<ShortSugerido>(() =>
     origem ? { ...base, ...mudancaDoPalco(origem.id, origem.payload) } : base,
   );
@@ -155,7 +143,7 @@ function EditorDoPresetDePalco({
 
   // D-960: o palco do estilo (nome, @, cabeçalho, legenda) também é do preset.
   const palco = usePalcoDoPresetEmEdicao(corteId, origem?.payload);
-  const { gravando, erro, apagando, salvar, apagar } = useGuardarPresetDePalco({ corteId, editando, onClose });
+  const { gravando, erro, apagando, salvar, apagar } = useGuardarPresetDePalco({ corteId, editando, jaEhPadrao, onClose });
   const guardar = () =>
     void salvar(nome, presetComPalco(palcoDoShort(rascunho), palco.estilo, palco.paraPreset()), virarPadrao);
 

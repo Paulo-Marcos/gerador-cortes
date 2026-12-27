@@ -86,10 +86,13 @@ export function usePalcoDoPresetEmEdicao(corteId: string, payloadDoPreset: unkno
 export function useGuardarPresetDePalco({
   corteId,
   editando,
+  jaEhPadrao,
   onClose,
 }: {
   corteId: string;
   editando: { id: string; nome: string } | null;
+  /** O corte já segue este preset: salvo, ele leva o palco ao corte mesmo sem "usar como padrão". */
+  jaEhPadrao: boolean;
   onClose: () => void;
 }) {
   const levar = useLevarPalcoDoPresetAoCorte(corteId);
@@ -104,7 +107,7 @@ export function useGuardarPresetDePalco({
     },
   });
   const salvar = (nome: string, payload: GuardaDePreset['payload'], virarPadrao: boolean) => {
-    levarAoSalvar.current = virarPadrao ? payload : null;
+    levarAoSalvar.current = virarPadrao || jaEhPadrao ? payload : null;
     return guarda.salvar(nome, payload, virarPadrao);
   };
   return { ...guarda, salvar };
