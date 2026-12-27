@@ -16,6 +16,7 @@ import { type AtualizarPostBody, type CapaDoShortApi, type GerarCapaBody, shorts
 import { mostrarNaLista } from './trechoNaLista';
 import { brutoNaTela, FIRES_KEY } from './useFires';
 import { relerAvisoDaCapa } from './releituraDaCapa';
+import { padroesDoCorteKey, relerJuntas, trocarNaHora } from './trocarPadrao';
 import { transcricaoDoCorteKey } from './legendasDoCorte';
 import type { ProviderIA } from '@/lib/providerIa';
 
@@ -206,25 +207,26 @@ export function usePalcoPadrao(corteId: string) {
   });
 }
 
+// A herança é resolvida na LEITURA: trocar o padrão muda o plano de quem não customizou. Quem
+// grava espera reler o padrão e a lista: antes disso a tela ainda mostra o velho.
 function invalidarPalco(qc: ReturnType<typeof useQueryClient>, corteId: string) {
-  void qc.invalidateQueries({ queryKey: ['shorts', 'palco-padrao', corteId] });
-  // A herança é resolvida na LEITURA, então trocar o padrão muda o plano de
-  // todo short que não customizou — e é a lista e os palcos que os mostram.
-  void qc.invalidateQueries({ queryKey: shortsDoCorteKey(corteId) });
   void qc.invalidateQueries({ queryKey: PALCO_KEY });
+  return relerJuntas(qc, ['shorts', 'palco-padrao', corteId], shortsDoCorteKey(corteId));
 }
 
-export function useDefinirPalcoPadrao(corteId: string) {
+export function useDefinirPalcoPadrao(corteId: string, aoDefinir?: (presetId: string) => void) {
   const qc = useQueryClient();
   return useMutation({
+    mutationKey: padroesDoCorteKey(corteId),
     mutationFn: (presetId: string) => shortsApi.definirPalcoPadrao(corteId, presetId),
-    onSuccess: () => invalidarPalco(qc, corteId),
+    ...trocarNaHora(qc, ['shorts', 'palco-padrao', corteId], 'palco_padrao', () => invalidarPalco(qc, corteId), aoDefinir),
   });
 }
 
 export function useSeguirPalcoPadrao(corteId: string) {
   const qc = useQueryClient();
   return useMutation({
+    mutationKey: padroesDoCorteKey(corteId),
     mutationFn: () => shortsApi.seguirPalcoPadrao(corteId),
     onSuccess: () => invalidarPalco(qc, corteId),
   });
@@ -241,27 +243,25 @@ export function useGanchoPadrao(corteId: string) {
   });
 }
 
-/**
- * Tudo que muda a aparência RESOLVIDA do gancho: o padrão, a lista (o contador
- * de customizados) e os planos, que carregam a aparência já herdada.
- */
+/** O que mostra o gancho RESOLVIDO: o padrão, a lista (com os customizados) e os planos. */
 function invalidarGancho(qc: ReturnType<typeof useQueryClient>, corteId: string) {
-  void qc.invalidateQueries({ queryKey: ganchoPadraoKey(corteId) });
-  void qc.invalidateQueries({ queryKey: shortsDoCorteKey(corteId) });
   void qc.invalidateQueries({ queryKey: PALCO_KEY });
+  return relerJuntas(qc, ganchoPadraoKey(corteId), shortsDoCorteKey(corteId));
 }
 
 export function useDefinirGanchoPadrao(corteId: string) {
   const qc = useQueryClient();
   return useMutation({
+    mutationKey: padroesDoCorteKey(corteId),
     mutationFn: (presetId: string) => shortsApi.definirGanchoPadrao(corteId, presetId),
-    onSuccess: () => invalidarGancho(qc, corteId),
+    ...trocarNaHora(qc, ganchoPadraoKey(corteId), 'gancho_padrao', () => invalidarGancho(qc, corteId)),
   });
 }
 
 export function useSeguirGanchoPadrao(corteId: string) {
   const qc = useQueryClient();
   return useMutation({
+    mutationKey: padroesDoCorteKey(corteId),
     mutationFn: () => shortsApi.seguirGanchoPadrao(corteId),
     onSuccess: () => invalidarGancho(qc, corteId),
   });
@@ -271,7 +271,7 @@ export function useSeguirGanchoPadrao(corteId: string) {
 export function useInvalidarPadroes(corteId: string) {
   const qc = useQueryClient();
   return () => {
-    invalidarGancho(qc, corteId);
+    void invalidarGancho(qc, corteId);
     void qc.invalidateQueries({ queryKey: ['shorts', 'palco-padrao', corteId] });
   };
 }

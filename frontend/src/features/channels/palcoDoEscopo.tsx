@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type MutationKey } from '@tanstack/react-query';
 import { useMemo, type ReactNode } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useCorte } from '@/features/editor/useCortes';
@@ -32,10 +32,12 @@ export function usePalcoDoEscopo(tipo: TipoDoPalco, projetoId: string | undefine
   });
 }
 
-export function useGravarPalcoDoEscopo() {
+/** `mutationKey` deixa quem dispara acompanhar a gravação de fora. */
+export function useGravarPalcoDoEscopo(mutationKey?: MutationKey) {
   const qc = useQueryClient();
   const canal = useCanalAtivoId();
   return useMutation({
+    mutationKey,
     mutationFn: (body: PalcoDoEscopoEdicao) => palcoApi.gravarDoEscopo(canal ?? '', body),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['palco-do-escopo'] }),
   });

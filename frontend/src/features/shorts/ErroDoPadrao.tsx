@@ -14,7 +14,7 @@ export function ErroDoPadrao({ gravacoes }: { gravacoes: Gravacao[] }) {
   const ultima = gravacoes.reduce((a, b) => (b.submittedAt > a.submittedAt ? b : a));
   if (!ultima.error) return null;
   return (
-    <p role="alert" className="pl-[64px] text-micro leading-relaxed text-erro">
+    <p role="alert" className="text-micro text-erro">
       Não salvou: {mensagemErro(ultima.error, 'erro desconhecido')}
     </p>
   );
