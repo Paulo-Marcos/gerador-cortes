@@ -102,6 +102,29 @@ it('a falha superada no editor não volta quando o registro esquece a que deu ce
   expect(tela.texto()).not.toContain('Não salvou');
 });
 
+it('a gravação antiga que falha depois da nova dar certo não volta, e a que ainda grava não sai do registro', async () => {
+  await montar([trecho('a')]);
+  const gravacoes = qc.getMutationCache();
+  const gravar = (resposta: () => Promise<unknown>) => {
+    const gravacao = gravacoes.build(qc, { mutationKey: gravacaoKey('c1', 'gancho', 'padrao'), mutationFn: resposta });
+    return { gravacao, fim: gravacao.execute(undefined).catch(() => undefined) };
+  };
+  let falhar: (erro: Error) => void = () => undefined;
+  const lenta = gravar(() => new Promise((_, recusar) => { falhar = recusar; }));
+  const presa = gravar(() => new Promise(() => {}));
+  const nova = gravar(async () => 'ok');
+  await nova.fim;
+  await assentar();
+  falhar(new Error('banco ocupado'));
+  await lenta.fim;
+  await assentar();
+  expect(gravacoes.getAll()).not.toContain(lenta.gravacao);
+  expect(gravacoes.getAll()).toContain(presa.gravacao);
+  gravacoes.remove(nova.gravacao);
+  await assentar();
+  expect(tela.texto()).not.toContain('Não salvou');
+});
+
 it('falhar de novo depois de dar certo volta a avisar', async () => {
   await montar([trecho('a')]);
   const gravar = async (resposta: () => Promise<unknown>) => {
@@ -129,6 +152,17 @@ describe('o corte aponta para um palco que não está na lista', () => {
   it('lida a lista, diz que ele não existe mais e o que fazer', async () => {
     await montar([trecho('a')], APAGADO);
     expect(tela.texto()).toContain('este palco não existe mais: escolha outro');
+    expect(tela.texto()).toContain('não consegui ler: o palco não existe mais');
+  });
+
+  it('criado em outra aba: o servidor o conhece, e a lista velha não basta para dizer que sumiu', async () => {
+    await montar([trecho('a')], { ...APAGADO, disponiveis: [...PALCOS, { id: 'apagado', nome: 'De outra aba' }] });
+    expect(tela.texto()).not.toContain('não existe mais');
+  });
+
+  it('sem palco padrão, não há o que ter sumido', async () => {
+    await montar([trecho('a')], { ...PALCO, palco_padrao: '' });
+    expect(tela.texto()).not.toContain('não existe mais');
   });
 
   it('com a lista a caminho ou sem ler, não diz que sumiu', async () => {

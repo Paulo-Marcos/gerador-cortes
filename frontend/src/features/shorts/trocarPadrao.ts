@@ -33,13 +33,14 @@ export function useEscolhaEmGravacao(corteId: string, linha: LinhaDeGravacao, ge
  */
 export function useErroDaLinha(corteId: string, linha: LinhaDeGravacao): unknown {
   const gravacoes = useQueryClient().getMutationCache();
-  const ultima = useMutationState({
+  const daLinha = useMutationState({
     filters: { mutationKey: gravacaoKey(corteId, linha) },
     select: ({ state }) => ({ status: state.status, erro: state.error }),
-  }).at(-1);
+  });
+  const ultima = daLinha.at(-1);
   // O registro esquece cada gravação no seu tempo, e a que deu certo no editor já fechado sai
   // antes da que falhou aqui: a falha superada voltava a ser a última. Ela sai na hora.
-  const superadas = ultima?.status === 'success';
+  const superadas = ultima?.status === 'success' && daLinha.some(({ status }) => status === 'error');
   useEffect(() => {
     if (!superadas) return;
     const falhas = gravacoes.findAll({ mutationKey: gravacaoKey(corteId, linha), status: 'error' });

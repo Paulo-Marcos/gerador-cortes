@@ -37,14 +37,19 @@ export function oQueFalta(...leituras: Leitura[]): string | null {
   return faltam.some((leitura) => leitura.isError) ? 'não consegui ler' : 'carregando…';
 }
 
-/** O preset escolhido dentro da lista. Lida a lista e sem ele nela, é "não consegui ler", e não "carregando". `sumiu`: a leitura deu certo, e ele não existe mais. */
+/**
+ * O preset escolhido dentro da lista. Lida a lista e sem ele nela, é "não consegui ler", e não "carregando".
+ * `sumiu`: nem a lista nem o servidor, em `disponiveis`, o conhecem. Só a lista não basta: um palco
+ * criado em outra aba ainda não está nela.
+ */
 export function oEscolhidoNaLista<T extends { id: string }>(
   lista: { data: T[] | undefined; isError: boolean; isFetching: boolean },
   id: string,
+  disponiveis: { id: string }[],
 ) {
   const data = lista.data?.find((preset) => preset.id === id);
   const lida = lista.data !== undefined && !lista.isError && !lista.isFetching;
-  return { data, isError: lista.isError || !lista.isFetching, sumiu: lida && !data };
+  return { data, isError: lista.isError || !lista.isFetching, sumiu: Boolean(id) && lida && !data && !disponiveis.some((preset) => preset.id === id) };
 }
 
 export function useLeiturasDosPadroes(corteId: string) {
