@@ -68,7 +68,7 @@ export function PresetsDoPalco({ comoEstaHoje, onAplicar, ocupado, fotoPronta = 
         />
         <Button variant="secundario"
           size="pq"
-          disabled={!nomeNovo.trim() || !fotoPronta || salvar.isPending} title={fotoPronta ? undefined : FOTO_INCOMPLETA}
+          disabled={ocupado || !nomeNovo.trim() || !fotoPronta || salvar.isPending} title={fotoPronta ? undefined : FOTO_INCOMPLETA}
           onClick={() =>
             salvar.mutate(
               { nome: nomeNovo.trim(), tipo: 'palco_short', payload: comoEstaHoje() },
