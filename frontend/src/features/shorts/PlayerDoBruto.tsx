@@ -3,6 +3,8 @@ import { brutoUrl, type PlanoDesenhavel, type ShortSugerido } from './shortsApi'
 import { MascaraEnquadramento } from './MascaraEnquadramento';
 import { PalcoPrevia } from './PalcoPrevia';
 import { AvisoDoRosto } from './RostoNoTrecho';
+import { SemPalcoAinda, SemJanelaMarcada } from './SemPalcoAinda';
+import type { LeituraDoPlano } from './useTamanhoDoPalco';
 import type { CSSProperties } from 'react';
 
 interface Props {
@@ -14,6 +16,10 @@ interface Props {
   temPalco: boolean;
   palcoNaTela: boolean;
   planoNaTela: PlanoDesenhavel | null | undefined;
+  /** Em que pé está a leitura do plano; ausente = o operador escolheu ver só o quadro cru. */
+  leitura?: LeituraDoPlano & { data?: unknown };
+  /** Abre o palco: o padrão do corte, com o id dele, ou o do trecho. */
+  onMarcarJanela?: (presetDoCorte: string | null) => void;
   /** O gancho e a legenda, que trocam de pai conforme o palco entra ou sai. */
   legenda: ReactNode;
   onMetadados: (dados: { largura: number; altura: number; duracao: number }) => void;
@@ -36,6 +42,8 @@ export function PlayerDoBruto({
   temPalco,
   palcoNaTela,
   planoNaTela,
+  leitura,
+  onMarcarJanela,
   legenda,
   onMetadados,
   onTempo,
@@ -100,10 +108,19 @@ export function PlayerDoBruto({
               morava — eram metades da mesma decisão em telas diferentes.
               O gesto era bom; o lugar é que estava errado. */}
           <span className="font-code text-micro text-fg-2">
-            como vai sair
+            {leitura && !leitura.data ? 'montando o palco novo…' : 'como vai sair'}
           </span>
           <AvisoDoRosto plano={planoNaTela} />
         </div>
+      )}
+      {/* A prévia nunca some calada: no lugar dela fica o motivo. */}
+      {emQuadro && leitura && !planoNaTela && (
+        <div className="flex h-full flex-none flex-col items-center justify-center gap-2 rounded-ladrilho border border-fio-2 bg-poco p-3 text-center [aspect-ratio:9/16]">
+          <SemPalcoAinda leitura={leitura} />
+        </div>
+      )}
+      {emQuadro && leitura && planoNaTela && !temPalco && onMarcarJanela && (
+        <SemJanelaMarcada corteId={corteId} onMarcar={onMarcarJanela} />
       )}
     </div>
   );

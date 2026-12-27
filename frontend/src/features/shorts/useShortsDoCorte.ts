@@ -16,6 +16,7 @@ import { type AtualizarPostBody, type CapaDoShortApi, type GerarCapaBody, shorts
 import { mostrarNaLista } from './trechoNaLista';
 import { brutoNaTela, FIRES_KEY } from './useFires';
 import { relerAvisoDaCapa } from './releituraDaCapa';
+import { relerOPlano } from './relerOPlano';
 import { gravacaoKey, guardarEscolha, relerJuntas } from './trocarPadrao';
 import { transcricaoDoCorteKey } from './legendasDoCorte';
 import type { ProviderIA } from '@/lib/providerIa';
@@ -66,9 +67,8 @@ export function useAtualizarShort(corteId: string, aoFalhar?: (erro: Error) => v
     onSettled: () => {
       if (qc.isMutating({ mutationKey: chave }) > 1) return;
       const padroes = [['shorts', 'palco-padrao', corteId], ganchoPadraoKey(corteId)];
-      void qc.cancelQueries({ queryKey: [...PALCO_KEY, 'desenho'] });
-      const releituras = [lista, FIRES_KEY, [...PALCO_KEY, 'desenho'], ...padroes];
-      for (const queryKey of releituras) void qc.invalidateQueries({ queryKey });
+      for (const queryKey of [lista, FIRES_KEY, ...padroes]) void qc.invalidateQueries({ queryKey });
+      relerOPlano(qc, [...PALCO_KEY, 'desenho']);
     },
   });
 }

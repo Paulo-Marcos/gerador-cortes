@@ -56,6 +56,8 @@ function usePedidoEmVoo<T>({ short, plano, ocupado, falhou }: Quem, noTrecho: un
 export interface LeituraDoPlano {
   isFetching: boolean;
   isError: boolean;
+  /** Lê de novo; sem ele, o aviso de falha não oferece o botão. */
+  refetch?: () => unknown;
 }
 
 interface Quem {
