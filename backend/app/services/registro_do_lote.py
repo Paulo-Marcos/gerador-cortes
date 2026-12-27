@@ -88,7 +88,7 @@ async def publicados_hoje(plataforma: Plataforma) -> int:
 
 
 # Estados que NÃO seguram a vaga: o item saiu da fila sem ir ao ar.
-_ESTADOS_SEM_VAGA = (EstadoItem.CANCELADO.value, EstadoItem.ERRO.value, EstadoItem.PULADO.value)
+ESTADOS_SEM_VAGA = (EstadoItem.CANCELADO.value, EstadoItem.ERRO.value, EstadoItem.PULADO.value)
 
 
 async def ultimo_agendado(plataformas: list[str]) -> datetime | None:
@@ -104,7 +104,7 @@ async def ultimo_agendado(plataformas: list[str]) -> datetime | None:
             await db.execute(
                 select(PublicacaoShort.agendado_para, PublicacaoShort.publicado_em).where(
                     PublicacaoShort.plataforma.in_(plataformas),
-                    PublicacaoShort.estado.not_in(_ESTADOS_SEM_VAGA),
+                    PublicacaoShort.estado.not_in(ESTADOS_SEM_VAGA),
                 )
             )
         ).all()

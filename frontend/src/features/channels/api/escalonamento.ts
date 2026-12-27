@@ -5,6 +5,7 @@ import { api, dados, type Schema } from '@/shared/api';
 export type Escalonamento = Schema<'EscalonamentoResponse'>;
 export type FaixaDoPublico = Schema<'FaixaDoPublicoModel'>;
 export type ParametrosDoDestino = Schema<'ParametrosDoDestinoModel'>;
+export type ControleDaFila = Schema<'ControleDaFilaModel'>;
 export type DestinoEscalonado = Escalonamento['destinos'][number];
 
 const doDestino = (destino: string) => ({ params: { path: { destino } } });
@@ -23,13 +24,22 @@ export const escalonamentoApi = {
       }),
     ),
 
+  /** RN-84: a meta da fila e até onde o ritmo sobe; o backend guarda só o que difere do padrão. */
+  salvarFila: (destino: string, fila: ControleDaFila) =>
+    dados(
+      api.PUT('/api/editorial-skills/escalonamento/destinos/{destino}/fila', {
+        ...doDestino(destino),
+        body: fila,
+      }),
+    ),
+
   /** Os mesmos N blocos do destino, realinhados à janela forte do público. */
   sugerirBlocos: (destino: string) =>
     dados(
       api.GET('/api/editorial-skills/escalonamento/destinos/{destino}/sugestao', doDestino(destino)),
     ),
 
-  /** `chave` é "publico" ou um destino; o reset apaga a linha do canal. */
+  /** `chave` é "publico", um destino ou "fila:<destino>"; o reset apaga a linha do canal. */
   resetar: (chave: string) =>
     dados(
       api.POST('/api/editorial-skills/escalonamento/reset/{chave}', {

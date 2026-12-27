@@ -7,6 +7,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { ajustarLinha } from './agendaDoLote';
+import { useFilas } from './FrasesDaFila';
 import { loteApi, type LinhaDaAgenda } from './loteApi';
 import { motivoDoErro } from './shortsApi';
 
@@ -24,6 +25,8 @@ export function useAgendaDoLote(alvos: string[], plataformas: string[], ligado: 
     staleTime: 0,
   });
 
+  const filas = useFilas(plataformas, alvos.length, ligado && alvos.length > 0);
+
   // A primeira pintura já mostra a agenda que estiver em cache (D-934).
   const [linhas, setLinhas] = useState<LinhaDaAgenda[]>(() => query.data?.itens ?? []);
   useEffect(() => {
@@ -32,11 +35,16 @@ export function useAgendaDoLote(alvos: string[], plataformas: string[], ligado: 
 
   return {
     linhas: ligado && alvos.length > 0 ? linhas : [],
+    /** RN-84: a fila de cada rede já contando estes itens. */
+    filas: ligado && alvos.length > 0 ? (filas.data?.filas ?? []) : [],
     carregando: query.isFetching,
     erro: query.isError ? motivoDoErro(query.error, 'não consegui calcular a agenda') : null,
     ajustar: (chave: string, agendarPara: string) =>
       setLinhas((atual) => ajustarLinha(atual, chave, agendarPara)),
-    recalcular: () => void query.refetch(),
+    recalcular: () => {
+      void query.refetch();
+      void filas.refetch();
+    },
     /** D-1208: há linha com data trocada à mão, por cima da previsão. */
     ajustada: Boolean(query.data) && linhas !== query.data?.itens,
     descartarAjustes: () => setLinhas(query.data?.itens ?? []),

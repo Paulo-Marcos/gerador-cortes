@@ -5,6 +5,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PASSO_EM_SEGUNDOS } from '@/features/shorts/agendamentoDoLote';
+import { FilaDaRede } from '@/features/shorts/FrasesDaFila';
 import { useDataDoAvulso } from './useHorarioSugerido';
 import { Modal } from '@/components/ui/modal';
 import { cn } from '@/lib/utils';
@@ -200,6 +201,7 @@ export function PublicarTiktokModal({ open, onClose, projetoId, cortes }: Props)
                     O robô liga o “Programar” no Studio e marca a data antes de devolver a aba.
                     Vale para o botão de cada corte; o lote distribui pelo próprio Quando.
                   </span>
+                  <FilaDaRede plataforma="tiktok_horizontal" entrando={1} />
                 </>
               )}
               <label className="flex w-full items-center gap-1.5 text-micro text-fg-3">

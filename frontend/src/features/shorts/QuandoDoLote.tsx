@@ -17,7 +17,8 @@ import {
   type ModoDeQuando,
 } from './agendaDoLote';
 import { PASSO_EM_SEGUNDOS, type NotaDeAgendamento } from './agendamentoDoLote';
-import type { LinhaDaAgenda } from './loteApi';
+import { FrasesDaFila } from './FrasesDaFila';
+import type { FilaDoDestino, LinhaDaAgenda } from './loteApi';
 import { Caixa, rotuloCurto, Secao } from './pecasDoLote';
 
 interface Props {
@@ -30,6 +31,8 @@ interface Props {
   notas: NotaDeAgendamento[];
   /** A agenda distribuída (modo `distribuir`). */
   linhas: LinhaDaAgenda[];
+  /** RN-84: a fila de cada rede, contando estes itens. */
+  filas?: FilaDoDestino[];
   carregandoAgenda: boolean;
   erroDaAgenda: string | null;
   problemasDasLinhas: Map<string, string>;
@@ -126,6 +129,7 @@ function Problema({ texto }: { texto: string }) {
 
 function AgendaDistribuida({
   linhas,
+  filas = [],
   carregandoAgenda,
   erroDaAgenda,
   problemasDasLinhas,
@@ -149,10 +153,6 @@ function AgendaDistribuida({
           <span>
             {resumo.comData} com data
             {resumo.semData > 0 && <> · {resumo.semData} sem data</>}
-            {' · '}
-            <span className="text-fg-2">
-              a partir do último já marcado em cada rede
-            </span>
           </span>
         )}
         <div className="flex-1" />
@@ -166,6 +166,7 @@ function AgendaDistribuida({
           recalcular
         </button>
       </div>
+      <FrasesDaFila filas={filas} />
       {erroDaAgenda && <Problema texto={erroDaAgenda} />}
       {linhas.length > 0 && (
         <ul className="space-y-1" aria-label="Agenda do lote">

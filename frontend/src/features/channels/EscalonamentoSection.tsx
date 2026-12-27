@@ -2,7 +2,7 @@
 // orquestra o I/O (hooks em useEscalonamento) e delega à grade do público e ao
 // formulário de cada destino. É daqui que o lote de shorts tira a janela do canal.
 import { EstadoDeErro } from '@/components/ui/estado-de-erro';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useAlteracaoPendente } from '@/components/ui/dialog';
 import { useToast } from '@/components/ui/toaster';
@@ -11,6 +11,7 @@ import { mensagemErro } from '@/lib/mensagemErro';
 import { Icon } from '@/upgrade/Icon';
 import { BlocosDoDestinoForm } from './BlocosDoDestinoForm';
 import { ReferenciaDoPublicoGrade } from './ReferenciaDoPublicoGrade';
+import { RitmoDaFilaForm } from './RitmoDaFilaForm';
 import {
   faixasDaGrade,
   gradeDasFaixas,
@@ -52,7 +53,8 @@ export function EscalonamentoSection() {
           Um lote de shorts lançado de uma vez disputa as mesmas impressões; o YouTube trata uma
           cadência inumana como sinal de conteúdo inautêntico. Com a janela do canal, o lote
           "distribuir pela janela" espaça cada item nos blocos abaixo, enche o dia e passa para o
-          seguinte — partindo do último já agendado naquela rede.
+          seguinte, partindo do último já agendado naquela rede. Quando a fila passa da meta, ele
+          publica mais por dia até ela voltar.
         </p>
       </div>
 
@@ -93,23 +95,32 @@ export function EscalonamentoSection() {
               o seu ritmo. Horas iguais nas duas fazem dois posts saírem juntos.
             </p>
             {dados.destinos.map((destino) => (
-              <BlocosDoDestinoForm
-                key={destino.destino}
-                destino={destino}
-                diasDaSemana={dados.dias_da_semana}
-                pending={pending}
-                onSave={(parametros) =>
-                  salvarDestino.mutate(
-                    { destino: destino.destino, parametros },
-                    {
-                      onSuccess: () => notify(`${destino.rotulo}: blocos gravados.`, { tone: 'success' }),
-                      onError: (erro) => avisarErro(erro, 'Erro ao gravar os blocos.'),
-                    },
-                  )
-                }
-                onReset={() => aoResetar(destino.destino, destino.rotulo)}
-                onSugerir={async () => (await escalonamentoApi.sugerirBlocos(destino.destino)).blocos}
-              />
+              <Fragment key={destino.destino}>
+                <BlocosDoDestinoForm
+                  destino={destino}
+                  diasDaSemana={dados.dias_da_semana}
+                  pending={pending}
+                  onSave={(parametros) =>
+                    salvarDestino.mutate(
+                      { destino: destino.destino, parametros },
+                      {
+                        onSuccess: () => notify(`${destino.rotulo}: blocos gravados.`, { tone: 'success' }),
+                        onError: (erro) => avisarErro(erro, 'Erro ao gravar os blocos.'),
+                      },
+                    )
+                  }
+                  onReset={() => aoResetar(destino.destino, destino.rotulo)}
+                  onSugerir={async () => (await escalonamentoApi.sugerirBlocos(destino.destino)).blocos}
+                />
+                {destino.fila && destino.fila_padrao && (
+                  <RitmoDaFilaForm
+                    destino={destino.destino}
+                    rotulo={destino.rotulo}
+                    fila={destino.fila}
+                    padrao={destino.fila_padrao}
+                  />
+                )}
+              </Fragment>
             ))}
           </div>
         </>

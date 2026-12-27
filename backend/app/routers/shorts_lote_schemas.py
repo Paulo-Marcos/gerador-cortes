@@ -75,6 +75,18 @@ class AgendaPrevistaResponse(RespostaApi):
     itens: list[LinhaDaAgenda]
 
 
+class FilaDoDestino(RespostaApi):
+    """Como está a fila de uma rede, e se o ritmo subiu para baixá-la (RN-84)."""
+
+    plataforma: str
+    grande: bool
+    frase: str
+
+
+class FilasResponse(RespostaApi):
+    filas: list[FilaDoDestino]
+
+
 class PendenciaDePublicacao(RespostaApi):
     """Um envio que parou antes de "publicado", com a idade dele (RN-54)."""
 

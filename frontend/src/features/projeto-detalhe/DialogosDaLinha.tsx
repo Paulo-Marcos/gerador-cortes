@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, useAlteracaoPendente } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
+import { FilaDaRede } from '@/features/shorts/FrasesDaFila';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Miniatura } from '@/components/ui/miniatura';
@@ -81,6 +82,7 @@ export function EnviarAoYoutubeDialog({
           <div className="flex min-w-0 flex-col gap-3">
             <p className="text-linha text-fg">{corte.titulo_youtube || corte.titulo}</p>
             <CampoDeAgendamento valor={agendarEm} onMudar={setAgendarEm} />
+            {agendarEm ? <FilaDaRede plataforma="youtube" entrando={1} /> : null}
           </div>
         </div>
       ) : null}

@@ -239,6 +239,7 @@ export function PublicarEmLoteModal({
               problemaDoAgendamento={problemaDoAgendamento}
               notas={notas}
               linhas={agenda.linhas}
+              filas={agenda.filas}
               carregandoAgenda={agenda.carregando}
               erroDaAgenda={agenda.erro}
               problemasDasLinhas={problemasDaAgenda}

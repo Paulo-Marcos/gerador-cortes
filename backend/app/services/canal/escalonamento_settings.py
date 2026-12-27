@@ -13,7 +13,7 @@ vez de ficar congelado numa linha semeada no primeiro acesso.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from app.core import channel_paths
@@ -26,13 +26,18 @@ from app.domain.publicacao.escalonamento import (
     FaixaDoPublico,
     Intensidade,
     ParametrosDoDestino,
+    RitmoDaFila,
     sugerir_blocos,
     validar_parametros,
     validar_referencia,
+    validar_ritmo_da_fila,
 )
 from app.infrastructure import escalonamento_store
 
 CHAVE_PUBLICO = "publico"
+# RN-84: o controle da fila de um destino é outra linha (`fila:tiktok`), para mexer
+# nele não congelar os blocos, nem o contrário.
+PREFIXO_DA_FILA = "fila:"
 
 ROTULO_DO_DESTINO = {
     "youtube": "YouTube (vídeos)",
@@ -122,9 +127,49 @@ def resolver_parametros(
         raise EscalonamentoInvalido(f"destino desconhecido para escalonar: {destino!r}")
     db, cid = _banco_e_canal(db_path, channel_id)
     gravado = escalonamento_store.ler(db, cid, destino)
-    if gravado is None:
-        return PADRAO_POR_DESTINO[destino]
-    return dict_para_parametros(gravado)
+    parametros = PADRAO_POR_DESTINO[destino] if gravado is None else dict_para_parametros(gravado)
+    controle = resolver_controle_da_fila(destino, db_path=db, channel_id=cid)
+    return replace(parametros, fila=controle.ritmo if controle.ligado else None)
+
+
+@dataclass(frozen=True)
+class ControleDaFila:
+    """O controle da fila de um destino no canal (RN-84): ligado ou não, e os números."""
+
+    ligado: bool
+    ritmo: RitmoDaFila
+
+    def como_dict(self) -> dict:
+        return {"ligado": self.ligado, **asdict(self.ritmo)}
+
+
+def _controle_padrao(destino: str) -> ControleDaFila:
+    ritmo = PADRAO_POR_DESTINO[destino].fila
+    assert ritmo is not None, f"{destino} sem ritmo da fila no padrão"
+    return ControleDaFila(True, ritmo)
+
+
+def _ler_controle(dados: dict) -> ControleDaFila:
+    try:
+        return ControleDaFila(
+            ligado=bool(dados["ligado"]),
+            ritmo=RitmoDaFila(
+                meta_dias=int(dados["meta_dias"]),
+                maximo_por_dia=int(dados["maximo_por_dia"]),
+                intervalo_extra_min=int(dados["intervalo_extra_min"]),
+            ),
+        )
+    except (KeyError, TypeError, ValueError) as exc:
+        raise EscalonamentoInvalido(f"controle da fila ilegível: {dados!r}") from exc
+
+
+def resolver_controle_da_fila(
+    destino: str, *, db_path: Path | None = None, channel_id: str | None = None
+) -> ControleDaFila:
+    """O padrão, com o que o canal trocou por cima: chave ausente é herança (RN-10)."""
+    db, cid = _banco_e_canal(db_path, channel_id)
+    gravado = escalonamento_store.ler(db, cid, PREFIXO_DA_FILA + destino) or {}
+    return _ler_controle({**_controle_padrao(destino).como_dict(), **gravado})
 
 
 # --------------------------------------------------------------------------- #
@@ -140,6 +185,8 @@ class DestinoDescrito:
     padrao: dict
     personalizado: bool
     """True quando o canal gravou os próprios blocos; False quando segue o padrão."""
+    fila: dict
+    fila_padrao: dict
 
 
 @dataclass(frozen=True)
@@ -171,6 +218,8 @@ def descrever(
                 ),
                 padrao=parametros_para_dict(PADRAO_POR_DESTINO[destino]),
                 personalizado=escalonamento_store.ler(db, cid, destino) is not None,
+                fila=resolver_controle_da_fila(destino, db_path=db, channel_id=cid).como_dict(),
+                fila_padrao=_controle_padrao(destino).como_dict(),
             )
             for destino in DESTINOS_ESCALONADOS
         ],
@@ -201,11 +250,29 @@ def definir_parametros(
     return descrever(db_path=db, channel_id=cid)
 
 
+def definir_controle_da_fila(
+    destino: str, valores: dict, *, db_path: Path | None = None, channel_id: str | None = None
+) -> EscalonamentoDescrito:
+    """Grava só o que difere do padrão: o resto continua herdado (RN-10, RN-84)."""
+    if destino not in PADRAO_POR_DESTINO:
+        raise EscalonamentoInvalido(f"destino desconhecido para escalonar: {destino!r}")
+    controle = _ler_controle(valores)
+    validar_ritmo_da_fila(controle.ritmo)
+    padrao = _controle_padrao(destino).como_dict()
+    trocado = {k: v for k, v in controle.como_dict().items() if v != padrao[k]}
+    db, cid = _banco_e_canal(db_path, channel_id)
+    if trocado:
+        escalonamento_store.gravar(db, cid, PREFIXO_DA_FILA + destino, trocado)
+    else:
+        escalonamento_store.apagar(db, cid, PREFIXO_DA_FILA + destino)
+    return descrever(db_path=db, channel_id=cid)
+
+
 def resetar(
     chave: str, *, db_path: Path | None = None, channel_id: str | None = None
 ) -> EscalonamentoDescrito:
-    """Volta a chave (`publico` ou um destino) ao padrão: apaga a linha do canal."""
-    if chave != CHAVE_PUBLICO and chave not in PADRAO_POR_DESTINO:
+    """Volta a chave (`publico`, um destino ou `fila:<destino>`) ao padrão: apaga a linha."""
+    if chave != CHAVE_PUBLICO and chave.removeprefix(PREFIXO_DA_FILA) not in PADRAO_POR_DESTINO:
         raise EscalonamentoInvalido(f"não há o que resetar em {chave!r}")
     db, cid = _banco_e_canal(db_path, channel_id)
     escalonamento_store.apagar(db, cid, chave)
