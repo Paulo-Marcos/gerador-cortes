@@ -16,7 +16,7 @@ import { type AtualizarPostBody, type CapaDoShortApi, type GerarCapaBody, shorts
 import { mostrarNaLista } from './trechoNaLista';
 import { brutoNaTela, FIRES_KEY } from './useFires';
 import { relerAvisoDaCapa } from './releituraDaCapa';
-import { escolhaKey, guardarEscolha, padroesDoCorteKey, relerJuntas } from './trocarPadrao';
+import { gravacaoKey, guardarEscolha, relerJuntas } from './trocarPadrao';
 import { transcricaoDoCorteKey } from './legendasDoCorte';
 import type { ProviderIA } from '@/lib/providerIa';
 
@@ -217,7 +217,7 @@ function invalidarPalco(qc: ReturnType<typeof useQueryClient>, corteId: string) 
 export function useDefinirPalcoPadrao(corteId: string, aoDefinir?: (presetId: string) => void) {
   const qc = useQueryClient();
   return useMutation({
-    mutationKey: escolhaKey(corteId, 'palco_padrao'),
+    mutationKey: gravacaoKey(corteId, 'palco', 'padrao'),
     mutationFn: (presetId: string) => shortsApi.definirPalcoPadrao(corteId, presetId),
     ...guardarEscolha(qc, ['shorts', 'palco-padrao', corteId], 'palco_padrao', () => invalidarPalco(qc, corteId), aoDefinir),
   });
@@ -226,7 +226,7 @@ export function useDefinirPalcoPadrao(corteId: string, aoDefinir?: (presetId: st
 export function useSeguirPalcoPadrao(corteId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationKey: padroesDoCorteKey(corteId),
+    mutationKey: gravacaoKey(corteId, 'palco', 'seguir'),
     mutationFn: () => shortsApi.seguirPalcoPadrao(corteId),
     onSuccess: () => invalidarPalco(qc, corteId),
   });
@@ -252,7 +252,7 @@ function invalidarGancho(qc: ReturnType<typeof useQueryClient>, corteId: string)
 export function useDefinirGanchoPadrao(corteId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationKey: escolhaKey(corteId, 'gancho_padrao'),
+    mutationKey: gravacaoKey(corteId, 'gancho', 'padrao'),
     mutationFn: (presetId: string) => shortsApi.definirGanchoPadrao(corteId, presetId),
     ...guardarEscolha(qc, ganchoPadraoKey(corteId), 'gancho_padrao', () => invalidarGancho(qc, corteId)),
   });
@@ -261,7 +261,7 @@ export function useDefinirGanchoPadrao(corteId: string) {
 export function useSeguirGanchoPadrao(corteId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationKey: padroesDoCorteKey(corteId),
+    mutationKey: gravacaoKey(corteId, 'gancho', 'seguir'),
     mutationFn: () => shortsApi.seguirGanchoPadrao(corteId),
     onSuccess: () => invalidarGancho(qc, corteId),
   });

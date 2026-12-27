@@ -1,3 +1,4 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useCorte } from '@/features/editor/useCortes';
 import type { PalcoDoEscopoEdicao } from '@/features/channels/api/canais';
@@ -5,6 +6,7 @@ import { useGravarPalcoDoEscopo } from '@/features/channels/palcoDoEscopo';
 import type { EstiloDoPalco } from '@/shared/palco/presetsPorEstilo';
 import type { PalcoShortPreset } from '@/types/presets';
 import { usePalcoDoShort } from './PalcoDoShortNoModal';
+import type { PalcoLevado } from './leiturasDosPadroes';
 import { palcoLevadoKey } from './trocarPadrao';
 import { useGuardarPresetPadrao, type GuardaDePreset } from './useShortsDoCorte';
 
@@ -38,13 +40,27 @@ export function corpoDoPalcoNoCorte(
   };
 }
 
+/** A gravação do palco no corte, com o preset de onde ele veio. */
+export function useLevarPalco(corteId: string) {
+  const gravar = useGravarPalcoDoEscopo();
+  return useMutation({
+    mutationKey: palcoLevadoKey(corteId),
+    // A falha não se vê em mais lugar nenhum: precisa durar mesmo com a tela fechada.
+    gcTime: Infinity,
+    mutationFn: ({ corpo }: PalcoLevado) => gravar.mutateAsync(corpo),
+  });
+}
+
 /** Grava no corte o palco do preset que virou o padrão dele. */
 export function useLevarPalcoDoPresetAoCorte(corteId: string) {
   const projetoId = useCorte(corteId).data?.projeto_id;
-  const gravar = useGravarPalcoDoEscopo(palcoLevadoKey(corteId));
+  const qc = useQueryClient();
+  const levar = useLevarPalco(corteId);
   return (payload: unknown) => {
     const corpo = corpoDoPalcoNoCorte(payload, { corteId, projetoId });
-    if (corpo) gravar.mutate(corpo);
+    // Quem chama já gravou a escolha: o preset é o que o corte segue agora.
+    const presetId = qc.getQueryData<{ palco_padrao: string }>(['shorts', 'palco-padrao', corteId])?.palco_padrao ?? '';
+    if (corpo) levar.mutate({ presetId, corpo });
   };
 }
 

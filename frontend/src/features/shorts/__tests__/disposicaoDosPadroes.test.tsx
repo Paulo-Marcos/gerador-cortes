@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QueryClient } from '@tanstack/react-query';
 import { assentar } from '@/components/ui/__tests__/domDeElementos';
@@ -54,6 +55,16 @@ let qc: QueryClient;
 const editarPalco = vi.fn();
 const irAoTrecho = vi.fn();
 
+/** Sai da tela dos shorts, e volta, sem fechar o app. */
+let mostrar: (aberta: boolean) => void;
+function Pagina({ shorts }: { shorts: ShortSugerido[] }) {
+  const [aberta, setAberta] = useState(true);
+  useEffect(() => {
+    mostrar = setAberta;
+  }, []);
+  return aberta && <PadroesDoCorte corteId="c1" shorts={shorts} onIrAoTrecho={irAoTrecho} onEditarPalco={editarPalco} onEditarGancho={vi.fn()} />;
+}
+
 const DO_CORTE = { origem: 'nenhuma' };
 const ARRANJOS = { arranjos: [{ chave: 'cheia', nome: 'Tela cheia' }, { chave: 'dividida', nome: 'Dividida' }] };
 
@@ -69,10 +80,9 @@ async function montar(shorts: ShortSugerido[], palco: object = PALCO, gancho: ob
     cliente.setQueryData(shortsDoCorteKey('c1'), { shorts });
     if (semLer.length) cliente.removeQueries({ queryKey: semLer, exact: true });
   });
-  tela = await montarDialogo(
-    <PadroesDoCorte corteId="c1" shorts={shorts} onIrAoTrecho={irAoTrecho} onEditarPalco={editarPalco} onEditarGancho={vi.fn()} />,
-    qc,
-  );
+  // No navegador a gravação sem ninguém olhando some em cinco minutos; no node, nunca.
+  qc.setDefaultOptions({ ...qc.getDefaultOptions(), mutations: { gcTime: 5 * 60_000 } });
+  tela = await montarDialogo(<Pagina shorts={shorts} />, qc);
 }
 const campo = (nome: string) => tela.achar((no) => no.props.name === nome)[0];
 const botao = (rotulo: string) => tela.achar((no) => no.props['aria-label'] === rotulo && no.nodeName === 'BUTTON')[0];
@@ -228,6 +238,44 @@ describe('a gravação deu certo, mas a releitura falhou', () => {
   });
 });
 
+describe('o preset recém-criado, com a lista ainda sem ele', () => {
+  it.each([
+    ['palco_padrao', { ...PALCO, palco_padrao: 'novo' }, GANCHO],
+    ['gancho_padrao', PALCO, { ...GANCHO, gancho_padrao: 'novo' }],
+  ])('%s: o select fica nele, e não em "cada trecho decide"', async (nome, palco, gancho) => {
+    await montar([trecho('a')], palco, gancho);
+    expect(campo(nome).props.value).toBe('novo');
+    expect(tela.achar((no) => no.nodeName === 'OPTION' && no.props.value === 'novo').map((no) => no.textContent)).toEqual(['nome não lido']);
+  });
+
+  it('a linha e a legenda não inventam o palco que não leram', async () => {
+    await montar([trecho('a')], { ...PALCO, palco_padrao: 'novo' });
+    expect(tela.texto()).toContain('não consegui ler');
+    expect(tela.texto()).not.toContain('o app monta pelo que há no quadro');
+    expect(tela.texto()).not.toContain('cor do canal');
+  });
+});
+
+it('sair e voltar depois de uma gravação que falhou: o motivo continua escrito', async () => {
+  await montar([trecho('a')]);
+  await tela.digitar(campo('gancho_padrao'), 'g2');
+  await pedido('PUT', 'gancho-padrao').responder(500, { detail: 'banco ocupado' });
+  await pedido('GET', 'gancho-padrao').responder(200, GANCHO);
+  await tela.limpar();
+  tela = await montarDialogo(
+    <PadroesDoCorte corteId="c1" shorts={[trecho('a')]} onIrAoTrecho={irAoTrecho} onEditarPalco={editarPalco} onEditarGancho={vi.fn()} />,
+    qc,
+  );
+  expect(selo()).toBe('não salvou');
+  expect(tela.texto()).toContain('Não salvou: banco ocupado');
+});
+
+it('os dois "fazer todos seguirem" dizem o que cada um devolve', async () => {
+  await montar([trecho('a')], PALCO, { ...GANCHO, customizados: 1 });
+  expect(botao('fazer todos seguirem o palco')).toBeDefined();
+  expect(botao('fazer todos seguirem o gancho')).toBeDefined();
+});
+
 describe('o que ainda não chegou não vira valor', () => {
   it.each([
     ['a lista de palcos', ['layout-presets', 'palco_short'], '/presets/layout', 'o app monta pelo que há no quadro'],
@@ -315,9 +363,45 @@ describe('o palco do preset que não chega ao corte', () => {
     expect(selo()).toBe('salvo');
   });
 
+  const voltarDepoisDe = async (minutos: number) => {
+    // Só os prazos são de mentira: o React desenha pelo `setImmediate`, que segue de verdade.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    mostrar(false);
+    for (let i = 0; i < 5; i += 1) await new Promise((pronto) => setImmediate(pronto));
+    await vi.advanceTimersByTimeAsync(minutos * 60_000);
+    vi.useRealTimers();
+    mostrar(true);
+    await assentar();
+  };
+
+  it('sair da tela e voltar bem depois ainda avisa', async () => {
+    await falharAoLevar();
+    await voltarDepoisDe(10);
+    expect(tela.texto()).toContain(AVISO);
+    expect(selo()).toBe('não salvou');
+  });
+
+  it('com outro palco escolhido, voltar bem depois não ressuscita o aviso do primeiro', async () => {
+    await falharAoLevar();
+    await tela.digitar(campo('palco_padrao'), 'p1');
+    await pedido('PUT', 'palco-padrao').responder(200);
+    await pedido('GET', 'palco-padrao').responder(200, PALCO);
+    await relerTrechos();
+    await voltarDepoisDe(10);
+    expect(campo('palco_padrao').props.value).toBe('p1');
+    expect(tela.texto()).not.toContain('levar de novo');
+    expect(selo()).toBe('salvo');
+  });
+
+  it('apagado o preset, o corte fica sem palco e o aviso sai', async () => {
+    await falharAoLevar();
+    qc.setQueryData(['shorts', 'palco-padrao', 'c1'], { ...PALCO, palco_padrao: '', disponiveis: [PALCOS[0]] });
+    await assentar();
+    expect(tela.texto()).not.toContain('levar de novo');
+  });
+
   it('escolher outro palco encerra o aviso do anterior', async () => {
     await falharAoLevar();
-    await new Promise((passar) => setTimeout(passar, 5));
     await tela.digitar(campo('palco_padrao'), 'p1');
     await pedido('PUT', 'palco-padrao').responder(200);
     await pedido('GET', 'palco-padrao').responder(200, PALCO);

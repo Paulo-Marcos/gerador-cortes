@@ -2,7 +2,7 @@ import { useMutationState, useQuery } from '@tanstack/react-query';
 import type { PalcoDoEscopoEdicao } from '@/features/channels/api/canais';
 import { api, dados } from '@/shared/api';
 import { useLayoutPresets } from '@/shared/palco/useLayoutPresets';
-import { escolhaKey, palcoLevadoKey, useEscolhaEmGravacao } from './trocarPadrao';
+import { palcoLevadoKey, useEscolhaEmGravacao } from './trocarPadrao';
 import { useArranjosDePalco, useGanchoPadrao, usePalcoDoCorte, usePalcoPadrao, useShortsDoCorte } from './useShortsDoCorte';
 
 // O que o bloco dos padrões precisa ler, e em que pé cada leitura está. "Ainda não li" e "não
@@ -21,7 +21,7 @@ export function useGanchoDoCanal() {
 /** O palco padrão com a escolha que ainda está sendo gravada por cima. */
 export function usePalcoNaTela(corteId: string) {
   const { data } = usePalcoPadrao(corteId);
-  const gravando = useEscolhaEmGravacao(corteId, 'palco_padrao');
+  const gravando = useEscolhaEmGravacao(corteId, 'palco', 'padrao');
   return { palco: data && { ...data, palco_padrao: gravando ?? data.palco_padrao }, gravando: gravando !== undefined };
 }
 
@@ -35,6 +35,15 @@ export function oQueFalta(...leituras: Leitura[]): string | null {
   const faltam = leituras.filter((leitura) => leitura.data === undefined);
   if (faltam.length === 0) return null;
   return faltam.some((leitura) => leitura.isError) ? 'não consegui ler' : 'carregando…';
+}
+
+/** O preset escolhido dentro da lista. Lida a lista e sem ele nela, é "não consegui ler", e não "carregando". */
+export function oEscolhidoNaLista<T extends { id: string }>(
+  lista: { data: T[] | undefined; isError: boolean; isFetching: boolean },
+  id: string,
+) {
+  const data = lista.data?.find((preset) => preset.id === id);
+  return { data, isError: lista.isError || !lista.isFetching };
 }
 
 export function useLeiturasDosPadroes(corteId: string) {
@@ -52,13 +61,26 @@ export function useLeiturasDosPadroes(corteId: string) {
 
 /**
  * O palco do preset que não chegou ao corte. As linhas mostram o preset escolhido, e nada nelas
- * diria que o cabeçalho e o contorno dele ficaram para trás: por isso só some ao dar certo, ou
- * quando outro palco é escolhido.
+ * diria que o cabeçalho e o contorno dele ficaram para trás.
+ *
+ * Só vale enquanto aquele preset for o do corte: com outro escolhido, ou nenhum, levar de novo
+ * gravaria no corte o palco de um preset que ele não segue.
  */
 export function usePalcoNaoLevado(corteId: string) {
-  const daGravacao = { select: ({ state }: { state: { status: string; submittedAt: number; error: unknown; variables: unknown } }) => state };
-  const levado = useMutationState({ filters: { mutationKey: palcoLevadoKey(corteId) }, ...daGravacao }).at(-1);
-  const escolhido = useMutationState({ filters: { mutationKey: escolhaKey(corteId, 'palco_padrao'), status: 'success' }, ...daGravacao }).at(-1);
-  if (levado?.status !== 'error' || (escolhido && escolhido.submittedAt > levado.submittedAt)) return null;
-  return { erro: levado.error, corpo: levado.variables as PalcoDoEscopoEdicao };
+  const { palco } = usePalcoNaTela(corteId);
+  const levado = useMutationState({
+    filters: { mutationKey: palcoLevadoKey(corteId) },
+    select: ({ state }) => ({ erro: state.error, palco: state.variables as PalcoLevado }),
+  }).at(-1);
+  return levado?.erro && levado.palco.presetId === palco?.palco_padrao ? levado : null;
+}
+
+export interface PalcoLevado {
+  presetId: string;
+  corpo: PalcoDoEscopoEdicao;
+}
+
+/** O escolhido fica entre as opções mesmo quando a lista não o traz: sem ele, o select diria "cada trecho decide". */
+export function comOEscolhido(opcoes: { id: string; nome: string }[], escolhido: string, nome = 'nome não lido') {
+  return !escolhido || opcoes.some((opcao) => opcao.id === escolhido) ? opcoes : [...opcoes, { id: escolhido, nome }];
 }

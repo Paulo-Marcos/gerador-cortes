@@ -11,7 +11,7 @@ import {
 } from './useShortsDoCorte';
 import { Icon, ICONE_DO_CONCEITO } from '@/upgrade/Icon';
 import { ErroDoPadrao } from './ErroDoPadrao';
-import { oQueFalta, usePalcoNaTela } from './leiturasDosPadroes';
+import { comOEscolhido, oEscolhidoNaLista, oQueFalta, usePalcoNaTela } from './leiturasDosPadroes';
 import { PalcoNaoLevado } from './PalcoNaoLevado';
 
 // D-570: o palco que vale para TODOS os shorts deste corte.
@@ -71,9 +71,11 @@ export function PalcoPadraoDoCorte({ corteId, podeEditar, onEditar }: Props) {
 
   const escolhido = padrao.palco_padrao;
   // Sem a lista não se sabe o estilo de cada palco: o escolhido não vira "outro estilo" por isso.
-  const disponiveis = presets.data
+  const opcoes = presets.data
     ? opcoesDoPalcoPadrao(padrao.disponiveis, doEstilo, escolhido)
     : padrao.disponiveis.filter((preset) => preset.id === escolhido);
+  const naLista = oEscolhidoNaLista(presets, escolhido);
+  const disponiveis = comOEscolhido(opcoes, escolhido, naLista.data?.nome);
   const customizados = padrao.customizados;
 
   // Aplicar um palco num trecho COPIA os valores (D-552): o trecho parece
@@ -87,12 +89,12 @@ export function PalcoPadraoDoCorte({ corteId, podeEditar, onEditar }: Props) {
     if (confirm(pergunta)) seguir.mutate();
   };
 
-  const doPreset = presets.data?.find((preset) => preset.id === escolhido)?.payload as { arranjo?: string; recortes?: object } | undefined;
+  const doPreset = naLista.data?.payload as { arranjo?: string; recortes?: object } | undefined;
   const arranjo = arranjos.data?.arranjos.find((a) => a.chave === doPreset?.arranjo)?.nome;
   const temRecortes = Object.keys(doPreset?.recortes ?? {}).length > 0;
   // Só o que decide a frase: o palco que não escolhe arranjo não espera a lista deles.
   const falta = oQueFalta(
-    ...(escolhido ? [presets] : []),
+    ...(escolhido ? [naLista] : []),
     ...(doPreset?.arranjo ? [arranjos] : []),
     ...(temRecortes ? [] : [recortes]),
   );
@@ -135,7 +137,7 @@ export function PalcoPadraoDoCorte({ corteId, podeEditar, onEditar }: Props) {
       origem={falta ? undefined : origemDasJanelas(doPreset?.recortes, recortes.data?.origem)}
     >
       {escolhido && <FazerTodosSeguirem oQue="o palco" quantos={customizados} gravando={seguir.isPending} onSeguir={fazerTodosSeguirem} />}
-      <ErroDoPadrao gravacoes={[definir, seguir]} />
+      <ErroDoPadrao corteId={corteId} linha="palco" />
       <PalcoNaoLevado corteId={corteId} />
     </LinhaDoPadrao>
   );

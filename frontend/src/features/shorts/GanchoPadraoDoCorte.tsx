@@ -8,8 +8,8 @@ import {
   useGanchoPadrao,
   useSeguirGanchoPadrao,
 } from './useShortsDoCorte';
-import { GANCHO_DO_CANAL_KEY, oQueFalta, URL_DO_GANCHO_DO_CANAL, useGanchoDoCanal } from './leiturasDosPadroes';
-import { escolhaKey, relerJuntas, useEscolhaEmGravacao } from './trocarPadrao';
+import { comOEscolhido, GANCHO_DO_CANAL_KEY, oQueFalta, URL_DO_GANCHO_DO_CANAL, useGanchoDoCanal } from './leiturasDosPadroes';
+import { gravacaoKey, relerJuntas, useEscolhaEmGravacao } from './trocarPadrao';
 import { Icon, ICONE_DO_CONCEITO } from '@/upgrade/Icon';
 import { ErroDoPadrao } from './ErroDoPadrao';
 
@@ -37,7 +37,7 @@ import { ErroDoPadrao } from './ErroDoPadrao';
 function useEscolherGanchoDoCanal(corteId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationKey: escolhaKey(corteId, 'gancho_do_canal'),
+    mutationKey: gravacaoKey(corteId, 'gancho', 'canal'),
     mutationFn: (presetId: string) => dados(api.PUT(URL_DO_GANCHO_DO_CANAL, { body: { preset_id: presetId } })),
     onSuccess: (_resposta, presetId) => {
       qc.setQueryData(GANCHO_DO_CANAL_KEY, presetId);
@@ -61,8 +61,8 @@ export function GanchoPadraoDoCorte({ corteId, onEditar }: Props) {
   const doCanal = useGanchoDoCanal();
   const escolherDoCanal = useEscolherGanchoDoCanal(corteId);
 
-  const gravandoDoCorte = useEscolhaEmGravacao(corteId, 'gancho_padrao');
-  const gravandoDoCanal = useEscolhaEmGravacao(corteId, 'gancho_do_canal');
+  const gravandoDoCorte = useEscolhaEmGravacao(corteId, 'gancho', 'padrao');
+  const gravandoDoCanal = useEscolhaEmGravacao(corteId, 'gancho', 'canal');
 
   if (!padrao.data) return null;
 
@@ -71,7 +71,7 @@ export function GanchoPadraoDoCorte({ corteId, onEditar }: Props) {
   // O que vale no corte: o dele, ou o do canal quando ele segue o canal.
   const efetivo = escolhido || canal;
   const ehDoCanal = Boolean(efetivo) && efetivo === canal;
-  const disponiveis = padrao.data.disponiveis;
+  const disponiveis = comOEscolhido(padrao.data.disponiveis, escolhido);
   const nomeDoCanal = disponiveis.find((p) => p.id === canal)?.nome;
   const customizados = padrao.data.customizados;
 
@@ -142,7 +142,7 @@ export function GanchoPadraoDoCorte({ corteId, onEditar }: Props) {
       origem={escolhido ? 'escolhido neste corte' : herdaDoCanal ? 'do canal' : 'o de sempre'}
     >
       {efetivo && <FazerTodosSeguirem oQue="o gancho" quantos={customizados} gravando={seguir.isPending} onSeguir={fazerTodosSeguirem} />}
-      <ErroDoPadrao gravacoes={[definir, seguir, escolherDoCanal]} />
+      <ErroDoPadrao corteId={corteId} linha="gancho" />
     </LinhaDoPadrao>
   );
 }

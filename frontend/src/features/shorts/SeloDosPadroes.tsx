@@ -2,7 +2,7 @@ import { useMutationState } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/upgrade/Icon';
 import { useLeiturasDosPadroes, usePalcoNaoLevado } from './leiturasDosPadroes';
-import { padroesDoCorteKey } from './trocarPadrao';
+import { padroesDoCorteKey, useErroDaLinha } from './trocarPadrao';
 
 const SITUACOES = {
   gravando: { texto: 'salvando…', icone: 'loader-2', cor: 'text-fg-2' },
@@ -14,16 +14,12 @@ const SITUACOES = {
 
 /** Se o que está no bloco está no banco. O motivo de cada falha aparece escrito na linha dela. */
 export function SeloDosPadroes({ corteId }: { corteId: string }) {
-  const gravacoes = useMutationState({
-    filters: { mutationKey: padroesDoCorteKey(corteId) },
-    select: ({ state }) => ({ status: state.status, em: state.submittedAt }),
-  });
+  const gravando = useMutationState({ filters: { mutationKey: padroesDoCorteKey(corteId), status: 'pending' } }).length > 0;
+  const erros = [useErroDaLinha(corteId, 'palco'), useErroDaLinha(corteId, 'gancho'), usePalcoNaoLevado(corteId)];
   const { falharam, carregando } = useLeiturasDosPadroes(corteId);
-  const naoLevado = usePalcoNaoLevado(corteId);
   const situacao = () => {
-    if (gravacoes.some((g) => g.status === 'pending')) return 'gravando';
-    const ultima = gravacoes.reduce((a, b) => (b.em >= a.em ? b : a), { status: 'idle', em: 0 });
-    if (ultima.status === 'error' || naoLevado) return 'falhou';
+    if (gravando) return 'gravando';
+    if (erros.some(Boolean)) return 'falhou';
     if (falharam.length > 0) return 'semLer';
     return carregando ? 'lendo' : 'salvo';
   };
