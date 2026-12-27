@@ -145,7 +145,7 @@ def fixar_do_corte(projeto_id: str | None, corte: Any, tipo: str) -> None:
     fixar_para_render(projeto_id, corte.id, tipo, marcas=marcas)
 
 
-async def pre_gerar_do_projeto(projeto_id: str, layout_youtube: dict) -> Path | None:
+async def pre_gerar_do_projeto(projeto_id: str, layout_youtube: str | dict) -> Path | None:
     """O PNG do palco do layout padrão do projeto, onde o render de um corte normal o procura.
 
     Roda em tarefa própria: o que fixa no contexto não vaza para quem a disparou.

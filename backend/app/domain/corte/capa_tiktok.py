@@ -180,7 +180,7 @@ LADO_MINIMO = 40
 COMPONENTES = ("etiqueta", "arte", "selo")
 
 # D-933: os do estilo limpo. O cabeçalho do canal senta acima da faixa segura —
-# a pilha já a preenche — e o acento é o traço coral no vão entre a etiqueta e a
+# a pilha já a preenche — e o acento é o traço colorido no vão entre a etiqueta e a
 # arte. A faixa do acento tem o lado mínimo; o traço desenhado é mais fino.
 COMPONENTES_DO_LIMPO = ("cabecalho", "acento")
 ALTURA_DO_CABECALHO = 88

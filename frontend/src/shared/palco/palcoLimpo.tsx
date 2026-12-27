@@ -92,7 +92,6 @@ export interface ComponentesDoPalco {
   marcas?: MarcasDoCorte;
 }
 
-
 export const COMPONENTES_PADRAO: ComponentesDoPalco = {
   estilo: 'atual',
   cabecalho: {
