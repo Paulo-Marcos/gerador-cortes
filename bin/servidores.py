@@ -226,21 +226,39 @@ def mesmo_processo(entrada: dict, processo: psutil.Process) -> bool:
 # --- encerrar ---------------------------------------------------------------
 
 
-def encerrar_arvore(processo: psutil.Process) -> list[int]:
-    """Encerra o processo e todos os descendentes; devolve os PIDs atingidos."""
+def _descendentes(processo: psutil.Process) -> list[psutil.Process]:
+    """Filhos, netos e adiante, cada um conferido contra o pai IMEDIATO.
+
+    O Windows mantém anotado o PID do pai que já morreu, e reaproveita PIDs: um
+    órfão alheio (a PROD, que sobrevive a quem a lançou) pode parecer filho de quem
+    recebeu o número. Filho não nasce antes do pai, e o `children` do psutil confere
+    isso; mas com `recursive=True` ele só compara com a raiz, e o órfão passa.
+    Mesmo critério do `app/core/process_runner.py` e do `bin/dono-do-processo.ps1`.
+    """
     try:
-        arvore = [*processo.children(recursive=True), processo]
+        filhos = processo.children()
     except psutil.NoSuchProcess:
         return []
+    return [p for filho in filhos for p in (*_descendentes(filho), filho)]
+
+
+def encerrar_arvore(processo: psutil.Process) -> list[int]:
+    """Encerra o processo e todos os descendentes; devolve os PIDs atingidos."""
+    if not processo.is_running():
+        return []
+    arvore = [*_descendentes(processo), processo]
     for p in arvore:
         try:
-            p.terminate()
+            # O psutil não confere mais o PID de quem ele já viu morto.
+            if p.is_running():
+                p.terminate()
         except psutil.Error:
             pass
     _, vivos = psutil.wait_procs(arvore, timeout=_ESPERA_DO_TERMINATE_S)
     for p in vivos:
         try:
-            p.kill()
+            if p.is_running():
+                p.kill()
         except psutil.Error:
             pass
     psutil.wait_procs(vivos, timeout=_ESPERA_DO_TERMINATE_S)
