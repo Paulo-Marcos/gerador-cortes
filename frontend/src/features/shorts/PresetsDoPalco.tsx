@@ -11,6 +11,7 @@ import {
 } from '@/shared/palco/useLayoutPresets';
 import type { PalcoShortPreset } from '@/types/presets';
 import { ICONE_DO_CONCEITO, Icon } from '@/upgrade/Icon';
+import { useRelerOPalco } from './relerOPalco';
 
 // D-567: o CRUD de presets sai de dentro do modal do palco.
 //
@@ -40,11 +41,11 @@ export function PresetsDoPalco({ comoEstaHoje, onAplicar, ocupado, estilo = 'atu
   const doEstilo = presetsDoEstilo(useLayoutPresets({ tipo: 'palco_short' }).data ?? [], estilo);
   const salvar = useSaveLayoutPreset();
   const renomear = useUpdateLayoutPreset();
-  // D-561: instância separada da do rename de propósito. As duas chamam o mesmo
-  // endpoint, e compartilhá-las faria o aviso de "regravado" piscar também ao
-  // renomear — um retorno que mentiria sobre o que acabou de acontecer.
-  const regravar = useUpdateLayoutPreset();
-  const apagar = useDeleteLayoutPreset();
+  const reler = useRelerOPalco();
+  // D-561: instância separada da do rename de propósito: compartilhá-las faria o
+  // aviso de "regravado" piscar também ao renomear.
+  const regravar = useUpdateLayoutPreset(reler);
+  const apagar = useDeleteLayoutPreset(reler);
 
   const [nomeNovo, setNomeNovo] = useState('');
   const [renomeando, setRenomeando] = useState<string | null>(null);
