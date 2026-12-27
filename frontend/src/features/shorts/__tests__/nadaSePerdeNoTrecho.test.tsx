@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { assentar } from '@/components/ui/__tests__/domDeElementos';
 import { clienteSemRede, montarDialogo, type Tela } from '@/components/ui/__tests__/provaDaGuarda';
@@ -8,7 +7,7 @@ import { LegendaPrevia } from '../LegendaPrevia';
 import { PalcoPadraoDoCorte } from '../PalcoPadraoDoCorte';
 import type { ShortSugerido } from '../shortsApi';
 import { useEdicaoDoShort } from '../useEdicaoDoShort';
-import { ganchoPadraoKey, shortsDoCorteKey } from '../useShortsDoCorte';
+import { ganchoPadraoKey, shortsDoCorteKey, useShortsDoCorte } from '../useShortsDoCorte';
 
 // O que o operador mexe no palco, na legenda e nos padrões do corte aparece na hora e fica.
 // A rede é de mentira: cada gravação espera a resposta que o teste der.
@@ -17,10 +16,15 @@ type Corpo = Record<string, unknown>;
 const h = vi.hoisted(() => {
   vi.stubEnv('VITE_API_URL', 'http://api.test/api');
   const estado = {
+    /** O que as leituras respondem; sem isto, ficam sem resposta. */
+    ler: null as null | (() => Promise<object>),
     pedidos: [] as { url: string; corpo: Corpo; responder: (status: number, corpo?: object) => void }[],
   };
   globalThis.fetch = (async (pedido: Request) => {
-    if (pedido.method === 'GET') return new Promise<Response>(() => {});
+    if (pedido.method === 'GET') {
+      if (!estado.ler) return new Promise<Response>(() => {});
+      return new Response(JSON.stringify(await estado.ler()), { status: 200 });
+    }
     const texto = await pedido.text();
     return new Promise<Response>((pronto) => {
       estado.pedidos.push({
@@ -42,6 +46,7 @@ const responder = async (indice: number, status = 200, corpo?: object) => {
 let tela: Tela;
 beforeEach(() => {
   h.pedidos = [];
+  h.ler = null;
 });
 afterEach(async () => {
   await tela?.limpar();
@@ -49,10 +54,11 @@ afterEach(async () => {
 const clicar = (rotulo: string) => tela.disparar(tela.botao(rotulo), 'onClick');
 
 describe('gestos seguidos no mesmo trecho', () => {
+  const SHORT = { id: 's1', legenda_y: 80, ajustes_palco: {}, inicio_seg: 0, fim_seg: 9 };
   /** A tela em miniatura: lê o trecho da lista e grava pelo caminho único de escrita. */
   function Mesa() {
-    const lista = useQuery<{ shorts: ShortSugerido[] }>({ queryKey: shortsDoCorteKey('c1') }).data;
-    const short = lista?.shorts[0] as ShortSugerido;
+    const lista = useShortsDoCorte('c1');
+    const short = lista.data?.shorts[0] as ShortSugerido;
     const edicao = useEdicaoDoShort('c1', [short]);
     const mover = (bloco: string) =>
       edicao.gravar('s1', { ajustes_palco: { ...short.ajustes_palco, [bloco]: { x: 1, y: 2, w: 3, h: 4 } } });
@@ -61,6 +67,7 @@ describe('gestos seguidos no mesmo trecho', () => {
         <button type="button" onClick={() => mover('pessoa')}>mover pessoa</button>
         <button type="button" onClick={() => mover('conteudo')}>mover tela</button>
         <button type="button" onClick={() => edicao.gravar('s1', { legenda_y: (short.legenda_y ?? 0) - 30 })}>subir</button>
+        <button type="button" onClick={() => void lista.refetch()}>reler</button>
         <button type="button" onClick={edicao.desfazer}>desfazer</button>
         <button type="button" onClick={edicao.confirmarSalvo}>ctrl s</button>
         <output>{`blocos=${Object.keys(short.ajustes_palco ?? {}).join('+')} y=${short.legenda_y} selo=${edicao.estado} erro=${edicao.erro}`}</output>
@@ -68,10 +75,9 @@ describe('gestos seguidos no mesmo trecho', () => {
     );
   }
   beforeEach(async () => {
-    const short = { id: 's1', legenda_y: 80, ajustes_palco: {}, inicio_seg: 0, fim_seg: 9 };
     tela = await montarDialogo(
       <Mesa />,
-      clienteSemRede((qc) => qc.setQueryData(shortsDoCorteKey('c1'), { shorts: [short] })),
+      clienteSemRede((qc) => qc.setQueryData(shortsDoCorteKey('c1'), { shorts: [SHORT] })),
     );
   });
 
@@ -119,6 +125,30 @@ describe('gestos seguidos no mesmo trecho', () => {
     expect(tela.texto()).not.toContain('disco cheio');
   });
 
+  it('com gestos na fila, ninguém relê: o servidor ainda não tem todos', async () => {
+    const ler = vi.fn(async () => ({ shorts: [{ ...SHORT, legenda_y: 50 }] }));
+    h.ler = ler;
+    await clicar('subir');
+    await clicar('subir');
+    await responder(0);
+    expect(ler).not.toHaveBeenCalled();
+    expect(tela.texto()).toContain('y=20');
+    ler.mockResolvedValue({ shorts: [{ ...SHORT, legenda_y: 20 }] });
+    await responder(1);
+    expect(ler).toHaveBeenCalled();
+    expect(tela.texto()).toContain('y=20');
+  });
+
+  it('a releitura que já estava a caminho não apaga o gesto', async () => {
+    let chegar = (_: object) => {};
+    h.ler = () => new Promise((pronto) => (chegar = pronto));
+    await clicar('reler');
+    await clicar('subir');
+    chegar({ shorts: [SHORT] });
+    await assentar();
+    expect(tela.texto()).toContain('y=50');
+  });
+
   it('a falha não derruba o gesto que veio depois dela no mesmo campo', async () => {
     await clicar('subir');
     await clicar('subir');
@@ -144,8 +174,8 @@ describe('a legenda arrastada', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('clicar sem arrastar não grava nada: o trecho segue o padrão do corte', () => {
-    ouvintes.get('pointermove')?.({ clientX: 10, clientY: 10 });
+  it.each([0, 2])('clicar, tremendo %i px, não grava nada: o trecho segue o padrão do corte', (tremor) => {
+    ouvintes.get('pointermove')?.({ clientX: 10, clientY: 10 + tremor });
     ouvintes.get('pointerup')?.({});
     expect(soltou).not.toHaveBeenCalled();
     expect(ouvintes.has('pointermove')).toBe(false);
@@ -182,12 +212,12 @@ describe('o preset recém-salvo', () => {
 });
 
 describe('trocar o padrão do corte e falhar', () => {
-  const PADRAO = { palco_padrao: 'x1', gancho_padrao: 'x1', nome: '', payload: {}, customizados: 0, disponiveis: [{ id: 'x1', nome: 'Um' }, { id: 'x2', nome: 'Dois' }] };
-  const AVISO = 'O padrão não mudou: banco ocupado';
+  const PADRAO = { palco_padrao: 'x1', gancho_padrao: 'x1', nome: '', payload: {}, customizados: 1, disponiveis: [{ id: 'x1', nome: 'Um' }, { id: 'x2', nome: 'Dois' }] };
+  const AVISO = 'Não salvou: banco ocupado';
   it.each([
     ['palco', 'palco_padrao', <PalcoPadraoDoCorte key="p" corteId="c1" podeEditar onEditar={vi.fn()} />],
     ['gancho', 'gancho_padrao', <GanchoPadraoDoCorte key="g" corteId="c1" onEditar={vi.fn()} />],
-  ])('%s: a tela diz que não mudou', async (_, nome, componente) => {
+  ])('%s: a tela diz que não salvou, e se cala quando a gravação seguinte dá certo', async (_, nome, componente) => {
     tela = await montarDialogo(
       componente,
       clienteSemRede((qc) => {
@@ -200,5 +230,11 @@ describe('trocar o padrão do corte e falhar', () => {
     expect(tela.texto()).not.toContain(AVISO);
     await responder(0, 500, { detail: 'banco ocupado' });
     expect(tela.texto()).toContain(AVISO);
+
+    vi.stubGlobal('confirm', () => true);
+    await clicar('fazer todos seguirem');
+    await responder(1);
+    vi.unstubAllGlobals();
+    expect(tela.texto()).not.toContain(AVISO);
   });
 });

@@ -153,7 +153,7 @@ export function GanchoPadraoDoCorte({ corteId, onEditar }: Props) {
           </button>
         </p>
       )}
-      <ErroDoPadrao erro={definir.error ?? seguir.error ?? escolherDoCanal.error} />
+      <ErroDoPadrao gravacoes={[definir, seguir, escolherDoCanal]} />
     </div>
   );
 }

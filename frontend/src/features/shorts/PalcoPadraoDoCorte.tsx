@@ -134,7 +134,7 @@ export function PalcoPadraoDoCorte({ corteId, podeEditar, onEditar }: Props) {
           </button>
         </p>
       )}
-      <ErroDoPadrao erro={definir.error ?? seguir.error} />
+      <ErroDoPadrao gravacoes={[definir, seguir]} />
     </div>
   );
 }

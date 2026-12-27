@@ -120,6 +120,9 @@ interface Props {
   estilo?: EstiloDaLegenda;
 }
 
+/** Até aqui é a mão tremendo no clique, e não um arraste. */
+const FOLGA_DO_CLIQUE_PX = 3;
+
 export function LegendaPrevia({
   palavras,
   inicioSeg,
@@ -189,7 +192,7 @@ export function LegendaPrevia({
 
     const mover = (e: PointerEvent) => {
       const [dx, dy] = [e.clientX - partida.x, e.clientY - partida.y];
-      if (!ultimo && !dx && !dy) return;
+      if (!ultimo && Math.hypot(dx, dy) < FOLGA_DO_CLIQUE_PX) return;
       ultimo = lugarArrastado(inicial, (dx / caixa.width) * 100, (dy / caixa.height) * 100);
       onMover(ultimo);
     };
