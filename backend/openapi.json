@@ -447,6 +447,17 @@
             "title": "Gravidade",
             "type": "string"
           },
+          "live_seg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Live Seg"
+          },
           "momento": {
             "title": "Momento",
             "type": "string"
@@ -465,7 +476,8 @@
           "rotulo",
           "gravidade",
           "momento",
-          "descricao"
+          "descricao",
+          "live_seg"
         ],
         "title": "ApontamentoResponse",
         "type": "object"
@@ -1613,6 +1625,17 @@
             ],
             "title": "Criado Em"
           },
+          "do_bruto_atual": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Do Bruto Atual"
+          },
           "duracao_hms": {
             "title": "Duracao Hms",
             "type": "string"
@@ -1672,7 +1695,8 @@
           "total_emendas",
           "removido_seg",
           "modelo",
-          "criado_em"
+          "criado_em",
+          "do_bruto_atual"
         ],
         "title": "AvaliacaoBrutoResponse",
         "type": "object"

@@ -50,6 +50,8 @@ interface BrutoContextStripProps {
   onAplicarIntervalo?: (novoInicioHms: string, novoFimHms: string) => void;
   /** RN-60: o "Guardar para um tema", que tem os próprios dados. */
   guardarParaTema?: ReactNode;
+  /** D-1344: a nota do bruto em estrelas, que tem os próprios dados. */
+  nota?: ReactNode;
 }
 
 export function BrutoContextStrip({
@@ -65,6 +67,7 @@ export function BrutoContextStrip({
   onToggleIntervalo,
   onAplicarIntervalo,
   guardarParaTema,
+  nota,
 }: BrutoContextStripProps) {
   // D-1085: no foco a faixa some; fica só o botão de sair, solto no canto.
   if (!partesDoEditor(useModoFocoAtivo()).faixaDeTempos) return <BotaoModoFoco ativo flutuante />;
@@ -112,6 +115,8 @@ export function BrutoContextStrip({
       )}
 
       <div className="flex-1" />
+
+      {nota}
 
       {/* Liquido — v2_bruto.jsx:169-177 */}
       <div className="flex flex-col items-end leading-tight">

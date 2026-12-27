@@ -6,8 +6,14 @@ import { api, dados, type Schema } from '@/shared/api';
 // D-722: pelo cliente gerado; o veredito e a gravidade vêm do domínio.
 
 export type TipoApontamento = Schema<'TipoApontamentoResponse'>;
-export type AvaliacaoBruto = Schema<'AvaliacaoBrutoResponse'>;
-export type ApontamentoBruto = AvaliacaoBruto['apontamentos'][number];
+type DoContrato = Schema<'AvaliacaoBrutoResponse'>;
+type ApontamentoDoContrato = DoContrato['apontamentos'][number];
+/** D-1344: `live_seg` é onde o player chega para ouvir o motivo; nota antiga não o tem. */
+export type ApontamentoBruto = Omit<ApontamentoDoContrato, 'live_seg'> &
+  Partial<Pick<ApontamentoDoContrato, 'live_seg'>>;
+/** `do_bruto_atual` só vem na última nota do corte: `false` = a do bruto em disco ainda vem. */
+export type AvaliacaoBruto = Omit<DoContrato, 'apontamentos' | 'do_bruto_atual'> &
+  Partial<Pick<DoContrato, 'do_bruto_atual'>> & { apontamentos: ApontamentoBruto[] };
 export type VereditoBruto = AvaliacaoBruto['veredito'];
 export type GravidadeApontamento = ApontamentoBruto['gravidade'];
 

@@ -6045,6 +6045,8 @@ export interface components {
              * @enum {string}
              */
             gravidade: "leve" | "media" | "grave";
+            /** Live Seg */
+            live_seg: number | null;
             /** Momento */
             momento: string;
             /** Rotulo */
@@ -6399,6 +6401,8 @@ export interface components {
             corte_id: string;
             /** Criado Em */
             criado_em: string | null;
+            /** Do Bruto Atual */
+            do_bruto_atual: boolean | null;
             /** Duracao Hms */
             duracao_hms: string;
             /** Duracao Seg */
