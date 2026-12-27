@@ -51,18 +51,18 @@ def sugerir_horarios(
     estudo: Sequence[FaixaDoPublico],
     grade: Sequence[FaixaDoPublico] | None = None,
     desempenho: DesempenhoPorHorario | None = None,
-    outra_fila: Iterable[str] = (),
+    outra_fila: ParametrosDoDestino | None = None,
 ) -> SugestaoDeHorarios:
     """A mesma quantidade por dia de hoje, um item por vez, nas melhores horas.
 
     `grade` é nula quando o canal nunca gravou a dele: a de fábrica foi lida em outro
-    canal. `outra_fila` são os horários da fila que divide a conta com esta.
+    canal. `outra_fila` é o ritmo da fila que divide a conta com esta.
     """
     pesos = _pesos_por_hora(grade if grade is not None else estudo, atual.dias_ativos)
     origem = Origem.GRADE if grade is not None else Origem.ESTUDOS
     if desempenho and _corrigir_pelo_canal(pesos, desempenho, len(atual.dias_ativos)):
         origem = Origem.CANAL
-    ocupados = [_minutos(hora) for hora in outra_fila]
+    ocupados = _minutos_do_dia(outra_fila) if outra_fila else []
     livres = {
         minuto: pesos[minuto // 60]
         for minuto in range(0, HORAS_DO_DIA * 60, PASSO_MIN)
@@ -156,6 +156,11 @@ def _melhor_conjunto(candidatos: dict[int, int], quantidade: int, espaco: int) -
     return final[2] if final else None
 
 
-def _minutos(hora: str) -> int:
-    horas, minutos = hora.split(":")
-    return int(horas) * 60 + int(minutos)
+def _minutos_do_dia(ritmo: ParametrosDoDestino) -> list[int]:
+    """Os minutos do dia em que a fila posta: cada bloco e os itens que saem depois dele."""
+    minutos = []
+    for bloco in ritmo.blocos:
+        horas, resto = bloco.split(":")
+        comeco = int(horas) * 60 + int(resto)
+        minutos += [comeco + k * ritmo.intervalo_minimo_min for k in range(ritmo.itens_por_bloco)]
+    return minutos[: ritmo.teto_por_dia]

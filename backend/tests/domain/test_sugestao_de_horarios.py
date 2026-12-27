@@ -102,13 +102,19 @@ def test_hora_nunca_usada_continua_podendo_ser_sugerida():
     assert all(m >= 15 * 60 for m in _minutos(blocos))
 
 
-def test_as_duas_filas_do_tiktok_nao_saem_coladas():
-    vertical = PADRAO_POR_DESTINO["tiktok"].blocos
+@pytest.mark.parametrize(
+    ("vertical", "horas_ocupadas"),
+    [
+        (PADRAO_POR_DESTINO["tiktok"], ["16:00", "19:00", "22:00"]),
+        (ParametrosDoDestino(("18:00",), 3, 3, 60), ["18:00", "19:00", "20:00"]),
+    ],
+)
+def test_as_duas_filas_do_tiktok_nao_saem_coladas(vertical, horas_ocupadas):
     s = _sugerir(
         PADRAO_POR_DESTINO["tiktok_horizontal"], grade=PADRAO_DO_PUBLICO, outra_fila=vertical
     )
-    juntos = [abs(a - b) for a in _minutos(s.parametros.blocos) for b in _minutos(vertical)]
-    assert min(juntos) >= 60
+    ocupadas = _minutos(horas_ocupadas)
+    assert min(abs(a - b) for a in _minutos(s.parametros.blocos) for b in ocupadas) >= 60
 
 
 def test_so_os_dias_ativos_contam():

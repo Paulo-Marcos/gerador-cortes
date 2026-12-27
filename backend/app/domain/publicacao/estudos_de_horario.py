@@ -72,7 +72,7 @@ ESTUDOS: dict[str, Estudo] = {
         lido_em=_LIDO_EM,
         resumo=(
             "Vídeo longo vai melhor de manhã e no começo da tarde, com o domingo às 10h na "
-            "frente. O YouTube diz que a hora não tem efeito conhecido no longo prazo."
+            "frente. Evidência média: o YouTube diz que a hora não tem efeito conhecido no longo prazo."
         ),
         frequencia=_FREQUENCIA_NO_YOUTUBE,
         # As três melhores horas de cada dia, de segunda a domingo.
@@ -92,7 +92,10 @@ ESTUDOS: dict[str, Estudo] = {
         fonte="Buffer, 1,8 milhão de vídeos",
         url=_YOUTUBE,
         lido_em=_LIDO_EM,
-        resumo="Shorts vão melhor às 16h, 18h e 19h, com a sexta na frente.",
+        resumo=(
+            "Shorts vão melhor às 16h, 18h e 19h, com a sexta na frente. Evidência média: o "
+            "estudo mede engajamento, e não views."
+        ),
         frequencia=_FREQUENCIA_NO_YOUTUBE,
         faixas=_todo_dia(16, 20),
     ),
@@ -102,7 +105,10 @@ ESTUDOS: dict[str, Estudo] = {
         fonte="Buffer, 9,6 milhões de posts",
         url="https://buffer.com/resources/when-is-the-best-time-to-post-on-instagram/",
         lido_em=_LIDO_EM,
-        resumo="Reels vão melhor das 18h às 23h, com quarta e quinta na frente.",
+        resumo=(
+            "Reels vão melhor das 18h às 23h, com quarta e quinta na frente. Evidência média: "
+            "estudos anteriores da mesma fonte apontam 15h e 18h."
+        ),
         frequencia=(
             "Quem mais cresce publica 10 ou mais Reels por mês, diz o Instagram; outro estudo "
             "não viu diferença por ritmo (Virlo, 498 contas)."

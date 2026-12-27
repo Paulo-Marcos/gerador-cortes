@@ -4546,6 +4546,88 @@
         "title": "DefinirNomeDoOperador",
         "type": "object"
       },
+      "DesempenhoDaHora": {
+        "properties": {
+          "fim": {
+            "title": "Fim",
+            "type": "integer"
+          },
+          "inicio": {
+            "title": "Inicio",
+            "type": "integer"
+          },
+          "resultado": {
+            "$ref": "#/components/schemas/ResultadoDaFaixa"
+          }
+        },
+        "required": [
+          "inicio",
+          "fim",
+          "resultado"
+        ],
+        "title": "DesempenhoDaHora",
+        "type": "object"
+      },
+      "DesempenhoDoCanal": {
+        "description": "`sem_base` e `hora_incerta` são vídeos medidos que ficaram fora da conta.",
+        "properties": {
+          "dias": {
+            "items": {
+              "$ref": "#/components/schemas/DesempenhoDosDias"
+            },
+            "title": "Dias",
+            "type": "array"
+          },
+          "hora_incerta": {
+            "title": "Hora Incerta",
+            "type": "integer"
+          },
+          "horas": {
+            "items": {
+              "$ref": "#/components/schemas/DesempenhoDaHora"
+            },
+            "title": "Horas",
+            "type": "array"
+          },
+          "sem_base": {
+            "title": "Sem Base",
+            "type": "integer"
+          },
+          "videos": {
+            "title": "Videos",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "videos",
+          "sem_base",
+          "hora_incerta",
+          "horas",
+          "dias"
+        ],
+        "title": "DesempenhoDoCanal",
+        "type": "object"
+      },
+      "DesempenhoDosDias": {
+        "properties": {
+          "dias_da_semana": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Dias Da Semana",
+            "type": "array"
+          },
+          "resultado": {
+            "$ref": "#/components/schemas/ResultadoDaFaixa"
+          }
+        },
+        "required": [
+          "dias_da_semana",
+          "resultado"
+        ],
+        "title": "DesempenhoDosDias",
+        "type": "object"
+      },
       "DesempenhoDosReels": {
         "properties": {
           "aguardando": {
@@ -4573,7 +4655,7 @@
             "type": "integer"
           },
           "situacao": {
-            "$ref": "#/components/schemas/Situacao"
+            "$ref": "#/components/schemas/app__services__desempenho_dos_reels__Situacao"
           },
           "ultima_leitura_em": {
             "anyOf": [
@@ -5709,6 +5791,40 @@
           "faixas"
         ],
         "title": "EstiloEfetivoDaCapaTiktok",
+        "type": "object"
+      },
+      "EstudoExterno": {
+        "properties": {
+          "fonte": {
+            "title": "Fonte",
+            "type": "string"
+          },
+          "frequencia": {
+            "title": "Frequencia",
+            "type": "string"
+          },
+          "lido_em": {
+            "format": "date",
+            "title": "Lido Em",
+            "type": "string"
+          },
+          "resumo": {
+            "title": "Resumo",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fonte",
+          "url",
+          "lido_em",
+          "resumo",
+          "frequencia"
+        ],
+        "title": "EstudoExterno",
         "type": "object"
       },
       "EtapaDaCadeiaResponse": {
@@ -9376,6 +9492,15 @@
         "title": "OcorrenciaDoEixo",
         "type": "object"
       },
+      "Origem": {
+        "enum": [
+          "canal",
+          "grade",
+          "estudos"
+        ],
+        "title": "Origem",
+        "type": "string"
+      },
       "OutrosShorts": {
         "properties": {
           "mantidos": {
@@ -12523,6 +12648,65 @@
         "title": "RestaurarDesvioRequest",
         "type": "object"
       },
+      "ResultadoDaFaixa": {
+        "description": "`diferenca`, `minimo` e `maximo` em % sobre o conjunto; nulos sem amostra que baste.",
+        "properties": {
+          "dias": {
+            "title": "Dias",
+            "type": "integer"
+          },
+          "diferenca": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diferenca"
+          },
+          "maximo": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximo"
+          },
+          "minimo": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimo"
+          },
+          "situacao": {
+            "$ref": "#/components/schemas/app__domain__publicacao__desempenho_por_horario__Situacao"
+          },
+          "videos": {
+            "title": "Videos",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "situacao",
+          "videos",
+          "dias",
+          "diferenca",
+          "minimo",
+          "maximo"
+        ],
+        "title": "ResultadoDaFaixa",
+        "type": "object"
+      },
       "ResultadoDaPublicacao": {
         "additionalProperties": true,
         "description": "Varia com o destino: a API do YouTube devolve o vídeo e a URL; o pacote\nmanual, a pasta e os textos; os robôs assistidos somam o relatório deles.\nOs campos daqui são o vocabulário comum — nenhum é garantido —, e o resto\npassa como veio.",
@@ -14229,21 +14413,6 @@
         "title": "SincroniaPosProducaoResponse",
         "type": "object"
       },
-      "Situacao": {
-        "enum": [
-          "sem_token",
-          "sem_conta",
-          "canal_trocado",
-          "conta_divergente",
-          "falta_permissao",
-          "token_recusado",
-          "limite_de_uso",
-          "falhou",
-          "ok"
-        ],
-        "title": "Situacao",
-        "type": "string"
-      },
       "SituacaoDaCadeiaResponse": {
         "properties": {
           "aguardando_a_vez": {
@@ -14840,6 +15009,47 @@
         "title": "SugestaoDeBlocosResponse",
         "type": "object"
       },
+      "SugestaoDoDestino": {
+        "properties": {
+          "canal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DesempenhoDoCanal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "destino": {
+            "title": "Destino",
+            "type": "string"
+          },
+          "estudo": {
+            "$ref": "#/components/schemas/EstudoExterno"
+          },
+          "grade_aproximada": {
+            "title": "Grade Aproximada",
+            "type": "boolean"
+          },
+          "origem": {
+            "$ref": "#/components/schemas/Origem"
+          },
+          "parametros": {
+            "$ref": "#/components/schemas/ParametrosDoDestinoModel"
+          }
+        },
+        "required": [
+          "destino",
+          "parametros",
+          "origem",
+          "grade_aproximada",
+          "canal",
+          "estudo"
+        ],
+        "title": "SugestaoDoDestino",
+        "type": "object"
+      },
       "SugestoesDeShortsResponse": {
         "description": "Os candidatos que a IA propôs e, em `descartes`, por que recusou o resto.",
         "properties": {
@@ -14863,6 +15073,22 @@
           "descartes"
         ],
         "title": "SugestoesDeShortsResponse",
+        "type": "object"
+      },
+      "SugestoesResponse": {
+        "properties": {
+          "destinos": {
+            "items": {
+              "$ref": "#/components/schemas/SugestaoDoDestino"
+            },
+            "title": "Destinos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "destinos"
+        ],
+        "title": "SugestoesResponse",
         "type": "object"
       },
       "SuspensaoResponse": {
@@ -17033,6 +17259,32 @@
         ],
         "title": "YoutubeVideoStat",
         "type": "object"
+      },
+      "app__domain__publicacao__desempenho_por_horario__Situacao": {
+        "enum": [
+          "sem_dado",
+          "poucos_dados",
+          "sem_diferenca",
+          "acima",
+          "abaixo"
+        ],
+        "title": "Situacao",
+        "type": "string"
+      },
+      "app__services__desempenho_dos_reels__Situacao": {
+        "enum": [
+          "sem_token",
+          "sem_conta",
+          "canal_trocado",
+          "conta_divergente",
+          "falta_permissao",
+          "token_recusado",
+          "limite_de_uso",
+          "falhou",
+          "ok"
+        ],
+        "title": "Situacao",
+        "type": "string"
       }
     }
   },
@@ -22951,6 +23203,28 @@
           }
         },
         "summary": "Resetar",
+        "tags": [
+          "Skills editoriais"
+        ]
+      }
+    },
+    "/api/editorial-skills/escalonamento/sugestoes": {
+      "get": {
+        "description": "Os horários sugeridos para cada rede, com a origem e o que a sustenta (RN-86).",
+        "operationId": "ver_sugestoes_api_editorial_skills_escalonamento_sugestoes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SugestoesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ver Sugestoes",
         "tags": [
           "Skills editoriais"
         ]
