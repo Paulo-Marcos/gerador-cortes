@@ -1,4 +1,5 @@
-import { useMutationState, type QueryClient, type QueryKey } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useMutationState, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 
 /** Toda gravação dos padrões do corte: é por ela que o selo do bloco sabe se salvou. */
 export const padroesDoCorteKey = (corteId: string) => ['shorts', 'padroes', corteId] as const;
@@ -31,10 +32,21 @@ export function useEscolhaEmGravacao(corteId: string, linha: LinhaDeGravacao, ge
  * saiu da tela e voltou.
  */
 export function useErroDaLinha(corteId: string, linha: LinhaDeGravacao): unknown {
-  return useMutationState({
+  const gravacoes = useQueryClient().getMutationCache();
+  const daLinha = useMutationState({
     filters: { mutationKey: gravacaoKey(corteId, linha) },
-    select: ({ state }) => state.error,
-  }).at(-1);
+    select: ({ state }) => ({ status: state.status, erro: state.error }),
+  });
+  const ultima = daLinha.at(-1);
+  // O registro esquece cada gravação no seu tempo, e a que deu certo no editor já fechado sai
+  // antes da que falhou aqui: a falha superada voltava a ser a última. Ela sai na hora.
+  const superadas = ultima?.status === 'success' && daLinha.some(({ status }) => status === 'error');
+  useEffect(() => {
+    if (!superadas) return;
+    const falhas = gravacoes.findAll({ mutationKey: gravacaoKey(corteId, linha), status: 'error' });
+    falhas.forEach((falha) => gravacoes.remove(falha));
+  }, [superadas, gravacoes, corteId, linha]);
+  return ultima?.erro;
 }
 
 /**

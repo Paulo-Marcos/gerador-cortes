@@ -74,7 +74,7 @@ export function PalcoPadraoDoCorte({ corteId, podeEditar, onEditar }: Props) {
   const opcoes = presets.data
     ? opcoesDoPalcoPadrao(padrao.disponiveis, doEstilo, escolhido)
     : padrao.disponiveis.filter((preset) => preset.id === escolhido);
-  const naLista = oEscolhidoNaLista(presets, escolhido);
+  const naLista = oEscolhidoNaLista(presets, escolhido, padrao.disponiveis);
   const disponiveis = comOEscolhido(opcoes, escolhido, naLista.data?.nome);
   const customizados = padrao.customizados;
 
@@ -133,7 +133,7 @@ export function PalcoPadraoDoCorte({ corteId, podeEditar, onEditar }: Props) {
           <AcaoDoPadrao icone={<Icon name="plus" />} nome="Criar um palco novo" impedimento={impedimento} onClick={() => onEditar(null)} />
         </>
       }
-      resumo={falta ?? arranjo ?? 'o app monta pelo que há no quadro'}
+      resumo={naLista.sumiu ? 'este palco não existe mais: escolha outro' : falta ?? arranjo ?? 'o app monta pelo que há no quadro'}
       origem={falta ? undefined : origemDasJanelas(doPreset?.recortes, recortes.data?.origem)}
     >
       {escolhido && <FazerTodosSeguirem oQue="o palco" quantos={customizados} gravando={seguir.isPending} onSeguir={fazerTodosSeguirem} />}

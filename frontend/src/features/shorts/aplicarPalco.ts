@@ -90,7 +90,8 @@ export function mudancaDoPalco(
   };
 }
 
-const decidido = (valor: unknown) =>
+/** Vazio, zero e objeto sem nada são "não decidiu". */
+export const decidido = (valor: unknown) =>
   valor && typeof valor === 'object' ? Object.keys(valor).length > 0 : Boolean(valor);
 
 /**
