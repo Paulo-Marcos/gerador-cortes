@@ -23,6 +23,7 @@ from typing import Any
 
 from app.core import channel_paths
 from app.core import process_runner as process_runner  # os testes do palco o trocam por aqui
+from app.core.por_loop import PorLoop
 from app.domain.corte.youtube_layout import (
     config_compartilhada_para_full,
     normalizar_layout_youtube,
@@ -124,9 +125,10 @@ class PalcoPngGeracaoError(RuntimeError):
         )
 
 
-# Dedupe de gerações concorrentes da MESMA chave — sem isso, salvar o layout
-# várias vezes dispara N bundles do Remotion em paralelo (o "storm").
-_inflight: set[str] = set()
+# Um por vez em cada PNG: sem isso, salvar o layout várias vezes dispara N bundles
+# do Remotion em paralelo (o "storm"). Quem chega depois espera e usa o PNG pronto
+# (D-1343). A chave é o caminho inteiro: cada tipo de corte tem a sua pasta (RN-79).
+_vez_de_gerar: PorLoop[dict[Path, asyncio.Lock]] = PorLoop(dict)
 
 
 def _coerce_layout(layout_youtube: Any) -> dict | None:
@@ -387,45 +389,37 @@ async def _ensure_png_para_props(
         )
         destino = _cache_dir() / f"{chave}.png"
 
-    chave = destino.stem
-    # O caminho inteiro: cada tipo de corte tem a sua pasta, com o mesmo nome (RN-79).
-    chave_inflight = str(destino)
     if destino.exists() and not forcar:
         return destino
-    if chave_inflight in _inflight:
-        if destino.exists():
+    async with _vez_de_gerar.obter().setdefault(destino, asyncio.Lock()):
+        if destino.exists() and not forcar:
             return destino
-        return PalcoPngFalha(
-            chave=chave,
-            returncode=None,
-            saida="geracao concorrente da mesma chave ainda em andamento; "
-            "re-execute o render quando ela concluir",
-        )
+        return await _gerar_png(props, destino)
 
-    _inflight.add(chave_inflight)
+
+async def _gerar_png(props: dict[str, Any], destino: Path) -> Path | PalcoPngFalha:
+    """Roda o gerador para este PNG; quem chama já garantiu a vez."""
+    chave = destino.stem
+    cache_dir = _cache_dir()
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    fd, props_path = tempfile.mkstemp(suffix=".palco-props.json", dir=str(cache_dir))
     try:
-        cache_dir = _cache_dir()
-        cache_dir.mkdir(parents=True, exist_ok=True)
-        fd, props_path = tempfile.mkstemp(suffix=".palco-props.json", dir=str(cache_dir))
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                json.dump(_com_componentes_do_canal(props), handle)
-            returncode, saida = await _rodar_gerador(destino, props_path)
-            if returncode != 0:
-                logger.warning(
-                    "gen-youtube-palco falhou (rc=%s): %s",
-                    returncode,
-                    saida[-800:],
-                )
-                return PalcoPngFalha(
-                    chave=chave,
-                    returncode=returncode,
-                    saida=saida[-_SAIDA_TAIL_BYTES:],
-                )
-        finally:
-            Path(props_path).unlink(missing_ok=True)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(_com_componentes_do_canal(props), handle)
+        returncode, saida = await _rodar_gerador(destino, props_path)
+        if returncode != 0:
+            logger.warning(
+                "gen-youtube-palco falhou (rc=%s): %s",
+                returncode,
+                saida[-800:],
+            )
+            return PalcoPngFalha(
+                chave=chave,
+                returncode=returncode,
+                saida=saida[-_SAIDA_TAIL_BYTES:],
+            )
     finally:
-        _inflight.discard(chave_inflight)
+        Path(props_path).unlink(missing_ok=True)
 
     if destino.exists():
         return destino
