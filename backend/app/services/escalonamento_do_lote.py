@@ -41,6 +41,7 @@ from app.domain.publicacao.ritmo_da_fila import (
     frase_da_fila,
     ritmo_normal,
     ritmo_para,
+    ritmo_possivel,
 )
 from app.services import agenda_youtube_em_voo, fila_agendada, registro_do_lote
 from app.services.canal import escalonamento_settings
@@ -126,23 +127,31 @@ async def descrever_filas(
     """A situação de cada fila se `entrando` itens novos forem agendados agora."""
     agora = agora or datetime.now().astimezone()
     filas = []
-    for plano in await _planejar(plataformas, entrando, agora):
+    planos = await _planejar(plataformas, entrando, agora)
+    for plano in planos:
         a_frente = [m for m in await _ocupados(plano.plataforma, plano.ultimo, agora) if m > agora]
         todos = a_frente + plano.horas()
         ate = max(todos).astimezone(agora.tzinfo) if todos else None
         fila = plano.parametros.fila
         normal = ritmo_normal(plano.parametros)
+        pedido = ritmo = normal
+        if plano.passou_da_meta:
+            pedido = ritmo_para(len(a_frente) + entrando, plano.parametros)
+        if pedido > normal:
+            vizinha = await _vizinha(plano.plataforma, [], agora)
+            ritmo = ritmo_possivel(
+                pedido, plano.parametros, plano.faixas, agora=agora, vizinha=vizinha
+            )
         situacao = SituacaoDaFila(
             na_fila=len(todos),
             ate=ate,
-            ritmo=ritmo_para(len(a_frente) + entrando, plano.parametros)
-            if plano.passou_da_meta
-            else normal,
+            ritmo=ritmo,
             ritmo_normal=normal,
             meta_dias=fila.meta_dias if fila else None,
             passa_da_meta=not cabe_na_meta(ate, plano.parametros, agora=agora),
             sem_data=entrando - len(plano.horas()),
             horizonte_dias=HORIZONTE_EM_DIAS.get(plano.plataforma),
+            sem_espaco=pedido > normal and ritmo == normal,
         )
         filas.append(FilaDoDestino(plano.plataforma, situacao.grande, frase_da_fila(situacao)))
     return filas

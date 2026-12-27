@@ -152,6 +152,29 @@ def distribuir_fila_grande(
     return completar_sem_data(vagas, quantidade, horizonte_dias)
 
 
+def ritmo_possivel(
+    ritmo: int,
+    parametros: ParametrosDoDestino,
+    faixas: Sequence[FaixaDoPublico],
+    *,
+    agora: datetime,
+    vizinha: FilaVizinha = SEM_VIZINHA,
+) -> int:
+    """Quanto do ritmo pedido cabe de verdade no melhor dia da semana, ainda vazio.
+
+    Com blocos a cada 90 min e extras a 60, não sobra hora no meio: a fila é grande
+    e o ritmo não sobe. A tela precisa dizer isso, e não prometer o que não vem.
+    """
+    amanha = agora.date() + timedelta(days=1)
+    dias = [amanha + timedelta(days=n) for n in range(len(DIAS_CURTOS))]
+    cabem = [
+        len(_horas_novas(ritmo, _Dia(dia, parametros, faixas, vizinha, agora, None), []))
+        for dia in dias
+        if dia.weekday() in parametros.dias_ativos
+    ]
+    return max(ritmo_normal(parametros), *cabem)
+
+
 @dataclass(frozen=True)
 class _Dia:
     """Um dia da agenda e o que limita as horas dele."""
@@ -250,6 +273,8 @@ class SituacaoDaFila:
     passa_da_meta: bool
     sem_data: int
     horizonte_dias: int | None = None
+    sem_espaco: bool = False
+    """A fila pede mais por dia, mas não há hora extra que caiba (`ritmo_possivel`)."""
 
     @property
     def grande(self) -> bool:
@@ -271,7 +296,12 @@ def frase_da_fila(situacao: SituacaoDaFila) -> str:
         return "Fila vazia." if not situacao.sem_data else _sem_data(situacao)
     dia = f"{DIAS_CURTOS[situacao.ate.weekday()]} {situacao.ate:%d/%m}"
     inicio = f"{situacao.na_fila} na fila, até {dia}"
-    if not situacao.grande:
+    if situacao.sem_espaco:
+        frase = (
+            f"{inicio}. Fila grande, mas não há espaço para horários extras: "
+            f"segue em {situacao.ritmo_normal} por dia."
+        )
+    elif not situacao.grande:
         frase = f"{inicio}, no ritmo normal de {situacao.ritmo_normal} por dia."
     else:
         frase = (

@@ -273,6 +273,32 @@ async def test_a_frase_e_a_agenda_contam_a_mesma_fila(banco):
     assert fila.frase.startswith("36 na fila, até qua 16/01. Fila grande: até 5 por dia")
 
 
+@pytest.mark.asyncio
+async def test_sem_espaco_para_extras_a_frase_nao_promete_aceleracao(banco):
+    """Blocos a cada 90 min e extras a 60: não sobra hora no meio, e a tela diz isso."""
+    blocos = ["12:00", "13:30", "15:00", "16:30", "18:00", "19:30", "21:00", "22:30"]
+    ajustes.definir_parametros(
+        "youtube",
+        {
+            "blocos": blocos,
+            "itens_por_bloco": 1,
+            "teto_por_dia": 8,
+            "intervalo_minimo_min": 90,
+            "dias_ativos": list(range(7)),
+        },
+    )
+
+    linhas = await svc.prever_youtube([("corte", f"n{n}") for n in range(60)], agora=SEGUNDA_10H)
+    [fila] = await svc.descrever_filas(["youtube"], 60, agora=SEGUNDA_10H)
+
+    assert max(_por_dia([linha.agendar_para for linha in linhas])) == 8
+    assert fila.grande is False
+    assert fila.frase == (
+        "60 na fila, até seg 14/01. Fila grande, mas não há espaço para horários extras: "
+        "segue em 8 por dia."
+    )
+
+
 # ─── A configuração, por canal ──────────────────────────────────────────────
 
 
