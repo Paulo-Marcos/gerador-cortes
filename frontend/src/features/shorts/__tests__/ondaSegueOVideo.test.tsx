@@ -285,6 +285,19 @@ describe('onde a régua olha', () => {
     expect(noMeio()).toBeCloseTo(300, 6);
   });
 
+  it.each([true, false])('clicar longe do começo de outro trecho mostra o ponto clicado (parado: %s)', async (parado) => {
+    video.paused = parado;
+    quadro();
+    // O clique faz as duas coisas: busca o ponto e põe o trecho em foco.
+    video.currentTime = 325;
+    quadro();
+    focar(OUTRO);
+    await assentar();
+    for (let i = 0; i < 5; i++) quadro();
+    const px = (video.currentTime / DURACAO) * rolagem().scrollWidth - rolagem().scrollLeft;
+    expect(Math.abs(px - VISTA / 2)).toBeLessThan(20);
+  });
+
   it('o zoom amplia em volta do que está na vista', async () => {
     rolagem().scrollLeft = 12_000;
     const centro = noMeio();

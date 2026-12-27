@@ -437,7 +437,7 @@ export function ReguaDeOnda({
   const idEmFoco = emFoco?.id;
   useEffect(() => {
     const alvo = atual.current.shorts.find((s) => s.id === idEmFoco);
-    if (pronta.current && alvo) mostrar(alvo.inicio_seg);
+    if (pronta.current && alvo) mostrar(alvo.inicio_seg, alvo.fim_seg);
   }, [idEmFoco, prontidao, mostrar]);
 
   // ── os blocos, redesenhados quando os trechos mudam ────────────────────

@@ -60,10 +60,15 @@ export function useAgulhaDaOnda(opcoes: Opcoes) {
     if (anterior.current) anterior.current.rolagem = eixo.rolador.scrollLeft;
   }, []);
 
-  /** Leva a vista a um ponto e solta a onda, como rolar à mão. Com a agulha à vista, ela volta a guiar. */
+  /**
+   * Leva a vista ao começo de um trecho e solta a onda, como rolar à mão. Se o vídeo já está
+   * nele (clicar no trecho também busca o ponto), vai à agulha.
+   */
   const mostrar = useCallback(
-    (segundos: number) => {
-      centrar(segundos);
+    (inicio: number, fim = inicio) => {
+      const { segundos } = atual.current.lerPlayer();
+      if (segundos > inicio && segundos < fim) return centrar();
+      centrar(inicio);
       solta.current = true;
     },
     [centrar],
