@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { progressFromPipelineArtifacts } from '@/features/post-production/postProductionNavigation';
 import type { FaseRender } from '@/features/post-production/renderEtapas';
-import { statusBrutoKey } from '@/shared/chavesDeCache';
+import { metadataKey, statusBrutoKey } from '@/shared/chavesDeCache';
 import type { PipelineStatusResponse } from '@/types/models';
 import { renderApi } from './api/render';
 import { viuRodarNestaVisita } from './editorEditState';
@@ -145,6 +145,8 @@ export function useRenderFinal(corteId: string, reacoes: ReacoesDoRenderFinal) {
     setMarcado(false);
     // RN-76: o vídeo novo tira o aviso de "final de um bruto anterior".
     void qc.invalidateQueries({ queryKey: statusBrutoKey(corteId) });
+    // E pode ter deixado de mostrar o quadro da capa do TikTok, que se lê no metadado.
+    void qc.invalidateQueries({ queryKey: metadataKey(corteId) });
     reacoesRef.current.aoMudarStatus();
     reacoesRef.current.aoAcabar?.({ concluiu, falhou, status, assistiu: assistiuRef.current });
   }, [corteId, marcado, pipelineStatus.data, statusLidoEm, visitaDesde, renderFinal.isPending, qc]);

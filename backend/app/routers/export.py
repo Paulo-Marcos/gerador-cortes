@@ -25,6 +25,7 @@ from app.services.cancelamento_jobs import (
     JobNaoEstaEmVoo,
     cancelar_job,
 )
+from app.services.capa_fora_do_video import capa_tiktok_fora_do_video
 from app.services.capitulos_do_corte import avisos_do_envio
 from app.services.cenas_em_geracao import esta_gerando
 from app.services.colunas_do_status import COLUNAS_DO_STATUS
@@ -129,6 +130,9 @@ async def status_export(projeto_id: str, db: AsyncSession = Depends(get_db)):
             c.id: avisos_do_envio(metadados.get(c.id), c) for c in cortes if artefatos[c.id][0]
         }
     )
+    capas_de_fora = await asyncio.to_thread(
+        lambda: {c.id for c in cortes if capa_tiktok_fora_do_video(metadados.get(c.id), c)}
+    )
 
     items = []
     for corte in cortes:
@@ -146,6 +150,7 @@ async def status_export(projeto_id: str, db: AsyncSession = Depends(get_db)):
                 "video_pronto": final_pronto,
                 "final_defasado": final_defasado,
                 "avisos_do_envio": avisos.get(corte.id, []),
+                "capa_tiktok_fora_do_video": corte.id in capas_de_fora,
                 "thumbnail_pronta": bool(meta and meta.thumbnail_path),
                 "metadados_completos": bool(
                     meta and meta.titulo_youtube and meta.descricao_youtube
