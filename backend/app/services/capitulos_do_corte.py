@@ -1,12 +1,12 @@
-"""Os capítulos da descrição na troca do bruto, na geração e na publicação (RN-74).
+"""Os capítulos da descrição na geração, na edição e na troca do bruto (RN-74).
 
 A regra mora em `domain/corte/capitulos`. Aqui se guarda, em `MetadadoCorte.capitulos_na_live`,
 de que trechos saiu o vídeo em cujo tempo a descrição está, e o que cada capítulo cobre na
 live. A descrição segue no tempo do bruto de agora; a que sobe vai no tempo do vídeo final,
 que pode ser de um bruto anterior.
 
-Sem o registro (descrição escrita antes desta coluna, ou à mão), nada é convertido: a
-publicação só pede para conferir.
+Sem o registro (descrição escrita antes desta coluna, ou à mão), nada é convertido: o corte
+aberto a conserta (`refazer_capitulos`), e a lista sem garantia não sobe.
 """
 
 from __future__ import annotations
@@ -32,7 +32,6 @@ from app.domain.corte.capitulos import (
 from app.domain.corte.capitulos_por_ponto import CapitulosRecusados
 from app.models import Corte, MetadadoCorte
 from app.services.regioes_do_bruto import prender_e_reler, trechos_de_agora, trechos_de_hoje
-from app.services.render.origem_dos_artefatos import trechos_do_final
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -42,7 +41,6 @@ TRECHOS_LIDOS = "trechos_lidos"
 PRESOS_NA_FALA = "presos_na_fala"
 # Por que os capítulos da resposta não serviram; a descrição fica sem eles.
 RECUSA = "capitulos_recusados"
-CONFIRA = "confira antes de publicar, porque não se sabe se seguem o vídeo pronto"
 # Em bytes, que é como a API do YouTube conta (`snippet.description`).
 LIMITE_DA_DESCRICAO = 5000
 # Quantas listas trocadas o registro lembra.
@@ -84,25 +82,6 @@ class _NaLive:
         outras = [volta for volta in self.voltas if volta.linhas != linhas]
         volta = _Volta(linhas, self.trechos, self.presos, recusa)
         return [*outras, volta][-LISTAS_QUE_VOLTAM:]
-
-
-@dataclass(frozen=True)
-class DescricaoDoFinal:
-    texto: str
-    # Há capítulos e falta registro para saber se eles seguem este vídeo.
-    confira: bool
-    # Quanto dura o vídeo, pelo registro dele; `None` = não se sabe.
-    duracao_seg: float | None = None
-
-    def problemas_dos_capitulos(self, duracao_medida: float | None = None) -> list[str]:
-        problemas = avisos_dos_capitulos(self.texto, duracao_medida or self.duracao_seg)
-        return [CONFIRA, *problemas] if self.confira else problemas
-
-    def problema_do_tamanho(self) -> str:
-        sobra = len(self.texto.encode()) - LIMITE_DA_DESCRICAO
-        if sobra <= 0:
-            return ""
-        return f"a descrição passa do limite do YouTube em {sobra} (letra com acento conta 2)"
 
 
 def trechos_lidos(corte: Corte) -> list[Trecho]:
@@ -189,7 +168,7 @@ async def descricao_da_tela(db: AsyncSession, meta: MetadadoCorte, texto: str) -
     """A descrição que o operador salvou, com os capítulos de agora.
 
     A tela aberta durante a troca do bruto manda o texto com as linhas antigas, intocadas:
-    gravá-las desfaria a conta. Linha que o operador mudou passa como veio.
+    gravá-las desfaria a conta. O horário que o operador mudou passa como veio.
 
     Prende a escrita antes de reler: a troca pode estar gravando agora, e o lido antes dela
     não a conhece.
@@ -206,17 +185,48 @@ async def descricao_da_tela(db: AsyncSession, meta: MetadadoCorte, texto: str) -
     volta = next((volta for volta in estado.voltas if volta.linhas == escritos), None)
     if volta:
         return _trazer_de_volta(meta, estado, volta, texto, trechos_de_agora(corte))
+    if estado.antes and _tempos(escritos) == _tempos(estado.antes):
+        return _com_os_titulos_da_tela(meta, estado, texto, gravados)
+    if estado.tentadas == gravados and _tempos(escritos) == _tempos(gravados):
+        # Só um título mudou: o conserto que não deu nestes tempos não é pago de novo.
+        meta.capitulos_na_live = _para_json(replace(estado, tentadas=escritos))
     if estado.trechos:
         return texto
-    if gravados and {c.inicio_seg for c in escritos} <= {c.inicio_seg for c in gravados}:
+    if gravados and set(_tempos(escritos)) <= set(_tempos(gravados)):
         # Nenhum horário novo: quem só corrige um título não conferiu o tempo da lista.
-        if estado.tentadas == gravados and len(escritos) == len(gravados):
-            meta.capitulos_na_live = _para_json(replace(estado, tentadas=escritos))
         return texto
     # Quem escreveu a lista olhava o vídeo de agora: ela é dele, e está neste tempo.
     do_video = trechos_de_agora(corte) or trechos_de_hoje(corte)
     meta.capitulos_na_live = _para_json(_NaLive(trechos=do_video, voltas=estado.voltas))
     return texto
+
+
+def _tempos(linhas: Sequence[Capitulo]) -> list[float]:
+    return [linha.inicio_seg for linha in linhas]
+
+
+def _com_os_titulos_da_tela(
+    meta: MetadadoCorte, estado: _NaLive, texto: str, gravados: Sequence[Capitulo]
+) -> str:
+    """A tela que não viu a troca, com título mudado: os tempos são os de agora, e o título, o dela."""
+    escritos = capitulos_da_descricao(texto)
+    if [c.titulo for c in estado.antes] == [c.titulo for c in gravados]:
+        # Os mesmos, na mesma ordem: a posição distingue até dois títulos iguais. A troca do
+        # bruto pode mudar a ordem, ou tirar um e trazer outro; aí só o título diz quem é quem.
+        titulos = [escrito.titulo for escrito in escritos]
+        de_agora = [
+            Capitulo(c.inicio_seg, titulo) for c, titulo in zip(gravados, titulos, strict=True)
+        ]
+        meta.capitulos_na_live = _para_json(replace(estado, antes=escritos))
+        return trocar_capitulos(texto, de_agora)
+    dela = {
+        antes.titulo: escrito.titulo
+        for antes, escrito in zip(estado.antes, escritos, strict=True)
+        if antes.titulo != escrito.titulo
+    }
+    meta.capitulos_na_live = _para_json(replace(estado, antes=escritos))
+    de_agora = [Capitulo(c.inicio_seg, dela.get(c.titulo, c.titulo)) for c in gravados]
+    return trocar_capitulos(texto, de_agora)
 
 
 def _trazer_de_volta(
@@ -270,6 +280,10 @@ def trechos_da_descricao(meta: MetadadoCorte) -> list[Trecho]:
     return _ler(meta.capitulos_na_live).trechos
 
 
+def presos_da_descricao(meta: MetadadoCorte) -> list[CapituloNaLive]:
+    return _ler(meta.capitulos_na_live).presos
+
+
 def sem_tempo_confiavel(meta: MetadadoCorte, corte: Corte) -> bool:
     """Se há uma lista que o YouTube recusaria, ou que não se sabe em que tempo está.
 
@@ -280,7 +294,7 @@ def sem_tempo_confiavel(meta: MetadadoCorte, corte: Corte) -> bool:
     estado = _ler(meta.capitulos_na_live)
     if len(linhas) < MINIMO_DE_CAPITULOS or corte.youtube_video_id or linhas == estado.tentadas:
         return False
-    return not estado.trechos or bool(problemas_da_lista(linhas, _duracao(estado.trechos)))
+    return not estado.trechos or bool(problemas_da_lista(linhas, duracao_de(estado.trechos)))
 
 
 async def anotar_a_recusa(
@@ -304,7 +318,7 @@ async def gravar_os_refeitos(
         return False
     do_bruto = trechos_de_agora(corte) or novos.trechos
     no_video = capitulos_mostrados(novos.presos, do_bruto)
-    problemas = problemas_da_lista(no_video, _duracao(do_bruto))
+    problemas = problemas_da_lista(no_video, duracao_de(do_bruto))
     if not no_video or problemas:
         raise CapitulosRecusados("; ".join(problemas) or "nenhum capítulo cai no bruto de agora")
     if novos.conserto and (fora := _fora_de(no_video, lidas)):
@@ -313,7 +327,8 @@ async def gravar_os_refeitos(
     estado = _ler(meta.capitulos_na_live)
     registro = _NaLive(do_bruto, list(novos.presos), voltas=estado.voltas)
     if novos.conserto:
-        registro.antes = lidas
+        # Se ele só confirmou a lista, não há tela atrasada: as mesmas linhas são o operador.
+        registro.antes = lidas if capitulos_da_descricao(meta.descricao_youtube) != lidas else []
     else:
         registro.voltas = estado.guardar(lidas)
     meta.capitulos_na_live = _para_json(registro)
@@ -326,37 +341,6 @@ def _fora_de(no_video: Sequence[Capitulo], lidas: Sequence[Capitulo]) -> str:
     return next(iter(faltam), "")
 
 
-def descricao_do_final(meta: MetadadoCorte, corte: Corte) -> DescricaoDoFinal:
-    """A descrição no tempo do `video.mp4` que vai subir, lido do registro dele."""
-    texto = meta.descricao_youtube or ""
-    escritos = capitulos_da_descricao(texto)
-    if not escritos:
-        return DescricaoDoFinal(texto, confira=False)
-    estado = _ler(meta.capitulos_na_live)
-    do_final = trechos_do_final(corte)
-    if not do_final or not estado.trechos or not da_para_prender(escritos, estado.trechos):
-        return DescricaoDoFinal(texto, confira=True)
-    duracao = _duracao(do_final)
-    if do_final == estado.trechos:
-        return DescricaoDoFinal(texto, confira=False, duracao_seg=duracao)
-    presos = prender_a_live(escritos, estado.trechos, estado.presos)
-    no_video = capitulos_mostrados(presos, do_final)
-    if not no_video:
-        return DescricaoDoFinal(texto, confira=True)
-    no_tempo_dele = trocar_capitulos(texto, no_video)
-    return DescricaoDoFinal(no_tempo_dele, confira=False, duracao_seg=duracao)
-
-
-def avisos_do_envio(meta: MetadadoCorte | None, corte: Corte) -> list[str]:
-    """O que a tela diz antes de publicar, sem bloquear."""
-    if meta is None:
-        return []
-    final = descricao_do_final(meta, corte)
-    capitulos = [f"capítulos: {problema}" for problema in final.problemas_dos_capitulos()]
-    tamanho = final.problema_do_tamanho()
-    return [*capitulos, tamanho] if tamanho else capitulos
-
-
 def avisos_da_tela(meta: MetadadoCorte, corte: Corte | None) -> list[str]:
     """Por que a descrição como está não teria capítulos no YouTube.
 
@@ -367,7 +351,7 @@ def avisos_da_tela(meta: MetadadoCorte, corte: Corte | None) -> list[str]:
     if not capitulos_da_descricao(meta.descricao_youtube or ""):
         # O motivo do conserto é das linhas que ele tentou, e elas não estão mais aqui.
         return [estado.recusa] if estado.recusa and not estado.tentadas else []
-    duracao = _duracao(estado.trechos) or (corte.duracao_clip_seg if corte else None)
+    duracao = duracao_de(estado.trechos) or (corte.duracao_clip_seg if corte else None)
     return avisos_dos_capitulos(meta.descricao_youtube, duracao)
 
 
@@ -378,7 +362,7 @@ def conserto_que_nao_deu(meta: MetadadoCorte) -> str:
     return estado.recusa if linhas and linhas == estado.tentadas else ""
 
 
-def _duracao(trechos: Sequence[Trecho]) -> float:
+def duracao_de(trechos: Sequence[Trecho]) -> float:
     return sum(fim - inicio for inicio, fim in trechos)
 
 

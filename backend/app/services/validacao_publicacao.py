@@ -28,7 +28,7 @@ from app.domain.corte.corte_mapper import cenas_fora_do_corte, extrair_cenas_rem
 from app.infrastructure.ffmpeg_runner import probe_duracao
 from app.models import Corte, MetadadoCorte
 from app.services import capa_do_envio
-from app.services.capitulos_do_corte import DescricaoDoFinal, descricao_do_final
+from app.services.capitulos_do_final import DescricaoDoFinal, descricao_do_final
 from app.services.render.origem_dos_artefatos import final_ficou_para_tras
 from app.services.render.pipeline_corte_fields import _duracao_layout_corte
 from app.services.trava_de_capa import SEM_CAPA_GRAVADA, THUMBNAIL
@@ -252,9 +252,9 @@ def _checar_origem_do_final(defasado: bool) -> Checagem:
     )
 
 
-def _checar_capitulos(final: DescricaoDoFinal | None, duracao_final: float | None) -> Checagem:
+def _checar_capitulos(final: DescricaoDoFinal | None) -> Checagem:
     """AVISO (RN-74): o que o YouTube recusaria, na descrição já no tempo do vídeo que sobe."""
-    problemas = final.problemas_dos_capitulos(duracao_final) if final else []
+    problemas = final.problemas_dos_capitulos() if final else []
     return Checagem(
         "capitulos",
         "Capítulos do YouTube",
@@ -273,6 +273,27 @@ def _checar_tamanho_da_descricao(final: DescricaoDoFinal | None) -> Checagem:
         detalhe=problema,
         bloqueante=False,
     )
+
+
+# A tela relê a situação dos cortes a toda hora: o arquivo só é medido outra vez se mudou.
+_medidas: dict[str, tuple[tuple[int, int], float]] = {}
+
+
+async def medir_o_final(corte: Corte) -> float | None:
+    """Quantos segundos tem o `video.mp4` que vai subir; `None` = sem ele, ou ilegível."""
+    video = projetos_dir() / corte.projeto_id / "cortes" / corte.id / "upload_ready" / "video.mp4"
+    try:
+        arquivo = await asyncio.to_thread(video.stat)
+    except OSError:
+        return None
+    versao = (arquivo.st_mtime_ns, arquivo.st_size)
+    guardada = _medidas.get(str(video))
+    if guardada and guardada[0] == versao:
+        return guardada[1]
+    duracao = await probe_duracao(video)
+    if duracao:
+        _medidas[str(video)] = (versao, duracao)
+    return duracao
 
 
 class ValidacaoPublicacaoService:
@@ -295,7 +316,6 @@ class ValidacaoPublicacaoService:
             duracao_esperada = _duracao_layout_corte(corte)
             cenas_raw = corte.cenas_remotion
             final_defasado = await asyncio.to_thread(final_ficou_para_tras, corte)
-            do_final = await asyncio.to_thread(descricao_do_final, meta, corte) if meta else None
             meta_snapshot = (
                 {
                     "titulo_youtube": meta.titulo_youtube,
@@ -325,13 +345,18 @@ class ValidacaoPublicacaoService:
         checagens.append(_checar_origem_do_final(final_defasado))
 
         duracao_final = await probe_duracao(video_path) if video_existe else None
+        do_final = (
+            await asyncio.to_thread(descricao_do_final, meta, corte, duracao_final)
+            if meta
+            else None
+        )
         checagens.append(_checar_duracao(duracao_final, duracao_esperada))
 
         checagens.append(_checar_cenas(cenas_raw))
         checagens.append(_checar_cenas_no_intervalo(cenas_raw, duracao_esperada))
         checagens.append(_checar_titulo(meta_snapshot and meta_snapshot["titulo_youtube"]))
         checagens.append(_checar_descricao(meta_snapshot and meta_snapshot["descricao_youtube"]))
-        checagens.append(_checar_capitulos(do_final, duracao_final))
+        checagens.append(_checar_capitulos(do_final))
         checagens.append(_checar_tamanho_da_descricao(do_final))
         checagens.append(_checar_tags(meta_snapshot and meta_snapshot["tags_youtube"]))
         checagens.append(
