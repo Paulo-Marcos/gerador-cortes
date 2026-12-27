@@ -27,6 +27,14 @@ O bruto é regerado (D-528: apagar e re-extrair da live). Um cache indexado só
 pelo id do corte devolveria a onda do arquivo antigo para o arquivo novo — e o
 sintoma seria a régua "quase certa", que é o pior tipo de errado numa ferramenta
 de precisão.
+
+## Os buracos das emendas
+
+O áudio do bruto tem um buraco de tempo em cada emenda (D-1312). O ffmpeg cola as amostras
+ao decodificar, e a onda perdia um pouco em cada uma: 1,3 s em 80 emendas. Esticada para
+caber na duração do arquivo, ela errava até 0,3 s no meio, ora para um lado, ora para o
+outro. Aqui o buraco vira silêncio, e a sobra depois da voz também: a onda mede o arquivo
+inteiro, que é o eixo do player, das bordas gravadas e do render.
 """
 
 from __future__ import annotations
@@ -39,6 +47,8 @@ import time
 from pathlib import Path
 
 from app.database import AsyncSessionLocal
+from app.infrastructure.ffmpeg_runner import probe_duracao
+from app.infrastructure.render.ffmpeg_basic import FILTRO_AUDIO_SEM_LACUNAS
 from app.models import Corte
 from app.services.media_proxy import MediaProxyService, _KeyedLocks
 from app.services.shorts import _bruto_em_disco
@@ -86,12 +96,27 @@ def caminho_do_cache(bruto: Path, pontos: int) -> Path:
     """Onde o JSON dos picos mora — ao lado do bruto, e casado com ELE.
 
     O hash inclui tamanho e mtime justamente para que um bruto regerado não
-    herde a onda do anterior.
+    herde a onda do anterior. A versão muda quando a conta muda: a v1 não tinha os
+    buracos das emendas.
     """
     st = bruto.stat()
-    assinatura = f"{st.st_size}_{int(st.st_mtime)}_{pontos}_v1"
+    assinatura = f"{st.st_size}_{int(st.st_mtime)}_{pontos}_v2"
     curto = hashlib.md5(assinatura.encode()).hexdigest()[:10]
     return bruto.parent / f"waveform_bruto_{curto}.json"
+
+
+def filtro_do_audio(duracao_do_arquivo: float | None) -> str:
+    """O áudio no tempo do arquivo: buraco de emenda vira silêncio, e o fim também.
+
+    Exemplo:
+        >>> filtro_do_audio(12.5).split(",")[-1]
+        'apad=whole_dur=12.5'
+        >>> filtro_do_audio(None) == FILTRO_AUDIO_SEM_LACUNAS
+        True
+    """
+    if not duracao_do_arquivo:
+        return FILTRO_AUDIO_SEM_LACUNAS
+    return f"{FILTRO_AUDIO_SEM_LACUNAS},apad=whole_dur={duracao_do_arquivo}"
 
 
 def _ler_cache(caminho: Path) -> dict | None:
@@ -139,10 +164,13 @@ async def picos_do_bruto(corte_id: str, *, force: bool = False, pontos: int | No
             if pronto is not None:
                 return pronto
 
+        filtro = filtro_do_audio(await probe_duracao(bruto))
         # Em thread: `_decode_proxy_to_f32` roda `subprocess.run`, que bloqueia
         # o event loop — e no Windows sob uvicorn o caminho async falha (D-369).
         try:
-            amostras = await asyncio.to_thread(MediaProxyService._decode_proxy_to_f32, str(bruto))
+            amostras = await asyncio.to_thread(
+                MediaProxyService._decode_proxy_to_f32, str(bruto), filtro
+            )
         except RuntimeError as exc:
             # Arquivo truncado, container quebrado, bruto ainda sendo escrito.
             # Sem isto o operador leva um 500 e a tela diz "erro interno" — o que
