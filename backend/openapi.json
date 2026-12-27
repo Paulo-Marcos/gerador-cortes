@@ -8594,6 +8594,10 @@
             "title": "Candidato Shorts",
             "type": "boolean"
           },
+          "capa_tiktok_fora_do_video": {
+            "title": "Capa Tiktok Fora Do Video",
+            "type": "boolean"
+          },
           "cor_serie": {
             "title": "Cor Serie",
             "type": "string"
@@ -13897,6 +13901,11 @@
             "title": "Avisos Do Envio",
             "type": "array"
           },
+          "capa_tiktok_fora_do_video": {
+            "default": false,
+            "title": "Capa Tiktok Fora Do Video",
+            "type": "boolean"
+          },
           "cenas_em_geracao": {
             "default": false,
             "title": "Cenas Em Geracao",
@@ -14027,6 +14036,7 @@
           "video_pronto",
           "final_defasado",
           "avisos_do_envio",
+          "capa_tiktok_fora_do_video",
           "thumbnail_pronta",
           "metadados_completos",
           "pronto_publicar",

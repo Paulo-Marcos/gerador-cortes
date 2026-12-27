@@ -9137,6 +9137,8 @@ export interface components {
             canal_credito?: string;
             /** Candidato Shorts */
             candidato_shorts?: boolean;
+            /** Capa Tiktok Fora Do Video */
+            capa_tiktok_fora_do_video?: boolean;
             /** Cor Serie */
             cor_serie?: string;
             /** Corte Id */
@@ -11271,6 +11273,11 @@ export interface components {
              * @default []
              */
             avisos_do_envio: string[];
+            /**
+             * Capa Tiktok Fora Do Video
+             * @default false
+             */
+            capa_tiktok_fora_do_video: boolean;
             /**
              * Cenas Em Geracao
              * @default false

@@ -376,6 +376,8 @@ class MetadadoCorte(Base):
     # do perfil, onde nove capas sao vistas juntas. Guardar uma so faria a
     # errada aparecer em algum dos dois lugares.
     thumbnail_tiktok_path: Mapped[str] = mapped_column(String(1000), default="")
+    # RN-76: o ponto da live do quadro desta capa. Nulo = arte, capa pronta, ou não se sabe.
+    capa_tiktok_na_live: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
     # D-520: as 2-3 palavras da capa vertical. Guardadas porque formam o
     # vocabulario do canal: a skill le as etiquetas recentes para REPETIR o nome
     # do assunto entre cortes, que e o que da coerencia a grade do perfil.
