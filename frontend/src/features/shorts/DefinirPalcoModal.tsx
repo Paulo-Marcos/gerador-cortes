@@ -29,7 +29,8 @@ import { useTamanhoDoPalco, type LeituraDoPlano } from './useTamanhoDoPalco';
 import { PalcoPrevia } from './PalcoPrevia';
 import { SemPalcoAinda } from './SemPalcoAinda';
 import { CabecalhoArrastavelNoShort, numerarSecoes, TexturaDoAtual } from './SecoesDoEstilo';
-import { mudancaDoArranjo, mudancaDoPalco, palcoDoShort } from './aplicarPalco';
+import { mudancaDoArranjo, mudancaDoPalco } from './aplicarPalco';
+import { useFotoDoPalco } from './fotoDoPalco';
 import { AvisoDoRosto } from './RostoNoTrecho';
 import { useArranjosDePalco, usePalcoDoCorte, useTranscricaoDoCorte } from './useShortsDoCorte';
 import type { AtualizarShortBody, PlanoDesenhavel, Retangulo, ShortSugerido } from './shortsApi';
@@ -38,9 +39,8 @@ import { Icon } from '@/upgrade/Icon';
 // D-509: um lugar só para montar a tela do short.
 //
 // "Hoje me parece tudo muito embolado." Estava: bordas, enquadramento, recortes,
-// moldura e arranjo dividiam a mesma fileira de controles, com pesos iguais e
-// sem dizer quais dependiam de quais. Cinco perguntas soltas onde havia uma:
-// COMO ESTA TELA É MONTADA.
+// moldura e arranjo dividiam a mesma fileira de controles, sem dizer quais
+// dependiam de quais. Cinco perguntas onde havia uma: COMO ESTA TELA É MONTADA.
 //
 // Aqui elas viram uma sequência, na ordem em que se decide:
 //   1. como monta   — tela cheia ou dividida (o full/compartilhada do horizontal)
@@ -131,8 +131,8 @@ export function DefinirPalcoModal({
       },
     });
 
-  /** O palco deste short, no formato que o preset guarda (ver `palcoDoShort`). */
-  const comoEstaHoje = (): PalcoShortPreset => palcoDoShort(short);
+  /** O palco que está na tela, no formato que o preset guarda. */
+  const foto = useFotoDoPalco(corteId, short);
 
   // D-552: aplicar um preset COPIA os valores — e agora marca de onde vieram.
   //
@@ -625,10 +625,10 @@ export function DefinirPalcoModal({
                 agora, que so ele sabe tirar porque so ele conhece os sete
                 controles que a compoem. */}
             <PresetsDoPalco
-              comoEstaHoje={() => ({ ...comoEstaHoje(), estilo: palco.estilo, palco: palco.paraPreset() })}
+              comoEstaHoje={() => ({ ...foto.tirar(), estilo: palco.estilo, palco: palco.paraPreset() })}
               estilo={palco.estilo}
               onAplicar={aplicarPreset}
-              ocupado={ocupado}
+              ocupado={ocupado || !foto.pronta}
             />
           </Secao>
           )}
