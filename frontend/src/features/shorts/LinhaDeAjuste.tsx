@@ -3,7 +3,7 @@ import { useLayoutPresetsDoEstilo } from '@/features/channels/palcoDoEscopo';
 import type { PalcoShortPreset } from '@/types/presets';
 import { temPalcoProprio } from './aplicarPalco';
 import { temColagem } from './segmentosDoShort';
-import { DO_NIVEL, palcoQueVale } from './leiturasDosPadroes';
+import { nomeDoPadraoQueVale } from './leiturasDosPadroes';
 import type { PalcoPadrao, ShortSugerido } from './shortsApi';
 import { RostoNoTrecho } from './RostoNoTrecho';
 import { Icon } from '@/upgrade/Icon';
@@ -68,7 +68,6 @@ export function LinhaDeAjuste({
   onDefinirPalco,
 }: Props) {
   const seguePadrao = !temPalcoProprio(short);
-  const padrao = palcoQueVale(palcoDoCorte);
 
   // D-552: os presets de PALCO — os que o operador cria em "Definir palco".
   //
@@ -129,7 +128,7 @@ export function LinhaDeAjuste({
               opção num customizado o devolve a ele. Sem padrão no corte, o
               que ele segue é o automático. */}
           <option value={VALOR_DO_PADRAO}>
-            {padrao.origem ? `padrão ${DO_NIVEL[padrao.origem]} · ${padrao.nome}` : 'automático'}
+            {nomeDoPadraoQueVale(palcoDoCorte)}
           </option>
           {/* "ajustado à mão" só existe quando é verdade: há palco próprio e
               nenhum preset o descreve. */}

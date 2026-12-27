@@ -1,6 +1,7 @@
 import { useIsMutating, useQueryClient } from '@tanstack/react-query';
 import { PALCO_DO_ESCOPO_KEY, useLayoutPresetsDoEstilo } from '@/features/channels/palcoDoEscopo';
 import { useLayoutPresets } from '@/shared/palco/useLayoutPresets';
+import type { LayoutPreset } from '@/types/presets';
 import { AcaoDoPadrao, FazerTodosSeguirem, LinhaDoPadrao, SELECT_DO_PADRAO } from './LinhaDoPadrao';
 import { opcoesDoPalcoPadrao, useLevarPalcoDoPresetAoCorte } from './palcoDoPreset';
 import { origemDasJanelas, SEM_TRECHO } from './resumoDosPadroes';
@@ -13,7 +14,7 @@ import {
 import { Icon, ICONE_DO_CONCEITO } from '@/upgrade/Icon';
 import { ErroDoPadrao } from './ErroDoPadrao';
 import { AjustesPorCimaDoPalco } from './AjustesPorCimaDoPalco';
-import { comOEscolhido, DO_NIVEL, oEscolhidoNaLista, oQueFalta, palcoQueVale, usePalcoNaTela } from './leiturasDosPadroes';
+import { comOEscolhido, deQuemHerda, DO_NIVEL, oEscolhidoNaLista, oQueFalta, palcoQueVale, usePalcoNaTela } from './leiturasDosPadroes';
 import { PalcoDaLiveEDoCanal } from './PalcoDaLiveEDoCanal';
 import { PalcoNaoLevado } from './PalcoNaoLevado';
 import { palcoLevadoKey } from './trocarPadrao';
@@ -61,6 +62,20 @@ interface Props {
   onEditar: (presetId: string | null) => void;
 }
 
+/** A escolha do corte, com o palco do preset indo junto; `''` volta a herdar. */
+function useEscolherPalcoDoCorte(corteId: string, doEstilo: LayoutPreset[]) {
+  const qc = useQueryClient();
+  const levar = useLevarPalcoDoPresetAoCorte(corteId);
+  // Voltar a herdar com o palco ainda a caminho do corte o deixaria preso lá.
+  const levando = useIsMutating({ mutationKey: palcoLevadoKey(corteId) }) > 0;
+  const definir = useDefinirPalcoPadrao(corteId, (id) => {
+    levar(doEstilo.find((preset) => preset.id === id)?.payload);
+    // O nome, o @ e o contorno também mudam de dono, mesmo quando nada é levado.
+    void qc.invalidateQueries({ queryKey: PALCO_DO_ESCOPO_KEY });
+  });
+  return { definir, levando };
+}
+
 export function PalcoPadraoDoCorte({ corteId, podeEditar, onEditar }: Props) {
   const { palco: padrao, gravando } = usePalcoNaTela(corteId);
   const seguir = useSeguirPalcoPadrao(corteId);
@@ -69,15 +84,7 @@ export function PalcoPadraoDoCorte({ corteId, podeEditar, onEditar }: Props) {
   const presets = useLayoutPresets({ tipo: 'palco_short' });
   const arranjos = useArranjosDePalco(corteId);
   const recortes = usePalcoDoCorte(corteId);
-  const levar = useLevarPalcoDoPresetAoCorte(corteId);
-  const qc = useQueryClient();
-  // Voltar a herdar com o palco ainda a caminho do corte o deixaria preso lá.
-  const levando = useIsMutating({ mutationKey: palcoLevadoKey(corteId) }) > 0;
-  const definir = useDefinirPalcoPadrao(corteId, (id) => {
-    levar(doEstilo.find((preset) => preset.id === id)?.payload);
-    // O nome, o @ e o contorno também mudam de dono, mesmo quando nada é levado.
-    void qc.invalidateQueries({ queryKey: PALCO_DO_ESCOPO_KEY });
-  });
+  const { definir, levando } = useEscolherPalcoDoCorte(corteId, doEstilo);
 
   if (!padrao) return null;
 
@@ -114,8 +121,8 @@ export function PalcoPadraoDoCorte({ corteId, podeEditar, onEditar }: Props) {
   );
   const impedimento = podeEditar ? undefined : SEM_TRECHO;
 
-  const herdado = vale.origem === 'live' || vale.origem === 'canal';
-  const deOnde = vale.origem === 'corte' ? 'escolhido neste corte' : herdado ? `palco ${DO_NIVEL[vale.origem as 'live' | 'canal']}` : '';
+  const dono = deQuemHerda(vale);
+  const deOnde = dono ? `palco ${dono}` : vale.id && 'escolhido neste corte';
 
   return (
     <LinhaDoPadrao
@@ -145,7 +152,7 @@ export function PalcoPadraoDoCorte({ corteId, podeEditar, onEditar }: Props) {
             icone={<Icon name={ICONE_DO_CONCEITO.editar} />}
             nome="Editar o palco padrão"
             impedimento={impedimento ?? (vale.id ? undefined : 'Escolha um palco para editar.')}
-            dica={herdado ? `Editar o palco ${DO_NIVEL[vale.origem as 'live' | 'canal']}: muda todos os cortes que o herdam` : undefined}
+            dica={dono ? `Editar o palco ${dono}: muda todos os cortes que o herdam` : undefined}
             onClick={() => onEditar(vale.id)}
           />
           <AcaoDoPadrao icone={<Icon name="plus" />} nome="Criar um palco novo" impedimento={impedimento} onClick={() => onEditar(null)} />

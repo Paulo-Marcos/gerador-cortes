@@ -59,6 +59,7 @@ function RodapeDoPreset(props: {
   origem: PresetCarregado | null;
   editando: PresetCarregado | null;
   palcoMexido: boolean;
+  deTodos: string[];
   children: React.ReactNode;
 }) {
   const { nome, padraoMexido, rascunho, base, origem, editando } = props;
@@ -69,7 +70,12 @@ function RodapeDoPreset(props: {
       props.palcoMexido ||
       fotoDosCampos(rascunho) !== fotoDosCampos(partida),
   );
-  return <div className="space-y-2">{props.children}</div>;
+  return (
+    <div className="space-y-2">
+      {props.children}
+      <AvisoDoPalcoDeTodos deTodos={props.deTodos} />
+    </div>
+  );
 }
 
 interface Props {
@@ -138,6 +144,27 @@ export function PresetDoPalcoModal(props: Props) {
   );
 }
 
+interface PropsDoEditor extends Props {
+  origem: PresetCarregado | null;
+  editando: PresetCarregado | null;
+  jaEhPadrao: boolean;
+  /** O corte segue este preset sem o ter escolhido. */
+  herdado: boolean;
+  /** Os níveis acima do corte que usam este preset: "da live", "do canal". */
+  deTodos: string[];
+}
+
+/** Editar o palco da live ou do canal mexe em cortes que não estão na tela. */
+function AvisoDoPalcoDeTodos({ deTodos }: { deTodos: string[] }) {
+  if (deTodos.length === 0) return null;
+  return (
+    <p className="text-micro leading-relaxed text-aviso">
+      Este é o palco {deTodos.join(' e ')}: salvar ou apagar muda todos os cortes que o herdam. Para mudar só
+      este corte, crie um palco novo.
+    </p>
+  );
+}
+
 function EditorDoPresetDePalco({
   onClose,
   corteId,
@@ -147,15 +174,7 @@ function EditorDoPresetDePalco({
   tempoAtualSeg,
   origem,
   editando, jaEhPadrao, herdado, deTodos,
-}: Props & {
-  origem: PresetCarregado | null;
-  editando: PresetCarregado | null;
-  jaEhPadrao: boolean;
-  /** O corte segue este preset sem o ter escolhido. */
-  herdado: boolean;
-  /** Os níveis acima do corte que usam este preset: "da live", "do canal". */
-  deTodos: string[];
-}) {
+}: PropsDoEditor) {
   const [rascunho, setRascunho] = useState<ShortSugerido>(() => partirDe(base, origem));
   const [nome, setNome] = useState(editando?.nome ?? '');
   const [virarPadrao, setVirarPadrao] = useState(!herdado);
@@ -183,7 +202,7 @@ function EditorDoPresetDePalco({
   };
 
   const rodape = (
-    <RodapeDoPreset {...{ nome, rascunho, base, origem, editando }} padraoMexido={virarPadrao === herdado} palcoMexido={palco.editado}>
+    <RodapeDoPreset {...{ nome, rascunho, base, origem, editando, deTodos }} padraoMexido={virarPadrao === herdado} palcoMexido={palco.editado}>
       <div className="flex flex-wrap items-center gap-1.5">
         <Input name="nome"
           value={nome}
@@ -214,12 +233,6 @@ function EditorDoPresetDePalco({
         />
         usar como palco padrão deste corte
       </label>
-      {deTodos.length > 0 && (
-        <p className="text-micro leading-relaxed text-aviso">
-          Este é o palco {deTodos.join(' e ')}: salvar ou apagar muda todos os cortes que o herdam. Para mudar
-          só este corte, crie um palco novo.
-        </p>
-      )}
       <p className="text-micro leading-relaxed text-fg-2">
         Nada disto é gravado no trecho #{base.numero}: ele só empresta o quadro da live para a
         prévia e para os recortes.

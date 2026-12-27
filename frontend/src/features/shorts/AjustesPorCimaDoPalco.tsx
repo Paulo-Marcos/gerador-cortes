@@ -1,12 +1,11 @@
-import { palcoQueVale } from './leiturasDosPadroes';
+import { deQuemHerda, palcoQueVale } from './leiturasDosPadroes';
 import { useUsarOsDoPalcoHerdado } from './palcoAcimaDoCorte';
 import type { PalcoPadrao } from './shortsApi';
 
 /** O corte herda o palco, mas guarda nome, @ ou contorno dele: sem dizer, o herdado parece errado. */
 export function AjustesPorCimaDoPalco({ corteId, palco }: { corteId: string; palco: PalcoPadrao }) {
   const { gravacao, pronto } = useUsarOsDoPalcoHerdado(corteId);
-  const { origem } = palcoQueVale(palco);
-  if (!palco.ajustes_do_corte || (origem !== 'live' && origem !== 'canal')) return null;
+  if (!palco.ajustes_do_corte || !deQuemHerda(palcoQueVale(palco))) return null;
   return (
     <p>
       Este corte tem nome, @ ou contorno próprios por cima deste palco.{' '}

@@ -48,6 +48,16 @@ export function palcoQueVale(palco: Pick<PalcoPadrao, 'palco_padrao' | 'herda' |
   return { id: palco.palco_padrao, nome, origem: 'corte' };
 }
 
+/** "da live" ou "do canal" quando o corte herda; `undefined` quando escolheu ou não há palco. */
+export const deQuemHerda = ({ origem }: PalcoQueVale) =>
+  origem === 'live' || origem === 'canal' ? DO_NIVEL[origem] : undefined;
+
+/** O padrão que o trecho segue, com o dono: "padrão da live · Rosto cheio". */
+export function nomeDoPadraoQueVale(palco: PalcoPadrao | undefined) {
+  const { origem, nome } = palcoQueVale(palco);
+  return origem ? `padrão ${DO_NIVEL[origem]} · ${nome}` : 'automático';
+}
+
 interface Leitura {
   data: unknown;
   isError: boolean;

@@ -2,7 +2,7 @@ import { useLayoutPresets } from '@/shared/palco/useLayoutPresets';
 import { Icon, ICONE_DO_CONCEITO } from '@/upgrade/Icon';
 import { AcaoDoPadrao, AmostraDaCor, LinhaDoPadrao } from './LinhaDoPadrao';
 import { resumoDaLegenda, SEM_TRECHO, type LegendaDoPreset } from './resumoDosPadroes';
-import { DO_NIVEL, oEscolhidoNaLista, oQueFalta, palcoQueVale, usePalcoNaTela } from './leiturasDosPadroes';
+import { deQuemHerda, oEscolhidoNaLista, oQueFalta, palcoQueVale, usePalcoNaTela } from './leiturasDosPadroes';
 
 /**
  * A legenda que os trechos herdam. Ela é do PALCO, e isso não se via: quem a procurava nos
@@ -21,12 +21,13 @@ export function LegendaDoPalcoPadrao({
   const presets = useLayoutPresets({ tipo: 'palco_short' });
   if (!palco) return null;
 
-  const { id, origem } = palcoQueVale(palco);
+  const vale = palcoQueVale(palco);
+  const { id } = vale;
   const escolhido = oEscolhidoNaLista(presets, id, palco.disponiveis);
   const preset = escolhido.data;
   const falta = escolhido.sumiu ? 'não consegui ler: o palco não existe mais' : id ? oQueFalta(escolhido) : null;
   const legenda = resumoDaLegenda(preset?.payload as LegendaDoPreset | undefined);
-  const herdado = origem === 'live' || origem === 'canal' ? `, ${DO_NIVEL[origem]}` : '';
+  const dono = deQuemHerda(vale);
   const semPalco = id ? undefined : 'Escolha ou crie um palco antes: a legenda faz parte dele.';
 
   return (
@@ -47,7 +48,7 @@ export function LegendaDoPalcoPadrao({
           onClick={() => onEditarPalco(id)}
         />
       }
-      origem={falta ? undefined : legenda.doPalco && preset ? `vem do palco “${preset.nome}”${herdado}` : 'a do canal'}
+      origem={falta ? undefined : legenda.doPalco && preset ? `vem do palco “${preset.nome}”${dono ? `, ${dono}` : ''}` : 'a do canal'}
     />
   );
 }
