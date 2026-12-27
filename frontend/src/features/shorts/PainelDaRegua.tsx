@@ -6,6 +6,16 @@ import { LinhaDoTempo } from './LinhaDoTempo';
 import { ReguaDeOnda } from './ReguaDeOnda';
 import { useOndaDoBruto } from './useShortsDoCorte';
 
+// Cada lista de picos é uma onda. O react-query devolve a mesma lista enquanto o conteúdo não
+// muda, então a chave só troca quando o bruto foi refeito, e aí a régua se monta de novo.
+const chaves = new WeakMap<readonly number[], number>();
+let proxima = 0;
+
+function chaveDosPicos(picos: readonly number[]): number {
+  if (!chaves.has(picos)) chaves.set(picos, proxima++);
+  return chaves.get(picos)!;
+}
+
 interface Props {
   corteId: string;
   /** `duracaoVideo || fire.duracao_seg` — a duração que a TELA conhece. */
@@ -71,6 +81,7 @@ export function PainelDaRegua({
           cai na regua lisa, que ainda serve para ver a distribuicao. */}
       {onda.data?.peaks?.length ? (
         <ReguaDeOnda
+          key={chaveDosPicos(onda.data.peaks)}
           corteId={corteId}
           // D-572: a duração dos PICOS, e não a da tela.
           //
