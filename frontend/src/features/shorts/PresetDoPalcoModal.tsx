@@ -34,6 +34,9 @@ const CAMPOS_DO_RASCUNHO = [
   'fundo_editorial',
   'legenda_cor',
   'legenda_fonte',
+  'legenda_x',
+  'legenda_y',
+  'legenda_largura',
   'palco_preset',
   'moldura',
 ] as const;
