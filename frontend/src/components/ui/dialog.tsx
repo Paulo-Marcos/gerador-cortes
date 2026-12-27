@@ -36,7 +36,11 @@ export const caixaDoDialogo = cva('fixed z-50 flex flex-col overflow-hidden outl
 
 /** O diálogo comum, centrado e com no máximo a altura da janela menos 48 px. */
 const CENTRADO =
-  'left-1/2 top-1/2 max-h-[calc(100dvh-48px)] max-w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 rounded-dialogo';
+  'left-1/2 top-1/2 max-h-[calc(100dvh-48px)] max-w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 rounded-dialogo ' +
+  // A animação troca o `transform` inteiro: sem repetir nela o deslocamento que centraliza,
+  // o diálogo nascia fora do lugar e voava até ele, e o clique na abertura caía ao lado.
+  'data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-1/2 ' +
+  'data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-1/2';
 
 const MOVIMENTO_DA_CAIXA =
   'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:duration-[240ms] data-[state=closed]:duration-200 ' +
