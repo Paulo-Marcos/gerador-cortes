@@ -49,15 +49,18 @@ function guardarNasListas(qc: QueryClient, salvo: LayoutPreset) {
   void qc.invalidateQueries({ queryKey: LAYOUT_PRESETS_KEY });
 }
 
-export function useSaveLayoutPreset() {
+/** `aoMudar`, nos três, roda mesmo com a tela já fechada; o `onSuccess` do `mutate`, não. */
+export function useSaveLayoutPreset(aoMudar?: () => void) {
   const qc = useQueryClient();
   return useMutation<LayoutPreset, Error, CriarLayoutPresetRequest>({
     mutationFn: (body) => layoutPresetsApi.criarLayoutPreset(body),
-    onSuccess: (salvo) => guardarNasListas(qc, salvo),
+    onSuccess: (salvo) => {
+      guardarNasListas(qc, salvo);
+      aoMudar?.();
+    },
   });
 }
 
-/** `aoMudar` roda mesmo com a tela já fechada; o `onSuccess` do `mutate`, não. */
 export function useUpdateLayoutPreset(aoMudar?: () => void) {
   const qc = useQueryClient();
   return useMutation<LayoutPreset, Error, { id: string; body: AtualizarLayoutPresetRequest }>({

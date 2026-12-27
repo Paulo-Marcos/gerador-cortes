@@ -80,7 +80,10 @@ export function useTamanhoDoPalco({ fonte, relendo = false, onAplicar, ...quem }
   const recortesProprios: Record<string, Retangulo> = short.recortes_palco ?? {};
   const ajustes: Record<string, Retangulo> = short.ajustes_palco ?? {};
   // O que o trecho diz de si já vale; o resto vem do plano, e com o novo a caminho se espera.
-  const slots: Record<string, Retangulo> = { ...plano?.slots, ...(relendo ? ajustes : {}) };
+  // Só as janelas do plano: o trecho guarda também o ajuste das que o arranjo de agora não usa.
+  const slots: Record<string, Retangulo> = Object.fromEntries(
+    Object.entries(plano?.slots ?? {}).map(([bloco, doPlano]) => [bloco, (relendo && ajustes[bloco]) || doPlano]),
+  );
   const pessoa: Retangulo | undefined = (relendo && recortesProprios.pessoa) || plano?.regioes?.pessoa;
   const janelaPedida = usePedidoEmVoo<Record<string, Retangulo>>(quem, short.ajustes_palco);
   const recortePedido = usePedidoEmVoo<Retangulo>(quem, recortesProprios.pessoa);

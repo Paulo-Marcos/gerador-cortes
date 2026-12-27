@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { assentar, No } from '@/components/ui/__tests__/domDeElementos';
 import { clienteSemRede, montarDialogo, type Tela } from '@/components/ui/__tests__/provaDaGuarda';
 import { DefinirPalcoModal } from '../DefinirPalcoModal';
+import { CORES_DA_LEGENDA } from '../LegendaPrevia';
 import { PresetsDoPalco } from '../PresetsDoPalco';
 import type { Retangulo, ShortSugerido } from '../shortsApi';
 import { transcricaoDoCorteKey } from '../legendasDoCorte';
@@ -14,10 +15,15 @@ import { shortsDoCorteKey, usePalcoDoShort, usePalcoPadrao, useShortsDoCorte } f
 const h = vi.hoisted(() => {
   vi.stubEnv('VITE_API_URL', 'http://api.test/api');
   globalThis.requestAnimationFrame = () => 0;
+  const AMARELO = '#facc15';
   const estado = {
+    AMARELO,
+    /** O que cada gravação de preset levou. */
+    presets: [] as unknown[],
     banco: {} as Record<string, unknown>,
     /** A janela de cada bloco num trecho sem ajuste. */
     doArranjo: {} as Record<string, unknown>,
+    foraDoArranjo: [] as string[],
     planosPresos: null as null | (() => void)[],
     planoFalha: false,
     gravacoes: [] as Record<string, unknown>[],
@@ -27,8 +33,11 @@ const h = vi.hoisted(() => {
   const plano = () => ({
     arranjo: 'pessoa_em_janela', arranjos: [], recortes: [], ajustados: [],
     regioes: { pessoa: { x: 600, y: 200, w: 600, h: 600 }, ...(estado.banco.recortes_palco as object) },
-    slots: { ...estado.doArranjo, ...(estado.banco.ajustes_palco as object) },
-    legenda_cor: estado.banco.legenda_cor || '#3b82f6',
+    slots: Object.fromEntries(
+      Object.entries({ ...estado.doArranjo, ...(estado.banco.ajustes_palco as object) })
+        .filter(([bloco]) => !estado.foraDoArranjo.includes(bloco)),
+    ),
+    legenda_cor: estado.banco.legenda_cor || AMARELO,
     legenda_fonte: estado.banco.legenda_fonte || 'Anton',
   });
   const json = (corpo: unknown, status = 200) => new Response(JSON.stringify(corpo), { status });
@@ -41,7 +50,11 @@ const h = vi.hoisted(() => {
       return json({});
     }
     if (pedido.method === 'DELETE') return new Response(null, { status: 204 });
-    if (pedido.method === 'PATCH' || pedido.method === 'PUT') return json({ id: 'p1', nome: 'Meu', tipo: 'palco_short', payload: {} });
+    if (pedido.method !== 'GET') {
+      const corpo = JSON.parse(await pedido.text());
+      estado.presets.push(corpo.payload);
+      return json({ id: 'p1', nome: 'Meu', tipo: 'palco_short', payload: corpo.payload ?? {} });
+    }
     estado.leituras.push(caminho);
     if (caminho === '/shorts/corte/c1') return json({ shorts: [estado.banco] });
     if (caminho === '/shorts/corte/c1/palco-padrao') return json({ palco_padrao: 'p1' });
@@ -91,11 +104,17 @@ function Mesa() {
   );
 }
 
+/** O preset que o corte segue. */
+const DO_CORTE = {
+  arranjo: 'cheia', janela_cheia: 'pessoa', fundo: 'linho', legenda_cor: h.AMARELO, legenda_fonte: 'Anton',
+  recortes: { pessoa: { x: 1, y: 2, w: 300, h: 400 } }, ajustes: { pessoa: { ...INTEIRA, w: 900 } },
+};
+
 let tela: Tela;
 const montar = async (oQue: React.ReactElement) => {
   tela = await montarDialogo(oQue, clienteSemRede((qc) => {
     qc.setQueryData(shortsDoCorteKey('c1'), { shorts: [{ ...h.banco }] });
-    qc.setQueryData(['layout-presets', 'palco_short'], [{ id: 'p1', nome: 'Meu', tipo: 'palco_short', payload: {} }]);
+    qc.setQueryData(['layout-presets', 'palco_short'], [{ id: 'p1', nome: 'Meu', tipo: 'palco_short', payload: DO_CORTE }]);
     qc.setQueryData(transcricaoDoCorteKey('c1'), { fonte: '', palavras: [] });
   }));
   await assentar();
@@ -120,7 +139,7 @@ beforeEach(() => {
       ajustes_palco: {}, recortes_palco: {}, palco_preset: '', moldura: 'palco', arranjo_palco: '',
       fundo_editorial: '', legenda_cor: '', legenda_fonte: '', legenda_x: 0, legenda_y: 0, legenda_largura: 0,
     },
-    doArranjo: { pessoa: INTEIRA },
+    doArranjo: { pessoa: INTEIRA }, foraDoArranjo: [], presets: [],
     planosPresos: null, planoFalha: false, gravacoes: [], leituras: [], legenda: null,
   });
 });
@@ -140,12 +159,25 @@ describe('o tamanho, com o plano novo a caminho', () => {
   it('sem saber o tamanho novo, os botões esperam o plano em vez de partir do antigo', async () => {
     await montar(<Mesa />);
     await clicar('Diminuir o palco');
+    await clicar('Diminuir o palco');
     h.planosPresos = [];
     await clicar('voltar ao tamanho do arranjo');
     expect(botao('Diminuir o palco').props.disabled).toBe(true);
+    expect(botao('Aumentar o palco').props.disabled).toBe(true);
     await chegarOPlano();
     await clicar('Diminuir o palco');
-    expect(larguras()).toEqual([1029, undefined, 1029]);
+    expect(larguras()).toEqual([1029, 980, undefined, 1029]);
+  });
+
+  it('o ajuste guardado de uma janela que o arranjo não usa não entra na conta', async () => {
+    h.banco.ajustes_palco = { pessoa: { ...INTEIRA, w: 600 }, tela: { x: 90, y: 0, w: 900, h: 500 } };
+    h.foraDoArranjo = ['tela'];
+    await montar(<Mesa />);
+    h.planosPresos = [];
+    await clicar('Fonte da legenda: Oswald — condensada clássica');
+    expect(tela.texto()).toContain('56%');
+    await clicar('Diminuir o palco');
+    expect(Object.keys(h.gravacoes.at(-1)!.ajustes_palco as object)).toEqual(['pessoa']);
   });
 
   it('cliques seguidos não esperam: o trecho já sabe o próprio tamanho', async () => {
@@ -178,7 +210,9 @@ describe('o tamanho, com o plano novo a caminho', () => {
 describe('a legenda que o trecho herda do corte', () => {
   it('a prévia e os seletores mostram a cor e a fonte herdadas', async () => {
     await montar(<Mesa />);
-    expect(h.legenda).toEqual({ cor: '#3b82f6', fonte: 'Anton' });
+    expect(h.legenda).toEqual({ cor: h.AMARELO, fonte: 'Anton' });
+    const marcadas = CORES_DA_LEGENDA.filter((cor) => botao(`Cor da legenda: ${cor.nome}`).props['aria-pressed']);
+    expect(marcadas.map((cor) => cor.hex)).toEqual([h.AMARELO]);
     expect(botao('Fonte da legenda: Anton — estreita e pesada').props['aria-pressed']).toBe(true);
     expect(botao('Fonte da legenda: Oswald — condensada clássica').props['aria-pressed']).toBe(false);
   });
@@ -187,7 +221,10 @@ describe('a legenda que o trecho herda do corte', () => {
     await montar(<Mesa />);
     h.planosPresos = [];
     await clicar('Fonte da legenda: Oswald — condensada clássica');
-    expect(h.legenda).toEqual({ cor: '#3b82f6', fonte: 'Oswald' });
+    expect(h.legenda).toEqual({ cor: h.AMARELO, fonte: 'Oswald' });
+    const [outra] = CORES_DA_LEGENDA.filter((cor) => cor.hex !== h.AMARELO);
+    await clicar(`Cor da legenda: ${outra.nome}`);
+    expect(h.legenda).toEqual({ cor: outra.hex, fonte: 'Oswald' });
   });
 });
 
@@ -215,11 +252,19 @@ function Lista() {
   return <PresetsDoPalco comoEstaHoje={() => ({}) as never} onAplicar={() => undefined} ocupado={false} />;
 }
 
-it.each(['Apagar Meu', 'regravar'])('"%s" na lista de presets relê quem segue o preset', async (gesto) => {
+it.each(['Apagar Meu', 'regravar', 'Salvar'])('"%s" na lista de presets relê quem segue o preset', async (gesto) => {
   await montar(<Lista />);
+  const [nome] = tela.achar((n) => n.nodeName === 'INPUT');
+  await tela.disparar(nome, 'onChange', { target: { value: 'Novo' } });
   h.leituras = [];
   await clicar(gesto);
   expect(h.leituras).toEqual(
     expect.arrayContaining(['/shorts/corte/c1', '/shorts/s1/palco', '/shorts/corte/c1/palco-padrao']),
   );
+});
+
+it('regravar o preset a partir de um trecho que o segue não o esvazia', async () => {
+  await montar(<Mesa />);
+  await clicar('regravar');
+  expect(h.presets).toEqual([expect.objectContaining(DO_CORTE)]);
 });

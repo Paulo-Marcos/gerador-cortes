@@ -39,9 +39,9 @@ interface Props {
 
 export function PresetsDoPalco({ comoEstaHoje, onAplicar, ocupado, estilo = 'atual' }: Props) {
   const doEstilo = presetsDoEstilo(useLayoutPresets({ tipo: 'palco_short' }).data ?? [], estilo);
-  const salvar = useSaveLayoutPreset();
-  const renomear = useUpdateLayoutPreset();
   const reler = useRelerOPalco();
+  const salvar = useSaveLayoutPreset(reler);
+  const renomear = useUpdateLayoutPreset(reler);
   // D-561: instância separada da do rename de propósito: compartilhá-las faria o
   // aviso de "regravado" piscar também ao renomear.
   const regravar = useUpdateLayoutPreset(reler);

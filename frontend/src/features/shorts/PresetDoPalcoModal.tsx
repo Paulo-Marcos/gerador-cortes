@@ -206,7 +206,7 @@ function EditorDoPresetDePalco({
       onClose={onClose}
       short={rascunho}
       corteId={corteId}
-      plano={plano.data ?? null}
+      plano={plano.data ?? null} leitura={plano}
       fonte={fonte}
       video={video}
       ocupado={gravando}
