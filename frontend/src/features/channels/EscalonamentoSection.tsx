@@ -47,16 +47,7 @@ export function EscalonamentoSection() {
 
   return (
     <section className="grid gap-4 rounded-campo border border-fio bg-painel-solido p-5">
-      <div>
-        <h2 className="text-lg font-semibold text-fg">Horários de publicação</h2>
-        <p className="mt-1 text-sm text-fg-2">
-          Um lote de shorts lançado de uma vez disputa as mesmas impressões; o YouTube trata uma
-          cadência inumana como sinal de conteúdo inautêntico. Com a janela do canal, o lote
-          "distribuir pela janela" espaça cada item nos blocos abaixo, enche o dia e passa para o
-          seguinte, partindo do último já agendado naquela rede. Quando a fila passa da meta, ele
-          publica mais por dia até ela voltar.
-        </p>
-      </div>
+      <ApresentacaoDosHorarios />
 
       {query.isLoading && (
         <p className="flex items-center gap-2 text-linha text-fg-2">
@@ -126,6 +117,21 @@ export function EscalonamentoSection() {
         </>
       )}
     </section>
+  );
+}
+
+function ApresentacaoDosHorarios() {
+  return (
+    <div>
+      <h2 className="text-lg font-semibold text-fg">Horários de publicação</h2>
+      <p className="mt-1 text-sm text-fg-2">
+        Um lote de shorts lançado de uma vez disputa as mesmas impressões; o YouTube trata uma
+        cadência inumana como sinal de conteúdo inautêntico. Com a janela do canal, o lote
+        "distribuir pela janela" espaça cada item nos blocos abaixo, enche o dia e passa para o
+        seguinte, partindo do último já agendado naquela rede. Quando a fila passa da meta, ele
+        publica mais por dia até ela voltar.
+      </p>
+    </div>
   );
 }
 

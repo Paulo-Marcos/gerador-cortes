@@ -189,20 +189,7 @@ export function PublicarTiktokModal({ open, onClose, projetoId, cortes }: Props)
                 Marcar dia e hora
               </label>
               {Boolean(agendarPara) && (
-                <>
-                  <Input name="agendar_para"
-                    type="datetime-local"
-                    value={agendarPara}
-                    step={PASSO_EM_SEGUNDOS}
-                    onChange={(e) => setAgendarPara(e.target.value)}
-                    className="w-[210px]"
-                  />
-                  <span className="text-micro leading-relaxed text-fg-2">
-                    O robô liga o “Programar” no Studio e marca a data antes de devolver a aba.
-                    Vale para o botão de cada corte; o lote distribui pelo próprio Quando.
-                  </span>
-                  <FilaDaRede plataforma="tiktok_horizontal" entrando={1} />
-                </>
+                <DataDosAvulsos agendarPara={agendarPara} onAgendarPara={setAgendarPara} />
               )}
               <label className="flex w-full items-center gap-1.5 text-micro text-fg-3">
                 <input name="publicar_sozinho"
@@ -244,6 +231,32 @@ export function PublicarTiktokModal({ open, onClose, projetoId, cortes }: Props)
         )}
       </div>
     </Modal>
+  );
+}
+
+/** A data dos envios avulsos e, ao lado dela, como a fila da rede fica com mais um. */
+function DataDosAvulsos({
+  agendarPara,
+  onAgendarPara,
+}: {
+  agendarPara: string;
+  onAgendarPara: (valor: string) => void;
+}) {
+  return (
+    <>
+      <Input name="agendar_para"
+        type="datetime-local"
+        value={agendarPara}
+        step={PASSO_EM_SEGUNDOS}
+        onChange={(e) => onAgendarPara(e.target.value)}
+        className="w-[210px]"
+      />
+      <span className="text-micro leading-relaxed text-fg-2">
+        O robô liga o “Programar” no Studio e marca a data antes de devolver a aba.
+        Vale para o botão de cada corte; o lote distribui pelo próprio Quando.
+      </span>
+      <FilaDaRede plataforma="tiktok_horizontal" entrando={1} />
+    </>
   );
 }
 
