@@ -8,7 +8,7 @@ import { LinhaDeAjuste } from './LinhaDeAjuste';
 import { ListaDeSegmentos } from './ListaDeSegmentos';
 import { efetivos, temColagem, type Segmento } from './segmentosDoShort';
 import { PainelPublicacao } from './PainelPublicacao';
-import { AvisoDoTrecho } from './AvisoDoTrecho';
+import { AvisosDoShort } from './AvisoDoTrecho';
 import { ProgressoRenderPanel } from './ProgressoRenderPanel';
 import { shortVideoUrl, type ShortSugerido, type StatusShort } from './shortsApi';
 import { useCapaDoShort, useGanchoPadrao, usePalcoPadrao, useProgressoRender } from './useShortsDoCorte';
@@ -450,7 +450,7 @@ export function CandidatoCard({
       </footer>
 
       {/* RN-73: no renderizado, quem avisa é o painel de publicação. */}
-      {short.status !== 'renderizado' && <AvisoDoTrecho aviso={short.aviso_do_trecho} />}
+      {short.status !== 'renderizado' && <AvisosDoShort short={short} />}
 
       {/* D-746 e R4: o motivo do botão apagado fica escrito, e em todo cartão. */}
       {ocupado && !renderizando && (

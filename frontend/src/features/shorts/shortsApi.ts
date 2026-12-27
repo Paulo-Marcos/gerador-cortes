@@ -137,7 +137,7 @@ export interface EnvioAssistido {
 const SEM_ESCOLHA: EnvioAssistido = { agendarPara: '', publicarSozinho: false };
 
 export type ShortIdentificado = Pick<ShortSugerido, 'id' | 'titulo'>;
-export type ShortPronto = ComOpcional<Schema<'ShortProntoResponse'>, 'aviso_do_trecho'>;
+export type ShortPronto = ComOpcional<Schema<'ShortProntoResponse'>, 'aviso_do_trecho' | 'saiu_sem_palco'>;
 export type PublicacaoRegistrada = Schema<'PublicacaoRegistrada'>;
 export type PalavraTranscrita = Schema<'PalavraDoBruto'>;
 export type TranscricaoDoBruto = Schema<'TranscricaoDoBrutoResponse'>;

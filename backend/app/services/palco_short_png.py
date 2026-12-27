@@ -16,9 +16,10 @@ um render de Remotion por short, toda vez.
 ## Por que a falha NÃO derruba o render
 
 Sem PNG, o short sai sem a moldura do canal. É pior que com, e é muito melhor
-que não sair. Quem chama recebe `None` e segue pelo caminho antigo; o aviso fica
-no log, com a saída do gerador, porque um palco que some calado já custou três
-semanas a este projeto (D-384).
+que não sair. Quem chama recebe `None` e segue pelo caminho antigo. A saída do
+gerador fica no log, e o render anota a falha no short para a tela avisar
+(D-1347), porque um palco que some calado já custou três semanas a este projeto
+(D-384).
 """
 
 from __future__ import annotations
