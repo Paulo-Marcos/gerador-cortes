@@ -175,3 +175,29 @@ def test_ctrl_z_com_o_editor_de_preset_aberto_nao_mexe_no_trecho_atras(
     pagina.wait_for_timeout(_FOLGA_MS)
     assert gravacoes == []
     assert _lugar(api) == gravado
+
+
+def test_trocar_o_arranjo_desenha_o_novo_e_o_proximo_ajuste_parte_dele(
+    pagina: Page,  # noqa: F811
+    api: str,  # noqa: F811
+) -> None:
+    recortes = {
+        "pessoa": {"x": 0, "y": 0, "w": 320, "h": 360},
+        "tela": {"x": 320, "y": 0, "w": 320, "h": 360},
+    }
+    _pedir(f"{api}/shorts/{_TRECHO}", "PATCH", {"recortes_palco": recortes})
+    try:
+        _abrir_o_trecho(pagina)
+        _abrir_o_palco(pagina)
+        modal = pagina.get_by_role("dialog")
+        for nome, janelas in (("Pessoa em janela", 1), ("Dividida: tela em cima", 2)) * 3:
+            with pagina.expect_response(lambda r: r.request.method == "PATCH"):
+                modal.get_by_role("button", name=nome).first.click()
+            with pagina.expect_response(lambda r: r.request.method == "PATCH"):
+                modal.get_by_role("button", name="Diminuir o palco").click()
+            trechos = _pedir(f"{api}/shorts/corte/{FIRE}")["shorts"]
+            ajustes = next(t for t in trechos if t["id"] == _TRECHO)["ajustes_palco"]
+            assert len(ajustes) == janelas, (nome, ajustes)
+    finally:
+        limpo = {"recortes_palco": {}, "ajustes_palco": {}, "arranjo_palco": ""}
+        _pedir(f"{api}/shorts/{_TRECHO}", "PATCH", limpo)

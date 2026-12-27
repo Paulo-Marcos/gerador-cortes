@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   useDeleteLayoutPreset,
   useSaveLayoutPreset,
@@ -32,6 +32,7 @@ export const promptDaCapaKey = (shortId: string) => ['shorts', 'capa', 'prompt',
 
 /** Prefixo de tudo que descreve palco — invalidar aqui atinge o corte E os shorts. */
 export const PALCO_KEY = ['shorts', 'palco'] as const;
+const ATUALIZAR_KEY = ['shorts', 'atualizar'] as const;
 
 export function useShortsDoCorte(corteId: string) {
   return useQuery({
@@ -49,7 +50,7 @@ interface AtualizarArgs extends AtualizarShortBody {
 export function useAtualizarShort(corteId: string, aoFalhar?: (erro: Error) => void) {
   const qc = useQueryClient();
   const lista = shortsDoCorteKey(corteId);
-  const chave = ['shorts', 'atualizar', corteId];
+  const chave = [...ATUALIZAR_KEY, corteId];
   return useMutation({
     mutationKey: chave,
     // Uma de cada vez, na ordem dos gestos: em paralelo, a mais velha podia chegar por último.
@@ -60,10 +61,11 @@ export function useAtualizarShort(corteId: string, aoFalhar?: (erro: Error) => v
       desfazerNaTela?.();
       aoFalhar?.(erro);
     },
-    // Relê o que deriva do trecho, e só a última da fila: antes, o servidor não tem tudo.
+    // Relê o que deriva do trecho, e só a última da fila. O plano pedido antes não serve mais.
     onSettled: () => {
       if (qc.isMutating({ mutationKey: chave }) > 1) return;
       const padroes = [['shorts', 'palco-padrao', corteId], ganchoPadraoKey(corteId)];
+      void qc.cancelQueries({ queryKey: [...PALCO_KEY, 'desenho'] });
       const releituras = [lista, FIRES_KEY, [...PALCO_KEY, 'desenho'], ...padroes];
       for (const queryKey of releituras) void qc.invalidateQueries({ queryKey });
     },
@@ -470,17 +472,15 @@ export function useEscolherPreset(corteId: string) {
   });
 }
 
-// D-489/D-490: o palco desenhavel do candidato em foco.
-//
-// A chave carrega o modelo porque trocar o arranjo do short muda o desenho. O
-// PRESET do corte tambem muda, e esse nao aparece na chave — quem cuida dele e
-// a invalidacao por prefixo em `useEscolherPreset`. Foi confiar so na chave que
-// deixou a previa presa num plano vazio (D-490).
+// D-489/D-490: o palco desenhavel. Trocar o arranjo muda a chave; trocar o PRESET do corte, nao:
+// ali quem refaz o desenho e a invalidacao por prefixo em `useEscolherPreset`. So se le com tudo
+// gravado: a tela muda antes do banco, e viria o palco anterior.
 export function usePalcoDoShort(shortId: string | null, modelo: string) {
+  const gravando = useIsMutating({ mutationKey: ATUALIZAR_KEY }) > 0;
   return useQuery({
     queryKey: [...PALCO_KEY, 'desenho', shortId, modelo],
     queryFn: () => shortsApi.palcoDoShort(shortId as string),
-    enabled: Boolean(shortId),
+    enabled: Boolean(shortId) && !gravando,
   });
 }
 
