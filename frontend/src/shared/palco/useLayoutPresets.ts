@@ -6,7 +6,7 @@
  * `useDeleteLayoutPreset` remove. Todas as mutacoes invalidam a query base.
  */
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 import { layoutPresetsApi } from './layoutPresetsApi';
 import type {
@@ -31,13 +31,29 @@ export function useLayoutPresets(options: { tipo?: LayoutPresetTipo } = {}) {
   });
 }
 
+/**
+ * O preset que o servidor acabou de devolver entra nas listas na hora. Só invalidar deixava a
+ * versão antiga no cache até a releitura chegar: reabrir o editor nesse intervalo o fazia nascer
+ * do preset velho, e salvar de novo desfazia a mudança anterior.
+ */
+function guardarNasListas(qc: QueryClient, salvo: LayoutPreset) {
+  for (const [chave, lista] of qc.getQueriesData<LayoutPreset[]>({ queryKey: LAYOUT_PRESETS_KEY })) {
+    const tipoDaLista = chave[LAYOUT_PRESETS_KEY.length];
+    if (!lista || (tipoDaLista && tipoDaLista !== salvo.tipo)) continue;
+    const existe = lista.some((preset) => preset.id === salvo.id);
+    qc.setQueryData(
+      chave,
+      existe ? lista.map((preset) => (preset.id === salvo.id ? salvo : preset)) : [salvo, ...lista],
+    );
+  }
+  void qc.invalidateQueries({ queryKey: LAYOUT_PRESETS_KEY });
+}
+
 export function useSaveLayoutPreset() {
   const qc = useQueryClient();
   return useMutation<LayoutPreset, Error, CriarLayoutPresetRequest>({
     mutationFn: (body) => layoutPresetsApi.criarLayoutPreset(body),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: LAYOUT_PRESETS_KEY });
-    },
+    onSuccess: (salvo) => guardarNasListas(qc, salvo),
   });
 }
 
@@ -45,9 +61,7 @@ export function useUpdateLayoutPreset() {
   const qc = useQueryClient();
   return useMutation<LayoutPreset, Error, { id: string; body: AtualizarLayoutPresetRequest }>({
     mutationFn: ({ id, body }) => layoutPresetsApi.atualizarLayoutPreset(id, body),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: LAYOUT_PRESETS_KEY });
-    },
+    onSuccess: (salvo) => guardarNasListas(qc, salvo),
   });
 }
 

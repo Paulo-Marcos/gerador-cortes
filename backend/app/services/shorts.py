@@ -432,13 +432,13 @@ async def atualizar_short(short_id: str, dados: AtualizarShortDTO) -> dict:
                 dados.arranjo_palco,
                 dados.janela_cheia,
                 dados.recortes_palco,
+                dados.ajustes_palco,
+                dados.palco_preset,
                 dados.fundo_editorial,
                 dados.legenda_cor,
                 dados.legenda_fonte,
-                # D-605: mexer no lugar da legenda tambem desfaz a marca. O
-                # preset descreve o palco INTEIRO, legenda incluida; manter a
-                # marca faria a tela dizer "preset X" sobre um palco que nao e
-                # mais o X, e aplica-lo noutro trecho sairia diferente.
+                # O preset descreve o palco INTEIRO, janelas e legenda: manter a
+                # marca faria a tela dizer "preset X" sobre o que nao e mais o X.
                 dados.legenda_x,
                 dados.legenda_y,
                 dados.legenda_largura,

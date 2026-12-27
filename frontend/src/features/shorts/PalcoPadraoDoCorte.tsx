@@ -3,6 +3,7 @@ import { useLayoutPresetsDoEstilo } from '@/features/channels/palcoDoEscopo';
 import { opcoesDoPalcoPadrao, useLevarPalcoDoPresetAoCorte } from './palcoDoPreset';
 import { useDefinirPalcoPadrao, usePalcoPadrao, useSeguirPalcoPadrao } from './useShortsDoCorte';
 import { Icon, ICONE_DO_CONCEITO } from '@/upgrade/Icon';
+import { ErroDoPadrao } from './ErroDoPadrao';
 
 // D-570: o palco que vale para TODOS os shorts deste corte.
 //
@@ -133,6 +134,7 @@ export function PalcoPadraoDoCorte({ corteId, podeEditar, onEditar }: Props) {
           </button>
         </p>
       )}
+      <ErroDoPadrao gravacoes={[definir, seguir]} />
     </div>
   );
 }

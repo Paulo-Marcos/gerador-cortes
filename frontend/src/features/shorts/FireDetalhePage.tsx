@@ -80,7 +80,7 @@ export default function FireDetalhePage() {
   const [definindoPalco, setDefinindoPalco] = useState(false);
   const [escrevendoGancho, setEscrevendoGancho] = useState(false);
   // D-594: o editor de preset aberto pelo menu de padrões. `id: null` = novo;
-  // o estado inteiro nulo = fechado.
+  // o estado inteiro nulo = fechado. Aberto, ele cobre o trecho, e o Ctrl+Z se cala.
   const [presetDePalco, setPresetDePalco] = useState<{ id: string | null } | null>(null);
   const [presetDeGancho, setPresetDeGancho] = useState<{ id: string | null } | null>(null);
 
@@ -259,8 +259,8 @@ export default function FireDetalhePage() {
     shortcutFromRegistry('shorts.speedDown', () => ajustarVelocidade(-0.25)),
     shortcutFromRegistry('shorts.speedUp', () => ajustarVelocidade(0.25)),
     shortcutFromRegistry('shorts.alternarVelocidade', alternarVelocidade),
-    shortcutFromRegistry('shorts.undo', edicao.desfazer),
-    shortcutFromRegistry('shorts.redo', edicao.refazer),
+    shortcutFromRegistry('shorts.undo', () => presetDePalco || presetDeGancho || edicao.desfazer()),
+    shortcutFromRegistry('shorts.redo', () => presetDePalco || presetDeGancho || edicao.refazer()),
     shortcutFromRegistry('shorts.salvar', edicao.confirmarSalvo),
   ]);
 
@@ -304,8 +304,8 @@ export default function FireDetalhePage() {
           inicioSeg={emQuadro.inicio_seg}
           fimSeg={emQuadro.fim_seg}
           tempoAtualSeg={tempoAtual}
-          cor={emQuadro.legenda_cor}
-          fonte={emQuadro.legenda_fonte}
+          cor={planoNaTela?.legenda_cor || emQuadro.legenda_cor}
+          fonte={planoNaTela?.legenda_fonte || emQuadro.legenda_fonte}
           // D-604: a colagem, para a legenda não ler a fala do buraco e o tempo
           // do player ser traduzido pelo mapa dos segmentos.
           segmentos={emQuadro.segmentos}
