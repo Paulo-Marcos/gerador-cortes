@@ -4,13 +4,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAlteracaoPendente } from '@/components/ui/dialog';
 import {
-  useDeleteLayoutPreset,
   useLayoutPresets,
   useSaveLayoutPreset,
   useUpdateLayoutPreset,
 } from '@/shared/palco/useLayoutPresets';
 import type { PalcoShortPreset } from '@/types/presets';
 import { ICONE_DO_CONCEITO, Icon } from '@/upgrade/Icon';
+import { useApagarPalco, type PalcoAberto } from './apagarPalco';
+import { useRelerOPalco } from './relerOPalco';
 
 // D-567: o CRUD de presets sai de dentro do modal do palco.
 //
@@ -26,31 +27,49 @@ import { ICONE_DO_CONCEITO, Icon } from '@/upgrade/Icon';
 // tirar a foto do palco de agora (`comoEstaHoje`), que é dele por natureza: só
 // ele conhece os sete controles que compõem o palco.
 
+const FOTO_INCOMPLETA = 'Falta ler o palco do trecho e o padrão do corte para guardar o preset inteiro.';
+
 interface Props {
   /** A foto do palco de agora — o que "Salvar" e "regravar" gravam. */
   comoEstaHoje: () => PalcoShortPreset;
   /** Aplicar COPIA os valores e marca a origem (D-552). */
   onAplicar: (id: string, payload: PalcoShortPreset) => void;
   ocupado: boolean;
+  /** `false` = ainda não se sabe tudo o que a foto leva: guardar gravaria um preset incompleto. */
+  fotoPronta?: boolean;
+  /** A última palavra antes de gravar, com o que o preset tinha; `false` = não grava. */
+  antesDeGuardar?: (payload: PalcoShortPreset, anterior?: PalcoShortPreset) => boolean;
   /** D-921: só os presets montados neste estilo do palco aparecem. */
   estilo?: EstiloDoPalco;
+  /** RN-81: apagar o preset que o corte segue muda o palco dele, que está em rascunho no modal. */
+  palcoAberto?: PalcoAberto;
 }
 
-export function PresetsDoPalco({ comoEstaHoje, onAplicar, ocupado, estilo = 'atual' }: Props) {
+export function PresetsDoPalco({ comoEstaHoje, onAplicar, ocupado, fotoPronta = true, antesDeGuardar = () => true, estilo = 'atual', palcoAberto }: Props) {
   const doEstilo = presetsDoEstilo(useLayoutPresets({ tipo: 'palco_short' }).data ?? [], estilo);
-  const salvar = useSaveLayoutPreset();
-  const renomear = useUpdateLayoutPreset();
-  // D-561: instância separada da do rename de propósito. As duas chamam o mesmo
-  // endpoint, e compartilhá-las faria o aviso de "regravado" piscar também ao
-  // renomear — um retorno que mentiria sobre o que acabou de acontecer.
-  const regravar = useUpdateLayoutPreset();
-  const apagar = useDeleteLayoutPreset();
+  const reler = useRelerOPalco();
+  const salvar = useSaveLayoutPreset(reler);
+  const renomear = useUpdateLayoutPreset(reler);
+  // D-561: instância separada da do rename de propósito: compartilhá-las faria o
+  // aviso de "regravado" piscar também ao renomear.
+  const regravar = useUpdateLayoutPreset(reler);
+  const { apagar, apagando } = useApagarPalco({ soPerguntaSeUsado: true, aberto: palcoAberto });
 
   const [nomeNovo, setNomeNovo] = useState('');
   const [renomeando, setRenomeando] = useState<string | null>(null);
   const [nomeEditado, setNomeEditado] = useState('');
   const nomeEmEdicao = doEstilo.find((p) => p.id === renomeando)?.nome;
   useAlteracaoPendente(Boolean(nomeNovo.trim()) || (renomeando !== null && nomeEditado !== nomeEmEdicao));
+
+  const guardarNovo = () => {
+    const payload = comoEstaHoje();
+    if (!antesDeGuardar(payload)) return;
+    salvar.mutate({ nome: nomeNovo.trim(), tipo: 'palco_short', payload }, { onSuccess: () => setNomeNovo('') });
+  };
+  const regravarEm = (id: string, anterior: PalcoShortPreset) => {
+    const payload = comoEstaHoje();
+    if (antesDeGuardar(payload, anterior)) regravar.mutate({ id, body: { payload } });
+  };
 
   return (
     <>
@@ -63,13 +82,8 @@ export function PresetsDoPalco({ comoEstaHoje, onAplicar, ocupado, estilo = 'atu
         />
         <Button variant="secundario"
           size="pq"
-          disabled={!nomeNovo.trim() || salvar.isPending}
-          onClick={() =>
-            salvar.mutate(
-              { nome: nomeNovo.trim(), tipo: 'palco_short', payload: comoEstaHoje() },
-              { onSuccess: () => setNomeNovo('') },
-            )
-          }
+          disabled={ocupado || !nomeNovo.trim() || !fotoPronta || salvar.isPending} title={fotoPronta ? undefined : FOTO_INCOMPLETA}
+          onClick={guardarNovo}
         >
           {salvar.isPending ? <Icon name="loader-2" className="animate-spin" /> : <Icon name="save" />}
           Salvar
@@ -118,23 +132,18 @@ export function PresetsDoPalco({ comoEstaHoje, onAplicar, ocupado, estilo = 'atu
                   aplicar
                 </Button>
                 {/* D-561: regravar o preset com o palco de agora.
-                    Sem isto, MUDAR um preset era salvar outro com nome parecido,
-                    e a lista virava quatro variações da mesma ideia, sem dizer
-                    qual valia. O endpoint sempre aceitou payload. */}
+                    Sem isto, MUDAR um preset era salvar outro com nome parecido. */}
                 <Button
                   size="pq"
                   variant="fantasma"
-                  title="Grava neste preset o palco que está montado agora"
-                  disabled={ocupado || regravar.isPending}
-                  onClick={() => regravar.mutate({ id: preset.id, body: { payload: comoEstaHoje() } })}
+                  title={fotoPronta ? 'Grava neste preset o palco que está montado agora' : FOTO_INCOMPLETA}
+                  disabled={ocupado || !fotoPronta || regravar.isPending}
+                  onClick={() => regravarEm(preset.id, preset.payload as unknown as PalcoShortPreset)}
                 >
                   <Icon name="refresh-cw" />
                   regravar
                 </Button>
-                {/* Regravar não muda nada visível — o nome continua o mesmo. Sem
-                    este aviso, o clique fica indistinguível de um botão
-                    quebrado, que é a mesma lição do veredito do rosto e da
-                    régua lisa. */}
+                {/* Regravar não muda nada visível: sem este aviso, o botão parece quebrado. */}
                 {regravar.isSuccess && regravar.variables?.id === preset.id && (
                   <span className="font-code text-micro text-iris-2">
                     regravado
@@ -155,8 +164,8 @@ export function PresetsDoPalco({ comoEstaHoje, onAplicar, ocupado, estilo = 'atu
                   size="pq"
                   variant="fantasma"
                   aria-label={`Apagar ${preset.nome}`}
-                  disabled={apagar.isPending}
-                  onClick={() => apagar.mutate(preset.id)}
+                  disabled={apagando}
+                  onClick={() => void apagar(preset)}
                 >
                   <Icon name="trash-2" />
                 </Button>

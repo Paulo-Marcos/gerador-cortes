@@ -40,7 +40,9 @@ export const layoutPresetsApi = {
       ),
     ),
 
-  deletarLayoutPreset: async (id: string): Promise<void> => {
-    await api.DELETE('/api/presets/layout/{preset_id}', { params: { path: { preset_id: id } } });
+  /** `soSeLivre`: o servidor recusa (`palco_em_uso`) o palco que um corte, uma live ou o canal segue (RN-81). */
+  deletarLayoutPreset: async (id: string, soSeLivre = false): Promise<void> => {
+    const query = soSeLivre ? { so_se_livre: true } : undefined;
+    await api.DELETE('/api/presets/layout/{preset_id}', { params: { path: { preset_id: id }, query } });
   },
 };

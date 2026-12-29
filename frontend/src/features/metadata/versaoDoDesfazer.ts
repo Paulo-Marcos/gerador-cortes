@@ -53,6 +53,12 @@ export function useVersaoDoDesfazer(
     desfazerIa: gaveta.oferta,
     setDesfazerIa,
     versaoAntesDaIa: gaveta.versaoEmVoo,
+    /** RN-74: só a lista de capítulos mudou; o rascunho dos outros campos fica. */
+    oferecerDesfazer: (versao: MetadadoPatch) => {
+      // Com um Regerar ainda por desfazer, a volta continua sendo ao texto de antes dele.
+      gaveta.oferta = { ...versao, ...gaveta.oferta };
+      gaveta.cards.forEach((card) => card.avisar(gaveta.oferta));
+    },
     dispensarDesfazer: () => {
       gaveta.oferta = null;
       gaveta.cards.forEach((card) => card.avisar(null));

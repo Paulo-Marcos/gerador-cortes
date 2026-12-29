@@ -54,6 +54,7 @@ def recortar_medida(
 
     `None` é "não se sabe"; sem degraus é "medida, e não há o que corrigir". `sem_sinal`
     marca a que foi medida e não respondeu: não se mede de novo, mas também não se sabe.
+    `atraso_da_live_ms` só existe quando a webcam atrasou a live inteira: não se corrige, avisa-se.
     """
     try:
         webcam = medida["camadas"]["webcam"]  # type: ignore[index]
@@ -71,7 +72,9 @@ def recortar_medida(
     ]
     if not conclusiva:
         return {"caixa": caixa, "degraus": [], "sem_sinal": True}
-    return {"caixa": caixa, "degraus": degraus}
+    recorte = {"caixa": caixa, "degraus": degraus}
+    atraso_ms = webcam.get("atraso_da_live_ms")
+    return {**recorte, "atraso_da_live_ms": atraso_ms} if atraso_ms else recorte
 
 
 def sabe_o_atraso(medida: dict[str, Any] | None) -> bool:

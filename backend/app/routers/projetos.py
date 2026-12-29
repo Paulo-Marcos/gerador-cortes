@@ -20,12 +20,12 @@ from app.services import abrir_no_sistema, cadeia_da_analise, ciclo_de_vida, lis
 from app.services.analise import AnaliseService
 from app.services.app_settings import AppSettingsService
 from app.services.ingestao import IngestaoService
+from app.services.palco_por_escopo import pre_gerar_do_projeto
 from app.services.projeto import ProjetoService
 from app.services.refazer_transcricao import refazer_transcricao_da_live
 from app.services.render.pipeline_render import FONTE_PRESETS_VALIDOS
 from app.services.tasks import fire_and_forget
 from app.services.telemetria_cortes import TelemetriaCortesService
-from app.services.youtube_palco import ensure_palco_png
 from app.services.youtube_stats import YoutubeStatsService
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import RedirectResponse, Response
@@ -379,7 +379,7 @@ async def atualizar_render_config(
     # Idempotente + dedupe no service; render cai no fallback se ainda não pronto.
     if body.layout_youtube_padrao is not None:
         fire_and_forget(
-            ensure_palco_png(body.layout_youtube_padrao),
+            pre_gerar_do_projeto(projeto.id, body.layout_youtube_padrao),
             name=f"palco-png-{projeto.id[:8]}",
         )
 

@@ -1,8 +1,16 @@
+import logging
+from typing import Annotated
+
 import aiosqlite
 from app.core.channel_paths import database_url
+from app.domain.compartilhado.erros import GravacaoFalhou
 from app.migrations import migrar_schema
+from fastapi import Depends
 from sqlalchemy import event
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+logger = logging.getLogger(__name__)
 
 # Quanto uma escrita espera outra terminar antes de "database is locked".
 _ESPERA_PELO_BANCO_MS = 30_000
@@ -72,14 +80,34 @@ async def init_db():
         await migrar_schema(conn)
 
 
-async def get_db():
-    """Dependency FastAPI para obter sessão do banco."""
+async def _gravar(session: AsyncSession) -> None:
+    try:
+        await session.commit()
+    except SQLAlchemyError as erro:
+        logger.exception("O banco recusou gravar o pedido")
+        raise GravacaoFalhou("Não foi possível salvar. Nada mudou; tente de novo.") from erro
+
+
+async def sessao_do_pedido():
+    """Abre a sessão, grava no fim da rota e desfaz tudo se algo falhar."""
     async with AsyncSessionLocal() as session:
         try:
             yield session
-            await session.commit()
+            await _gravar(session)
         except Exception:
             await session.rollback()
             raise
         finally:
             await session.close()
+
+
+async def get_db(
+    db: Annotated[AsyncSession, Depends(sessao_do_pedido, scope="function")],
+) -> AsyncSession:
+    """A sessão do banco de uma rota, gravada ANTES de a resposta sair.
+
+    Sem o `scope`, o FastAPI só termina a dependência depois de responder: a tela
+    recebia sucesso de uma gravação que ainda podia falhar, e o pedido seguinte podia
+    não ver o que acabou de ser salvo. Fica aqui para nenhuma rota precisar lembrar.
+    """
+    return db

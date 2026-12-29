@@ -35,3 +35,7 @@ class ConfiguracaoAusente(ErroDeDominio):
 
 class PedidoInvalido(ErroDeDominio):
     """O pedido não cabe no estado atual — ex.: reanalisar um projeto sem transcrição."""
+
+
+class GravacaoFalhou(ErroDeDominio):
+    """O banco recusou gravar, e nada do pedido ficou salvo."""

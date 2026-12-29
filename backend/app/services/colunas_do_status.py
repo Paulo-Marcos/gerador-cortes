@@ -19,6 +19,8 @@ COLUNAS_DO_STATUS = (
         Corte.youtube_url_publicado,
         Corte.youtube_scheduled_at,
         Corte.youtube_envio_iniciado_em,
+        # RN-74: de que trechos é o bruto, quando o vídeo pronto não tem registro.
+        Corte.layout_na_live,
         Corte.cenas_remotion,
         Corte.cenas_validadas,
         Corte.tiktok_publicado_em,

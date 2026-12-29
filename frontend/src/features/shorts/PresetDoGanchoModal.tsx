@@ -181,8 +181,8 @@ function EditorDoPresetDeGancho({
           inicioSeg={inicio}
           fimSeg={fim}
           tempoAtualSeg={tempoDaPrevia}
-          cor={amostra.legenda_cor}
-          fonte={amostra.legenda_fonte}
+          cor={amostra.legenda_cor || plano?.legenda_cor}
+          fonte={amostra.legenda_fonte || plano?.legenda_fonte}
           segmentos={amostra.segmentos}
           // D-605: no lugar dela, para o gancho ser posicionado sabendo onde a
           // legenda está de verdade neste trecho.

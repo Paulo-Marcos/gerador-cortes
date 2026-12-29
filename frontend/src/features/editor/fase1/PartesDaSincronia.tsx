@@ -22,6 +22,7 @@ import {
   type ParteDaSincronia,
   type Rascunho,
 } from './regrasDaParte';
+import { AvisoDaWebcam } from './AvisoDaWebcam';
 import type { PartesDoSom } from './usePartesDaSincronia';
 
 // RN-64: "o mesmo corte tem uma parte certa e outra fora". Abaixo do ajuste do corte
@@ -50,6 +51,11 @@ export function PartesDaSincronia(props: Props) {
     mudar(guardada.partes);
     return guardada.indice;
   }
+  function acrescentar(novas: ParteDaSincronia[], abrir: boolean) {
+    const partes = emOrdem([...lista, ...novas]);
+    mudar(partes);
+    setEmEdicao(abrir ? partes.indexOf(novas[0]) : null);
+  }
   function ver(parte: ParteDaSincronia) {
     onVer?.();
     tocarDe(Math.max(corte.inicio_seg, parte.inicio_seg - ANTES_DA_PARTE_SEG));
@@ -57,6 +63,7 @@ export function PartesDaSincronia(props: Props) {
 
   return (
     <div className="mt-1 flex flex-col gap-2 border-t border-fio pt-2.5">
+      <AvisoDaWebcam medida={medida} partes={lista} ajusteInteiroMs={ajusteInteiroMs} onAcrescentar={acrescentar} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="m-0 text-pequeno font-semibold text-fg">Só uma parte está fora?</h4>
         <button
@@ -109,11 +116,7 @@ export function PartesDaSincronia(props: Props) {
         falhou={falhou}
         partes={lista}
         ajusteInteiroMs={ajusteInteiroMs}
-        onAcrescentar={(novas, abrir) => {
-          const partes = emOrdem([...lista, ...novas]);
-          mudar(partes);
-          setEmEdicao(abrir ? partes.indexOf(novas[0]) : null);
-        }}
+        onAcrescentar={acrescentar}
       />
     </div>
   );

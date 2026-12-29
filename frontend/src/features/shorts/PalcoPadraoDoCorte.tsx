@@ -1,8 +1,24 @@
-import { Button } from '@/components/ui/button';
-import { useLayoutPresetsDoEstilo } from '@/features/channels/palcoDoEscopo';
+import { useIsMutating, useQueryClient } from '@tanstack/react-query';
+import { PALCO_DO_ESCOPO_KEY, useLayoutPresetsDoEstilo } from '@/features/channels/palcoDoEscopo';
+import { useLayoutPresets } from '@/shared/palco/useLayoutPresets';
+import type { LayoutPreset } from '@/types/presets';
+import { AcaoDoPadrao, FazerTodosSeguirem, LinhaDoPadrao, SELECT_DO_PADRAO } from './LinhaDoPadrao';
 import { opcoesDoPalcoPadrao, useLevarPalcoDoPresetAoCorte } from './palcoDoPreset';
-import { useDefinirPalcoPadrao, usePalcoPadrao, useSeguirPalcoPadrao } from './useShortsDoCorte';
+import { origemDasJanelas, SEM_TRECHO } from './resumoDosPadroes';
+import {
+  useArranjosDePalco,
+  useDefinirPalcoPadrao,
+  usePalcoDoCorte,
+  useSeguirPalcoPadrao,
+} from './useShortsDoCorte';
 import { Icon, ICONE_DO_CONCEITO } from '@/upgrade/Icon';
+import type { PalcoPadrao } from './shortsApi';
+import { ErroDoPadrao } from './ErroDoPadrao';
+import { AjustesPorCimaDoPalco } from './AjustesPorCimaDoPalco';
+import { comOEscolhido, deQuemHerda, DO_NIVEL, oEscolhidoNaLista, oQueFalta, palcoQueVale, usePalcoNaTela } from './leiturasDosPadroes';
+import { PalcoDaLiveEDoCanal } from './PalcoDaLiveEDoCanal';
+import { PalcoNaoLevado } from './PalcoNaoLevado';
+import { palcoLevadoKey } from './trocarPadrao';
 
 // D-570: o palco que vale para TODOS os shorts deste corte.
 //
@@ -32,6 +48,9 @@ import { Icon, ICONE_DO_CONCEITO } from '@/upgrade/Icon';
 // a leitura, no `com_palco_do_corte`.
 
 //
+// RN-81: e o corte que não escolhe herda o palco da live, senão o do canal. A opção vazia do
+// select é essa herança, e diz de quem é; nada do palco herdado é gravado no corte.
+//
 // D-594: e o palco ganhou "editar" e "novo" aqui mesmo. Escolher da lista não
 // bastava — "às vezes eu vou ter que criar". O editor abre sobre um rascunho,
 // com o trecho em foco emprestando o quadro (`PresetDoPalcoModal`).
@@ -44,22 +63,55 @@ interface Props {
   onEditar: (presetId: string | null) => void;
 }
 
+/** Voltar a herdar solta o palco gravado no corte; pergunta só se há nele algo feito à mão. */
+function confirmarPerdaDosAjustes({ ajustes_a_mao: ajustes = [], herda }: PalcoPadrao) {
+  if (ajustes.length === 0) return true;
+  const passaAValer = herda?.origem ? `o palco ${DO_NIVEL[herda.origem]} (${herda.nome})` : 'o automático de cada trecho';
+  return confirm(
+    `Este corte tem ajustes feitos à mão no palco: ${ajustes.join(', ')}. ` +
+      `Eles saem, e passa a valer ${passaAValer}. Continuar?`,
+  );
+}
+
+/** A escolha do corte, com o palco do preset indo junto; `''` volta a herdar. */
+function useEscolherPalcoDoCorte(corteId: string, doEstilo: LayoutPreset[], padrao: PalcoPadrao | undefined) {
+  const qc = useQueryClient();
+  const levar = useLevarPalcoDoPresetAoCorte(corteId);
+  // Voltar a herdar com o palco ainda a caminho do corte o deixaria preso lá.
+  const levando = useIsMutating({ mutationKey: palcoLevadoKey(corteId) }) > 0;
+  const definir = useDefinirPalcoPadrao(corteId, (id) => {
+    levar(doEstilo.find((preset) => preset.id === id)?.payload);
+    // O nome, o @ e o contorno também mudam de dono, mesmo quando nada é levado.
+    void qc.invalidateQueries({ queryKey: PALCO_DO_ESCOPO_KEY });
+  });
+  const escolher = (id: string) => {
+    if (id || !padrao || confirmarPerdaDosAjustes(padrao)) definir.mutate(id);
+  };
+  return { escolher, levando };
+}
+
 export function PalcoPadraoDoCorte({ corteId, podeEditar, onEditar }: Props) {
-  const padrao = usePalcoPadrao(corteId);
-  const definir = useDefinirPalcoPadrao(corteId);
+  const { palco: padrao, gravando } = usePalcoNaTela(corteId);
   const seguir = useSeguirPalcoPadrao(corteId);
   // D-960: só os palcos do estilo ativo, e escolher um leva o palco dele ao corte.
   const doEstilo = useLayoutPresetsDoEstilo({ tipo: 'palco_short' }).data;
-  const levar = useLevarPalcoDoPresetAoCorte(corteId);
+  const presets = useLayoutPresets({ tipo: 'palco_short' });
+  const arranjos = useArranjosDePalco(corteId);
+  const recortes = usePalcoDoCorte(corteId);
+  const { escolher, levando } = useEscolherPalcoDoCorte(corteId, doEstilo, padrao);
 
-  if (padrao.isLoading || padrao.isError) return null;
+  if (!padrao) return null;
 
-  const escolhido = padrao.data?.palco_padrao ?? '';
-  const disponiveis = opcoesDoPalcoPadrao(padrao.data?.disponiveis ?? [], doEstilo, escolhido);
-  const escolher = (id: string) =>
-    definir.mutate(id, { onSuccess: () => levar(doEstilo.find((preset) => preset.id === id)?.payload) });
-  const customizados = padrao.data?.customizados ?? 0;
-  const semTrecho = 'Crie um trecho antes: o palco é montado sobre o quadro dele.';
+  const escolhido = padrao.palco_padrao;
+  const vale = palcoQueVale(padrao);
+  const herda = padrao.herda;
+  // Sem a lista não se sabe o estilo de cada palco: o escolhido não vira "outro estilo" por isso.
+  const opcoes = presets.data
+    ? opcoesDoPalcoPadrao(padrao.disponiveis, doEstilo, escolhido)
+    : padrao.disponiveis.filter((preset) => preset.id === escolhido);
+  const naLista = oEscolhidoNaLista(presets, vale.id, padrao.disponiveis);
+  const disponiveis = comOEscolhido(opcoes, escolhido, naLista.data?.nome);
+  const customizados = padrao.customizados;
 
   // Aplicar um palco num trecho COPIA os valores (D-552): o trecho parece
   // seguir o padrão, mas congelou. Sem este aviso, trocar o padrão "não muda
@@ -72,67 +124,62 @@ export function PalcoPadraoDoCorte({ corteId, podeEditar, onEditar }: Props) {
     if (confirm(pergunta)) seguir.mutate();
   };
 
-  return (
-    <div className="space-y-1">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="inline-flex w-[58px] items-center gap-1 font-code text-micro text-fg-2">
-          <Icon name="layout-template" />
-          palco
-        </span>
+  const doPreset = naLista.data?.payload as { arranjo?: string; recortes?: object } | undefined;
+  const arranjo = arranjos.data?.arranjos.find((a) => a.chave === doPreset?.arranjo)?.nome;
+  const temRecortes = Object.keys(doPreset?.recortes ?? {}).length > 0;
+  // Só o que decide a frase: o palco que não escolhe arranjo não espera a lista deles.
+  const falta = oQueFalta(
+    ...(vale.id ? [naLista] : []),
+    ...(doPreset?.arranjo ? [arranjos] : []),
+    ...(temRecortes ? [] : [recortes]),
+  );
+  const impedimento = podeEditar ? undefined : SEM_TRECHO;
 
+  const dono = deQuemHerda(vale);
+  const deOnde = dono ? `palco ${dono}` : vale.id && 'escolhido neste corte';
+
+  return (
+    <LinhaDoPadrao
+      icone="layout-template"
+      rotulo="Palco"
+      escolha={
         <select name="palco_padrao"
           aria-label="Palco padrão deste corte — vale também para a legenda"
           value={escolhido}
-          disabled={definir.isPending}
+          disabled={gravando || levando}
           onChange={(e) => escolher(e.target.value)}
-          className="h-7 max-w-[190px] rounded-campo border border-fio-2 bg-painel-solido px-2 text-micro outline-none focus-visible:ring-2 focus-visible:ring-foco disabled:opacity-50"
+          className={SELECT_DO_PADRAO}
         >
           {/* "cada trecho decide" e não "nenhum": sem padrão o short não fica sem
               palco — ele cai no automático, que é o que sempre foi. */}
-          <option value="">cada trecho decide</option>
+          <option value="">{herda?.origem ? `padrão ${DO_NIVEL[herda.origem]} (${herda.nome})` : 'cada trecho decide'}</option>
           {disponiveis.map((preset) => (
             <option key={preset.id} value={preset.id}>
               {preset.nome}
             </option>
           ))}
         </select>
-
-        <Button
-          size="pq"
-          variant="fantasma"
-          disabled={!escolhido || !podeEditar}
-          title={podeEditar ? undefined : semTrecho}
-          aria-label="Editar o palco padrão"
-          onClick={() => onEditar(escolhido)}
-        >
-          <Icon name={ICONE_DO_CONCEITO.editar} />
-          editar
-        </Button>
-        <Button
-          size="pq"
-          variant="fantasma"
-          disabled={!podeEditar}
-          title={podeEditar ? undefined : semTrecho}
-          onClick={() => onEditar(null)}
-        >
-          <Icon name="plus" />
-          novo
-        </Button>
-      </div>
-
-      {escolhido && customizados > 0 && (
-        <p className="pl-[64px] text-micro leading-relaxed text-fg-2">
-          {customizados} {customizados === 1 ? 'trecho não segue' : 'trechos não seguem'} o padrão.{' '}
-          <button
-            type="button"
-            disabled={seguir.isPending}
-            onClick={fazerTodosSeguirem}
-            className="text-iris underline-offset-2 hover:underline disabled:opacity-45"
-          >
-            fazer todos seguirem
-          </button>
-        </p>
-      )}
-    </div>
+      }
+      acoes={
+        <>
+          <AcaoDoPadrao
+            icone={<Icon name={ICONE_DO_CONCEITO.editar} />}
+            nome="Editar o palco padrão"
+            impedimento={impedimento ?? (vale.id ? undefined : 'Escolha um palco para editar.')}
+            dica={dono ? `Editar o palco ${dono}: muda todos os cortes que o herdam` : undefined}
+            onClick={() => onEditar(vale.id)}
+          />
+          <AcaoDoPadrao icone={<Icon name="plus" />} nome="Criar um palco novo" impedimento={impedimento} onClick={() => onEditar(null)} />
+        </>
+      }
+      resumo={naLista.sumiu ? 'este palco não existe mais: escolha outro' : falta ?? arranjo ?? 'o app monta pelo que há no quadro'}
+      origem={falta ? undefined : [origemDasJanelas(doPreset?.recortes, recortes.data?.origem), deOnde].filter(Boolean).join(' · ')}
+    >
+      {vale.id && <FazerTodosSeguirem oQue="o palco" quantos={customizados} gravando={seguir.isPending} onSeguir={fazerTodosSeguirem} />}
+      <ErroDoPadrao corteId={corteId} linha="palco" />
+      <PalcoNaoLevado corteId={corteId} />
+      <AjustesPorCimaDoPalco corteId={corteId} palco={padrao} />
+      <PalcoDaLiveEDoCanal corteId={corteId} palco={padrao} />
+    </LinhaDoPadrao>
   );
 }

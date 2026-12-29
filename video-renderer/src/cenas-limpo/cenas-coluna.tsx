@@ -1,20 +1,26 @@
-import { useState, type FC } from "react";
+import { useState, type CSSProperties, type FC, type ReactNode } from "react";
 import { Img } from "remotion";
 import type { CenaRemotion } from "../schema";
 import { analisarNumeroDestaque, formatarNucleoDestaque } from "../cenas-v2/_shared/numeroFit";
 import { inicialDoAutor } from "../cenas-v2/CenaPerguntaChat";
-import { COR_DO_ACENTO, COR_DO_FUNDO } from "../youtube-bg/palco-limpo";
+import { COR_DO_FUNDO } from "../youtube-bg/palco-limpo";
 import { Bloco, GIZ_55, GIZ_85, Kicker, TIPO, linhasDoBloco } from "./Bloco";
 import { progressoDoSublinhado, valorDaContagem } from "./movimento";
 import { rotuloDoNumero } from "./rotulo-do-numero";
 import { useTempoDaCena } from "./tempo-da-cena";
 import { Enquadramento, estaNaZona } from "./Enquadramento";
+import { useAcento } from "./estilo-das-cenas";
 
 // D-916: as cenas de COLUNA no estilo limpo (canvas "Catálogo A"). Cada uma é
 // o Bloco com os campos que o tipo já tem — o mesmo conteúdo das cenas de
 // sempre, sem caixa alta forçada, sem HUD e sem mascote.
 
 type Cena = { cena: CenaRemotion };
+
+/** Um trecho de texto no acento do corte (D-1343). */
+const NoAcento: FC<{ children: ReactNode; style?: CSSProperties }> = ({ children, style }) => (
+  <span style={{ ...style, color: useAcento() }}>{children}</span>
+);
 
 /** Junta os pedaços que existem com " · ", como os rodapés do catálogo. */
 export const juntos = (...partes: (string | undefined | null)[]): string =>
@@ -48,7 +54,7 @@ export const CenaPerguntaLimpo: FC<Cena> = ({ cena }) => {
         titulo={
           <>
             {pergunta}
-            <span style={{ color: COR_DO_ACENTO }}>?</span>
+            <NoAcento>?</NoAcento>
           </>
         }
         tituloStyle={{ fontSize: 44, fontWeight: 800, lineHeight: 1.12, letterSpacing: "-0.03em" }}
@@ -102,7 +108,7 @@ export const CenaMarcoLimpo: FC<Cena> = ({ cena }) => (
 export const CenaCitacaoLimpo: FC<Cena> = ({ cena }) => (
   <Enquadramento cena={cena}>
     <Bloco
-      antes={<div style={{ fontSize: 64, fontWeight: 800, lineHeight: 0.6, color: COR_DO_ACENTO, marginTop: 12 }}>“</div>}
+      antes={<NoAcento style={{ display: "block", fontSize: 64, fontWeight: 800, lineHeight: 0.6, marginTop: 12 }}>“</NoAcento>}
       titulo={`${(cena.texto ?? "").replace(/^["“]|["”]$/g, "")}”`}
       tituloStyle={{ fontSize: 30, fontWeight: 600, lineHeight: 1.3, letterSpacing: "-0.015em" }}
       depois={
@@ -125,7 +131,7 @@ const NumeroContando: FC<{ bruto: string | number }> = ({ bruto }) => {
     <>
       {numero.prefixo}
       {formatarNucleoDestaque(valorDaContagem(quadro, numero.valor), numero)}
-      {numero.sufixo ? <span style={{ fontSize: 48, color: COR_DO_ACENTO, letterSpacing: 0 }}>{numero.sufixo}</span> : null}
+      {numero.sufixo ? <NoAcento style={{ fontSize: 48, letterSpacing: 0 }}>{numero.sufixo}</NoAcento> : null}
     </>
   );
 };
@@ -148,13 +154,14 @@ export const CenaNumeroLimpo: FC<Cena> = ({ cena }) => (
 
 /** O sublinhado da ênfase: se desenha da esquerda para a direita em 8 quadros (D-918). */
 const Sublinhado: FC = () => {
+  const acento = useAcento();
   const { quadro } = useTempoDaCena();
   return (
     <div
       style={{
         height: 6,
         borderRadius: 3,
-        background: COR_DO_ACENTO,
+        background: acento,
         transformOrigin: "0 50%",
         transform: `scaleX(${progressoDoSublinhado(quadro)})`,
       }}

@@ -46,6 +46,7 @@ from app.migrations import (
     migration_010_sinal_do_video_final,
     migration_011_marca_da_nota_de_sentimento,
     migration_012_titulo_da_live_na_passagem,
+    migration_013_sem_o_marcador_do_canal,
     reconciliacao,
 )
 from app.models import Base
@@ -124,6 +125,11 @@ MIGRATIONS: tuple[Migration, ...] = (
         version=12,
         description="RN-60 — copia o título da live para as passagens já guardadas",
         upgrade=migration_012_titulo_da_live_na_passagem.upgrade,
+    ),
+    Migration(
+        version=13,
+        description="RN-78 — tira o marcador `#seucanal` das descrições e das tags já gravadas",
+        upgrade=migration_013_sem_o_marcador_do_canal.upgrade,
     ),
 )
 

@@ -31,6 +31,12 @@ const renderer = resolve(repo, "video-renderer");
 // render pode estar lendo dele agora.
 const PACOTES_ANTERIORES_GUARDADOS = 1;
 
+// Pasta temporária mais nova que isto pode ser de outro processo, montando agora.
+// Folga sobre o prazo do backend para empacotar; mais velha, é de um node morto.
+const IDADE_DE_SOBRA_MS = 60 * 60 * 1000;
+
+const TENTATIVAS_DE_PUBLICAR = 5;
+
 // `usaPublic: false` monta o pacote sem a cópia de `video-renderer/public/` (o
 // mascote do canal, ~160 MB). Só para composição que não chama `staticFile`.
 export function gerarStill({ entry, composicao, saidaDeTeste, usaPublic = true }) {
@@ -40,7 +46,7 @@ export function gerarStill({ entry, composicao, saidaDeTeste, usaPublic = true }
   const pacote = pasta ? resolve(repo, pasta) : null;
   mkdirSync(dirname(out), { recursive: true });
 
-  if (pacote && !existsSync(join(pacote, "index.html"))) {
+  if (pacote && !estaPronto(pacote)) {
     montarPacote(entryAbsoluto, pacote, usaPublic);
   }
 
@@ -73,8 +79,11 @@ function remotion(comando) {
 }
 
 // Monta numa pasta temporária e só então troca: um node morto no meio do
-// webpack não deixa pacote pela metade com cara de pronto. O backend garante
-// que só um node monta por vez; os pacotes de versões antigas saem aqui.
+// webpack não deixa pacote pela metade com cara de pronto. Os pacotes de
+// versões antigas saem aqui.
+//
+// Dentro de um processo, o backend põe a montagem em fila. Entre processos (o
+// pytest em paralelo) dois montam juntos: vale o de quem termina primeiro.
 function montarPacote(entry, destino, usaPublic) {
   const temporario = `${destino}.tmp-${process.pid}`;
   rmSync(temporario, { recursive: true, force: true });
@@ -84,27 +93,97 @@ function montarPacote(entry, destino, usaPublic) {
   if (publicVazia) process.on("exit", () => rmSync(publicVazia, { recursive: true, force: true }));
   const publicArg = publicVazia ? ` --public-dir="${publicVazia}"` : "";
   remotion(`bundle "${entry}" --out-dir="${temporario}"${publicArg}`);
-  rmSync(destino, { recursive: true, force: true });
-  renameSync(temporario, destino);
+  publicar(temporario, destino);
   apagarPacotesAntigos(destino);
 }
 
-// Limpeza é faxina: arquivo preso no Windows não pode derrubar o PNG que acabou
-// de ganhar pacote.
+function estaPronto(pacote) {
+  return existsSync(join(pacote, "index.html"));
+}
+
+// Pacote pronto nunca é trocado: outro processo pode estar lendo dele agora. Por
+// isso o `rename` vem primeiro, sem conferir nem apagar antes: ele não passa por
+// cima de pasta com conteúdo, e entre conferir e apagar o outro publicaria.
+//
+// A repetição é para quando o outro mexe no destino entre um passo e o seguinte.
+function publicar(temporario, destino) {
+  let falha;
+  for (let tentativa = 0; tentativa < TENTATIVAS_DE_PUBLICAR; tentativa++) {
+    try {
+      renameSync(temporario, destino);
+      return;
+    } catch (erro) {
+      falha = erro;
+    }
+    if (estaPronto(destino)) {
+      apagarSemDerrubar(temporario);
+      return;
+    }
+    tirarQuebradoDaFrente(destino);
+  }
+  throw falha;
+}
+
+// Move em vez de apagar no lugar, e confere o que moveu: se o outro publicou
+// nesse meio-tempo, o pacote é bom e volta.
+function tirarQuebradoDaFrente(destino) {
+  const retirado = `${destino}.tmp-${process.pid}-retirado`;
+  try {
+    renameSync(destino, retirado);
+    if (estaPronto(retirado)) renameSync(retirado, destino);
+  } catch {
+    // Outro processo tirou, ou publicou, antes. A próxima tentativa vê como ficou.
+  }
+  apagarSemDerrubar(retirado);
+}
+
 function apagarPacotesAntigos(destino) {
   const raiz = dirname(destino);
   const antigos = readdirSync(raiz)
     .filter((nome) => nome !== basename(destino))
     .map((nome) => ({ caminho: join(raiz, nome), temporario: nome.includes(".tmp-") }))
-    .map((item) => ({ ...item, idade: statSync(item.caminho).mtimeMs }))
-    .sort((a, b) => b.idade - a.idade);
+    .map((item) => ({ ...item, data: dataDaPasta(item.caminho) }))
+    .filter((item) => item.data !== null)
+    .sort((a, b) => b.data - a.data);
   const guardados = antigos.filter((item) => !item.temporario).slice(0, PACOTES_ANTERIORES_GUARDADOS);
   for (const item of antigos) {
     if (guardados.includes(item)) continue;
-    try {
-      rmSync(item.caminho, { recursive: true, force: true, maxRetries: 3 });
-    } catch (erro) {
-      console.warn(`pacote antigo nao apagado (${item.caminho}): ${erro.message}`);
-    }
+    if (item.temporario && Date.now() - item.data < IDADE_DE_SOBRA_MS) continue;
+    if (item.temporario) apagarSemDerrubar(item.caminho);
+    else apagarPacoteInteiro(item.caminho);
+  }
+}
+
+// Sai do lugar antes de ser apagado: uma limpeza interrompida no meio deixaria o
+// `index.html` sem o resto, e esse pacote passaria por pronto para sempre. No
+// Windows, pasta em uso não se move, e então fica como está.
+function apagarPacoteInteiro(pacote) {
+  const retirado = `${pacote}.tmp-${process.pid}-retirado`;
+  try {
+    renameSync(pacote, retirado);
+  } catch (erro) {
+    console.warn(`pacote antigo nao apagado (${pacote}): ${erro.message}`);
+    return;
+  }
+  apagarSemDerrubar(retirado);
+}
+
+// `null` quando não dá para ler: a pasta sumiu depois de listada ou, no Windows,
+// está sendo excluída por outro processo.
+function dataDaPasta(caminho) {
+  try {
+    return statSync(caminho).mtimeMs;
+  } catch {
+    return null;
+  }
+}
+
+// Limpeza é faxina: arquivo preso no Windows não pode derrubar o PNG que acabou
+// de ganhar pacote.
+function apagarSemDerrubar(caminho) {
+  try {
+    rmSync(caminho, { recursive: true, force: true, maxRetries: 3 });
+  } catch (erro) {
+    console.warn(`pacote antigo nao apagado (${caminho}): ${erro.message}`);
   }
 }

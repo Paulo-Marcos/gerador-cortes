@@ -67,6 +67,9 @@ class Projeto(Base):
     sombra_nivel_padrao: Mapped[str] = mapped_column(String(20), default="nenhuma")
     layout_card_padrao: Mapped[str] = mapped_column(String(20), default="vertical")
     layout_youtube_padrao: Mapped[str] = mapped_column(Text, default="{}")
+    # RN-81: o preset de PALCO que os shorts desta live herdam quando o corte não
+    # escolheu o dele. Nulo = herda o do canal. Resolve na leitura; nada é copiado.
+    palco_padrao: Mapped[str | None] = mapped_column(String(200), nullable=True, default=None)
     # Preset tipografico dos cards/cenas Remotion v2.
     fonte_preset: Mapped[str] = mapped_column(String(30), default="atual")
     # F-052: pontuação herdada da tela de Ranking de Lives no momento do download.
@@ -258,6 +261,8 @@ class Corte(Base):
     # mesma regra do resto da cascata de layout — chave ausente e heranca, e
     # materializar o default ao GRAVAR congelaria o palco do dia em que foi
     # escolhido.
+    #
+    # RN-81: vazio herda o palco da live (`Projeto.palco_padrao`), e sem ele o do canal.
     palco_padrao: Mapped[str] = mapped_column(String(200), default="")
     # D-594: o preset de GANCHO que vale para todos os shorts do corte — cor,
     # realce, fonte, tamanho e duracao. Mesma heranca viva do `palco_padrao`:
@@ -357,6 +362,8 @@ class MetadadoCorte(Base):
     corte_id: Mapped[str] = mapped_column(String(36), ForeignKey("cortes.id"), unique=True)
     titulo_youtube: Mapped[str] = mapped_column(String(100), default="")
     descricao_youtube: Mapped[str] = mapped_column(Text, default="")
+    # RN-74: o que cada capítulo da descrição cobre na live. Vazio = não se sabe.
+    capitulos_na_live: Mapped[str] = mapped_column(Text, default="")
     tags_youtube: Mapped[str] = mapped_column(Text, default="[]")
     opcoes_titulo: Mapped[str] = mapped_column(Text, default="[]")
     opcoes_texto_capa: Mapped[str] = mapped_column(Text, default="[]")
@@ -374,6 +381,8 @@ class MetadadoCorte(Base):
     # do perfil, onde nove capas sao vistas juntas. Guardar uma so faria a
     # errada aparecer em algum dos dois lugares.
     thumbnail_tiktok_path: Mapped[str] = mapped_column(String(1000), default="")
+    # RN-76: o ponto da live do quadro desta capa. Nulo = arte, capa pronta, ou não se sabe.
+    capa_tiktok_na_live: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
     # D-520: as 2-3 palavras da capa vertical. Guardadas porque formam o
     # vocabulario do canal: a skill le as etiquetas recentes para REPETIR o nome
     # do assunto entre cortes, que e o que da coerencia a grade do perfil.

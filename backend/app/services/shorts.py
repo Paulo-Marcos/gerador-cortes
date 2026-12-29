@@ -139,12 +139,12 @@ async def registrar_sugestoes(
         corte_id = contexto.corte_id
         resultado, trechos = await shorts_do_bruto.so_as_novas(db, corte_id, resultado, bruto)
         proximo_numero = await _proximo_numero_livre(db, contexto.corte_id)
-
         novos = [
             proposta_do_short.para_modelo(contexto.corte_id, proximo_numero + posicao, sugestao)
             for posicao, sugestao in enumerate(resultado.sugestoes)
         ]
-        db.add_all(novos + proposta_do_short.congelar(novos, contexto.projeto_id, origem, trechos))
+        await shorts_do_bruto.guardar_os_novos(db, corte_id, novos)
+        db.add_all(proposta_do_short.congelar(novos, contexto.projeto_id, origem, trechos))
         await db.commit()
         serializados = [_serializar(short) for short in novos]
 
@@ -201,7 +201,7 @@ async def criar_manual(
             origem=ORIGEM_MANUAL,
             acompanhar_rosto=True,  # RN-62: ligado no short novo
         )
-        db.add(short)
+        await shorts_do_bruto.guardar_os_novos(db, corte_id, [short])
         await db.commit()
         serializado = _serializar(short, corte)
 
@@ -432,13 +432,13 @@ async def atualizar_short(short_id: str, dados: AtualizarShortDTO) -> dict:
                 dados.arranjo_palco,
                 dados.janela_cheia,
                 dados.recortes_palco,
+                dados.ajustes_palco,
+                dados.palco_preset,
                 dados.fundo_editorial,
                 dados.legenda_cor,
                 dados.legenda_fonte,
-                # D-605: mexer no lugar da legenda tambem desfaz a marca. O
-                # preset descreve o palco INTEIRO, legenda incluida; manter a
-                # marca faria a tela dizer "preset X" sobre um palco que nao e
-                # mais o X, e aplica-lo noutro trecho sairia diferente.
+                # O preset descreve o palco INTEIRO, janelas e legenda: manter a
+                # marca faria a tela dizer "preset X" sobre o que nao e mais o X.
                 dados.legenda_x,
                 dados.legenda_y,
                 dados.legenda_largura,
@@ -1195,13 +1195,13 @@ def _serializar(short: Short, corte: Corte | None = None) -> dict:
         "fim_seg": short.fim_seg,
         # D-604: as fatias do bruto, na ordem de toque. Vazia = a janela unica acima.
         "segmentos": [s.para_dict() for s in segmentos_short.de_json(short.segmentos)],
-        # A duracao e a LIQUIDA — o que a tela quer dizer quando pergunta "quanto
-        # dura este short". Com buraco no meio, `fim - inicio` mentiria.
+        # A duracao e a LIQUIDA: com buraco no meio, `fim - inicio` mentiria.
         "duracao_seg": round(shorts_do_bruto.duracao_da_janela(short), 2),
         # E o span: a regua desenha o envelope e os segmentos dentro dele.
         "envelope_seg": round(float(short.fim_seg) - float(short.inicio_seg), 2),
         "bruto_da_janela": shorts_do_bruto.ler_bruto(short, corte),
         "aviso_do_trecho": shorts_do_bruto.ler_aviso(short),
+        "saiu_sem_palco": short.saiu_sem_palco,
         "score": short.score,
         "justificativa": short.justificativa,
         "status": short.status,

@@ -42,4 +42,5 @@ it('nenhum texto da tela sai sem acento', () => {
     .filter((nome) => /\.tsx?$/.test(nome) && !FORA.test(nome))
     .flatMap((nome) => semAcento(nome, readFileSync(join(RAIZ, nome), 'utf8')).map((t) => `${nome}: ${t}`));
   expect(achados).toEqual([]);
-});
+  // Lê e analisa todos os arquivos da tela: sozinho já passa dos 5 s do padrão.
+}, 30_000);

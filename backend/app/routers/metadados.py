@@ -1,11 +1,21 @@
 import json
 
 from app.database import get_db
+from app.domain.compartilhado.provider_ia import ProviderIA
 from app.domain.corte.metadado_corte import lista_de_textos
 from app.models import Corte, MetadadoCorte
 from app.routers import metadados_schemas as esquemas
 from app.routers.errors import erro_interno
 from app.routers.resposta_api import MensagemDoCorteResponse, MensagemResponse
+from app.services import refazer_capitulos
+from app.services.capa_fora_do_video import capa_tiktok_fora_do_video
+from app.services.capitulos_do_corte import (
+    avisos_da_tela,
+    conserto_que_nao_deu,
+    descricao_da_tela,
+)
+from app.services.capitulos_por_ponto import a_consertar
+from app.services.creditos_da_descricao import lives_sem_credito
 from app.services.metadados import MetadadosService
 from app.services.tasks import fire_and_forget
 from app.services.thumbnail import ThumbnailService
@@ -44,6 +54,13 @@ async def obter_metadado(corte_id: str, db: AsyncSession = Depends(get_db)):
         "is_fire": bool(corte.is_fire) if corte else False,
         "candidato_shorts": bool(corte.candidato_shorts) if corte else False,
     }
+    faltam = (
+        await lives_sem_credito(db, corte, meta.descricao_youtube if meta else "")
+        if corte
+        else None
+    )
+    # RN-71: só no vídeo montado; ausente no corte de uma live.
+    credito = {} if faltam is None else {"lives_sem_credito": faltam}
     if not meta:
         return {
             "id": None,
@@ -57,13 +74,19 @@ async def obter_metadado(corte_id: str, db: AsyncSession = Depends(get_db)):
             "texto_capa": "",
             "prompt_thumbnail": "",
             "thumbnail_path": "",
+            **credito,
         }
     return {
         **{c: getattr(meta, c) for c in meta.__table__.columns.keys()},
         **marcas,
+        **credito,
         "tags_youtube": lista_de_textos(meta.tags_youtube),
         "opcoes_titulo": lista_de_textos(meta.opcoes_titulo),
         "opcoes_texto_capa": lista_de_textos(meta.opcoes_texto_capa),
+        "avisos_dos_capitulos": avisos_da_tela(meta, corte),
+        "conserto_que_nao_deu": conserto_que_nao_deu(meta),
+        "capitulos_a_consertar": bool(corte and a_consertar(meta, corte)),
+        "capa_tiktok_fora_do_video": capa_tiktok_fora_do_video(meta, corte),
     }
 
 
@@ -90,7 +113,7 @@ async def atualizar_metadado(
     if body.titulo_youtube is not None:
         meta.titulo_youtube = body.titulo_youtube
     if body.descricao_youtube is not None:
-        meta.descricao_youtube = body.descricao_youtube
+        meta.descricao_youtube = await descricao_da_tela(db, meta, body.descricao_youtube)
     if body.tags_youtube is not None:
         meta.tags_youtube = json.dumps(body.tags_youtube)
     if body.opcoes_titulo is not None:
@@ -108,6 +131,19 @@ async def atualizar_metadado(
 
     await db.commit()
     return {"message": "Metadados atualizados"}
+
+
+@router.post("/corte/{corte_id}/capitulos/consertar", response_model=esquemas.ConsertoResponse)
+async def consertar_capitulos(corte_id: str):
+    """Acerta sozinho, uma vez, a lista antiga ou torta: os títulos ficam (RN-74)."""
+    return {"consertou": await refazer_capitulos.consertar(corte_id)}
+
+
+@router.post("/corte/{corte_id}/capitulos/refazer", response_model=MensagemResponse)
+async def refazer_os_capitulos(corte_id: str, provider: ProviderIA = "claude"):
+    """Troca a lista de capítulos por uma nova, e só ela (RN-74)."""
+    await refazer_capitulos.refazer(corte_id, provider)
+    return {"message": "Capítulos refeitos"}
 
 
 @router.post("/corte/{corte_id}/toggle-fire", response_model=esquemas.FireAlternadoResponse)
@@ -174,6 +210,9 @@ class ImportarMetaRequest(BaseModel):
     sinopse: str = ""
     hashtags: list = []
     titulo: str | None = None
+    # RN-74: por ponto da fala, com a versão que veio no prompt, ou no formato antigo (`inicio`).
+    chapters: list = []
+    versao_da_fala: str = ""
 
 
 @router.post("/corte/{corte_id}/meta/importar", response_model=MensagemResponse)

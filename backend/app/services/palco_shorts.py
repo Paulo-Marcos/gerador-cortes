@@ -15,6 +15,17 @@ Três origens, nesta ordem de preferência:
      o quadro INTEIRO, e o chrome verde da live voltaria — exatamente o que o
      palco existe para evitar.
 
+Por cima delas vem o **palco padrão** (RN-81): o preset que o corte escolheu, ou o
+da live, ou o do canal. Ele diz como a tela monta, a legenda e, quando os traz, os
+recortes. Quem escolhe qual vale é `services/palco_padrao`; aqui o trecho o herda
+campo a campo.
+
+A prévia e o render passam pelo mesmo caminho (`resolver_para_render`): uma
+segunda leitura da cascata faria a tela mostrar o palco de um nível e o arquivo
+sair com o de outro. Os componentes (nome, @, cabeçalho) do preset herdado vêm da
+mesma cascata, por `palco_por_escopo`: na tela, pela rota do escopo; no arquivo,
+fixados no contexto do render.
+
 Por isso `origem` volta na resposta. Um palco montado do jeito errado precisa
 dizer POR QUE está assim, senão o operador ajusta o modelo achando que o
 problema é o arranjo, quando o problema é a falta de região.
@@ -43,7 +54,9 @@ from app.domain.short.moldura_short import COR_PADRAO, faixas
 from app.domain.short.palco_short import CANVAS, montar_plano, regioes_do_layout
 from app.infrastructure.channel_assets_sync import cor_do_tema, paleta_do_tema
 from app.models import Corte, LayoutPreset, Short
+from app.services import palco_padrao
 from app.services.gancho_padrao_do_canal import TIPO_GANCHO, gancho_efetivo
+from app.services.palco_padrao import TIPO_PALCO, tem_palco_proprio
 from app.services.rosto_no_palco import acompanhar_rosto
 from sqlalchemy import select
 
@@ -61,8 +74,12 @@ ORIGEM_RECORTE_DO_SHORT = "recorte_do_short"
 # tocado. Dizer "layout do corte" ali mandaria o operador procurar a causa no
 # lugar errado.
 ORIGEM_PALCO_PADRAO = "palco_padrao_do_corte"
-
-TIPO_PALCO = "palco_short"
+# RN-81: o palco padrao pode ser o da live ou o do canal, e a origem diz qual.
+ORIGEM_POR_NIVEL = {
+    "corte": ORIGEM_PALCO_PADRAO,
+    "live": "palco_padrao_da_live",
+    "canal": "palco_padrao_do_canal",
+}
 
 
 def catalogo_arranjos(regioes: dict | None = None) -> list[dict]:
@@ -298,7 +315,11 @@ def _recortes_validos(recortes: object) -> dict:
 
 
 def regioes_do_short(
-    do_corte: dict, origem: str, do_padrao: dict, proprias: dict
+    do_corte: dict,
+    origem: str,
+    do_padrao: dict,
+    proprias: dict,
+    origem_do_padrao: str = ORIGEM_PALCO_PADRAO,
 ) -> tuple[dict, str]:
     """As regioes de UM short: as do corte, cobertas pelas do palco padrao e pelas dele.
 
@@ -313,6 +334,8 @@ def regioes_do_short(
 
     >>> regioes_do_short({"tela": 1}, "layout_do_corte", {"pessoa": 2}, {})
     ({'tela': 1, 'pessoa': 2}, 'palco_padrao_do_corte')
+    >>> regioes_do_short({}, "nenhuma", {"pessoa": 2}, {}, "palco_padrao_da_live")
+    ({'pessoa': 2}, 'palco_padrao_da_live')
     >>> regioes_do_short({}, "nenhuma", {"pessoa": 2}, {"pessoa": 3})
     ({'pessoa': 3}, 'recorte_do_short')
     """
@@ -320,7 +343,7 @@ def regioes_do_short(
     if proprias:
         return regioes, ORIGEM_RECORTE_DO_SHORT
     if do_padrao:
-        return regioes, ORIGEM_PALCO_PADRAO
+        return regioes, origem_do_padrao
     return regioes, origem
 
 
@@ -376,7 +399,7 @@ async def escolher_preset(corte_id: str, preset_id: str) -> dict:
 
 
 async def escolher_palco_padrao(corte_id: str, preset_id: str) -> dict:
-    """Aponta um preset de PALCO como o padrao deste corte. `""` volta ao nada.
+    """Aponta um preset de PALCO como o padrao deste corte. `""` volta a herdar (RN-81).
 
     Nao copia nada para os shorts: a heranca e resolvida na leitura. Trocar o
     padrao reflete na hora em todos que ninguem customizou — que e o ponto.
@@ -388,59 +411,32 @@ async def escolher_palco_padrao(corte_id: str, preset_id: str) -> dict:
 
         if preset_id:
             preset = await db.get(LayoutPreset, preset_id)
-            if not preset or preset.tipo != "palco_short":
+            if not preset or preset.tipo != TIPO_PALCO:
                 raise LookupError(f"Preset de palco {preset_id!r} nao encontrado")
 
+        # Antes do commit: se ele falhar, repetir o pedido ainda acha a troca a fazer.
+        if corte.palco_padrao and not preset_id:
+            palco_padrao.soltar_componentes(corte_id)
         corte.palco_padrao = preset_id
         await db.commit()
 
     return {"corte_id": corte_id, "palco_padrao": preset_id}
 
 
-def _tem_palco_proprio(short: Short) -> bool:
-    """O trecho decidiu alguma parte do palco por conta propria.
-
-    Aplicar um preset no trecho COPIA os valores (D-552), entao um trecho com
-    o mesmo preset do padrao tambem conta: ele parece seguir, mas congelou o
-    preset do dia em que foi aplicado.
-    """
-    return bool(
-        short.arranjo_palco
-        or short.janela_cheia
-        or short.fundo_editorial
-        or short.legenda_cor
-        or short.legenda_fonte
-        # D-605: o lugar conta como palco proprio. Sem isto, um trecho com a
-        # legenda subida para fugir da cara de alguem apareceria como "segue o
-        # padrao", e o aviso de customizados mentiria sobre quantos fogem dele.
-        or (short.legenda_x or 0) > 0
-        or (short.legenda_y or 0) > 0
-        or (short.legenda_largura or 0) > 0
-        or short.palco_preset
-        or _json_dict(short.ajustes_palco)
-        or _json_dict(short.recortes_palco)
-    )
-
-
 async def descrever_palco_padrao(corte_id: str) -> dict:
-    """Qual palco este corte usa por padrao, os que existem, e quantos fogem dele."""
+    """O palco que vale no corte e de onde vem (RN-81), os que existem, e quantos fogem dele."""
     async with AsyncSessionLocal() as db:
         corte = await db.get(Corte, corte_id)
         if not corte:
             raise LookupError(f"Corte {corte_id!r} nao encontrado")
-        presets = (
-            await db.scalars(select(LayoutPreset).where(LayoutPreset.tipo == "palco_short"))
-        ).all()
         shorts = (await db.scalars(select(Short).where(Short.corte_id == corte_id))).all()
-        escolhido = corte.palco_padrao
+        descricao = await palco_padrao.descrever(db, corte)
 
     return {
-        "palco_padrao": escolhido,
-        "nome": next((p.nome for p in presets if p.id == escolhido), ""),
-        "disponiveis": [{"id": p.id, "nome": p.nome} for p in presets],
+        **descricao,
         # Mesmo motivo do gancho: sem o numero, trocar o padrao "nao muda nada"
         # justamente nos trechos em que um preset ja tinha sido aplicado.
-        "customizados": sum(1 for s in shorts if _tem_palco_proprio(s)),
+        "customizados": sum(1 for s in shorts if tem_palco_proprio(s)),
     }
 
 
@@ -457,7 +453,7 @@ async def seguir_palco_padrao_em_todos(corte_id: str) -> dict:
         shorts = (await db.scalars(select(Short).where(Short.corte_id == corte_id))).all()
         liberados = 0
         for short in shorts:
-            if _tem_palco_proprio(short):
+            if tem_palco_proprio(short):
                 liberados += 1
             short.arranjo_palco = ""
             short.janela_cheia = ""
@@ -598,16 +594,16 @@ async def resolver_para_render(
         campos = _campos_de_palco(short, palco_rascunho)
         regioes, origem, _ = _resolver(corte, presets, campos["palco_preset"])
 
-        # D-570: o palco padrao do corte, se houver. O short que nao decidiu um
-        # campo le o daqui — heranca viva, resolvida na LEITURA.
+        # D-570: o palco padrao do corte, se houver: o dele, o da live ou o do canal
+        # (RN-81). O short que nao decidiu um campo le o daqui, na LEITURA: nada
+        # foi copiado para ele, e trocar qualquer um dos tres reflete na hora.
         #
         # D-594: menos quando ha RASCUNHO. Um preset em edicao tem de ser
         # julgado pelo que ELE e: misturado ao padrao, a previa mostraria um
         # fundo que o preset nao guarda, e aplicado noutro corte ele sairia
         # diferente do que foi aprovado.
-        padrao = (
-            None if palco_rascunho is not None else _payload_do_preset(presets, corte.palco_padrao)
-        )
+        vale = (await palco_padrao.ler_cascata(db, corte, presets)).vale
+        padrao = None if palco_rascunho is not None else _payload_do_preset(presets, vale.id)
         herdado = com_palco_do_corte(
             {
                 "arranjo": campos["arranjo_palco"],
@@ -647,7 +643,11 @@ async def resolver_para_render(
             else _recortes_validos((padrao or {}).get("recortes"))
         )
         regioes, origem = regioes_do_short(
-            regioes, origem, do_padrao, _recortes_validos(campos["recortes_palco"])
+            regioes,
+            origem,
+            do_padrao,
+            _recortes_validos(campos["recortes_palco"]),
+            ORIGEM_POR_NIVEL.get(vale.origem, ORIGEM_PALCO_PADRAO),
         )
         escolhido = herdado.get("arranjo", "")
         janela = herdado.get("janela_cheia", "")

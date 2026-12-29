@@ -1,6 +1,36 @@
 {
   "components": {
     "schemas": {
+      "AberturaDoVideo": {
+        "properties": {
+          "ficaram": {
+            "title": "Ficaram",
+            "type": "number"
+          },
+          "normal": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Normal"
+          },
+          "segundo": {
+            "title": "Segundo",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "segundo",
+          "ficaram",
+          "normal"
+        ],
+        "title": "AberturaDoVideo",
+        "type": "object"
+      },
       "AceitarAjusteRequest": {
         "properties": {
           "depois": {
@@ -417,6 +447,17 @@
             "title": "Gravidade",
             "type": "string"
           },
+          "live_seg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Live Seg"
+          },
           "momento": {
             "title": "Momento",
             "type": "string"
@@ -435,7 +476,8 @@
           "rotulo",
           "gravidade",
           "momento",
-          "descricao"
+          "descricao",
+          "live_seg"
         ],
         "title": "ApontamentoResponse",
         "type": "object"
@@ -1583,6 +1625,17 @@
             ],
             "title": "Criado Em"
           },
+          "do_bruto_atual": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Do Bruto Atual"
+          },
           "duracao_hms": {
             "title": "Duracao Hms",
             "type": "string"
@@ -1642,7 +1695,8 @@
           "total_emendas",
           "removido_seg",
           "modelo",
-          "criado_em"
+          "criado_em",
+          "do_bruto_atual"
         ],
         "title": "AvaliacaoBrutoResponse",
         "type": "object"
@@ -1900,10 +1954,18 @@
         "type": "object"
       },
       "AvisoDoTrecho": {
-        "description": "RN-73: o que o operador precisa saber do short depois da troca do bruto.\n\n`fora_do_corte`: o trecho inteiro saiu do corte, e não há o que renderizar.\n`video_tem_removido`: o vídeo pronto ainda mostra fala que saiu do corte.\n`sem_registro`: o bruto anterior não dizia de que trechos saiu, e a janela ficou no\nsegundo em que estava. Vale até o operador remarcar.\n`video_sem_registro`: pelo mesmo motivo, não se sabe se o vídeo pronto mostra fala\nremovida. Vale até renderizar de novo.",
+        "description": "RN-73: o que o operador precisa saber do short depois da troca do bruto.\n\n`fora_do_corte`: o trecho inteiro saiu do corte, e não há o que renderizar.\n`video_tem_removido`: o vídeo pronto ainda mostra fala que saiu do corte.\n`sem_registro`: o bruto anterior não dizia de que trechos saiu, e a janela ficou no\nsegundo em que estava. Vale até o operador remarcar.\n`video_sem_registro`: pelo mesmo motivo, não se sabe se o vídeo pronto mostra fala\nremovida. Vale até renderizar de novo.\n`previa_tem_removido`: o mesmo do vídeo, para a prévia do short ainda não renderizado.\n`capa_fora_do_video`: o quadro da capa é de um trecho que o vídeo pronto já não mostra.",
         "properties": {
+          "capa_fora_do_video": {
+            "title": "Capa Fora Do Video",
+            "type": "boolean"
+          },
           "fora_do_corte": {
             "title": "Fora Do Corte",
+            "type": "boolean"
+          },
+          "previa_tem_removido": {
+            "title": "Previa Tem Removido",
             "type": "boolean"
           },
           "sem_registro": {
@@ -3497,6 +3559,19 @@
         "title": "ConfirmarPublicacaoRequest",
         "type": "object"
       },
+      "ConsertoResponse": {
+        "properties": {
+          "consertou": {
+            "title": "Consertou",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "consertou"
+        ],
+        "title": "ConsertoResponse",
+        "type": "object"
+      },
       "ContaDoDestino": {
         "properties": {
           "conta_id": {
@@ -4199,6 +4274,120 @@
           "valor_default"
         ],
         "title": "CriterioRankingResponse",
+        "type": "object"
+      },
+      "CurvaDeRetencaoResponse": {
+        "properties": {
+          "duracao_seg": {
+            "title": "Duracao Seg",
+            "type": "number"
+          },
+          "estado": {
+            "enum": [
+              "pronta",
+              "na_fila",
+              "falhou",
+              "pouco_publico"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "leitura": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeituraDaCurva"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "minimo_de_views": {
+            "title": "Minimo De Views",
+            "type": "integer"
+          },
+          "tenta_de_novo_em": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tenta De Novo Em"
+          },
+          "tipo": {
+            "$ref": "#/components/schemas/TipoDeVideo"
+          },
+          "titulo": {
+            "title": "Titulo",
+            "type": "string"
+          },
+          "video_id": {
+            "title": "Video Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id",
+          "titulo",
+          "tipo",
+          "duracao_seg",
+          "minimo_de_views",
+          "estado",
+          "tenta_de_novo_em",
+          "leitura"
+        ],
+        "title": "CurvaDeRetencaoResponse",
+        "type": "object"
+      },
+      "CurvaNormalDoCanal": {
+        "description": "`pontos` nulo = ainda sem base; `faltam` diz quantas curvas a completariam.",
+        "properties": {
+          "base": {
+            "title": "Base",
+            "type": "integer"
+          },
+          "base_desde": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Desde"
+          },
+          "faltam": {
+            "title": "Faltam",
+            "type": "integer"
+          },
+          "pontos": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pontos"
+          }
+        },
+        "required": [
+          "pontos",
+          "base",
+          "base_desde",
+          "faltam"
+        ],
+        "title": "CurvaNormalDoCanal",
         "type": "object"
       },
       "DecisaoSegmentoRequest": {
@@ -6411,6 +6600,12 @@
       },
       "ImportarMetaRequest": {
         "properties": {
+          "chapters": {
+            "default": [],
+            "items": {},
+            "title": "Chapters",
+            "type": "array"
+          },
           "hashtags": {
             "default": [],
             "items": {},
@@ -6444,6 +6639,11 @@
               }
             ],
             "title": "Titulo"
+          },
+          "versao_da_fala": {
+            "default": "",
+            "title": "Versao Da Fala",
+            "type": "string"
           }
         },
         "title": "ImportarMetaRequest",
@@ -6914,6 +7114,46 @@
           "atualizado_em"
         ],
         "title": "LayoutPresetResponse",
+        "type": "object"
+      },
+      "LeituraDaCurva": {
+        "properties": {
+          "abertura": {
+            "$ref": "#/components/schemas/AberturaDoVideo"
+          },
+          "normal": {
+            "$ref": "#/components/schemas/CurvaNormalDoCanal"
+          },
+          "pontos": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Pontos",
+            "type": "array"
+          },
+          "quedas": {
+            "items": {
+              "$ref": "#/components/schemas/MarcaDaCurva"
+            },
+            "title": "Quedas",
+            "type": "array"
+          },
+          "seguram": {
+            "items": {
+              "$ref": "#/components/schemas/MarcaDaCurva"
+            },
+            "title": "Seguram",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pontos",
+          "normal",
+          "abertura",
+          "quedas",
+          "seguram"
+        ],
+        "title": "LeituraDaCurva",
         "type": "object"
       },
       "LevantamentoDuracao": {
@@ -8260,6 +8500,30 @@
         "title": "MapaDeAssuntosResponse",
         "type": "object"
       },
+      "MarcaDaCurva": {
+        "description": "Um trecho do vídeo; `variacao` negativa = fração do público que saiu nele.",
+        "properties": {
+          "fim_seg": {
+            "title": "Fim Seg",
+            "type": "number"
+          },
+          "inicio_seg": {
+            "title": "Inicio Seg",
+            "type": "number"
+          },
+          "variacao": {
+            "title": "Variacao",
+            "type": "number"
+          }
+        },
+        "required": [
+          "inicio_seg",
+          "fim_seg",
+          "variacao"
+        ],
+        "title": "MarcaDaCurva",
+        "type": "object"
+      },
       "MarcarPublicadoRequest": {
         "properties": {
           "youtube_url": {
@@ -8363,6 +8627,13 @@
             "title": "Atualizado Em",
             "type": "string"
           },
+          "avisos_dos_capitulos": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Avisos Dos Capitulos",
+            "type": "array"
+          },
           "canal_credito": {
             "title": "Canal Credito",
             "type": "string"
@@ -8370,6 +8641,18 @@
           "candidato_shorts": {
             "title": "Candidato Shorts",
             "type": "boolean"
+          },
+          "capa_tiktok_fora_do_video": {
+            "title": "Capa Tiktok Fora Do Video",
+            "type": "boolean"
+          },
+          "capitulos_a_consertar": {
+            "title": "Capitulos A Consertar",
+            "type": "boolean"
+          },
+          "conserto_que_nao_deu": {
+            "title": "Conserto Que Nao Deu",
+            "type": "string"
           },
           "cor_serie": {
             "title": "Cor Serie",
@@ -8410,6 +8693,13 @@
           "link_live_com_timestamp": {
             "title": "Link Live Com Timestamp",
             "type": "string"
+          },
+          "lives_sem_credito": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lives Sem Credito",
+            "type": "array"
           },
           "numero_serie": {
             "title": "Numero Serie",
@@ -9517,6 +9807,30 @@
         "title": "PalcoDoEscopoResponse",
         "type": "object"
       },
+      "PalcoPadraoAcimaRequest": {
+        "properties": {
+          "preset_id": {
+            "default": "",
+            "title": "Preset Id",
+            "type": "string"
+          }
+        },
+        "title": "PalcoPadraoAcimaRequest",
+        "type": "object"
+      },
+      "PalcoPadraoAcimaResponse": {
+        "properties": {
+          "preset_id": {
+            "title": "Preset Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "preset_id"
+        ],
+        "title": "PalcoPadraoAcimaResponse",
+        "type": "object"
+      },
       "PalcoPadraoRequest": {
         "properties": {
           "preset_id": {
@@ -9536,9 +9850,24 @@
       },
       "PalcoPadraoResponse": {
         "properties": {
+          "ajustes_a_mao": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Ajustes A Mao",
+            "type": "array"
+          },
+          "ajustes_do_corte": {
+            "title": "Ajustes Do Corte",
+            "type": "boolean"
+          },
           "customizados": {
             "title": "Customizados",
             "type": "integer"
+          },
+          "da_live": {
+            "title": "Da Live",
+            "type": "string"
           },
           "disponiveis": {
             "items": {
@@ -9546,6 +9875,13 @@
             },
             "title": "Disponiveis",
             "type": "array"
+          },
+          "do_canal": {
+            "title": "Do Canal",
+            "type": "string"
+          },
+          "herda": {
+            "$ref": "#/components/schemas/PalcoResolvidoResponse"
           },
           "nome": {
             "title": "Nome",
@@ -9559,10 +9895,44 @@
         "required": [
           "palco_padrao",
           "nome",
+          "herda",
+          "da_live",
+          "do_canal",
+          "ajustes_do_corte",
+          "ajustes_a_mao",
           "disponiveis",
           "customizados"
         ],
         "title": "PalcoPadraoResponse",
+        "type": "object"
+      },
+      "PalcoResolvidoResponse": {
+        "description": "Um palco e o nível que o escolheu; tudo vazio quando ninguém escolheu.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "nome": {
+            "title": "Nome",
+            "type": "string"
+          },
+          "origem": {
+            "enum": [
+              "live",
+              "canal",
+              ""
+            ],
+            "title": "Origem",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nome",
+          "origem"
+        ],
+        "title": "PalcoResolvidoResponse",
         "type": "object"
       },
       "PaletaModel": {
@@ -11349,6 +11719,35 @@
         "title": "QuadroCapa",
         "type": "object"
       },
+      "QuemSegueOPalcoResponse": {
+        "description": "Quem passa a herdar se o preset for apagado.",
+        "properties": {
+          "canal": {
+            "title": "Canal",
+            "type": "boolean"
+          },
+          "cortes": {
+            "title": "Cortes",
+            "type": "integer"
+          },
+          "cortes_com_ajustes": {
+            "title": "Cortes Com Ajustes",
+            "type": "integer"
+          },
+          "lives": {
+            "title": "Lives",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cortes",
+          "cortes_com_ajustes",
+          "lives",
+          "canal"
+        ],
+        "title": "QuemSegueOPalcoResponse",
+        "type": "object"
+      },
       "RaiaDoLote": {
         "properties": {
           "aviso": {
@@ -12876,6 +13275,21 @@
             "title": "Publicadas",
             "type": "array"
           },
+          "saiu_sem_palco": {
+            "anyOf": [
+              {
+                "enum": [
+                  "video",
+                  "previa"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saiu Sem Palco"
+          },
           "status": {
             "$ref": "#/components/schemas/StatusShort"
           },
@@ -12894,6 +13308,7 @@
           "inicio_seg",
           "duracao_seg",
           "aviso_do_trecho",
+          "saiu_sem_palco",
           "corte_numero",
           "corte_titulo",
           "projeto_id",
@@ -13087,6 +13502,21 @@
             "title": "Recortes Palco",
             "type": "object"
           },
+          "saiu_sem_palco": {
+            "anyOf": [
+              {
+                "enum": [
+                  "video",
+                  "previa"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saiu Sem Palco"
+          },
           "score": {
             "title": "Score",
             "type": "number"
@@ -13127,6 +13557,7 @@
           "envelope_seg",
           "bruto_da_janela",
           "aviso_do_trecho",
+          "saiu_sem_palco",
           "score",
           "justificativa",
           "status",
@@ -13267,6 +13698,20 @@
             ],
             "title": "Medida",
             "type": "string"
+          },
+          "webcam_atrasada": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/WebcamAtrasada"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Webcam Atrasada"
           }
         },
         "required": [
@@ -13652,6 +14097,19 @@
       "StatusExportCorte": {
         "description": "Onde cada corte aprovado está no caminho até a publicação.",
         "properties": {
+          "avisos_do_envio": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Avisos Do Envio",
+            "type": "array"
+          },
+          "capa_tiktok_fora_do_video": {
+            "default": false,
+            "title": "Capa Tiktok Fora Do Video",
+            "type": "boolean"
+          },
           "cenas_em_geracao": {
             "default": false,
             "title": "Cenas Em Geracao",
@@ -13781,6 +14239,8 @@
           "overlays_prontos",
           "video_pronto",
           "final_defasado",
+          "avisos_do_envio",
+          "capa_tiktok_fora_do_video",
           "thumbnail_pronta",
           "metadados_completos",
           "pronto_publicar",
@@ -15623,6 +16083,35 @@
           "avisos"
         ],
         "title": "VolumeResponse",
+        "type": "object"
+      },
+      "WebcamAtrasada": {
+        "description": "A live inteira com a webcam atrasada. O valor é aproximado, e o bruto não o corrige.",
+        "properties": {
+          "atraso_ms": {
+            "title": "Atraso Ms",
+            "type": "integer"
+          },
+          "fim_seg": {
+            "title": "Fim Seg",
+            "type": "number"
+          },
+          "inicio_seg": {
+            "title": "Inicio Seg",
+            "type": "number"
+          },
+          "ja_corrige_ms": {
+            "title": "Ja Corrige Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "inicio_seg",
+          "fim_seg",
+          "atraso_ms",
+          "ja_corrige_ms"
+        ],
+        "title": "WebcamAtrasada",
         "type": "object"
       },
       "YouTubeUploadRequest": {
@@ -18068,7 +18557,7 @@
     },
     "/api/channels/{canal_id}/palco/do-escopo": {
       "get": {
-        "description": "D-923: o palco que vale no corte (ou no projeto) para o tipo, e de onde ele vem.",
+        "description": "D-923: o palco que vale no corte (ou no projeto) para o tipo, e de onde ele vem.\n`com_heranca` conta o palco do preset que os shorts do corte herdam (RN-81).",
         "operationId": "obter_palco_do_escopo_api_channels__canal_id__palco_do_escopo_get",
         "parameters": [
           {
@@ -18116,6 +18605,16 @@
                 }
               ],
               "title": "Corte Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "com_heranca",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Com Heranca",
+              "type": "boolean"
             }
           }
         ],
@@ -23040,6 +23539,49 @@
         ]
       }
     },
+    "/api/frente-ao-canal/{video_id}/curva": {
+      "get": {
+        "description": "Quanto do público seguia assistindo em cada ponto do vídeo, e o normal do canal.",
+        "operationId": "ler_curva_de_retencao_api_frente_ao_canal__video_id__curva_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "title": "Video Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurvaDeRetencaoResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ler Curva De Retencao",
+        "tags": [
+          "Análises"
+        ]
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "health_api_health_get",
@@ -23302,6 +23844,106 @@
           }
         },
         "summary": "Aplicar Moldura Thumbnail",
+        "tags": [
+          "Metadados"
+        ]
+      }
+    },
+    "/api/metadados/corte/{corte_id}/capitulos/consertar": {
+      "post": {
+        "description": "Acerta sozinho, uma vez, a lista antiga ou torta: os títulos ficam (RN-74).",
+        "operationId": "consertar_capitulos_api_metadados_corte__corte_id__capitulos_consertar_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "corte_id",
+            "required": true,
+            "schema": {
+              "title": "Corte Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsertoResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Consertar Capitulos",
+        "tags": [
+          "Metadados"
+        ]
+      }
+    },
+    "/api/metadados/corte/{corte_id}/capitulos/refazer": {
+      "post": {
+        "description": "Troca a lista de capítulos por uma nova, e só ela (RN-74).",
+        "operationId": "refazer_os_capitulos_api_metadados_corte__corte_id__capitulos_refazer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "corte_id",
+            "required": true,
+            "schema": {
+              "title": "Corte Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "provider",
+            "required": false,
+            "schema": {
+              "default": "claude",
+              "enum": [
+                "claude",
+                "gemini"
+              ],
+              "title": "Provider",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MensagemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Refazer Os Capitulos",
         "tags": [
           "Metadados"
         ]
@@ -24477,6 +25119,7 @@
     },
     "/api/presets/layout/{preset_id}": {
       "delete": {
+        "description": "`so_se_livre` (RN-81): recusa apagar o palco que um corte, uma live ou o canal segue.",
         "operationId": "deletar_preset_api_presets_layout__preset_id__delete",
         "parameters": [
           {
@@ -24486,6 +25129,16 @@
             "schema": {
               "title": "Preset Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "so_se_livre",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "So Se Livre",
+              "type": "boolean"
             }
           }
         ],
@@ -24555,6 +25208,144 @@
           }
         },
         "summary": "Atualizar Preset",
+        "tags": [
+          "Presets"
+        ]
+      }
+    },
+    "/api/presets/palco/padrao-da-live/{projeto_id}": {
+      "put": {
+        "description": "RN-81: o palco dos shorts dos cortes desta live que não escolheram o próprio; \"\" tira.",
+        "operationId": "escolher_palco_padrao_da_live_api_presets_palco_padrao_da_live__projeto_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projeto_id",
+            "required": true,
+            "schema": {
+              "title": "Projeto Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PalcoPadraoAcimaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PalcoPadraoAcimaResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Escolher Palco Padrao Da Live",
+        "tags": [
+          "Presets"
+        ]
+      }
+    },
+    "/api/presets/palco/padrao-do-canal": {
+      "put": {
+        "description": "RN-81: o palco dos shorts de todo corte que não herda um mais próximo; \"\" tira.",
+        "operationId": "escolher_palco_padrao_do_canal_api_presets_palco_padrao_do_canal_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PalcoPadraoAcimaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PalcoPadraoAcimaResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Escolher Palco Padrao Do Canal",
+        "tags": [
+          "Presets"
+        ]
+      }
+    },
+    "/api/presets/palco/{preset_id}/quem-segue": {
+      "get": {
+        "description": "RN-81: quantos cortes e lives, e se o canal, passam a herdar se o preset for apagado.",
+        "operationId": "ler_quem_segue_o_palco_api_presets_palco__preset_id__quem_segue_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "preset_id",
+            "required": true,
+            "schema": {
+              "title": "Preset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuemSegueOPalcoResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ler Quem Segue O Palco",
         "tags": [
           "Presets"
         ]

@@ -13,20 +13,22 @@ from app.database import AsyncSessionLocal
 from app.domain.canal.variacao_prompt import bloco_variacao_de
 from app.domain.compartilhado.manual_prompt import pedir_resposta_json_em_bloco_codigo
 from app.domain.compartilhado.provider_ia import ProviderIA
+from app.domain.corte.capitulos import tempo_do_capitulo as _mmss
+from app.domain.corte.hashtag_do_canal import trocar_marcador_do_canal
 from app.domain.corte.metadado_corte import formatar_bloco_capitulos, so_o_que_falta
+from app.domain.corte.pontos_da_fala import pedido_dos_capitulos
 from app.domain.corte.reading_metadata import (
     aplicar_emojis_texto_capa,
     aplicar_prefixo_leitura_titulo,
 )
 from app.infrastructure.channel_config_loader import (
-    CREDITOS_TEMPLATE,
     PROMPT_GERAR_METADADOS,
     PROMPT_GERAR_THUMBNAIL,
     PROMPT_GERAR_THUMBNAIL_AGENTE,
     PROMPT_GERAR_THUMBNAIL_AGENTE_LIVRE,
 )
 from app.models import Corte, MetadadoCorte, Projeto
-from app.services import channels
+from app.services import capitulos_do_corte, capitulos_por_ponto, channels
 from app.services.canal import capa_do_canal, editorial_scaffolds, editorial_skills
 from app.services.canal.editorial_identity import identidade_do_mascote
 from app.services.claude_ia import (
@@ -36,6 +38,7 @@ from app.services.claude_ia import (
     registrar_skill_usada,
     sem_cercas_de_codigo,
 )
+from app.services.creditos_da_descricao import montar_creditos
 from app.services.metadados_em_geracao import reservar_ou_recusar
 from app.services.pedidos_capa_chatgpt import pedir_sozinho
 from app.services.tasks import fire_and_forget
@@ -56,16 +59,6 @@ CORES_SERIE = [
 ]
 
 
-def _mmss(segundos: float) -> str:
-    """Segundos → `MM:SS` (ou `HH:MM:SS` acima de 1h)."""
-    total = max(0, int(segundos))
-    horas, resto = divmod(total, 3600)
-    minutos, seg = divmod(resto, 60)
-    if horas:
-        return f"{horas:02d}:{minutos:02d}:{seg:02d}"
-    return f"{minutos:02d}:{seg:02d}"
-
-
 def formatar_transcricao_timestampada(segmentos: list | None, bucket_seg: float = 25.0) -> str:
     """Transcrição com marcadores `[MM:SS]` a cada ~`bucket_seg` (D-342).
 
@@ -75,6 +68,9 @@ def formatar_transcricao_timestampada(segmentos: list | None, bucket_seg: float 
     início do corte), inserindo um marcador de tempo a cada bloco de ~`bucket_seg`
     segundos — esqueleto suficiente para ancorar os `chapters` sem inflar o prompt
     com um timestamp por palavra. Lista vazia/inválida → `""`.
+
+    O app não a chama mais: a fala vai em pontos numerados (`pontos_da_fala`, RN-74). Fica
+    enquanto os testes dela, que são contrato, não forem liberados para sair.
     """
     if not segmentos:
         return ""
@@ -187,24 +183,6 @@ class MetadadosService:
             if not corte:
                 return ""
             return corte.transcricao_final_texto or ""
-
-    @staticmethod
-    async def _obter_transcricao_marcada(corte_id: str) -> str:
-        """Transcrição final com marcadores `[MM:SS]` para posicionar capítulos (D-342).
-
-        Lê `transcricao_final` (JSON com `start` rebaseado) e formata em blocos.
-        Vazia quando o corte não tem a versão estruturada — o chamador cai de
-        volta na transcrição de texto puro.
-        """
-        async with AsyncSessionLocal() as db:
-            corte = await db.get(Corte, corte_id)
-            if not corte or not corte.transcricao_final:
-                return ""
-        try:
-            segmentos = json.loads(corte.transcricao_final)
-        except (ValueError, TypeError):
-            return ""
-        return formatar_transcricao_timestampada(segmentos)
 
     @staticmethod
     async def _obter_historico_thumbnails(
@@ -320,7 +298,7 @@ class MetadadosService:
                 raise ValueError("Corte não encontrado")
 
         transcricao = await MetadadosService._obter_transcricao_final(corte_id)
-        transcricao_marcada = await MetadadosService._obter_transcricao_marcada(corte_id)
+        pontos = capitulos_por_ponto.pontos_do_corte(corte)
         historico_titulos = await MetadadosService._obter_historico_titulos(corte_id)
 
         return {
@@ -330,12 +308,14 @@ class MetadadosService:
             "numero_corte": corte.numero,
             "transcricao": transcricao
             or "(transcrição indisponível — sincronize o corte primeiro)",
-            # D-342: mesma transcrição, com marcadores [MM:SS] p/ ancorar capítulos.
+            # RN-74: a mesma fala em pontos numerados, em que a IA diz onde começa cada capítulo.
             # Fallback no texto puro quando não há a versão estruturada.
-            "transcricao_marcada": transcricao_marcada
+            "transcricao_marcada": capitulos_por_ponto.linhas_da_fala(pontos)
             or transcricao
             or "(transcrição indisponível — sincronize o corte primeiro)",
             "historico_titulos": MetadadosService._formatar_historico_titulos(historico_titulos),
+            "trechos_lidos": capitulos_do_corte.trechos_lidos(corte),
+            "pontos": pontos,
         }
 
     @staticmethod
@@ -394,16 +374,25 @@ class MetadadosService:
                 transcricao_marcada=ctx["transcricao_marcada"],
                 historico_titulos=ctx["historico_titulos"],
             )
+            # Depois do scaffold, que é do canal: o formato dos capítulos é do código.
+            pontos, trechos = ctx.get("pontos") or [], ctx.get("trechos_lidos") or []
+            prompt += pedido_dos_capitulos(pontos)
             registrar_skill_usada(SKILL_METADADOS, skill, scaffold_meta)
             resultado = await gerar_json(
                 provider, prompt, skill, SKILL_METADADOS, corte_id=corte_id
+            )
+            resultado = await capitulos_por_ponto.com_capitulos_aceitos(
+                resultado, pontos, trechos, provider, skill, corte_id, substituir
             )
             gravar = (
                 MetadadosService.substituir_resultado_meta
                 if substituir
                 else MetadadosService.importar_resultado_meta
             )
-            await gravar(corte_id, resultado)
+            # RN-74: o tempo dos capítulos é o da fala que a IA leu.
+            lidos = {capitulos_do_corte.TRECHOS_LIDOS: trechos}
+            lidos |= {capitulos_por_ponto.PONTOS_LIDOS: pontos} if "pontos" in ctx else {}
+            await gravar(corte_id, {**resultado, **lidos})
         logger.info("[ClaudeIA] Metadados gerados via Claude p/ corte %s", corte_id[:8])
         return {"ok": True}
 
@@ -507,6 +496,9 @@ class MetadadosService:
 
         Usa a transcrição final (pós-remoção de desvios) como fonte primária
         para que a IA tenha acesso a tudo que foi falado no corte.
+
+        RN-74: a resposta colada devolve a `versao_da_fala` do prompt. Sem isso, o número de
+        um ponto valeria para a fala de hoje, que pode não ser a que a IA leu.
         """
         async with AsyncSessionLocal() as db:
             corte = await db.get(Corte, corte_id)
@@ -515,22 +507,26 @@ class MetadadosService:
 
         transcricao = await MetadadosService._obter_transcricao_final(corte_id)
         historico_titulos = await MetadadosService._obter_historico_titulos(corte_id)
+        fala, pedido, formato = capitulos_por_ponto.pedido_manual(corte)
 
         prompt = PROMPT_GERAR_METADADOS.format(
             titulo=corte.titulo_proposto,
             resumo=corte.resumo or "(não disponível)",
             tema=corte.tema_central or "(não disponível)",
             numero=corte.numero,
-            transcricao=transcricao or "(transcrição não disponível — sincronize o corte primeiro)",
+            transcricao=fala
+            or transcricao
+            or "(transcrição não disponível — sincronize o corte primeiro)",
             historico_titulos=MetadadosService._formatar_historico_titulos(historico_titulos),
         )
         return {
-            "prompt": pedir_resposta_json_em_bloco_codigo(prompt),
+            "prompt": pedir_resposta_json_em_bloco_codigo(prompt + pedido),
             "formato_esperado": {
                 "opcoes_titulo": ["", "", "", ""],
                 "opcoes_texto_capa": ["", "", "", ""],
                 "sinopse": "",
                 "hashtags": [],
+                **formato,
             },
         }
 
@@ -545,6 +541,9 @@ class MetadadosService:
 
         O padrão é o seguro: o gesto do bruto pede sozinho, e o texto do operador fica.
         Quem quer reescrever (Regerar, colar o resultado) usa `substituir_resultado_meta`.
+
+        RN-74: os capítulos vêm no tempo da fala que a IA leu e entram no do bruto de agora.
+        A descrição que não foi trocada mantém o registro que tinha.
         """
         async with AsyncSessionLocal() as db:
             corte = await db.get(Corte, corte_id)
@@ -554,22 +553,22 @@ class MetadadosService:
             if not projeto:
                 raise ValueError("Projeto não encontrado")
 
+        resultado = await capitulos_por_ponto.com_os_capitulos_conferidos(corte, projeto, resultado)
         link_live = MetadadosService._gerar_link_timestampado(projeto.youtube_url, corte.inicio_seg)
         sinopse = resultado.get("sinopse", "")
-        hashtags = resultado.get("hashtags", [])
+        canal = channels.identidade_do_canal_ativo().nome  # RN-78: assina no lugar do marcador
+        hashtags = trocar_marcador_do_canal(resultado.get("hashtags"), canal)
         # D-342: tags é lista PRÓPRIA (SEO oculto: nomes soletráveis + marca),
         # separada das hashtags. Contrato antigo não trazia `tags` → fallback
         # para as hashtags preserva o comportamento dos cortes já gerados.
-        tags = resultado.get("tags") or hashtags
+        tags = trocar_marcador_do_canal(resultado.get("tags"), canal) or hashtags
         capitulos_str = formatar_bloco_capitulos(resultado.get("chapters"))
-        creditos = CREDITOS_TEMPLATE.format(link_live=link_live) if link_live else ""
         hashtags_str = " ".join(f"#{tag}" for tag in hashtags)
-        # Ordem da descrição: gancho+corpo (sinopse) → capítulos → créditos → hashtags.
-        blocos = [sinopse, capitulos_str, creditos, hashtags_str]
-        descricao_completa = "\n\n".join(bloco for bloco in blocos if bloco)
-
-        num_serie = corte.numero
-        cor_serie = CORES_SERIE[(num_serie - 1) % len(CORES_SERIE)]
+        # Ordem da descrição: gancho+corpo (sinopse) → capítulos → créditos → hashtags. Os
+        # créditos são montados por último: a lista das lives do vídeo montado se ajusta ao
+        # espaço que os outros blocos deixam (RN-71).
+        creditos = montar_creditos(projeto, corte, link_live, sinopse, capitulos_str, hashtags_str)
+        descricao = "\n\n".join(filter(None, [sinopse, capitulos_str, creditos, hashtags_str]))
 
         async with AsyncSessionLocal() as db:
             existing = await db.execute(
@@ -595,7 +594,7 @@ class MetadadosService:
 
             textos = {
                 "titulo_youtube": titulo,
-                "descricao_youtube": descricao_completa,
+                "descricao_youtube": descricao,
                 "tags_youtube": json.dumps(tags, ensure_ascii=False),
                 "opcoes_titulo": json.dumps(opcoes_titulo, ensure_ascii=False),
                 "opcoes_texto_capa": json.dumps(opcoes_texto_capa, ensure_ascii=False),
@@ -613,8 +612,9 @@ class MetadadosService:
 
             meta.link_live_com_timestamp = link_live
             meta.canal_credito = projeto.canal_origem
-            meta.numero_serie = num_serie
-            meta.cor_serie = cor_serie
+            meta.numero_serie = corte.numero
+            meta.cor_serie = CORES_SERIE[(corte.numero - 1) % len(CORES_SERIE)]
+            await capitulos_do_corte.prender_os_da_ia(db, corte_id, meta, descricao, resultado)
             await db.commit()
 
     @staticmethod

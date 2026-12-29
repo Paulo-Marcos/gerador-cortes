@@ -57,7 +57,10 @@ def build_overlay_filter_string(
 
 # RN-34: o AAC passa do que o loudnorm entrega. O alvo fica abaixo do teto de
 # -1 dBTP do boletim para sobrar margem, e os 256k contêm o estouro do codificador.
-_LOUDNORM_YOUTUBE = "loudnorm=I=-14:TP=-1.5:LRA=11"
+# O `asetpts` refaz o relógio pela contagem de amostras, que está certa: ao esvaziar o que
+# guardava, o loudnorm carimba até 99 ms adiante e a voz atrasa nos últimos 3 s. Vale porque
+# o que entra já é contínuo (`FILTRO_AUDIO_SEM_LACUNAS`).
+_LOUDNORM_YOUTUBE = "loudnorm=I=-14:TP=-1.5:LRA=11,asetpts=N/SR/TB"
 _BITRATE_DO_AUDIO_FINAL = "256k"
 
 

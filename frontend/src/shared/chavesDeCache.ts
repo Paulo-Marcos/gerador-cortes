@@ -5,6 +5,7 @@
 export const corteKey = (id: string) => ['corte', id] as const;
 /** O status do bruto; o fim do render também o relê (RN-76). */
 export const statusBrutoKey = (id: string) => ['corte', id, 'status-bruto'] as const;
+export const metadataKey = (corteId: string) => ['metadado', corteId] as const;
 export const conferenciaDaOrigemKey = (id: string, versaoDoCorte: number) =>
   ['conferencia-da-origem', id, versaoDoCorte] as const;
 /** As rodadas das cenas (D-1071): seguem a versão do corte, como a conferência. */

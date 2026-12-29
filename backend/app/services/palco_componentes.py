@@ -30,6 +30,7 @@ from app.domain.canal import palco_componentes as dominio
 from app.domain.canal import palco_do_escopo
 from app.domain.canal.palco_componentes import PalcoComponentes
 from app.domain.compartilhado.erros import PedidoInvalido
+from app.domain.corte.marcas_do_corte import SEM_MARCAS
 from app.infrastructure import channel_assets_sync, palco_componentes_store
 from PIL import Image, UnidentifiedImageError
 
@@ -257,6 +258,18 @@ def imagem_servida_relativa(
 # --------------------------------------------------------------------------- #
 
 
+def marcas_do_render(componentes: PalcoComponentes) -> dict[str, Any]:
+    """As marcas do corte em render, que dão a cor do estilo limpo (RN-79).
+
+    Vazio no estilo atual, que não as usa: os props dele, e a chave de cache do
+    short que sai deles, continuam os de sempre.
+    """
+    if componentes.estilo != "limpo":
+        return {}
+    fixadas = channel_paths.MARCAS_DO_CORTE_NO_RENDER.get()
+    return {"marcas": json.loads(fixadas) if fixadas else SEM_MARCAS}
+
+
 def props_para_palco(
     *, db_path: Path | None = None, channel_id: str | None = None
 ) -> dict[str, Any]:
@@ -268,12 +281,13 @@ def props_para_palco(
     """
     componentes = ler(db_path=db_path, channel_id=channel_id)
     nome, handle = _identidade_do_canal()
-    return dominio.props_para_renderer(
+    props = dominio.props_para_renderer(
         componentes,
         nome_do_canal=nome,
         handle_do_canal=handle,
         imagem_servida=imagem_servida_relativa(componentes),
     )
+    return {**props, **marcas_do_render(componentes)}
 
 
 def _identidade_do_canal() -> tuple[str, str]:

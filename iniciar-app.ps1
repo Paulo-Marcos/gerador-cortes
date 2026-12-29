@@ -295,10 +295,13 @@ Encerra o supervisor da execucao anterior. Nao precisa ser delicado com os
 filhos: o dev.ps1 novo comeca limpando portas e processos deste checkout, e
 e esse mesmo caminho que ja rodava a cada boot.
 #>
+# Quem e filho de verdade: um orfao alheio pode so parecer ser.
+. (Join-Path $PSScriptRoot 'bin/dono-do-processo.ps1')
+
 <# Encerra o processo e TODOS os descendentes, das folhas para a raiz. #>
 function Stop-ArvoreDeProcessos {
     param([int]$ProcessId)
-    Get-CimInstance Win32_Process -Filter "ParentProcessId = $ProcessId" -ErrorAction SilentlyContinue |
+    Get-FilhosDoProcesso -ProcessId $ProcessId |
         ForEach-Object { Stop-ArvoreDeProcessos -ProcessId $_.ProcessId }
     try { Stop-Process -Id $ProcessId -Force -ErrorAction SilentlyContinue } catch {}
 }

@@ -101,6 +101,7 @@ export function ItemDoVideo({ item, posicao, total, semVideo, andou, arrastando,
         <Field rotulo="Pergunta que esta passagem responde">
           <Textarea
             name="pergunta"
+            placeholder="Vira capítulo no YouTube"
             rows={1}
             maxLength={TAMANHO_DA_PERGUNTA}
             className="min-h-[40px]"

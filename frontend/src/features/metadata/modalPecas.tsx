@@ -96,14 +96,19 @@ export function ModalActionButton({
   icon,
   onClick,
   children,
+  carregando,
+  disabled,
 }: {
-  icon: IconName;
+  /** Fora enquanto carrega: o botão já põe o girador. */
+  icon?: IconName;
   onClick: () => void;
+  carregando?: boolean;
+  disabled?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <Button type="button" variant="secundario" size="pq" onClick={onClick}>
-      <Icon name={icon} />
+    <Button type="button" variant="secundario" size="pq" onClick={onClick} carregando={carregando} disabled={disabled}>
+      {icon && <Icon name={icon} />}
       {children}
     </Button>
   );

@@ -1,10 +1,14 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useCorte } from '@/features/editor/useCortes';
 import type { PalcoDoEscopoEdicao } from '@/features/channels/api/canais';
-import { useGravarPalcoDoEscopo } from '@/features/channels/palcoDoEscopo';
+import { PALCO_DO_ESCOPO_KEY, useGravarPalcoDoEscopo } from '@/features/channels/palcoDoEscopo';
 import type { EstiloDoPalco } from '@/shared/palco/presetsPorEstilo';
 import type { PalcoShortPreset } from '@/types/presets';
+import { useApagarPalco } from './apagarPalco';
 import { usePalcoDoShort } from './PalcoDoShortNoModal';
+import type { PalcoLevado } from './leiturasDosPadroes';
+import { palcoLevadoKey } from './trocarPadrao';
 import { useGuardarPresetPadrao, type GuardaDePreset } from './useShortsDoCorte';
 
 // D-960: o preset do short leva o palco do estilo, e não só o arranjo.
@@ -37,13 +41,27 @@ export function corpoDoPalcoNoCorte(
   };
 }
 
+/** A gravação do palco no corte, com o preset de onde ele veio. */
+export function useLevarPalco(corteId: string) {
+  const gravar = useGravarPalcoDoEscopo();
+  return useMutation({
+    mutationKey: palcoLevadoKey(corteId),
+    // A falha não se vê em mais lugar nenhum: precisa durar mesmo com a tela fechada.
+    gcTime: Infinity,
+    mutationFn: ({ corpo }: PalcoLevado) => gravar.mutateAsync(corpo),
+  });
+}
+
 /** Grava no corte o palco do preset que virou o padrão dele. */
 export function useLevarPalcoDoPresetAoCorte(corteId: string) {
   const projetoId = useCorte(corteId).data?.projeto_id;
-  const gravar = useGravarPalcoDoEscopo();
+  const qc = useQueryClient();
+  const levar = useLevarPalco(corteId);
   return (payload: unknown) => {
     const corpo = corpoDoPalcoNoCorte(payload, { corteId, projetoId });
-    if (corpo) gravar.mutate(corpo);
+    // Quem chama já gravou a escolha: o preset é o que o corte segue agora.
+    const presetId = qc.getQueryData<{ palco_padrao: string }>(['shorts', 'palco-padrao', corteId])?.palco_padrao ?? '';
+    if (corpo) levar.mutate({ presetId, corpo });
   };
 }
 
@@ -86,12 +104,16 @@ export function usePalcoDoPresetEmEdicao(corteId: string, payloadDoPreset: unkno
 export function useGuardarPresetDePalco({
   corteId,
   editando,
+  jaEhPadrao,
   onClose,
 }: {
   corteId: string;
   editando: { id: string; nome: string } | null;
+  /** O corte já segue este preset: salvo, ele leva o palco ao corte mesmo sem "usar como padrão". */
+  jaEhPadrao: boolean;
   onClose: () => void;
 }) {
+  const qc = useQueryClient();
   const levar = useLevarPalcoDoPresetAoCorte(corteId);
   const levarAoSalvar = useRef<unknown>(null);
   const guarda = useGuardarPresetPadrao({
@@ -99,15 +121,25 @@ export function useGuardarPresetDePalco({
     corteId,
     editando,
     onClose: () => {
+      // RN-81: o corte que herda este preset lê dele o nome, o @ e o contorno.
+      void qc.invalidateQueries({ queryKey: PALCO_DO_ESCOPO_KEY });
       if (levarAoSalvar.current) levar(levarAoSalvar.current);
       onClose();
     },
   });
+  // RN-81: o do preset em geral não sabe quem o segue, e aqui apagar pode mudar outros cortes.
+  const { apagar, apagando, erro } = useApagarPalco();
   const salvar = (nome: string, payload: GuardaDePreset['payload'], virarPadrao: boolean) => {
-    levarAoSalvar.current = virarPadrao ? payload : null;
+    levarAoSalvar.current = virarPadrao || jaEhPadrao ? payload : null;
     return guarda.salvar(nome, payload, virarPadrao);
   };
-  return { ...guarda, salvar };
+  return {
+    ...guarda,
+    salvar,
+    apagando,
+    erro: guarda.erro ?? erro,
+    apagar: () => void (editando && apagar(editando, onClose)),
+  };
 }
 
 interface Opcao {

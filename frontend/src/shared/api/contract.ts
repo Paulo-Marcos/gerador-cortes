@@ -747,6 +747,7 @@ export interface paths {
         /**
          * Obter Palco Do Escopo
          * @description D-923: o palco que vale no corte (ou no projeto) para o tipo, e de onde ele vem.
+         *     `com_heranca` conta o palco do preset que os shorts do corte herdam (RN-81).
          */
         get: operations["obter_palco_do_escopo_api_channels__canal_id__palco_do_escopo_get"];
         /**
@@ -2743,6 +2744,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/frente-ao-canal/{video_id}/curva": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ler Curva De Retencao
+         * @description Quanto do público seguia assistindo em cada ponto do vídeo, e o normal do canal.
+         */
+        get: operations["ler_curva_de_retencao_api_frente_ao_canal__video_id__curva_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -2860,6 +2881,46 @@ export interface paths {
          *     trocar o PNG. Clicar duas vezes não empilha moldura.
          */
         post: operations["aplicar_moldura_thumbnail_api_metadados_corte__corte_id__aplicar_moldura_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/metadados/corte/{corte_id}/capitulos/consertar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Consertar Capitulos
+         * @description Acerta sozinho, uma vez, a lista antiga ou torta: os títulos ficam (RN-74).
+         */
+        post: operations["consertar_capitulos_api_metadados_corte__corte_id__capitulos_consertar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/metadados/corte/{corte_id}/capitulos/refazer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refazer Os Capitulos
+         * @description Troca a lista de capítulos por uma nova, e só ela (RN-74).
+         */
+        post: operations["refazer_os_capitulos_api_metadados_corte__corte_id__capitulos_refazer_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3372,8 +3433,71 @@ export interface paths {
         /** Atualizar Preset */
         put: operations["atualizar_preset_api_presets_layout__preset_id__put"];
         post?: never;
-        /** Deletar Preset */
+        /**
+         * Deletar Preset
+         * @description `so_se_livre` (RN-81): recusa apagar o palco que um corte, uma live ou o canal segue.
+         */
         delete: operations["deletar_preset_api_presets_layout__preset_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/presets/palco/padrao-da-live/{projeto_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Escolher Palco Padrao Da Live
+         * @description RN-81: o palco dos shorts dos cortes desta live que não escolheram o próprio; "" tira.
+         */
+        put: operations["escolher_palco_padrao_da_live_api_presets_palco_padrao_da_live__projeto_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/presets/palco/padrao-do-canal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Escolher Palco Padrao Do Canal
+         * @description RN-81: o palco dos shorts de todo corte que não herda um mais próximo; "" tira.
+         */
+        put: operations["escolher_palco_padrao_do_canal_api_presets_palco_padrao_do_canal_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/presets/palco/{preset_id}/quem-segue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ler Quem Segue O Palco
+         * @description RN-81: quantos cortes e lives, e se o canal, passam a herdar se o preset for apagado.
+         */
+        get: operations["ler_quem_segue_o_palco_api_presets_palco__preset_id__quem_segue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5800,6 +5924,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AberturaDoVideo */
+        AberturaDoVideo: {
+            /** Ficaram */
+            ficaram: number;
+            /** Normal */
+            normal: number | null;
+            /** Segundo */
+            segundo: number;
+        };
         /** AceitarAjusteRequest */
         AceitarAjusteRequest: {
             /** Depois */
@@ -5976,6 +6109,8 @@ export interface components {
              * @enum {string}
              */
             gravidade: "leve" | "media" | "grave";
+            /** Live Seg */
+            live_seg: number | null;
             /** Momento */
             momento: string;
             /** Rotulo */
@@ -6330,6 +6465,8 @@ export interface components {
             corte_id: string;
             /** Criado Em */
             criado_em: string | null;
+            /** Do Bruto Atual */
+            do_bruto_atual: boolean | null;
             /** Duracao Hms */
             duracao_hms: string;
             /** Duracao Seg */
@@ -6437,10 +6574,16 @@ export interface components {
          *     segundo em que estava. Vale até o operador remarcar.
          *     `video_sem_registro`: pelo mesmo motivo, não se sabe se o vídeo pronto mostra fala
          *     removida. Vale até renderizar de novo.
+         *     `previa_tem_removido`: o mesmo do vídeo, para a prévia do short ainda não renderizado.
+         *     `capa_fora_do_video`: o quadro da capa é de um trecho que o vídeo pronto já não mostra.
          */
         AvisoDoTrecho: {
+            /** Capa Fora Do Video */
+            capa_fora_do_video?: boolean;
             /** Fora Do Corte */
             fora_do_corte: boolean;
+            /** Previa Tem Removido */
+            previa_tem_removido?: boolean;
             /** Sem Registro */
             sem_registro: boolean;
             /** Video Sem Registro */
@@ -7039,6 +7182,11 @@ export interface components {
              */
             url: string;
         };
+        /** ConsertoResponse */
+        ConsertoResponse: {
+            /** Consertou */
+            consertou: boolean;
+        };
         /** ContaDoDestino */
         ContaDoDestino: {
             /** Conta Id */
@@ -7371,6 +7519,40 @@ export interface components {
             valor: number;
             /** Valor Default */
             valor_default: number;
+        };
+        /** CurvaDeRetencaoResponse */
+        CurvaDeRetencaoResponse: {
+            /** Duracao Seg */
+            duracao_seg: number;
+            /**
+             * Estado
+             * @enum {string}
+             */
+            estado: "pronta" | "na_fila" | "falhou" | "pouco_publico";
+            leitura: components["schemas"]["LeituraDaCurva"] | null;
+            /** Minimo De Views */
+            minimo_de_views: number;
+            /** Tenta De Novo Em */
+            tenta_de_novo_em: string | null;
+            tipo: components["schemas"]["TipoDeVideo"];
+            /** Titulo */
+            titulo: string;
+            /** Video Id */
+            video_id: string;
+        };
+        /**
+         * CurvaNormalDoCanal
+         * @description `pontos` nulo = ainda sem base; `faltam` diz quantas curvas a completariam.
+         */
+        CurvaNormalDoCanal: {
+            /** Base */
+            base: number;
+            /** Base Desde */
+            base_desde: string | null;
+            /** Faltam */
+            faltam: number;
+            /** Pontos */
+            pontos: number[] | null;
         };
         /** DecisaoSegmentoRequest */
         DecisaoSegmentoRequest: {
@@ -8259,6 +8441,11 @@ export interface components {
         /** ImportarMetaRequest */
         ImportarMetaRequest: {
             /**
+             * Chapters
+             * @default []
+             */
+            chapters: unknown[];
+            /**
              * Hashtags
              * @default []
              */
@@ -8280,6 +8467,11 @@ export interface components {
             sinopse: string;
             /** Titulo */
             titulo?: string | null;
+            /**
+             * Versao Da Fala
+             * @default
+             */
+            versao_da_fala: string;
         };
         /** ImportarPromptThumbnailRequest */
         ImportarPromptThumbnailRequest: {
@@ -8488,6 +8680,17 @@ export interface components {
              * @enum {string}
              */
             tipo: "completo" | "posicionamento" | "posicionamento_full" | "palco_short" | "gancho_short" | "capa_tiktok";
+        };
+        /** LeituraDaCurva */
+        LeituraDaCurva: {
+            abertura: components["schemas"]["AberturaDoVideo"];
+            normal: components["schemas"]["CurvaNormalDoCanal"];
+            /** Pontos */
+            pontos: number[];
+            /** Quedas */
+            quedas: components["schemas"]["MarcaDaCurva"][];
+            /** Seguram */
+            seguram: components["schemas"]["MarcaDaCurva"][];
         };
         /** LevantamentoDuracao */
         LevantamentoDuracao: {
@@ -8981,6 +9184,18 @@ export interface components {
              */
             situacao: "pronto" | "gerando" | "na_fila" | "falhou" | "sem_mapa" | "indisponivel";
         };
+        /**
+         * MarcaDaCurva
+         * @description Um trecho do vídeo; `variacao` negativa = fração do público que saiu nele.
+         */
+        MarcaDaCurva: {
+            /** Fim Seg */
+            fim_seg: number;
+            /** Inicio Seg */
+            inicio_seg: number;
+            /** Variacao */
+            variacao: number;
+        };
         /** MarcarPublicadoRequest */
         MarcarPublicadoRequest: {
             /** Youtube Url */
@@ -9039,10 +9254,18 @@ export interface components {
              * Format: date-time
              */
             atualizado_em?: string;
+            /** Avisos Dos Capitulos */
+            avisos_dos_capitulos?: string[];
             /** Canal Credito */
             canal_credito?: string;
             /** Candidato Shorts */
             candidato_shorts?: boolean;
+            /** Capa Tiktok Fora Do Video */
+            capa_tiktok_fora_do_video?: boolean;
+            /** Capitulos A Consertar */
+            capitulos_a_consertar?: boolean;
+            /** Conserto Que Nao Deu */
+            conserto_que_nao_deu?: string;
             /** Cor Serie */
             cor_serie?: string;
             /** Corte Id */
@@ -9062,6 +9285,8 @@ export interface components {
             is_fire: boolean;
             /** Link Live Com Timestamp */
             link_live_com_timestamp?: string;
+            /** Lives Sem Credito */
+            lives_sem_credito?: string[];
             /** Numero Serie */
             numero_serie?: number;
             /** Opcoes Texto Capa */
@@ -9444,6 +9669,19 @@ export interface components {
              */
             tipo: "horizontal" | "short";
         };
+        /** PalcoPadraoAcimaRequest */
+        PalcoPadraoAcimaRequest: {
+            /**
+             * Preset Id
+             * @default
+             */
+            preset_id: string;
+        };
+        /** PalcoPadraoAcimaResponse */
+        PalcoPadraoAcimaResponse: {
+            /** Preset Id */
+            preset_id: string;
+        };
         /** PalcoPadraoRequest */
         PalcoPadraoRequest: {
             /** Preset Id */
@@ -9451,14 +9689,38 @@ export interface components {
         };
         /** PalcoPadraoResponse */
         PalcoPadraoResponse: {
+            /** Ajustes A Mao */
+            ajustes_a_mao: string[];
+            /** Ajustes Do Corte */
+            ajustes_do_corte: boolean;
             /** Customizados */
             customizados: number;
+            /** Da Live */
+            da_live: string;
             /** Disponiveis */
             disponiveis: components["schemas"]["PresetDisponivel"][];
+            /** Do Canal */
+            do_canal: string;
+            herda: components["schemas"]["PalcoResolvidoResponse"];
             /** Nome */
             nome: string;
             /** Palco Padrao */
             palco_padrao: string;
+        };
+        /**
+         * PalcoResolvidoResponse
+         * @description Um palco e o nível que o escolheu; tudo vazio quando ninguém escolheu.
+         */
+        PalcoResolvidoResponse: {
+            /** Id */
+            id: string;
+            /** Nome */
+            nome: string;
+            /**
+             * Origem
+             * @enum {string}
+             */
+            origem: "live" | "canal" | "";
         };
         /** PaletaModel */
         PaletaModel: {
@@ -10196,6 +10458,20 @@ export interface components {
             /** Largura */
             largura: number;
         };
+        /**
+         * QuemSegueOPalcoResponse
+         * @description Quem passa a herdar se o preset for apagado.
+         */
+        QuemSegueOPalcoResponse: {
+            /** Canal */
+            canal: boolean;
+            /** Cortes */
+            cortes: number;
+            /** Cortes Com Ajustes */
+            cortes_com_ajustes: number;
+            /** Lives */
+            lives: number;
+        };
         /** RaiaDoLote */
         RaiaDoLote: {
             /** Aviso */
@@ -10853,6 +11129,8 @@ export interface components {
             projeto_titulo: string;
             /** Publicadas */
             publicadas: string[];
+            /** Saiu Sem Palco */
+            saiu_sem_palco: ("video" | "previa") | null;
             status: components["schemas"]["StatusShort"];
             /** Titulo */
             titulo: string;
@@ -10940,6 +11218,8 @@ export interface components {
             recortes_palco: {
                 [key: string]: components["schemas"]["RetanguloDoPalco"];
             };
+            /** Saiu Sem Palco */
+            saiu_sem_palco: ("video" | "previa") | null;
             /** Score */
             score: number;
             /** Segmentos */
@@ -10998,6 +11278,8 @@ export interface components {
              * @enum {string}
              */
             medida: "sem_medida" | "sem_sinal" | "medida";
+            /** Webcam Atrasada */
+            webcam_atrasada?: components["schemas"]["WebcamAtrasada"][] | null;
         };
         /** SincroniaLegendaRequest */
         SincroniaLegendaRequest: {
@@ -11170,6 +11452,16 @@ export interface components {
          * @description Onde cada corte aprovado está no caminho até a publicação.
          */
         StatusExportCorte: {
+            /**
+             * Avisos Do Envio
+             * @default []
+             */
+            avisos_do_envio: string[];
+            /**
+             * Capa Tiktok Fora Do Video
+             * @default false
+             */
+            capa_tiktok_fora_do_video: boolean;
             /**
              * Cenas Em Geracao
              * @default false
@@ -11879,6 +12171,20 @@ export interface components {
             lra_lu: number;
             /** Pico Dbtp */
             pico_dbtp: number;
+        };
+        /**
+         * WebcamAtrasada
+         * @description A live inteira com a webcam atrasada. O valor é aproximado, e o bruto não o corrige.
+         */
+        WebcamAtrasada: {
+            /** Atraso Ms */
+            atraso_ms: number;
+            /** Fim Seg */
+            fim_seg: number;
+            /** Inicio Seg */
+            inicio_seg: number;
+            /** Ja Corrige Ms */
+            ja_corrige_ms: number;
         };
         /** YouTubeUploadRequest */
         YouTubeUploadRequest: {
@@ -13551,6 +13857,7 @@ export interface operations {
                 projeto_id: string;
                 tipo: "horizontal" | "short";
                 corte_id?: string | null;
+                com_heranca?: boolean;
             };
             header?: never;
             path: {
@@ -16889,6 +17196,37 @@ export interface operations {
             };
         };
     };
+    ler_curva_de_retencao_api_frente_ao_canal__video_id__curva_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurvaDeRetencaoResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_api_health_get: {
         parameters: {
             query?: never;
@@ -17078,6 +17416,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MolduraAplicadaResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    consertar_capitulos_api_metadados_corte__corte_id__capitulos_consertar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                corte_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsertoResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refazer_os_capitulos_api_metadados_corte__corte_id__capitulos_refazer_post: {
+        parameters: {
+            query?: {
+                provider?: "claude" | "gemini";
+            };
+            header?: never;
+            path: {
+                corte_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MensagemResponse"];
                 };
             };
             /** @description Validation Error */
@@ -17987,7 +18389,9 @@ export interface operations {
     };
     deletar_preset_api_presets_layout__preset_id__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                so_se_livre?: boolean;
+            };
             header?: never;
             path: {
                 preset_id: string;
@@ -18002,6 +18406,105 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    escolher_palco_padrao_da_live_api_presets_palco_padrao_da_live__projeto_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projeto_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PalcoPadraoAcimaRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PalcoPadraoAcimaResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    escolher_palco_padrao_do_canal_api_presets_palco_padrao_do_canal_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PalcoPadraoAcimaRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PalcoPadraoAcimaResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ler_quem_segue_o_palco_api_presets_palco__preset_id__quem_segue_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                preset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuemSegueOPalcoResponse"];
+                };
             };
             /** @description Validation Error */
             422: {

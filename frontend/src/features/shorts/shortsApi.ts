@@ -137,7 +137,7 @@ export interface EnvioAssistido {
 const SEM_ESCOLHA: EnvioAssistido = { agendarPara: '', publicarSozinho: false };
 
 export type ShortIdentificado = Pick<ShortSugerido, 'id' | 'titulo'>;
-export type ShortPronto = ComOpcional<Schema<'ShortProntoResponse'>, 'aviso_do_trecho'>;
+export type ShortPronto = ComOpcional<Schema<'ShortProntoResponse'>, 'aviso_do_trecho' | 'saiu_sem_palco'>;
 export type PublicacaoRegistrada = Schema<'PublicacaoRegistrada'>;
 export type PalavraTranscrita = Schema<'PalavraDoBruto'>;
 export type TranscricaoDoBruto = Schema<'TranscricaoDoBrutoResponse'>;
@@ -242,6 +242,23 @@ export const shortsApi = {
     dados(
       api.PUT('/api/shorts/corte/{corte_id}/palco-padrao', { ...doCorte(corteId), body: { preset_id: presetId } }),
     ),
+
+  /** RN-81: o palco dos cortes da live que não escolheram o deles; '' tira. */
+  definirPalcoDaLive: (projetoId: string, presetId: string) =>
+    dados(
+      api.PUT('/api/presets/palco/padrao-da-live/{projeto_id}', {
+        params: { path: { projeto_id: projetoId } },
+        body: { preset_id: presetId },
+      }),
+    ),
+
+  /** RN-81: quem passa a herdar se este preset for apagado. */
+  quemSegueOPalco: (presetId: string) =>
+    dados(api.GET('/api/presets/palco/{preset_id}/quem-segue', { params: { path: { preset_id: presetId } } })),
+
+  /** RN-81: o palco de quem não herda um da live; '' tira. */
+  definirPalcoDoCanal: (presetId: string) =>
+    dados(api.PUT('/api/presets/palco/padrao-do-canal', { body: { preset_id: presetId } })),
 
   /** Todos os trechos voltam a seguir o palco padrão. Bordas e gancho ficam. */
   seguirPalcoPadrao: (corteId: string) =>

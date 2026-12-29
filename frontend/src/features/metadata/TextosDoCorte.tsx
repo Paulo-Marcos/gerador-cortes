@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Selo } from '@/components/ui/selo';
 import { Textarea } from '@/components/ui/textarea';
 import type { Corte } from '@/types/models';
+import { BotaoDeRefazer, RecadoDosCapitulos, recadoDosCapitulos } from './CapitulosDoCorte';
 import { ModalActionButton, ModalChip, ModalFieldLabel, SugestoesRecolhidas } from './modalPecas';
 import { resumoDosTextos, separarTags } from './resumoDosTextos';
 import { sanitizeDescription, type EstadoDoCard } from './useMetadataCard';
@@ -140,6 +141,7 @@ function CampoDoTextoDaCapa({ card, cut }: Props) {
 }
 
 function BlocoDeDescricao({ card }: { card: EstadoDoCard }) {
+  const { capitulos } = card;
   const idDescricao = useId();
   const idTags = useId();
   const { description, tagsText, save } = card;
@@ -167,10 +169,19 @@ function BlocoDeDescricao({ card }: { card: EstadoDoCard }) {
           ))}
         </span>
       </button>
+      <RecadoDosCapitulos meta={card.meta} capitulos={capitulos} />
       {aberto && (
         <div className="grid gap-3 border-t border-fio p-3">
-          <div>
-            <ModalFieldLabel htmlFor={idDescricao} label="Descrição (os capítulos são as linhas com tempo)" />
+          {/* A lista nova entra neste texto: o que se digitasse agora a apagaria. */}
+          <fieldset disabled={capitulos?.refazendo} className="min-w-0">
+            <ModalFieldLabel
+              htmlFor={idDescricao}
+              label="Descrição (os capítulos são as linhas com tempo)"
+              // Com recado, o botão está ao lado dele.
+              acao={
+                description && !recadoDosCapitulos(card.meta) ? <BotaoDeRefazer capitulos={capitulos} /> : undefined
+              }
+            />
             <Textarea name="descricao_youtube"
               id={idDescricao}
               rows={10}
@@ -179,7 +190,7 @@ function BlocoDeDescricao({ card }: { card: EstadoDoCard }) {
               onBlur={() => save({ descricao_youtube: sanitizeDescription(description) })}
               className="min-h-[240px] text-fg-2"
             />
-          </div>
+          </fieldset>
           <div>
             <ModalFieldLabel htmlFor={idTags} label="Tags (SEO oculto, separadas por vírgula)" />
             <Textarea name="tags_youtube"

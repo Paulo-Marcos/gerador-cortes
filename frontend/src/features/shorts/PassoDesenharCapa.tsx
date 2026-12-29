@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { GerarNoChatGPT } from '@/features/capa-chatgpt/GerarNoChatGPT';
+import { relerAvisoDaCapa } from './releituraDaCapa';
 import { capaDoShortKey } from './useShortsDoCorte';
 
 // O passo 2 da capa do short: desenhar a arte.
@@ -28,7 +29,10 @@ export function PassoDesenharCapa({ shortId, prompt, ocupado }: Props) {
         prompt={prompt}
         destino="short"
         alvoId={shortId}
-        aoConcluir={() => void qc.invalidateQueries({ queryKey: capaDoShortKey(shortId) })}
+        aoConcluir={() => {
+          void qc.invalidateQueries({ queryKey: capaDoShortKey(shortId) });
+          relerAvisoDaCapa(qc);
+        }}
         desabilitado={ocupado}
         className="mt-2 w-fit"
       />

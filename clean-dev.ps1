@@ -12,9 +12,8 @@ $projectPorts = @(8000, 4300, 3200, 3201)
 function Stop-ProcessTree {
     param([int]$ProcessId)
 
-    Get-CimInstance Win32_Process -Filter "ParentProcessId=$ProcessId" -ErrorAction SilentlyContinue | ForEach-Object {
+    Get-FilhosDoProcesso -ProcessId $ProcessId | ForEach-Object {
         Stop-ProcessTree -ProcessId $_.ProcessId
-        try { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } catch {}
     }
 
     try { Stop-Process -Id $ProcessId -Force -ErrorAction SilentlyContinue } catch {}

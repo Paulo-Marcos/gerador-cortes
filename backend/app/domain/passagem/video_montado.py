@@ -41,8 +41,44 @@ class VideoMontado:
         return [round(t, 1) for t in accumulate(duracoes[:-1], initial=0.0)]
 
     @property
+    def webcam_atrasada(self) -> list[tuple[float, float, int]]:
+        """Início, fim e atraso (ms), no tempo do vídeo, das passagens de uma live em que a
+        webcam atrasou do começo ao fim: a emenda não corrige isso (RN-56)."""
+        return [
+            (comeco, comeco + duracao_no_video(i.inicio_seg, i.fim_seg), atraso_ms)
+            for i, comeco in zip(self.itens, self.inicios, strict=True)
+            if (atraso_ms := (i.sincronia or {}).get("atraso_da_live_ms"))
+        ]
+
+    @property
     def duracao_seg(self) -> float:
         return round(sum(duracao_no_video(i.inicio_seg, i.fim_seg) for i in self.itens), 1)
+
+    @property
+    def perguntas(self) -> list[tuple[str, float, float]]:
+        """Cada pergunta do roteiro, e de que segundo a que segundo do vídeo ela vai (RN-77).
+
+        Vai do começo da passagem dela até a próxima pergunta, que é o capítulo no YouTube:
+        passagem sem pergunta segue no anterior. As de antes da primeira pergunta
+        entram no dela, porque o YouTube quer o primeiro capítulo em 00:00.
+        """
+        pares = zip(self.itens, self.inicios, strict=True)
+        marcos = [(inicio, item.pergunta) for item, inicio in pares if item.pergunta]
+        inicios = [0.0, *(inicio for inicio, _ in marcos[1:])]
+        fins = [*inicios[1:], self.duracao_seg]
+        return [
+            (pergunta, inicio, fim)
+            for (_, pergunta), inicio, fim in zip(marcos, inicios, fins, strict=False)
+        ]
+
+    def itens_no_trecho(self, inicio_seg: float, fim_seg: float) -> list[ItemDaMontagem]:
+        """As passagens que aparecem neste pedaço do vídeo."""
+        return [
+            item
+            for item, comeco in zip(self.itens, self.inicios, strict=True)
+            if comeco < fim_seg
+            and comeco + duracao_no_video(item.inicio_seg, item.fim_seg) > inicio_seg
+        ]
 
     def e_de(self, tema_id: str, itens: Sequence[ItemDaMontagem]) -> bool:
         """Se este roteiro daria este mesmo vídeo. A pergunta e o papel não mudam a imagem."""

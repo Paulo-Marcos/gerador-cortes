@@ -18,6 +18,8 @@ export function statusExportPendente(
     overlays_prontos: false,
     video_pronto: false,
     final_defasado: false,
+    avisos_do_envio: [],
+    capa_tiktok_fora_do_video: false,
     thumbnail_pronta: false,
     metadados_completos: false,
     pronto_publicar: false,

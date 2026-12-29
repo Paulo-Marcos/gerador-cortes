@@ -157,6 +157,35 @@ def passa_do_vies(atraso_ms: int | None) -> bool:
     return atraso_ms is not None and abs(atraso_ms) > _VIES_MAXIMO_MS
 
 
+def medir_atraso_da_live_inteira(
+    janelas: list[JanelaMedida], confianca_minima: float = _CONFIANCA_MINIMA
+) -> int:
+    """O atraso da camada que nunca esteve certa, na convenção do `Degrau`; 0 se não se sustenta.
+
+    É aproximado: sem trecho bom com que comparar, o viés do método não se desconta. Por
+    isso a RN-56 não o corrige, e a tela só avisa.
+
+    Um bloco forte sozinho aparece ao acaso numa live em que a webcam quase não fala. O nível
+    precisa da maioria dos blocos fortes e de dois sem janela em comum: vizinhos repetem dois
+    terços das janelas, e o ruído de um é o do outro. Em 100 lives simuladas só com ruído, os
+    falsos caíram de 37 para 1 (1 h) e de 67 para 4 (2h30), sem perder atraso de verdade.
+    """
+    blocos = _blocos_fortes(sorted(janelas, key=lambda j: j.inicio_seg), confianca_minima)
+    if not blocos:
+        return 0
+    base = _linha_de_base(blocos)
+    no_nivel = [b for b in blocos if abs(b.lag_ms - base) <= _TOLERANCIA_DE_NIVEL_MS]
+    maioria = len(no_nivel) * 2 > len(blocos)
+    independentes = no_nivel[-1].primeira - no_nivel[0].primeira >= _JANELAS_POR_BLOCO
+    atraso_ms = round(-base)
+    return atraso_ms if maioria and independentes and passa_do_vies(atraso_ms) else 0
+
+
+def falta_confirmar_o_atraso(camada: dict[str, Any]) -> bool:
+    """Medida de antes de `atraso_da_live_ms` existir que sugere atraso na live inteira."""
+    return "atraso_da_live_ms" not in camada and passa_do_vies(camada.get("atraso_normal_ms"))
+
+
 def listar_instantes_das_janelas(duracao_seg: float, espaco_seg: float = 60.0) -> list[float]:
     """Onde começam as janelas de 20 s: uma por minuto, sem passar do fim."""
     ultimo = duracao_seg - DURACAO_DA_JANELA_SEG

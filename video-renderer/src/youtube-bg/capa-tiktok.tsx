@@ -9,6 +9,7 @@ import {
   type ChromeOpts,
 } from "./chrome";
 import { CapaTikTokLimpa } from "./capa-tiktok-limpa";
+import type { MarcasDoCorte } from "./luzes-do-palco";
 import {
   corpoQueCabe,
   ENTRELINHA,
@@ -58,6 +59,8 @@ export type CapaTikTokProps = {
   estilo?: "atual" | "limpo";
   /** O fundo do estilo limpo (`FUNDOS_DO_LIMPO`); o atual usa `fundo`. */
   fundoLimpo?: string;
+  /** D-1343: as marcas do corte dão a cor do estilo limpo, como no palco. */
+  marcas?: MarcasDoCorte;
   fundo: YoutubeBackgroundId;
   /** 2-3 palavras, já normalizadas e em caixa alta pelo backend. */
   etiqueta: string;

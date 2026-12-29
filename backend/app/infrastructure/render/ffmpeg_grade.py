@@ -13,6 +13,7 @@ from pathlib import Path
 
 from app.infrastructure.render.ffmpeg_basic import FILTRO_AUDIO_SEM_LACUNAS
 from app.infrastructure.render.ffmpeg_common import _CANVAS_NORMALIZE, _ffmpeg_filter_thread_args
+from app.infrastructure.render.imagem_no_zero import comecar_a_imagem_no_zero
 from app.infrastructure.render.palco_derivados import PalcoDerivados
 from app.infrastructure.render.video_encoder import (
     VideoEncoder,
@@ -122,8 +123,7 @@ def _build_grade_plan_segmentado(
             fg_png: Path | None = None
             derivado: PalcoDerivados | None = None
         else:
-            # A janela do segmento vira [0, dur] após o input-seek (PTS começa em
-            # ~0); a região cobre o segmento inteiro.
+            # Após o input-seek, a janela do segmento vira [0, dur], toda da região.
             region_rel = {**layout.shared_regions[ridx], "inicio": 0.0, "fim": dur}
             fg_png = layout.fg_paths_por_regiao[ridx]
             derivado = layout.derivado_da_regiao(ridx)
@@ -221,8 +221,9 @@ def _build_grade_segment_cmd(
         )
     else:
         filt = build_cinematic_grade_layout_filter(spec.filtro_vf, [], hwaccel_decode=False)
-    # Composite de 1 região por segmento → RAM levíssima; libera TODOS os núcleos
-    # no filtro (o composite na CPU é o gargalo da grade). `default=0` = sem teto.
+    if tem_regiao:
+        filt = comecar_a_imagem_no_zero(filt)  # RN-83
+    # 1 região por segmento → RAM levíssima: libera TODOS os núcleos (`default=0`).
     cmd += [*_ffmpeg_filter_thread_args(default=0), "-filter_complex", filt, "-map", "[vout]"]
 
     cmd += [
@@ -236,8 +237,7 @@ def _build_grade_segment_cmd(
         *argumentos_codec_qualidade(
             spec.encoder, preset="veryfast", global_quality=spec.global_quality
         ),
-        # GOP fixo + sem B-frames: cada segmento começa com keyframe (IDR) e é
-        # auto-contido → concat demuxer com `-c copy` costura sem recodificar.
+        # GOP fixo + sem B-frames: segmento auto-contido, que o concat costura com `-c copy`.
         "-g",
         "30",
         "-keyint_min",

@@ -17,6 +17,12 @@ export const metadadosApi = {
   atualizarMetadado: (corteId: string, patch: MetadadoPatch) =>
     dados(api.PATCH('/api/metadados/corte/{corte_id}', { ...doCorte(corteId), body: patch })),
 
+  consertarCapitulos: (corteId: string) =>
+    dados(api.POST('/api/metadados/corte/{corte_id}/capitulos/consertar', doCorte(corteId))),
+
+  refazerCapitulos: (corteId: string) =>
+    dados(api.POST('/api/metadados/corte/{corte_id}/capitulos/refazer', doCorte(corteId))),
+
   toggleFireMeta: (corteId: string) =>
     dados(api.POST('/api/metadados/corte/{corte_id}/toggle-fire', doCorte(corteId))),
 

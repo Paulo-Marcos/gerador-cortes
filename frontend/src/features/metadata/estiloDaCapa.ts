@@ -68,12 +68,18 @@ export function blocosVisiveis(painel: PainelDaCapa): Record<string, Retangulo> 
  * Os props da composição do renderer para a prévia — os mesmos do PNG. A arte
  * vem à parte: só o GET a traz, a prévia do rascunho não a repete.
  */
-export function propsDaPrevia(painel: PainelDaCapa, etiqueta: string, arte: string): CapaTikTokProps {
+export function propsDaPrevia(
+  painel: PainelDaCapa,
+  etiqueta: string,
+  arte: string,
+  marcas?: CapaTikTokProps['marcas'],
+): CapaTikTokProps {
   const { arte: faixaDaArte, ...faixas } = painel.efetivo.faixas;
   const visiveis = painel.efetivo.visiveis;
   return {
     estilo: painel.efetivo.estilo === 'limpo' ? 'limpo' : 'atual',
     fundoLimpo: painel.efetivo.fundo,
+    marcas,
     fundo: painel.fundo_do_atual as CapaTikTokProps['fundo'],
     etiqueta: etiqueta.toUpperCase(),
     selo: painel.cabecalho.handle,

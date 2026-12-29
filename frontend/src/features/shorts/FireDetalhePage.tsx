@@ -5,8 +5,7 @@
 //
 // O layout segue disso. À ESQUERDA o material (o bruto, o palco como vai sair,
 // a régua); à DIREITA as decisões (o palco do corte e os candidatos). Olhar e
-// decidir são movimentos diferentes, e misturá-los foi o que produziu a parede
-// de botões que o operador reclamou (D-492).
+// decidir são movimentos diferentes: misturados, viraram uma parede de botões (D-492).
 //
 // D-582: e é essa mesma divisão que dá os arquivos. A página ficou com o que
 // os quatro blocos COMPARTILHAM — o player, o candidato em foco, o histórico
@@ -27,6 +26,7 @@ import { CabecalhoDoFire } from './CabecalhoDoFire';
 import { ColunaDeDecisoes } from './ColunaDeDecisoes';
 import { PainelDaRegua } from './PainelDaRegua';
 import { PlayerDoBruto } from './PlayerDoBruto';
+import { useUltimoPlano } from './relerOPlano';
 import { LegendaDoCanal } from './LegendaPrevia';
 import { lugarDaLegenda } from './previaLegenda';
 import { efetivos, type Segmento } from './segmentosDoShort';
@@ -80,7 +80,7 @@ export default function FireDetalhePage() {
   const [definindoPalco, setDefinindoPalco] = useState(false);
   const [escrevendoGancho, setEscrevendoGancho] = useState(false);
   // D-594: o editor de preset aberto pelo menu de padrões. `id: null` = novo;
-  // o estado inteiro nulo = fechado.
+  // o estado inteiro nulo = fechado. Aberto, ele cobre o trecho, e o Ctrl+Z se cala.
   const [presetDePalco, setPresetDePalco] = useState<{ id: string | null } | null>(null);
   const [presetDeGancho, setPresetDeGancho] = useState<{ id: string | null } | null>(null);
 
@@ -127,12 +127,14 @@ export default function FireDetalhePage() {
   const fire = fires.data?.fires.find((f) => f.corte_id === corteId);
   const palcoDoShort = usePalcoDoShort(emQuadro?.id ?? null, emQuadro?.arranjo_palco ?? '');
   const duracaoRegua = duracaoVideo || fire?.duracao_seg || 0;
-  const temPalco = (palcoDoShort.data?.recortes.length ?? 0) > 0;
+  // Para mostrar: segue o anterior deste trecho enquanto o novo não chega.
+  const planoDoTrecho = useUltimoPlano(emQuadro?.id, palcoDoShort.data, palcoDoShort);
+  const temPalco = (planoDoTrecho?.recortes.length ?? 0) > 0;
   const palcoNaTela = temPalco && verPalco;
   // D-500: durante o arraste o backend resolve um plano hipotético; a tela
   // desenha esse, e volta ao gravado assim que ele chega.
   const simulacao = useSimulacaoDePalco(emQuadro?.id ?? null);
-  const planoNaTela = simulacao.simulado ?? palcoDoShort.data;
+  const planoNaTela = simulacao.simulado ?? planoDoTrecho;
 
   // O rascunho vive até o plano GRAVADO chegar — ou até a gravação falhar, e aí
   // manter o desenho seria mostrar um ajuste que o banco não tem.
@@ -259,8 +261,8 @@ export default function FireDetalhePage() {
     shortcutFromRegistry('shorts.speedDown', () => ajustarVelocidade(-0.25)),
     shortcutFromRegistry('shorts.speedUp', () => ajustarVelocidade(0.25)),
     shortcutFromRegistry('shorts.alternarVelocidade', alternarVelocidade),
-    shortcutFromRegistry('shorts.undo', edicao.desfazer),
-    shortcutFromRegistry('shorts.redo', edicao.refazer),
+    shortcutFromRegistry('shorts.undo', () => presetDePalco || presetDeGancho || edicao.desfazer()),
+    shortcutFromRegistry('shorts.redo', () => presetDePalco || presetDeGancho || edicao.refazer()),
     shortcutFromRegistry('shorts.salvar', edicao.confirmarSalvo),
   ]);
 
@@ -304,8 +306,8 @@ export default function FireDetalhePage() {
           inicioSeg={emQuadro.inicio_seg}
           fimSeg={emQuadro.fim_seg}
           tempoAtualSeg={tempoAtual}
-          cor={emQuadro.legenda_cor}
-          fonte={emQuadro.legenda_fonte}
+          cor={emQuadro.legenda_cor || planoNaTela?.legenda_cor}
+          fonte={emQuadro.legenda_fonte || planoNaTela?.legenda_fonte}
           // D-604: a colagem, para a legenda não ler a fala do buraco e o tempo
           // do player ser traduzido pelo mapa dos segmentos.
           segmentos={emQuadro.segmentos}
@@ -336,7 +338,6 @@ export default function FireDetalhePage() {
         // exatamente a altura desse cabecalho. Com o conteudo rolando dentro
         // (D-499), a ultima linha ficava inalcancavel. No workbench a pagina ja
         // recebe a altura do pai, e `h-full` continua certo.
-        'h-full',
       )}
     >
       <FireChrome corteId={corteId} fire={fire} estado={edicao.estado} />
@@ -361,10 +362,7 @@ export default function FireDetalhePage() {
       />
 
       <div
-        className={cn(
-          'grid min-h-0 flex-1 gap-4 overflow-hidden lg:grid-cols-[minmax(0,1fr)_400px]',
-          '',
-        )}
+        className="grid min-h-0 flex-1 gap-4 overflow-hidden lg:grid-cols-[minmax(0,1fr)_400px]"
       >
         {/* ── Material: o que existe para olhar ───────────────────────── */}
         <section className="flex min-h-0 flex-col gap-3">
@@ -376,6 +374,8 @@ export default function FireDetalhePage() {
             temPalco={temPalco}
             palcoNaTela={palcoNaTela}
             planoNaTela={planoNaTela}
+            leitura={verPalco ? palcoDoShort : undefined}
+            onMarcarJanela={(id) => (id ? setPresetDePalco({ id }) : setDefinindoPalco(true))}
             legenda={legenda}
             onMetadados={({ largura, altura, duracao }) => {
               setDimensoes({ largura, altura });
@@ -433,10 +433,10 @@ export default function FireDetalhePage() {
           onClose={() => setDefinindoPalco(false)}
           short={emQuadro}
           corteId={corteId}
-          plano={palcoDoShort.data ?? null}
+          plano={palcoDoShort.data ?? null} leitura={palcoDoShort}
           fonte={{ largura: dimensoes.largura, altura: dimensoes.altura }}
           video={video}
-          ocupado={edicao.ocupado}
+          ocupado={edicao.ocupado} gravacaoFalhou={edicao.estado === 'falhou'}
           tempoAtualSeg={tempoAtual}
           onAplicar={(mudanca) => edicao.gravar(emQuadro.id, mudanca)}
         />
@@ -446,7 +446,7 @@ export default function FireDetalhePage() {
           open={escrevendoGancho}
           onClose={() => setEscrevendoGancho(false)}
           short={emQuadro}
-          plano={palcoNaTela ? (palcoDoShort.data ?? null) : null}
+          plano={palcoNaTela ? planoDoTrecho : null}
           video={video}
           palavras={transcricao.data?.palavras ?? []}
           ocupado={edicao.ocupado}
@@ -484,7 +484,7 @@ export default function FireDetalhePage() {
           corteId={corteId}
           presetId={presetDeGancho.id}
           amostra={emQuadro}
-          plano={palcoNaTela ? (palcoDoShort.data ?? null) : null}
+          plano={palcoNaTela ? planoDoTrecho : null}
           video={video}
           palavras={transcricao.data?.palavras ?? []}
         />

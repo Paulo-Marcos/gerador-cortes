@@ -8,6 +8,7 @@ operador vê: onde a câmera ou a tela saiu de sincronia e o que o bruto faz a r
 from __future__ import annotations
 
 import json
+from itertools import groupby
 from pathlib import Path
 from typing import Any
 
@@ -47,7 +48,46 @@ async def obter_sincronia_do_corte(corte_id: str) -> dict[str, Any]:
                 for nome, recorte in obter_recortes_das_camadas(corte, projeto).items()
             },
             "automaticas": _listar_automaticas(corte, projeto, medida) if medida else [],
+            "webcam_atrasada": _listar_webcam_atrasada(corte, projeto, medida),
         }
+
+
+def _listar_webcam_atrasada(
+    corte: Corte, projeto: Projeto, medida: dict[str, Any] | None
+) -> list[dict[str, Any]]:
+    """Onde o corte vem de uma live com a webcam atrasada do começo ao fim (RN-56).
+
+    No vídeo montado, uma por passagem: cada live tem o seu atraso, e a emenda já gravou a
+    correção dos degraus. Na live, uma por correção: `ja_corrige_ms` é o que o bruto faz ali.
+    """
+    inicio, fim = _intervalo_dentro_do_video(corte, projeto)
+    if projeto.video_montado:
+        return [
+            _atrasada(max(de, inicio), min(ate, fim), atraso_ms, 0)
+            for de, ate, atraso_ms in projeto.video_montado.webcam_atrasada
+            if de < fim and ate > inicio
+        ]
+    if medida is None or not (atraso_ms := medida["camadas"]["webcam"].get("atraso_da_live_ms")):
+        return []
+    desvios = mesclar_desvios_sobrepostos(_desvios_do_corte(corte, corte.id))
+    segmentos = sorted(_segmentos_do_bruto(corte, inicio, fim, desvios))
+    corrigidos = zip(segmentos, listar_atrasos_da_webcam(medida, segmentos), strict=True)
+    # Os trechos vizinhos com a mesma correção são um só: o que sai do bruto entre eles não
+    # precisa de parte, e um corte aceita poucas.
+    vizinhos = [
+        (ja_corrige_ms, [segmento for segmento, _ in grupo])
+        for ja_corrige_ms, grupo in groupby(corrigidos, key=lambda par: par[1])
+    ]
+    return [_atrasada(g[0][0], g[-1][1], atraso_ms, ja) for ja, g in vizinhos]
+
+
+def _atrasada(inicio: float, fim: float, atraso_ms: int, ja_corrige_ms: int) -> dict[str, Any]:
+    return {
+        "inicio_seg": inicio,
+        "fim_seg": fim,
+        "atraso_ms": atraso_ms,
+        "ja_corrige_ms": ja_corrige_ms,
+    }
 
 
 def _ler_medida(projeto: Projeto) -> dict[str, Any] | None:

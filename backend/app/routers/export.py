@@ -17,7 +17,7 @@ from app.routers.errors import erro_interno
 from app.routers.export_schemas import MarcarPublicadoRequest, YouTubeUploadRequest
 
 # Via o service de configurações: o router não fala com a infraestrutura (D-696).
-from app.services import agenda_youtube_em_voo, envio_unico
+from app.services import agenda_youtube_em_voo, descricao_do_envio, envio_unico
 from app.services.app_settings import FILTROS_CINEMA
 from app.services.bruto_defasado import bruto_ficou_para_tras, sincronia_ficou_para_tras
 from app.services.cancelamento_jobs import (
@@ -25,6 +25,7 @@ from app.services.cancelamento_jobs import (
     JobNaoEstaEmVoo,
     cancelar_job,
 )
+from app.services.capa_fora_do_video import capa_tiktok_fora_do_video
 from app.services.cenas_em_geracao import esta_gerando
 from app.services.colunas_do_status import COLUNAS_DO_STATUS
 from app.services.export import ExportService
@@ -123,6 +124,14 @@ async def status_export(projeto_id: str, db: AsyncSession = Depends(get_db)):
     # D-651/D-645: a varredura de disco (um `exists` e um `glob` por corte) sai do
     # event loop. São dezenas de idas ao disco numa rota que a tela repete.
     artefatos = await asyncio.to_thread(_artefatos_de_cada_corte, cortes)
+    avisos = {
+        c.id: await descricao_do_envio.avisos(metadados.get(c.id), c)
+        for c in cortes
+        if artefatos[c.id][0]
+    }
+    capas_de_fora = await asyncio.to_thread(
+        lambda: {c.id for c in cortes if capa_tiktok_fora_do_video(metadados.get(c.id), c)}
+    )
 
     items = []
     for corte in cortes:
@@ -139,6 +148,8 @@ async def status_export(projeto_id: str, db: AsyncSession = Depends(get_db)):
                 "overlays_prontos": overlays_prontos,
                 "video_pronto": final_pronto,
                 "final_defasado": final_defasado,
+                "avisos_do_envio": avisos.get(corte.id, []),
+                "capa_tiktok_fora_do_video": corte.id in capas_de_fora,
                 "thumbnail_pronta": bool(meta and meta.thumbnail_path),
                 "metadados_completos": bool(
                     meta and meta.titulo_youtube and meta.descricao_youtube

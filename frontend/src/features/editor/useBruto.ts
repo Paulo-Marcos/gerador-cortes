@@ -1,10 +1,12 @@
 import { useEffect } from 'react';
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/components/ui/toaster';
-import { statusBrutoKey } from '@/shared/chavesDeCache';
+import { metadataKey, statusBrutoKey } from '@/shared/chavesDeCache';
 import type { StatusBrutoResponse } from '@/types/models';
 import { brutoApi, type GerarBrutoOpcoes } from './api/bruto';
 import { invalidaCorte, useCorte } from './useCortes';
+import { esperarNotaNova } from './avaliacao/useAvaliacaoBruto';
+import { brutoEmAndamento } from './statusDoBruto';
 import { atualizarLegendasDoCorte } from '@/features/shorts/legendasDoCorte';
 import { mensagemErro } from '@/lib/mensagemErro';
 
@@ -12,12 +14,10 @@ import { mensagemErro } from '@/lib/mensagemErro';
 
 export { statusBrutoKey };
 
-const emAndamento = (status?: string) => status === 'processando' || status === 'cortando';
-
 /** D-1008: a geração leva minutos e o toast dura segundos; quem fica dizendo
  * que o bruto está sendo processado é o selo do player. */
 export function seloDoPlayer(brutoPronto: boolean, status?: string) {
-  if (emAndamento(status)) return 'BRUTO · processando…';
+  if (brutoEmAndamento(status)) return 'BRUTO · processando…';
   return brutoPronto ? 'BRUTO · pronto' : 'VÍDEO ORIGINAL';
 }
 
@@ -44,7 +44,13 @@ export function avisarSeBrutoOcupado(
 export async function buscarStatusBruto(qc: QueryClient, corteId: string) {
   const antes = qc.getQueryData<StatusBrutoResponse>(statusBrutoKey(corteId))?.status;
   const agora = await brutoApi.statusClipBruto(corteId);
-  if (emAndamento(antes) && !emAndamento(agora.status)) void atualizarLegendasDoCorte(qc, corteId);
+  if (brutoEmAndamento(antes) && !brutoEmAndamento(agora.status)) {
+    void atualizarLegendasDoCorte(qc, corteId);
+    // RN-74: a troca do bruto reescreve o tempo dos capítulos na descrição.
+    void qc.invalidateQueries({ queryKey: metadataKey(corteId) });
+    // D-1344: o bruto que ficou pronto é avaliado em seguida, e a nota chega depois dele.
+    if (agora.status === 'pronto') esperarNotaNova(qc, corteId);
+  }
   return agora;
 }
 
@@ -61,10 +67,10 @@ export function useStatusBruto(corteId: string | undefined) {
     queryKey: statusBrutoKey(corteId ?? ''),
     queryFn: () => buscarStatusBruto(qc, corteId!),
     enabled: !!corteId,
-    // Polling enquanto o backend processa ('cortando' é o valor real enviado).
+    // Polling enquanto o backend processa.
     // 2,5s para o botão liberar logo que o vídeo fica pronto (antes era 15s).
     refetchInterval: (query) => {
-      return emAndamento(query.state.data?.status) ? 2_500 : false;
+      return brutoEmAndamento(query.state.data?.status) ? 2_500 : false;
     },
   });
 }

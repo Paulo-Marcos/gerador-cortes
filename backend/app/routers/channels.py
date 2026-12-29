@@ -145,26 +145,24 @@ async def obter_palco_do_escopo(
     projeto_id: str,
     tipo: Literal["horizontal", "short"],
     corte_id: str | None = None,
+    com_heranca: bool = False,
 ):
-    """D-923: o palco que vale no corte (ou no projeto) para o tipo, e de onde ele vem."""
+    """D-923: o palco que vale no corte (ou no projeto) para o tipo, e de onde ele vem.
+    `com_heranca` conta o palco do preset que os shorts do corte herdam (RN-81)."""
     _identidade_para_o_palco(canal_id)
-    return _palco_do_escopo(canal_id, palco_por_escopo.resolver(projeto_id, corte_id, tipo))
+    consulta = palco_por_escopo.consultar(projeto_id, corte_id, tipo, com_heranca=com_heranca)
+    return _palco_do_escopo(canal_id, await consulta)
 
 
 @router.put("/{canal_id}/palco/do-escopo", response_model=PalcoDoEscopoResponse)
 async def gravar_palco_do_escopo(canal_id: str, body: PalcoDoEscopoRequest):
     """D-923: ajusta o palco só do projeto ou só do corte — o do canal não muda."""
     _identidade_para_o_palco(canal_id)
-    alvo = body.projeto_id if body.escopo == "projeto" else body.corte_id
-    if not alvo:
+    if not (body.projeto_id if body.escopo == "projeto" else body.corte_id):
         raise HTTPException(status_code=422, detail="Escopo de corte sem corte_id.")
     componentes = body.componentes.model_dump(exclude_none=True) if body.componentes else None
-    palco_por_escopo.gravar_escolha(
-        body.escopo, alvo, body.tipo, componentes, projeto_id=body.projeto_id
-    )
-    return _palco_do_escopo(
-        canal_id, palco_por_escopo.resolver(body.projeto_id, body.corte_id, body.tipo)
-    )
+    alvo = (body.escopo, body.projeto_id, body.corte_id, body.tipo)
+    return _palco_do_escopo(canal_id, await palco_por_escopo.gravar_com_heranca(*alvo, componentes))
 
 
 @router.post("/{canal_id}/palco/imagem", response_model=PalcoComponentesResponse)

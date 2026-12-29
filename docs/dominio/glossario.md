@@ -67,7 +67,7 @@ gancho é um só, ancorado no zero.
 | **Palco** | A composição do quadro final: um fundo próprio com as regiões do vídeo coladas em slots. Troca "cópia de pixel da live" por "recomposição". | `domain/short/palco_short.py`; `Corte.palco_padrao` |
 | **Recorte** | Uma região do quadro com destino definido: **de onde sai** (o crop, vindo do preset do canal) e **para onde vai** (o slot, vindo do modelo). | `domain/short/palco_short.py` (`Recorte`) |
 | **Slot** | O lugar no quadro final onde um recorte é colado. Muda entre 16:9 e 9:16; o crop não. | `domain/short/palco_short.py` (`Slot`) |
-| **Palco padrão** | O palco do corte, herdado **ao vivo** pelos shorts dele (RN-11). | `Corte.palco_padrao`; `services/palco_shorts.py` |
+| **Palco padrão** | O palco que os shorts herdam **ao vivo** (RN-11): o do corte, senão o da live, senão o do canal (RN-81). | `Corte.palco_padrao`, `Projeto.palco_padrao`, `palco_padrao_do_canal` no `settings.db`; `services/palco_padrao.py` |
 
 ### Fire e candidato a shorts
 

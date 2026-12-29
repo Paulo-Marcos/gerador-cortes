@@ -3,6 +3,8 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Modal } from '@/components/ui/modal';
 import type { EstiloDaCapaTiktok } from '@/types/presets';
+import { useCorte } from '@/features/editor/useCortes';
+import { marcasDoCorte } from '@/shared/palco/marcasDoCorte';
 import { mensagemErro } from '@/lib/mensagemErro';
 import { ComponentesDaCapa, EscolhaDoEstilo } from './ControlesDaCapa';
 import { comPosicao, rascunhoDoSalvo } from './estiloDaCapa';
@@ -45,6 +47,7 @@ export function EstiloDaCapaModal({
   onSalvou,
 }: Props) {
   const alvo = { corteId };
+  const corte = useCorte(open ? corteId : undefined).data;
   const salvo = useEstiloDaCapa(alvo);
   const [rascunho, setRascunho] = useState<EstiloDaCapaTiktok | null>(null);
   const atual = rascunho ?? (salvo.data ? rascunhoDoSalvo(salvo.data.salvo) : null);
@@ -103,6 +106,7 @@ export function EstiloDaCapaModal({
             painel={painel}
             etiqueta={etiqueta}
             arte={salvo.data?.arte ?? ''}
+            marcas={marcasDoCorte(corte)}
             onSoltar={(componente, retangulo) => setRascunho(comPosicao(atual, componente, retangulo))}
           />
           <div className="grid min-w-[260px] flex-1 content-start gap-4">

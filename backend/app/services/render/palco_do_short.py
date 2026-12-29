@@ -50,6 +50,16 @@ async def palco_em_png(palco: dict):
     return await palco_short_png.obter(textura_do_short(palco), janelas)
 
 
+def saiu_sem_palco(plano: object, moldura: list, palco_png: object) -> bool:
+    """O gerador do PNG falhou, e o short sai só com as faixas (D-1347).
+
+    Não é falha a moldura desligada (`moldura` vazia), que é escolha do operador, nem o
+    corte sem região: ali o render recorta o quadro cru e não usa o PNG, e renderizar de
+    novo daria no mesmo.
+    """
+    return plano is not None and bool(moldura) and palco_png is None
+
+
 def textura_do_short(palco: dict) -> str:
     """A textura escolhida para este short, ou a padrao do canal (D-552).
 

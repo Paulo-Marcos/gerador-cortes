@@ -123,6 +123,7 @@ def _descrever(
         # RN-73: a do vídeo pronto, que não muda quando o bruto é trocado.
         "duracao_seg": round(duracao_do_video(short), 2),
         "aviso_do_trecho": ler_aviso(short),
+        "saiu_sem_palco": short.saiu_sem_palco,
         "corte_numero": origem.corte_numero,
         "corte_titulo": origem.corte_titulo,
         "projeto_id": origem.projeto_id,

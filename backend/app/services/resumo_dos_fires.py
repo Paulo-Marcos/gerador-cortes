@@ -135,7 +135,7 @@ async def edicao_por_corte(db: AsyncSession, corte_ids: list[str]) -> dict[str, 
       - o trecho foi marcado a mao (`origem = manual`);
       - o gancho da abertura foi escrito;
       - o palco deste trecho foi mexido — arranjo, recorte, ajuste, textura,
-        preset aplicado ou cor/fonte da legenda.
+        preset aplicado, janela da tela cheia, ou cor, fonte e lugar da legenda.
 
     Nenhum deles nasce preenchido pela geracao: `registrar_sugestoes` cria o
     candidato com status `sugerido`, origem `ia` e os campos de palco vazios.
@@ -150,7 +150,14 @@ async def edicao_por_corte(db: AsyncSession, corte_ids: list[str]) -> dict[str, 
         func.coalesce(Short.arranjo_palco, "") != "",
         func.coalesce(Short.palco_short_preset, "") != "",
         func.coalesce(Short.fundo_editorial, "") != "",
+        func.coalesce(Short.janela_cheia, "") != "",
+        func.coalesce(Short.palco_preset, "") != "",
         func.coalesce(Short.legenda_cor, "") != "",
+        func.coalesce(Short.legenda_fonte, "") != "",
+        # Zero e "herda": o lugar que alguem escolheu e sempre maior.
+        func.coalesce(Short.legenda_x, 0) > 0,
+        func.coalesce(Short.legenda_y, 0) > 0,
+        func.coalesce(Short.legenda_largura, 0) > 0,
         func.coalesce(Short.recortes_palco, "{}") != "{}",
         func.coalesce(Short.ajustes_palco, "{}") != "{}",
     )

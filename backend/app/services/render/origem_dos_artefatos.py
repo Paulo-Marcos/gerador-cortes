@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core.channel_paths import PALCO_DO_CORTE_NO_RENDER, projetos_dir
+from app.domain.compartilhado.tempo_da_live import Trecho
 from app.domain.corte.youtube_layout import regioes_compartilhadas, resolver_layout_em_cascata
 from app.infrastructure import trechos_do_bruto
 from app.infrastructure.worker_queue import escrever_json_atomico
@@ -91,7 +92,11 @@ def _componentes_do_palco(layout: dict, duracao: float) -> dict[str, Any] | None
     imagem = palco_componentes.imagem_para_servir(palco_componentes.ler())
     # A imagem trocada na tela de Canais mantém o nome do arquivo: o que muda é o conteúdo.
     digital = hashlib.sha256(imagem.read_bytes()).hexdigest() if imagem else None
-    return {**palco_componentes.props_para_palco(), "imagem_digital": digital}
+    props = palco_componentes.props_para_palco()
+    # O que só o PNG do short usa não refaz o corte horizontal.
+    do_corte = {k: v for k, v in props.items() if k not in ("contorno_short", "eco_no_short")}
+    cabecalho = {k: v for k, v in props["cabecalho"].items() if k != "posicao_short"}
+    return {**do_corte, "cabecalho": cabecalho, "imagem_digital": digital}
 
 
 class OrigemDoRender:
@@ -269,7 +274,8 @@ def comecar_troca(final: Path) -> None:
     casos o próximo "continuar" tem de refazer. Apagar o registro não serve: sem ele vale a
     regra das datas, e o vídeo antigo, mais novo que os insumos, passaria por atual.
     """
-    escrever_json_atomico(_registro(final), {"identidade": _EM_TROCA})
+    # O bruto fica: se a troca falhar, é por ele que a tela avisa que o vídeo é antigo.
+    escrever_json_atomico(_registro(final), {**(_ler(final) or {}), "identidade": _EM_TROCA})
 
 
 def final_ficou_para_tras(corte: Corte) -> bool:
@@ -280,8 +286,25 @@ def final_ficou_para_tras(corte: Corte) -> bool:
     if bruto is None or not final.exists():
         return False
     registro = _ler(final)
-    if registro and registro["identidade"] != _EM_TROCA:
-        return registro.get("bruto") != bruto.name
+    if registro and "bruto" in registro:
+        return registro["bruto"] != bruto.name
     # Sem registro, a grade velha denuncia o final que nasceu depois do bruto novo.
     grade = pasta / "graded" / "clip_graded.mp4"
     return _veio_antes(final, bruto) or _veio_antes(grade, bruto)
+
+
+def trechos_do_final(corte: Corte) -> list[Trecho] | None:
+    """Os trechos da live que o `video.mp4` pronto mostra, na ordem em que tocam.
+
+    `None` = não se sabe: sem vídeo, render sem registro, ou troca do arquivo que não chegou
+    ao fim (pode estar lá o antigo ou o novo). Quem converte tempo não supõe.
+    """
+    final = projetos_dir() / corte.projeto_id / "cortes" / corte.id / "upload_ready" / "video.mp4"
+    registro = _ler(final) if final.exists() else None
+    if registro and registro["identidade"] == _EM_TROCA:
+        return None
+    try:
+        pares = (registro or {}).get("trechos") or []
+        return [(float(inicio), float(fim)) for inicio, fim in pares] or None
+    except (TypeError, ValueError):
+        return None

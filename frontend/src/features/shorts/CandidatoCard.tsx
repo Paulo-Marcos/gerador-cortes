@@ -2,13 +2,13 @@ import { Button } from '@/components/ui/button';
 import { OverflowMenu } from '@/components/ui/overflow-menu';
 import { cn } from '@/lib/utils';
 import { SeloDeEstado } from '@/upgrade/SeloDeEstado';
-import { APARENCIA, notaVisivel, planoDeAcoes, tomDaNota, type AcaoId } from './estadoDoCandidato';
+import { APARENCIA, idDoCard, notaVisivel, planoDeAcoes, tomDaNota, type AcaoId } from './estadoDoCandidato';
 import type { PalcoShortPreset } from '@/types/presets';
 import { LinhaDeAjuste } from './LinhaDeAjuste';
 import { ListaDeSegmentos } from './ListaDeSegmentos';
 import { efetivos, temColagem, type Segmento } from './segmentosDoShort';
 import { PainelPublicacao } from './PainelPublicacao';
-import { AvisoDoTrecho } from './AvisoDoTrecho';
+import { AvisosDoShort } from './AvisoDoTrecho';
 import { ProgressoRenderPanel } from './ProgressoRenderPanel';
 import { shortVideoUrl, type ShortSugerido, type StatusShort } from './shortsApi';
 import { useCapaDoShort, useGanchoPadrao, usePalcoPadrao, useProgressoRender } from './useShortsDoCorte';
@@ -145,7 +145,7 @@ export function CandidatoCard({
   // voltar atras.
   if (short.status === 'rejeitado') {
     return (
-      <article
+      <article id={idDoCard(short.id)}
         onClick={onSelecionar}
         className={cn(
           'flex cursor-pointer items-center gap-2 rounded-ladrilho border px-3 py-1.5 opacity-70 transition-opacity hover:opacity-100',
@@ -182,7 +182,7 @@ export function CandidatoCard({
   }
 
   return (
-    <article
+    <article id={idDoCard(short.id)}
       onClick={onSelecionar}
       onFocusCapture={onSelecionar}
       className={cn(
@@ -365,7 +365,7 @@ export function CandidatoCard({
           vereditoDoRosto={vereditoDoRosto}
           onPalco={onPalco}
           onSeguirPadrao={onSeguirPadrao}
-          nomeDoPadrao={palcoPadrao.data?.nome ?? ''}
+          palcoDoCorte={palcoPadrao.data}
           onDefinirPalco={onDefinirPalco}
         />
       )}
@@ -450,7 +450,7 @@ export function CandidatoCard({
       </footer>
 
       {/* RN-73: no renderizado, quem avisa é o painel de publicação. */}
-      {short.status !== 'renderizado' && <AvisoDoTrecho aviso={short.aviso_do_trecho} />}
+      {short.status !== 'renderizado' && <AvisosDoShort short={short} />}
 
       {/* D-746 e R4: o motivo do botão apagado fica escrito, e em todo cartão. */}
       {ocupado && !renderizando && (

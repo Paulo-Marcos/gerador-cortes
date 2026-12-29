@@ -42,6 +42,10 @@ export const estiloDasCenasSchema = z.object({
     .object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() })
     .nullable()
     .default(null),
+  /** D-1343: as marcas do corte, que dão a cor do acento dos cards. */
+  marcas: z
+    .object({ fire: z.boolean().default(false), leitura: z.boolean().default(false) })
+    .default({ fire: false, leitura: false }),
 });
 
 export type EstiloDasCenas = z.infer<typeof estiloDasCenasSchema>;

@@ -7,8 +7,8 @@ import { janelaNova, mmss } from './linhaDoTempoShort';
 import { comSegmentoNovo, efetivos, MAX_SEGMENTOS, resumo } from './segmentosDoShort';
 import { mudancaDoPalco, SEGUIR_O_PALCO_PADRAO } from './aplicarPalco';
 import { CandidatoCard } from './CandidatoCard';
-import { GanchoPadraoDoCorte } from './GanchoPadraoDoCorte';
-import { PalcoPadraoDoCorte } from './PalcoPadraoDoCorte';
+import { idDoCard } from './estadoDoCandidato';
+import { PadroesDoCorte } from './PadroesDoCorte';
 import type { EdicaoDoShort } from './useEdicaoDoShort';
 import {
   useCriarShortManual,
@@ -120,26 +120,26 @@ export function ColunaDeDecisoes({
     );
   };
 
+  const irAoTrecho = (shortId: string) => {
+    onSelecionar(shortId);
+    document.getElementById(idDoCard(shortId))?.scrollIntoView({ block: 'nearest' });
+  };
+
   return (
     <aside className="flex min-h-0 flex-col gap-2.5 overflow-auto">
-      <div className="flex-none space-y-2 rounded-cartao border border-fio-2 bg-painel-solido p-2.5">
-        {/* D-570: o PALCO toma o lugar do RECORTES aqui.
-            O RECORTES não sumiu — foi para a seção 2 do "Definir o palco",
-            junto do que ele descreve: de onde sai cada janela. Aqui em cima
-            fica a decisão que se repete a cada trecho. */}
-        {/* D-594: os PADRÕES do corte num bloco só — o palco e o gancho, cada
-            um com escolher, editar e criar. São as duas decisões que valem
-            para todos os trechos, e o operador as procura no mesmo lugar. */}
-        <p className="font-code text-micro font-bold text-fg-3">
-          padrões do corte
-        </p>
-        <PalcoPadraoDoCorte
-          corteId={corteId}
-          podeEditar={shorts.length > 0}
-          onEditar={onEditarPalcoPadrao}
-        />
-        <GanchoPadraoDoCorte corteId={corteId} onEditar={onEditarGanchoPadrao} />
-        <div className="flex flex-wrap items-center gap-2 border-t border-fio pt-2">
+      {/* D-570: o PALCO toma o lugar do RECORTES aqui.
+          O RECORTES não sumiu — foi para a seção 2 do "Definir o palco",
+          junto do que ele descreve: de onde sai cada janela. Aqui em cima
+          fica a decisão que se repete a cada trecho. */}
+      <PadroesDoCorte
+        corteId={corteId}
+        shorts={shorts}
+        onIrAoTrecho={irAoTrecho}
+        onEditarPalco={onEditarPalcoPadrao}
+        onEditarGancho={onEditarGanchoPadrao}
+      />
+      <div className="flex-none rounded-cartao border border-fio-2 bg-painel-solido px-3 py-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="secundario"
             size="pq"

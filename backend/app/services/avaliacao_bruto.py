@@ -16,10 +16,12 @@ from __future__ import annotations
 import json
 import logging
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
 
 from app.database import AsyncSessionLocal
 from app.domain.compartilhado.provider_ia import ProviderIA
+from app.domain.compartilhado.tempo_da_live import Trecho
 from app.domain.compartilhado.time_convert import seg_to_hms_short
 from app.domain.corte.arranjo_blocos import parse as parse_arranjo
 from app.domain.corte.arranjo_blocos import reconciliar, segmentos_na_ordem
@@ -33,16 +35,31 @@ from app.domain.corte.avaliacao_bruto import (
     tipos_disponiveis,
     trecho_seguinte,
 )
+from app.domain.corte.motivos_na_live import ligar_a_live
 from app.domain.corte.segment_calculator import normalizar_desvio
+from app.infrastructure import trechos_do_bruto
 from app.models import AvaliacaoBruto, Corte, Projeto
 from app.services.canal import editorial_scaffolds, editorial_skills
 from app.services.claude_ia import gerar_json, modelo_usado, registrar_skill_usada, sha1_curto
-from sqlalchemy import select
+from app.services.fala_do_bruto import bruto_em_disco
+from sqlalchemy import func, select
 
 logger = logging.getLogger(__name__)
 
 # A skill que avalia a estrutura do bruto — a avaliação pela IA mora aqui (D-704).
 _SKILL_AVALIACAO = "avaliador-bruto"
+
+# A mais nova é a que leu o corte por último, e não a que a IA respondeu por último. Nota de
+# antes da D-1344 não tem o `lido_em`.
+_DA_MAIS_NOVA = (
+    func.coalesce(AvaliacaoBruto.lido_em, AvaliacaoBruto.criado_em).desc(),
+    AvaliacaoBruto.criado_em.desc(),
+)
+
+
+def _agora() -> datetime:
+    """Em UTC sem fuso, como o banco guarda."""
+    return datetime.now(UTC).replace(tzinfo=None)
 
 
 @dataclass(frozen=True)
@@ -56,6 +73,9 @@ class ContextoAvaliacao:
     duracao_seg: float
     emendas: list[Emenda]
     texto_avaliado: str
+    # De onde na live saiu o texto, na ordem em que toca (RN-80).
+    trechos: list[Trecho] = field(default_factory=list)
+    lido_em: datetime = field(default_factory=_agora)
 
     @property
     def total_emendas(self) -> int:
@@ -73,6 +93,7 @@ async def montar_contexto(corte_id: str) -> ContextoAvaliacao:
     transcrição final — sem ela não há o que avaliar, e mandar um prompt vazio
     para a IA só produziria um parecer inventado.
     """
+    lido_em = _agora()
     async with AsyncSessionLocal() as db:
         corte = await db.get(Corte, corte_id)
         if not corte:
@@ -110,6 +131,8 @@ async def montar_contexto(corte_id: str) -> ContextoAvaliacao:
             duracao_seg=round(duracao, 2),
             emendas=emendas,
             texto_avaliado=montar_texto_avaliado(transcricao, emendas, seguinte),
+            trechos=[(round(float(s["start"]), 3), round(float(s["end"]), 3)) for s in segmentos],
+            lido_em=lido_em,
         )
 
 
@@ -132,12 +155,15 @@ async def registrar_avaliacao(
         duracao_seg=contexto.duracao_seg,
         total_emendas=contexto.total_emendas,
         removido_seg=contexto.removido_seg,
+        trechos=json.dumps(contexto.trechos),
+        lido_em=contexto.lido_em,
         modelo=modelo,
         skill_sha=skill_sha,
     )
     async with AsyncSessionLocal() as db:
         db.add(registro)
         await db.commit()
+        corte = await db.get(Corte, contexto.corte_id)
     logger.info(
         "[AvaliacaoBruto] corte=%s nota=%s veredito=%s apontamentos=%d",
         contexto.corte_id[:8],
@@ -145,7 +171,7 @@ async def registrar_avaliacao(
         avaliacao.veredito,
         len(avaliacao.apontamentos),
     )
-    return _serializar(registro)
+    return _serializar(registro, do_bruto_atual=_do_bruto_atual(corte, registro))
 
 
 async def avaliar_bruto_via_claude(corte_id: str, provider: ProviderIA = "claude") -> dict:
@@ -198,11 +224,14 @@ async def ultima_avaliacao(corte_id: str) -> dict | None:
         result = await db.execute(
             select(AvaliacaoBruto)
             .where(AvaliacaoBruto.corte_id == corte_id)
-            .order_by(AvaliacaoBruto.criado_em.desc())
+            .order_by(*_DA_MAIS_NOVA)
             .limit(1)
         )
         registro = result.scalar_one_or_none()
-    return _serializar(registro) if registro else None
+        if registro is None:
+            return None
+        corte = await db.get(Corte, corte_id)
+        return _serializar(registro, do_bruto_atual=_do_bruto_atual(corte, registro))
 
 
 async def historico(corte_id: str) -> list[dict]:
@@ -211,7 +240,7 @@ async def historico(corte_id: str) -> list[dict]:
         result = await db.execute(
             select(AvaliacaoBruto)
             .where(AvaliacaoBruto.corte_id == corte_id)
-            .order_by(AvaliacaoBruto.criado_em.desc())
+            .order_by(*_DA_MAIS_NOVA)
         )
         return [_serializar(r) for r in result.scalars().all()]
 
@@ -226,7 +255,7 @@ async def avaliacoes_do_projeto(projeto_id: str) -> list[dict]:
         result = await db.execute(
             select(AvaliacaoBruto)
             .where(AvaliacaoBruto.projeto_id == projeto_id)
-            .order_by(AvaliacaoBruto.criado_em.desc())
+            .order_by(*_DA_MAIS_NOVA)
         )
         vistos: set[str] = set()
         recentes: list[dict] = []
@@ -238,6 +267,13 @@ async def avaliacoes_do_projeto(projeto_id: str) -> list[dict]:
     return recentes
 
 
+def _do_bruto_atual(corte: Corte | None, registro: AvaliacaoBruto) -> bool:
+    """`False` só quando o bruto em disco foi cortado depois da leitura desta nota."""
+    bruto = bruto_em_disco(corte.arquivo_clip_path, corte.projeto_id) if corte else None
+    cortado_em = trechos_do_bruto.gravado_em(bruto) if bruto else None
+    return cortado_em is None or cortado_em <= (registro.lido_em or registro.criado_em)
+
+
 def _json_lista(bruto: str | None) -> list:
     """Parse tolerante de coluna JSON: dado corrompido vira lista vazia."""
     try:
@@ -247,8 +283,8 @@ def _json_lista(bruto: str | None) -> list:
     return dados if isinstance(dados, list) else []
 
 
-def _serializar(registro: AvaliacaoBruto) -> dict:
-    apontamentos = _json_lista(registro.apontamentos)
+def _serializar(registro: AvaliacaoBruto, *, do_bruto_atual: bool | None = None) -> dict:
+    apontamentos = ligar_a_live(_json_lista(registro.apontamentos), _json_lista(registro.trechos))
     return {
         "id": registro.id,
         "corte_id": registro.corte_id,
@@ -266,4 +302,5 @@ def _serializar(registro: AvaliacaoBruto) -> dict:
         "removido_seg": registro.removido_seg,
         "modelo": registro.modelo or "",
         "criado_em": registro.criado_em.isoformat() if registro.criado_em else None,
+        "do_bruto_atual": do_bruto_atual,
     }

@@ -51,11 +51,16 @@ from app.infrastructure.worker_queue import (
     WorkerJobCategory,
 )
 from app.models import Corte, Short, StatusShort
-from app.services import conferencia_da_legenda, legendas_short, palco_por_escopo
+from app.services import conferencia_da_legenda, legendas_short, palco_padrao, palco_por_escopo
 from app.services.app_settings import AppSettingsService
 from app.services.cancelamento_jobs import TrabalhoEmVoo
 from app.services.render.camada_short import props_da_camada
-from app.services.render.palco_do_short import fundo_do_quadro, moldes_do_short, palco_em_png
+from app.services.render.palco_do_short import (
+    fundo_do_quadro,
+    moldes_do_short,
+    palco_em_png,
+    saiu_sem_palco,
+)
 from app.services.render.pipeline_render import _preparar_bundle_overlay
 from app.services.render.pipeline_render_helpers import (
     _build_overlay_render_cmd,
@@ -64,7 +69,7 @@ from app.services.render.pipeline_render_helpers import (
 )
 from app.services.render.remotion_render import vaga_de_render
 from app.services.shorts import foco_efetivo
-from app.services.shorts_do_bruto import gravar_o_video, por_que_nao_ha_janela
+from app.services.shorts_do_bruto import gravar_o_que_mostra, por_que_nao_ha_janela
 from app.services.shorts_progress import ShortsProgress, diretorio_do_short, localizar_short
 from app.services.tasks import fire_and_forget
 from app.services.uso_do_bruto import bruto_parado
@@ -86,6 +91,7 @@ class ResultadoRender:
     fonte_legenda: str
     palavras: int
     cortes: tuple[tuple[float, float], ...] = ()  # RN-73: o que saiu do bruto
+    sem_palco: bool = False  # D-1347
 
 
 async def renderizar_previa(short_id: str) -> dict:
@@ -262,6 +268,7 @@ async def _produzir(short_id: str, *, com_filtro: bool, nome: str) -> ResultadoR
         fonte_legenda=legenda.fonte,
         palavras=legenda.total,
         cortes=tuple(contexto.cortes_do_bruto),
+        sem_palco=saiu_sem_palco(contexto.plano, contexto.moldura, contexto.palco_png),
     )
 
 
@@ -302,7 +309,6 @@ class _ContextoRender:
     # D-911/D-913: `{indice do recorte: Molde}` — cantos e contorno aplicados no
     # FFmpeg (o insert no limpo; com eco, todas as janelas). Vazio = nenhum.
     moldes: dict
-
     # D-604: as fatias do bruto que este short toca, na ordem de toque. Lista
     # vazia = a janela unica `[inicio_seg, fim_seg]`, que e o caso normal.
     segmentos: list[segmentos_short.Segmento]
@@ -349,8 +355,9 @@ async def _montar_contexto(short_id: str) -> _ContextoRender:
             )
 
         origem = await _medir(bruto)
+        herdado = await palco_padrao.componentes_herdados(db, corte)
 
-    palco = await palco_por_escopo.resolver_palco_do_short(short_id, corte)
+    palco = await palco_por_escopo.resolver_palco_do_short(short_id, corte, herdado)
 
     async with AsyncSessionLocal() as db:
         short = await db.get(Short, short_id)
@@ -378,8 +385,7 @@ async def _montar_contexto(short_id: str) -> _ContextoRender:
             # sairia com um realce que a previa nao mostrou.
             legenda_cor=palco.get("legenda_cor", ""),
             legenda_fonte=palco.get("legenda_fonte", ""),
-            # D-605: do PLANO tambem, pelo mesmo motivo do paragrafo acima — e la
-            # que a heranca do palco padrao do corte foi resolvida.
+            # D-605: do PLANO tambem, pelo mesmo motivo do paragrafo acima.
             legenda_lugar=lugar_da_legenda.para_payload(
                 palco.get("legenda_x", 0.0),
                 palco.get("legenda_y", 0.0),
@@ -633,9 +639,11 @@ async def _gravar_caminho(short_id: str, resultado: ResultadoRender, *, final: b
         if final:
             short.arquivo_short_path = resultado.caminho_relativo
             short.status = StatusShort.RENDERIZADO
-            await gravar_o_video(db, short, resultado.cortes)
+            short.video_sem_palco = resultado.sem_palco
         else:
             short.arquivo_previa_path = resultado.caminho_relativo
+            short.previa_sem_palco = resultado.sem_palco
+        await gravar_o_que_mostra(db, short, resultado.cortes, final=final)
         await db.commit()
 
 
@@ -656,11 +664,3 @@ async def _despachar(
             id=job_id, cmd=[str(c) for c in cmd], cwd=cwd, category=category, timeout_sec=timeout
         )
     )
-
-
-def _json_lista(bruto: str | None) -> list[dict]:
-    try:
-        dados = json.loads(bruto or "[]")
-    except json.JSONDecodeError:
-        return []
-    return dados if isinstance(dados, list) else []

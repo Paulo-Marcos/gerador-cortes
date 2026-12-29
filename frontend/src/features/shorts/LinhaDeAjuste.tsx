@@ -3,7 +3,8 @@ import { useLayoutPresetsDoEstilo } from '@/features/channels/palcoDoEscopo';
 import type { PalcoShortPreset } from '@/types/presets';
 import { temPalcoProprio } from './aplicarPalco';
 import { temColagem } from './segmentosDoShort';
-import type { ShortSugerido } from './shortsApi';
+import { nomeDoPadraoQueVale } from './leiturasDosPadroes';
+import type { PalcoPadrao, ShortSugerido } from './shortsApi';
 import { RostoNoTrecho } from './RostoNoTrecho';
 import { Icon } from '@/upgrade/Icon';
 
@@ -44,8 +45,8 @@ interface Props {
   onPalco: (presetId: string, payload: PalcoShortPreset | null) => void;
   /** Apaga o palco próprio do trecho: ele volta a seguir o padrão do corte. */
   onSeguirPadrao: () => void;
-  /** O nome do palco padrão do corte. Vazio = o corte não tem padrão. */
-  nomeDoPadrao: string;
+  /** O palco que o corte escolheu ou herda; é o que o trecho sem palco próprio segue. */
+  palcoDoCorte: PalcoPadrao | undefined;
   /** Abre o modal do palco JÁ neste candidato. */
   onDefinirPalco: () => void;
 }
@@ -63,7 +64,7 @@ export function LinhaDeAjuste({
   vereditoDoRosto,
   onPalco,
   onSeguirPadrao,
-  nomeDoPadrao,
+  palcoDoCorte,
   onDefinirPalco,
 }: Props) {
   const seguePadrao = !temPalcoProprio(short);
@@ -127,7 +128,7 @@ export function LinhaDeAjuste({
               opção num customizado o devolve a ele. Sem padrão no corte, o
               que ele segue é o automático. */}
           <option value={VALOR_DO_PADRAO}>
-            {nomeDoPadrao ? `padrão do corte · ${nomeDoPadrao}` : 'automático'}
+            {nomeDoPadraoQueVale(palcoDoCorte)}
           </option>
           {/* "ajustado à mão" só existe quando é verdade: há palco próprio e
               nenhum preset o descreve. */}

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   useDeleteLayoutPreset,
   useSaveLayoutPreset,
@@ -13,7 +13,11 @@ import type {
   PalcoShortPreset,
 } from '@/types/presets';
 import { type AtualizarPostBody, type CapaDoShortApi, type GerarCapaBody, shortsApi, type AtualizarShortBody } from './shortsApi';
+import { mostrarNaLista } from './trechoNaLista';
 import { brutoNaTela, FIRES_KEY } from './useFires';
+import { relerAvisoDaCapa } from './releituraDaCapa';
+import { relerOPlano } from './relerOPlano';
+import { gravacaoKey, guardarEscolha, relerJuntas } from './trocarPadrao';
 import { transcricaoDoCorteKey } from './legendasDoCorte';
 import type { ProviderIA } from '@/lib/providerIa';
 
@@ -26,11 +30,11 @@ export const gerarPostKey = (shortId: string) => ['shorts', 'post', 'gerar', sho
 
 /** D-565 (onda 4): o quadro de capa de UM short. */
 export const capaDoShortKey = (shortId: string) => ['shorts', 'capa', shortId] as const;
-export const promptDaCapaKey = (shortId: string) =>
-  ['shorts', 'capa', 'prompt', shortId] as const;
+export const promptDaCapaKey = (shortId: string) => ['shorts', 'capa', 'prompt', shortId] as const;
 
 /** Prefixo de tudo que descreve palco — invalidar aqui atinge o corte E os shorts. */
 export const PALCO_KEY = ['shorts', 'palco'] as const;
+const ATUALIZAR_KEY = ['shorts', 'atualizar'] as const;
 
 export function useShortsDoCorte(corteId: string) {
   return useQuery({
@@ -44,28 +48,27 @@ interface AtualizarArgs extends AtualizarShortBody {
   shortId: string;
 }
 
-export function useAtualizarShort(corteId: string) {
+/** `aoFalhar` ouve toda gravação que falha; o `onError` do `mutate`, só a última. */
+export function useAtualizarShort(corteId: string, aoFalhar?: (erro: Error) => void) {
   const qc = useQueryClient();
+  const lista = shortsDoCorteKey(corteId);
+  const chave = [...ATUALIZAR_KEY, corteId];
   return useMutation({
+    mutationKey: chave,
+    // Uma de cada vez, na ordem dos gestos: em paralelo, a mais velha podia chegar por último.
+    scope: { id: chave.join('/') },
     mutationFn: ({ shortId, ...body }: AtualizarArgs) => shortsApi.atualizar(shortId, body),
-    // A lista de Fires mostra a contagem por status, entao aprovar/rejeitar aqui
-    // muda o card la tambem — invalidar as duas evita a tela mentir.
-    //
-    // O PLANO DESENHAVEL tambem entra, e essa foi a licao da D-490 se repetindo
-    // na D-493: bordas, foco, modelo e ajustes mudam o desenho, mas a chave dele
-    // nao carrega nenhum desses. Sem invalidar, o operador arrasta um bloco, o
-    // banco grava, e a tela continua mostrando o slot antigo.
-    //
-    // A regra que fica: TODA view derivada precisa ser invalidada por quem muda
-    // a origem dela — nao basta a chave carregar parte dos insumos.
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: shortsDoCorteKey(corteId) });
-      void qc.invalidateQueries({ queryKey: FIRES_KEY });
-      void qc.invalidateQueries({ queryKey: [...PALCO_KEY, 'desenho'] });
-      // Mexer no palco ou no gancho de um trecho muda quantos seguem o padrão:
-      // o "N trechos não seguem" do menu de padrões é derivado daqui.
-      void qc.invalidateQueries({ queryKey: ['shorts', 'palco-padrao', corteId] });
-      void qc.invalidateQueries({ queryKey: ganchoPadraoKey(corteId) });
+    onMutate: ({ shortId, ...body }) => mostrarNaLista(qc, lista, shortId, body),
+    onError: (erro, _, desfazerNaTela) => {
+      desfazerNaTela?.();
+      aoFalhar?.(erro);
+    },
+    // Relê o que deriva do trecho, e só a última da fila. O plano pedido antes não serve mais.
+    onSettled: () => {
+      if (qc.isMutating({ mutationKey: chave }) > 1) return;
+      const padroes = [['shorts', 'palco-padrao', corteId], ganchoPadraoKey(corteId)];
+      for (const queryKey of [lista, FIRES_KEY, ...padroes]) void qc.invalidateQueries({ queryKey });
+      relerOPlano(qc, [...PALCO_KEY, 'desenho']);
     },
   });
 }
@@ -204,25 +207,26 @@ export function usePalcoPadrao(corteId: string) {
   });
 }
 
+// A herança é resolvida na LEITURA: trocar o padrão muda o plano de quem não customizou. Quem
+// grava espera reler o padrão e a lista: antes disso a tela ainda mostra o velho.
 function invalidarPalco(qc: ReturnType<typeof useQueryClient>, corteId: string) {
-  void qc.invalidateQueries({ queryKey: ['shorts', 'palco-padrao', corteId] });
-  // A herança é resolvida na LEITURA, então trocar o padrão muda o plano de
-  // todo short que não customizou — e é a lista e os palcos que os mostram.
-  void qc.invalidateQueries({ queryKey: shortsDoCorteKey(corteId) });
   void qc.invalidateQueries({ queryKey: PALCO_KEY });
+  return relerJuntas(qc, ['shorts', 'palco-padrao', corteId], shortsDoCorteKey(corteId));
 }
 
-export function useDefinirPalcoPadrao(corteId: string) {
+export function useDefinirPalcoPadrao(corteId: string, aoDefinir?: (presetId: string) => void) {
   const qc = useQueryClient();
   return useMutation({
+    mutationKey: gravacaoKey(corteId, 'palco', 'padrao'),
     mutationFn: (presetId: string) => shortsApi.definirPalcoPadrao(corteId, presetId),
-    onSuccess: () => invalidarPalco(qc, corteId),
+    ...guardarEscolha(qc, ['shorts', 'palco-padrao', corteId], 'palco_padrao', () => invalidarPalco(qc, corteId), aoDefinir),
   });
 }
 
 export function useSeguirPalcoPadrao(corteId: string) {
   const qc = useQueryClient();
   return useMutation({
+    mutationKey: gravacaoKey(corteId, 'palco', 'seguir'),
     mutationFn: () => shortsApi.seguirPalcoPadrao(corteId),
     onSuccess: () => invalidarPalco(qc, corteId),
   });
@@ -239,27 +243,25 @@ export function useGanchoPadrao(corteId: string) {
   });
 }
 
-/**
- * Tudo que muda a aparência RESOLVIDA do gancho: o padrão, a lista (o contador
- * de customizados) e os planos, que carregam a aparência já herdada.
- */
+/** O que mostra o gancho RESOLVIDO: o padrão, a lista (com os customizados) e os planos. */
 function invalidarGancho(qc: ReturnType<typeof useQueryClient>, corteId: string) {
-  void qc.invalidateQueries({ queryKey: ganchoPadraoKey(corteId) });
-  void qc.invalidateQueries({ queryKey: shortsDoCorteKey(corteId) });
   void qc.invalidateQueries({ queryKey: PALCO_KEY });
+  return relerJuntas(qc, ganchoPadraoKey(corteId), shortsDoCorteKey(corteId));
 }
 
 export function useDefinirGanchoPadrao(corteId: string) {
   const qc = useQueryClient();
   return useMutation({
+    mutationKey: gravacaoKey(corteId, 'gancho', 'padrao'),
     mutationFn: (presetId: string) => shortsApi.definirGanchoPadrao(corteId, presetId),
-    onSuccess: () => invalidarGancho(qc, corteId),
+    ...guardarEscolha(qc, ganchoPadraoKey(corteId), 'gancho_padrao', () => invalidarGancho(qc, corteId)),
   });
 }
 
 export function useSeguirGanchoPadrao(corteId: string) {
   const qc = useQueryClient();
   return useMutation({
+    mutationKey: gravacaoKey(corteId, 'gancho', 'seguir'),
     mutationFn: () => shortsApi.seguirGanchoPadrao(corteId),
     onSuccess: () => invalidarGancho(qc, corteId),
   });
@@ -269,7 +271,7 @@ export function useSeguirGanchoPadrao(corteId: string) {
 export function useInvalidarPadroes(corteId: string) {
   const qc = useQueryClient();
   return () => {
-    invalidarGancho(qc, corteId);
+    void invalidarGancho(qc, corteId);
     void qc.invalidateQueries({ queryKey: ['shorts', 'palco-padrao', corteId] });
   };
 }
@@ -335,12 +337,12 @@ export function useGuardarPresetPadrao({
 }) {
   const criar = useSaveLayoutPreset();
   const regravar = useUpdateLayoutPreset();
-  const apagarPreset = useDeleteLayoutPreset();
+  const invalidarPadroes = useInvalidarPadroes(corteId);
+  const apagarPreset = useDeleteLayoutPreset(invalidarPadroes);
   // Os dois montados sempre: escolher um só exigiria chamar hook condicionalmente.
   const definirPalco = useDefinirPalcoPadrao(corteId);
   const definirGancho = useDefinirGanchoPadrao(corteId);
   const definirPadrao = tipo === 'palco_short' ? definirPalco : definirGancho;
-  const invalidarPadroes = useInvalidarPadroes(corteId);
 
   const gravando = criar.isPending || regravar.isPending || definirPadrao.isPending;
   const erro = (criar.error ?? regravar.error ?? definirPadrao.error ?? apagarPreset.error)
@@ -370,8 +372,8 @@ export function useGuardarPresetPadrao({
       return;
     }
     apagarPreset.mutate(editando.id, {
+      // A releitura mora no hook: fechar o editor antes da resposta a perderia aqui.
       onSuccess: () => {
-        invalidarPadroes();
         onClose();
       },
     });
@@ -397,8 +399,8 @@ export function usePublicarShort(conferir: () => Promise<void> = async () => {})
   });
 }
 
-// D-479: as palavras mudam so com a transcricao (D-972: quem a refaz descarta
-// este cache) — nunca por aprovacao ou arraste. Fora do `shortsDoCorteKey` de
+// D-479: as palavras mudam com o bruto e a transcricao (quem os refaz descarta
+// este cache, D-972) — nunca por aprovacao ou arraste. Fora do `shortsDoCorteKey` de
 // proposito: senao cada PATCH baixaria de novo milhares de palavras.
 export function useTranscricaoDoCorte(corteId: string) {
   return useQuery({
@@ -470,17 +472,15 @@ export function useEscolherPreset(corteId: string) {
   });
 }
 
-// D-489/D-490: o palco desenhavel do candidato em foco.
-//
-// A chave carrega o modelo porque trocar o arranjo do short muda o desenho. O
-// PRESET do corte tambem muda, e esse nao aparece na chave — quem cuida dele e
-// a invalidacao por prefixo em `useEscolherPreset`. Foi confiar so na chave que
-// deixou a previa presa num plano vazio (D-490).
+// D-489/D-490: o palco desenhavel. Trocar o arranjo muda a chave; trocar o PRESET do corte, nao:
+// ali quem refaz o desenho e a invalidacao por prefixo em `useEscolherPreset`. So se le com tudo
+// gravado: a tela muda antes do banco, e viria o palco anterior.
 export function usePalcoDoShort(shortId: string | null, modelo: string) {
+  const gravando = useIsMutating({ mutationKey: ATUALIZAR_KEY }) > 0;
   return useQuery({
     queryKey: [...PALCO_KEY, 'desenho', shortId, modelo],
     queryFn: () => shortsApi.palcoDoShort(shortId as string),
-    enabled: Boolean(shortId),
+    enabled: Boolean(shortId) && !gravando,
   });
 }
 
@@ -562,10 +562,10 @@ export function useGerarCapa(shortId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: GerarCapaBody) => shortsApi.gerarCapa(shortId, body),
-    onSuccess: (parcial) =>
-      qc.setQueryData(capaDoShortKey(shortId), (antigo: CapaDoShortApi | undefined) =>
-        antigo ? { ...antigo, ...parcial } : antigo,
-      ),
+    onSuccess: (parcial) => {
+      qc.setQueryData<CapaDoShortApi>(capaDoShortKey(shortId), (antigo) => antigo && { ...antigo, ...parcial });
+      relerAvisoDaCapa(qc);
+    },
   });
 }
 
@@ -605,10 +605,10 @@ export function useSubirArteDaCapa(shortId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (arquivo: File) => shortsApi.subirArteDaCapa(shortId, arquivo),
-    onSuccess: (parcial) =>
-      qc.setQueryData(capaDoShortKey(shortId), (antigo: CapaDoShortApi | undefined) =>
-        antigo ? { ...antigo, ...parcial } : antigo,
-      ),
+    onSuccess: (parcial) => {
+      qc.setQueryData<CapaDoShortApi>(capaDoShortKey(shortId), (antigo) => antigo && { ...antigo, ...parcial });
+      relerAvisoDaCapa(qc);
+    },
   });
 }
 

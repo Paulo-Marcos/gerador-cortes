@@ -26,6 +26,7 @@ geometria e navegação, nunca imagem.
 | O roteiro do vídeo se ordena arrastando e pelo teclado, e reabre igual | Montar vídeo |
 | "Gerar vídeo" acompanha a montagem até o fim sem recarregar, e o vídeo montado não oferece analisar nem baixar | Montar vídeo → Cortes da live, com a montagem simulada |
 | O vídeo montado não oferece guardar passagem, e lembra que o crédito é à mão | Editor e Metadados |
+| O corte sem palco próprio herda o da live, senão o do canal, e nada do herdado é gravado nele | Fire |
 | A lista de assuntos da live abre no assunto do momento, e o clique leva o player até ele | Editor, com o mapa simulado |
 
 ## Rodar

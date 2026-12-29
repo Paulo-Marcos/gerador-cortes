@@ -1,6 +1,7 @@
 """A janela do short na API: em que bruto foi marcada e o que a troca dele fez (RN-73)."""
 
 from pydantic import BaseModel
+from pydantic.json_schema import SkipJsonSchema
 
 
 class MarcadaNoBruto(BaseModel):
@@ -18,9 +19,13 @@ class AvisoDoTrecho(BaseModel):
     segundo em que estava. Vale até o operador remarcar.
     `video_sem_registro`: pelo mesmo motivo, não se sabe se o vídeo pronto mostra fala
     removida. Vale até renderizar de novo.
+    `previa_tem_removido`: o mesmo do vídeo, para a prévia do short ainda não renderizado.
+    `capa_fora_do_video`: o quadro da capa é de um trecho que o vídeo pronto já não mostra.
     """
 
     fora_do_corte: bool
     video_tem_removido: bool
     sem_registro: bool
     video_sem_registro: bool
+    previa_tem_removido: bool | SkipJsonSchema[None] = None
+    capa_fora_do_video: bool | SkipJsonSchema[None] = None

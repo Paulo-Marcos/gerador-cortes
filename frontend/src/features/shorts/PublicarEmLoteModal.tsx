@@ -22,7 +22,7 @@ import { useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
 import { cn } from '@/lib/utils';
-import { lerAvisoDoTrecho } from './AvisoDoTrecho';
+import { lerAvisosDoShort } from './AvisoDoTrecho';
 import { CanalDeDestino } from '@/features/channels/CanalDeDestino';
 import { useCanalVisto } from '@/features/channels/canalVisto';
 import { motivoDoErro } from './shortsApi';
@@ -350,7 +350,7 @@ function LinhaDoShort({
           )}
         </span>
         {/* RN-73: avisa e não tira da seleção — publicar assim pode ser escolha. */}
-        {lerAvisoDoTrecho(short.aviso_do_trecho).map(({ titulo, explicacao }) => (
+        {lerAvisosDoShort(short).map(({ titulo, explicacao }) => (
           <span key={titulo} className="text-micro text-aviso" title={explicacao}>
             {titulo}
           </span>

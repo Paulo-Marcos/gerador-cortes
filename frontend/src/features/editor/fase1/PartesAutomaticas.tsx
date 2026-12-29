@@ -34,6 +34,8 @@ export function PartesAutomaticas({ medida, falhou, partes, ajusteInteiroMs, onA
   if (!medida) {
     return falhou ? <Aviso>Não foi possível ler o que a medida automática achou.</Aviso> : null;
   }
+  // Com a live inteira atrasada, "não achou parte fora" seria mentira: quem fala é o aviso dela.
+  if (medida.webcam_atrasada?.length && !medida.automaticas.length) return null;
   if (!medida.automaticas.length) return <Aviso>{SEM_LISTA[medida.medida]}</Aviso>;
   return (
     <div className="flex flex-col gap-1.5">

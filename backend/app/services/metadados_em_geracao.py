@@ -13,5 +13,6 @@ _marca = MarcaDeGeracao(
     "Os metadados deste corte já estão sendo gerados. Espere terminar para pedir de novo."
 )
 
+reservar = _marca.reservar
 reservar_ou_recusar = _marca.reservar_ou_recusar
 esta_gerando = _marca.esta_gerando

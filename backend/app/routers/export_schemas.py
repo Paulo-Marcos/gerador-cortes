@@ -41,6 +41,10 @@ class StatusExportCorte(RespostaApi):
     video_pronto: bool
     # RN-76: o vídeo pronto saiu de um bruto que não é o de hoje.
     final_defasado: bool = False
+    # RN-74: capítulos que o YouTube recusaria e descrição que não cabe. Só avisa.
+    avisos_do_envio: list[str] = []
+    # RN-76: a capa do TikTok é um quadro que o vídeo pronto não mostra mais. Só avisa.
+    capa_tiktok_fora_do_video: bool = False
     thumbnail_pronta: bool
     metadados_completos: bool
     pronto_publicar: bool

@@ -53,6 +53,20 @@ function Test-LancadoPorWorktree {
     return $false
 }
 
+function Get-FilhosDoProcesso {
+    # Os filhos de verdade. O Windows mantem anotado o PID do pai que ja morreu, e
+    # reaproveita PIDs: um orfao alheio (a PROD, que sobrevive ao iniciar-app.ps1)
+    # pode parecer filho de quem recebeu o numero. Filho nao nasce antes do pai;
+    # sem as duas datas nao ha prova, e o processo e poupado. Mesmo criterio do
+    # _descendentes do bin\servidores.py e do backend\app\core\process_runner.py.
+    param([int]$ProcessId)
+
+    $pai = Get-CimInstance Win32_Process -Filter "ProcessId=$ProcessId" -ErrorAction SilentlyContinue
+    if (-not $pai -or -not $pai.CreationDate) { return }
+    Get-CimInstance Win32_Process -Filter "ParentProcessId=$ProcessId" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CreationDate -and $_.CreationDate -ge $pai.CreationDate }
+}
+
 function Test-ProcessoDoCheckout {
     # A decisao inteira: cita este checkout e nao foi lancado por um worktree.
     param($Processo, [string]$Base)

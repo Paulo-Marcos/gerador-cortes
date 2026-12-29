@@ -44,6 +44,9 @@ class ApontamentoResponse(RespostaApi):
     gravidade: Literal[GRAVIDADES]
     momento: str
     descricao: str
+    # RN-80: onde o player chega na live para ouvir o motivo. `None` = o motivo não tem
+    # tempo, ou a nota é de antes de se guardarem os trechos avaliados.
+    live_seg: float | None = None
 
 
 class AvaliacaoBrutoResponse(RespostaApi):
@@ -60,6 +63,9 @@ class AvaliacaoBrutoResponse(RespostaApi):
     removido_seg: float
     modelo: str
     criado_em: str | None
+    # D-1344: `False` = o bruto em disco é mais novo que esta nota, e a dele ainda vem. Só a
+    # última nota do corte o diz.
+    do_bruto_atual: bool | None = None
 
 
 class UltimaAvaliacaoBrutoResponse(RespostaApi):
