@@ -135,6 +135,23 @@ async def test_o_video_publicado_depois_nao_segura_a_vaga_da_pendencia_velha(ban
 
 
 @pytest.mark.asyncio
+async def test_o_lote_antigo_que_publica_depois_tambem_encerra_a_pendencia_nova(banco):
+    """O robô do lote 1 terminou quando o lote 2 já existia: é um post só."""
+    saiu = datetime(2030, 1, 6, 18)
+    await _gravar(banco, _dias(4), lote=1, estado="publicado", publicado_em=saiu)
+    await _gravar(banco, _dias(4, primeiro=11), lote=2)
+
+    assert (await _frase(0)).startswith("12 na fila, até qui 10/01")
+
+
+@pytest.mark.asyncio
+async def test_a_fila_curta_tambem_nao_parte_do_dispensado(banco):
+    await _gravar(banco, _dias(4), dispensada_em=datetime(2030, 1, 6, 15))
+
+    assert (await _agenda(_videos(3, "novo")))[0] == "2030-01-07T16:00"
+
+
+@pytest.mark.asyncio
 async def test_o_video_republicado_ocupa_as_duas_datas(banco):
     """Os dois posts existem na rede: aqui não é repetição, são duas vagas."""
     saiu = datetime(2030, 1, 6, 18)
@@ -227,6 +244,28 @@ def test_quando_subir_nao_adianta_fica_no_menor_ritmo():
     acelerada = _distribuir(20, _com(blocos=("16:00", "20:00"), fila=RitmoDaFila(5, 5, 250)))
 
     assert acelerada.ritmo == 4
+
+
+def test_dias_ja_acelerados_nao_escondem_o_degrau_que_resolve():
+    """Com 5 marcados em cada dia, 4 e 5 por dia rendem o mesmo: nada. A 6 há vaga."""
+    parametros = _com(fila=RitmoDaFila(20, 8, 60))
+    marcados = [
+        datetime(2030, 1, dia, hora, 0, tzinfo=FUSO)
+        for dia in range(7, 18)
+        for hora in (15, 16, 18, 19, 22)
+    ]
+
+    acelerada = distribuir_fila_grande(
+        6,
+        parametros,
+        PADRAO_DO_PUBLICO,
+        agora=SEGUNDA_10H,
+        ocupados=marcados,
+        horizonte_dias=10,
+    )
+
+    assert acelerada.ritmo == 6
+    assert all(vaga.agendamento for vaga in acelerada.vagas)
 
 
 def test_bloco_que_atravessa_a_meia_noite_nao_cai_no_dia_inativo():

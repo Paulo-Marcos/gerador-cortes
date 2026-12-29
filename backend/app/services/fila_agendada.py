@@ -37,6 +37,7 @@ async def horarios_marcados(
                     PublicacaoShort.agendado_para,
                     PublicacaoShort.publicado_em,
                     PublicacaoShort.dispensada_em,
+                    PublicacaoShort.criado_em,
                 )
                 .where(
                     PublicacaoShort.plataforma == plataforma,
@@ -46,14 +47,21 @@ async def horarios_marcados(
             )
         ).all()
     publicados: set[tuple[str, datetime | None]] = set()
-    pendentes: dict[str, datetime | None] = {}
-    for alvo, estado, agendado, publicado, dispensada in linhas:
+    saiu_em: dict[str, datetime] = {}
+    pendentes: dict[str, tuple[datetime, datetime | None]] = {}
+    for alvo, estado, agendado, publicado, dispensada, criado in linhas:
         if estado == EstadoItem.PUBLICADO.value:
             publicados.add((alvo, agendado or publicado))
-            pendentes.pop(alvo, None)
+            # Compara quando SAIU, e não a ordem dos lotes: o antigo pode terminar depois.
+            saiu_em[alvo] = max(publicado or criado, saiu_em.get(alvo, datetime.min))
         else:
-            pendentes[alvo] = None if dispensada or alvo in refeitos else agendado
-    vagas = [quando for _, quando in publicados] + list(pendentes.values())
+            pendentes[alvo] = (criado, None if dispensada or alvo in refeitos else agendado)
+    vagas = [quando for _, quando in publicados]
+    vagas += [
+        agendado
+        for alvo, (criado, agendado) in pendentes.items()
+        if saiu_em.get(alvo, datetime.min) < criado
+    ]
     return _de_utc([quando for quando in vagas if quando], desde)
 
 

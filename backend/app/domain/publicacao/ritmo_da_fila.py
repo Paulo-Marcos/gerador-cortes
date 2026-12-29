@@ -21,6 +21,7 @@ Puro como o `escalonamento`: quem chama traz o relógio e os horários ocupados.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
@@ -150,6 +151,8 @@ def distribuir_fila_grande(
     a_frente = sum(1 for instante in ocupados if instante > agora)
     partida = ritmo_para(a_frente + quantidade, parametros)
     maximo = max(partida, parametros.fila.maximo_por_dia if parametros.fila else partida)
+    por_dia = Counter(instante.astimezone(agora.tzinfo).date() for instante in ocupados)
+    mais_cheio = max(por_dia.values(), default=0)
     tentativas: list[FilaAcelerada] = []
     for ritmo in range(partida, maximo + 1):
         vagas = _preencher(
@@ -159,8 +162,10 @@ def distribuir_fila_grande(
             ocupados,
             horizonte_dias,
         )
-        if tentativas and vagas == tentativas[-1].vagas:
-            break  # não há mais hora livre: subir de novo daria no mesmo
+        # Abaixo do dia mais cheio, dois degraus podem empatar só porque os dias já têm
+        # mais posts que os dois; acima dele, o empate diz que não há mais hora livre.
+        if ritmo > mais_cheio and tentativas and vagas == tentativas[-1].vagas:
+            break
         tentativas.append(FilaAcelerada(ritmo, vagas))
         fim = vagas[-1].agendamento if vagas else None
         if fim is not None and cabe_na_meta(fim.quando, parametros, agora=agora):
