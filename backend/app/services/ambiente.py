@@ -186,12 +186,12 @@ def _asr_dos_shorts(sondas: Sondas) -> Checagem:
     """
     ligado, instalado = sondas.asr_ligado(), sondas.asr_instalado()
     faltas, passos = [], []
-    if not ligado:
-        faltas.append("desligada")
-        passos.append("Ponha ASR_LOCAL_HABILITADO=true no backend/.env e reinicie o app.")
     if not instalado:
         faltas.append("falta o faster-whisper")
         passos.append("Rode bin\\bootstrap.ps1 para instalar o faster-whisper.")
+    if not ligado:
+        faltas.append("desligada")
+        passos.append("Ponha ASR_LOCAL_HABILITADO=true no backend/.env e reinicie o app.")
     return Checagem(
         id="asr_shorts",
         nome="Transcrição dos shorts",

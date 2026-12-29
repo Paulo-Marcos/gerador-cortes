@@ -129,9 +129,10 @@ class Settings(BaseSettings):
     # Fire. Kill-switch no mesmo espirito de `claude_auto_cenas_no_bruto` — a
     # etapa e derivada, entao precisa poder ser desligada sem tocar em codigo.
     claude_auto_shorts_no_bruto: bool = True
-    # D-461: transcricao fiel do short por ASR local. Desligado por padrao
-    # porque a lib (`pip install faster-whisper`) e o modelo sao opcionais e
-    # pesados; sem ela a auto-legenda do YouTube assume, com grafia pior.
+    # D-461: transcricao fiel do short por ASR local. A lib ja vem instalada
+    # (D-1286), mas o padrao segue desligado: cada render de short transcreve o
+    # bruto e demora mais. Desligado, a auto-legenda do YouTube assume, com
+    # grafia pior, e o cartao Pre-requisitos avisa (D-1350).
     asr_local_habilitado: bool = False
     asr_modelo: str = "small"
     asr_idioma: str = "pt"
