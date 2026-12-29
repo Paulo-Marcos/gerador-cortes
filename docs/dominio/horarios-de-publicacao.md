@@ -34,6 +34,10 @@ dado próprio, e nada mais.
 
 ## O que a conta do canal enxerga
 
+No YouTube ela usa as views dos primeiros 28 dias (RN-65); no Instagram, as dos primeiros 7
+([RN-87](desempenho-dos-reels.md)). Cada rede só se compara com ela mesma. No TikTok o app ainda
+não lê o desempenho.
+
 Ela só conclui quando a diferença é grande. Em canais simulados com dois horários e 4 vídeos em
 cada um por dia, achou uma diferença real de 50% em metade dos canais com 60 dias de publicação e
 em 9 de cada 10 com 120; a de 20% quase nunca aparece. "Sem diferença clara" quer dizer que a

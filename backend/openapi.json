@@ -4578,6 +4578,10 @@
             "title": "Dias",
             "type": "array"
           },
+          "dias_da_medida": {
+            "title": "Dias Da Medida",
+            "type": "integer"
+          },
           "hora_incerta": {
             "title": "Hora Incerta",
             "type": "integer"
@@ -4602,6 +4606,7 @@
           "videos",
           "sem_base",
           "hora_incerta",
+          "dias_da_medida",
           "horas",
           "dias"
         ],

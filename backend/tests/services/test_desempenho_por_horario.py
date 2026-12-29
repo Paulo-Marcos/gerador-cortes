@@ -11,11 +11,14 @@ from app.domain.publicacao.frente_ao_canal import TipoDeVideo
 from app.models import (
     Base,
     Corte,
+    LeituraDoReel,
     MedidaDos28Dias,
     Projeto,
     PublicacaoShort,
+    ReelDoInstagram,
     YoutubeVideoStat,
 )
+from app.services import conta_do_destino, desempenho_dos_reels
 from app.services import desempenho_por_horario as svc
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
@@ -30,6 +33,8 @@ async def db(tmp_path, monkeypatch):
         await conn.run_sync(Base.metadata.create_all)
     factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
     monkeypatch.setattr(svc, "AsyncSessionLocal", factory)
+    monkeypatch.setattr(desempenho_dos_reels, "AsyncSessionLocal", factory)
+    monkeypatch.setattr(conta_do_destino, "conta_gravada", lambda destino: "1784")
     async with factory() as sessao:
         yield sessao
     await engine.dispose()
@@ -121,3 +126,42 @@ async def test_canal_vazio_devolve_leitura_sem_dado(db):
     leitura = await svc.ler(TipoDeVideo.CORTE, fuso=BRASILIA)
     assert leitura.hora_incerta == 0
     assert {f.resultado.situacao for f in leitura.desempenho.horas} == {Situacao.SEM_DADO}
+
+
+def _reel(midia: str, no_ar_utc: datetime, views: int, *, conta="1784", lido=True) -> list:
+    leituras = [
+        LeituraDoReel(midia_id=midia, lido_em=no_ar_utc + timedelta(days=dias), views=views)
+        for dias in (6, 8)
+    ]
+    reel = ReelDoInstagram(midia_id=midia, conta_id=conta, publicado_em=no_ar_utc)
+    return [reel, *(leituras if lido else [])]
+
+
+@pytest.mark.asyncio
+async def test_reels_entram_na_conta_com_a_hora_do_canal(db):
+    for d in range(80):
+        db.add_all(_reel(f"noite{d}", INICIO + timedelta(days=d, hours=22), 300 + d % 5))
+        db.add_all(_reel(f"tarde{d}", INICIO + timedelta(days=d, hours=16), 100 + d % 5))
+    db.add_all(_reel("sem-medida", INICIO + timedelta(days=70, hours=5), 9, lido=False))
+    db.add_all(_reel("outra", INICIO + timedelta(days=70, hours=8), 9, conta="9"))
+    await db.commit()
+    leitura = await svc.ler_reels(fuso=BRASILIA)
+    # 22h UTC é 19h em Brasília; o sem medida e o da outra conta não aparecem.
+    assert _usadas(leitura) == {13, 19}
+    situacoes = {f.inicio: f.resultado.situacao for f in leitura.desempenho.horas}
+    assert (situacoes[13], situacoes[19]) == (Situacao.ABAIXO, Situacao.ACIMA)
+    assert (leitura.hora_incerta, leitura.dias_da_medida) == (0, 7)
+
+
+@pytest.mark.asyncio
+async def test_poucos_reels_nao_concluem_nada_e_nao_se_misturam_com_os_shorts(db):
+    for d in range(30):
+        db.add_all(_medido(f"s{d}", INICIO + timedelta(days=d, hours=19), duracao=40.0))
+    for d in range(5):
+        db.add_all(_reel(f"r{d}", INICIO + timedelta(days=d, hours=22), 500))
+    await db.commit()
+    reels = await svc.ler_reels(fuso=BRASILIA)
+    assert (reels.desempenho.videos, reels.desempenho.sem_base) == (0, 5)
+    shorts = await svc.ler(TipoDeVideo.SHORT, fuso=BRASILIA)
+    assert _usadas(shorts) == {16}
+    assert shorts.dias_da_medida == 28

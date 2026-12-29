@@ -113,7 +113,7 @@ function LeituraDoCanal({ canal, diasDaSemana }: { canal: DesempenhoDoCanal; dia
       {semDado && <p>Sem dado, porque você nunca publicou nelas: {semDado}.</p>}
       <Leitura titulo="Dia" linhas={dias} />
       <p>
-        Views em 28 dias sobre o normal do canal na época, comparadas com o conjunto dos seus
+        Views em {canal.dias_da_medida} dias sobre o normal do canal na época, comparadas com o conjunto dos seus
         vídeos. Entre parênteses, a margem de incerteza. Relação não é causa: tema e duração também
         pesam.
       </p>

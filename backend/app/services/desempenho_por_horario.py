@@ -1,6 +1,7 @@
 """O desempenho do canal por dia e hora, a partir das medidas já guardadas (RN-86).
 
-Só o YouTube tem o que ler: das outras redes o app ainda não busca desempenho.
+Do YouTube vem a medida de 28 dias (RN-65); do Instagram, as views de cada Reel aos 7 dias
+(RN-87). Cada rede só se compara com ela mesma. O TikTok o app ainda não lê.
 """
 
 from __future__ import annotations
@@ -16,10 +17,14 @@ from app.domain.publicacao.desempenho_por_horario import (
     VideoNoHorario,
     ler_desempenho,
 )
-from app.domain.publicacao.frente_ao_canal import TipoDeVideo
+from app.domain.publicacao.frente_ao_canal import TipoDeVideo, VideoMedido
+from app.domain.publicacao.janela_da_medida import DIAS_DA_MEDIDA
+from app.domain.publicacao.medida_do_reel import IDADE_DA_MEDIDA
 from app.domain.publicacao.studio_youtube import id_do_video
 from app.models import Corte, MedidaDos28Dias, PublicacaoShort, YoutubeVideoStat
 from app.models.medidas import MEDIDO
+from app.services import desempenho_dos_reels
+from app.services.desempenho_dos_reels import ReelMedido
 from app.services.frente_ao_canal import tipo_do_video, tipos_sabidos, video_medido
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,10 +32,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 @dataclass(frozen=True)
 class LeituraDoCanal:
-    """`hora_incerta` = vídeos medidos que ficaram fora por não se saber quando foram ao ar."""
+    """`hora_incerta` = vídeos medidos que ficaram fora por não se saber quando foram ao ar.
+
+    `dias_da_medida` = em quantos dias de vida as views foram contadas.
+    """
 
     desempenho: DesempenhoPorHorario
     hora_incerta: int
+    dias_da_medida: int
 
 
 async def ler(tipo: TipoDeVideo, *, fuso: tzinfo | None = None) -> LeituraDoCanal:
@@ -55,7 +64,27 @@ async def ler(tipo: TipoDeVideo, *, fuso: tzinfo | None = None) -> LeituraDoCana
     ]
     # Fora do laço: a base de cada vídeo relê o canal inteiro.
     desempenho = await asyncio.to_thread(ler_desempenho, no_horario, [v for _, _, v in medidos])
-    return LeituraDoCanal(desempenho, hora_incerta=len(medidos) - len(no_horario))
+    return LeituraDoCanal(
+        desempenho,
+        hora_incerta=len(medidos) - len(no_horario),
+        dias_da_medida=DIAS_DA_MEDIDA,
+    )
+
+
+async def ler_reels(*, fuso: tzinfo | None = None) -> LeituraDoCanal:
+    """A mesma conta para o Instagram, que informa a hora real de todo Reel."""
+    no_horario = [_reel_no_horario(r, fuso) for r in await desempenho_dos_reels.medir_reels()]
+    desempenho = await asyncio.to_thread(ler_desempenho, no_horario, [v.medido for v in no_horario])
+    return LeituraDoCanal(desempenho, hora_incerta=0, dias_da_medida=IDADE_DA_MEDIDA.days)
+
+
+def _reel_no_horario(reel: ReelMedido, fuso: tzinfo | None) -> VideoNoHorario:
+    no_ar_em = reel.publicado_em.replace(tzinfo=UTC).astimezone(fuso)
+    # A conta de horários só usa o dia e as views; a Meta não diz a duração.
+    medido = VideoMedido(
+        TipoDeVideo.SHORT, 0.0, reel.publicado_em.date(), reel.views, retencao_pct=None
+    )
+    return VideoNoHorario(medido, no_ar_em)
 
 
 async def _de_hora_incerta(db: AsyncSession) -> set[str]:

@@ -7769,6 +7769,8 @@ export interface components {
         DesempenhoDoCanal: {
             /** Dias */
             dias: components["schemas"]["DesempenhoDosDias"][];
+            /** Dias Da Medida */
+            dias_da_medida: number;
             /** Hora Incerta */
             hora_incerta: number;
             /** Horas */

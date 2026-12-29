@@ -22,8 +22,6 @@ outra, o Reel fica **sem medida** e fora da conta.
   o link gravado no app for o mesmo. Por data ou legenda, o app não arrisca.
 - **Quando os seguidores estão online:** ficou de fora. Não confirmamos que o Instagram entrega
   esse dado para o tipo de login que o app usa.
-- **Uso na sugestão de horários:** a medida é guardada desde já; a ligação com a conta de
-  horários do canal vem depois.
 
 ## Conferir no PC (uns 10 minutos)
 

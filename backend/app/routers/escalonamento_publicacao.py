@@ -118,6 +118,7 @@ class DesempenhoDoCanal(BaseModel):
     videos: int
     sem_base: int
     hora_incerta: int
+    dias_da_medida: int
     horas: list[DesempenhoDaHora]
     dias: list[DesempenhoDosDias]
 
@@ -213,6 +214,7 @@ async def ver_sugestoes():
                     videos=s.canal.desempenho.videos,
                     sem_base=s.canal.desempenho.sem_base,
                     hora_incerta=s.canal.hora_incerta,
+                    dias_da_medida=s.canal.dias_da_medida,
                     horas=[DesempenhoDaHora.model_validate(h) for h in s.canal.desempenho.horas],
                     dias=[DesempenhoDosDias.model_validate(d) for d in s.canal.desempenho.dias],
                 )

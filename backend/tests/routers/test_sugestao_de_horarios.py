@@ -9,9 +9,15 @@ import pytest
 import pytest_asyncio
 from app.core import channel_paths
 from app.domain.publicacao.escalonamento import PADRAO_DO_PUBLICO
-from app.models import Base, MedidaDos28Dias, YoutubeVideoStat
+from app.models import (
+    Base,
+    LeituraDoReel,
+    MedidaDos28Dias,
+    ReelDoInstagram,
+    YoutubeVideoStat,
+)
 from app.routers import editorial_skills, errors
-from app.services import desempenho_por_horario
+from app.services import conta_do_destino, desempenho_dos_reels, desempenho_por_horario
 from app.services.canal import escalonamento_settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -32,6 +38,7 @@ async def fabrica(tmp_path: Path, monkeypatch):
         await conn.run_sync(Base.metadata.create_all)
     fabrica = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
     monkeypatch.setattr(desempenho_por_horario, "AsyncSessionLocal", fabrica)
+    monkeypatch.setattr(desempenho_dos_reels, "AsyncSessionLocal", fabrica)
     yield fabrica
     await engine.dispose()
 
@@ -148,3 +155,25 @@ async def test_o_desempenho_do_canal_manda_quando_conclui_e_aparece_na_resposta(
     assert acima[0]["resultado"]["diferenca"] > 0
     assert any(int(b[:2]) == acima[0]["inicio"] for b in longo["parametros"]["blocos"])
     assert redes["youtube_shorts"]["origem"] == "grade_padrao"
+
+
+@pytest.mark.asyncio
+async def test_os_reels_medidos_mandam_na_sugestao_do_instagram(client, fabrica, monkeypatch):
+    monkeypatch.setattr(conta_do_destino, "conta_gravada", lambda destino: "1784")
+    async with fabrica() as db, db.begin():
+        for d in range(80):
+            for hora, views in ((0, 100), (6, 300)):
+                no_ar = INICIO + timedelta(days=d, hours=hora)
+                midia = f"r{d}-{hora}"
+                db.add(ReelDoInstagram(midia_id=midia, conta_id="1784", publicado_em=no_ar))
+                db.add_all(
+                    LeituraDoReel(
+                        midia_id=midia, lido_em=no_ar + timedelta(days=n), views=views + d % 5
+                    )
+                    for n in (6, 8)
+                )
+    rede = (await _sugestoes(client))["instagram_reels"]
+    assert rede["origem"] == "canal"
+    assert (rede["canal"]["videos"], rede["canal"]["dias_da_medida"]) == (140, 7)
+    # A grade do público continua sendo a do YouTube.
+    assert rede["grade_aproximada"] is True

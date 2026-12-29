@@ -48,6 +48,7 @@ const canalCom = (porHora: Record<number, ResultadoDaFaixa>): DesempenhoDoCanal 
   videos: 1200,
   sem_base: 0,
   hora_incerta: 0,
+  dias_da_medida: 28,
   horas: Array.from({ length: 24 }, (_, h) => ({
     inicio: h,
     fim: h + 1,
@@ -96,9 +97,14 @@ describe('de onde veio a sugestão', () => {
     expect(frase).toContain('próxima fonte');
   });
 
+  it('nos Reels a medida é aos 7 dias, e o texto acompanha', () => {
+    const vazio = { videos: 0, sem_base: 0, hora_incerta: 0, dias_da_medida: 7, horas: [], dias: [] };
+    expect(falarDoCanal(vazio)).toContain('medido aos 7 dias');
+  });
+
   it('separa rede sem leitura, canal sem vídeo e amostra pequena', () => {
     expect(falarDoCanal(null)).toContain('não lê o desempenho');
-    expect(falarDoCanal({ ...canalCom({}), videos: 0 })).toContain('ainda não tem vídeo medido');
+    expect(falarDoCanal({ ...canalCom({}), videos: 0 })).toContain('ainda não tem nesta rede vídeo medido aos 28 dias');
     expect(falarDoCanal(canalCom({ 12: resultado('poucos_dados') }))).toContain('faltam dias');
   });
 

@@ -43,7 +43,7 @@ export function mesmosHorarios(a: ParametrosDoDestino, b: ParametrosDoDestino): 
 export function falarDoCanal(canal: DesempenhoDoCanal | null): string {
   if (!canal) return 'O app ainda não lê o desempenho dos seus vídeos nesta rede.';
   if (canal.videos === 0) {
-    return 'Seu canal ainda não tem vídeo medido por 28 dias com o que comparar.';
+    return `Seu canal ainda não tem nesta rede vídeo medido aos ${canal.dias_da_medida} dias com o que comparar.`;
   }
   const quantos = contar(canal.videos, 'vídeo medido', 'vídeos medidos');
   const situacoes = new Set(canal.horas.map((h) => h.resultado.situacao));
