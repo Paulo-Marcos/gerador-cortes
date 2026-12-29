@@ -73,15 +73,19 @@ def montar_corte_com_imagem_adiantada(
 
 
 def planejar_colagens(
-    trecho: tuple[float, float], pedacos: tuple[ImagemAdiantada, ...]
+    trecho: tuple[float, float],
+    pedacos: tuple[ImagemAdiantada, ...],
+    *,
+    primeira_entrada: int = 1,
 ) -> tuple[list[tuple[float, float]], list[str], str]:
     """As leituras extras da fonte (de onde e quanto), os filtros e o nome da imagem pronta.
 
-    As leituras são as entradas 1, 2, ... do comando; a 0 é a fonte a partir do trecho.
+    As leituras são as entradas do comando a partir de `primeira_entrada`; a 0 é a fonte a
+    partir do trecho.
     """
     inicio, _ = trecho
     leituras, filtros, base = [], [], "0:v"
-    for n, (caixa, atraso_ms, janelas) in enumerate(_agrupar(pedacos), start=1):
+    for n, (caixa, atraso_ms, janelas) in enumerate(_agrupar(pedacos), primeira_entrada):
         comeco, termino = janelas[0][0] - inicio, janelas[-1][1] - inicio
         busca = max(0.0, inicio + comeco + (atraso_ms - RECUO_MS) / 1000)
         # Negativo quando nem o fim do pedaço tem fonte (parte adiantada no zero da live).
