@@ -3,7 +3,7 @@ import RegionsPlugin from 'wavesurfer.js/dist/plugins/regions.esm.js';
 
 /** O que o plugin guarda em cada região e não publica nos tipos. */
 interface PorDentroDaRegiao {
-  wavesurfer: Pick<WaveSurfer, 'getWrapper' | 'getScroll' | 'on'>;
+  wavesurfer: Pick<WaveSurfer, 'getWrapper' | 'getDecodedData' | 'getScroll' | 'on'>;
   _onUpdate: (dx: number, lado?: 'start' | 'end', inicio?: number, rolarPara?: string) => void;
 }
 
@@ -23,7 +23,12 @@ export function criarRegioes() {
     // Nomes internos do plugin: se um dia mudarem, o teste do arrasto acusa.
     const interna = regiao as unknown as PorDentroDaRegiao;
     const { wavesurfer: onda, _onUpdate: atualizar } = interna;
-    interna.wavesurfer = { getWrapper: () => onda.getWrapper(), getScroll: () => 0, on: () => () => undefined };
+    interna.wavesurfer = {
+      getWrapper: () => onda.getWrapper(),
+      getDecodedData: () => onda.getDecodedData(),
+      getScroll: () => 0,
+      on: () => () => undefined,
+    };
     interna._onUpdate = (dx, lado, inicio, rolarPara) =>
       atualizar.call(regiao, dx, lado, inicio, lado ? 'none' : rolarPara);
   });
