@@ -120,8 +120,6 @@ SEGUNDOS_PARA_CONFIRMAR_PUBLICACAO = 120.0
 MAXIMO_DE_AVANCOS = 4
 
 
-# MEDIDO em 10/09/2026. O `:has()` sobe do <svg> ao elemento clicavel; as outras
-# variantes sao rede.
 _NOVO_POST = (
     'a:has(svg[aria-label="Novo post"]), '
     'div[role="button"]:has(svg[aria-label="Novo post"]), '
@@ -130,18 +128,20 @@ _NOVO_POST = (
     'a:has(svg[aria-label="Nova publicação"]), '
     'div[role="button"]:has(svg[aria-label="Nova publicação"])'
 )
-# O item "Postar": no menu do "Novo post" (conta profissional, 16/09/2026) ou
-# direto na barra (29/12/2026, D-1351). "Post" e rede do ingles, NAO medida.
+# "Postar": no menu do "Novo post" (16/09/2026) ou direto na barra, MEDIDO em
+# 29/12/2026 (D-1351): <a role=link> visivel. "Post" e rede do ingles, NAO medida.
 _POSTAR = 'a[role="link"]:has(svg[aria-label="Postar"]), a[role="link"]:has(svg[aria-label="Post"])'
+# Na barra, "Postar" so vale sem "Novo post": o clique vai no primeiro do DOM.
+_SEM_NOVO = 'body:not(:has(svg[aria-label$=" post"], svg[aria-label="Nova publicação"])) '
+_POSTAR_NA_BARRA = ", ".join(_SEM_NOVO + item for item in _POSTAR.split(", "))
 
 
-# Os seletores, num lugar só. A âncora preferida é `aria-label` e o texto do
-# botão (classes geradas mudam a cada build), em português e inglês.
+# Os seletores, num lugar só: `aria-label` e texto do botão, em português e inglês.
 SELETORES: dict[str, str] = {
     # PURO CSS obrigatório: quem resolve é o `querySelector` do navegador, via
     # CDP (D-544) — nada de `:has-text` aqui.
     "campo_do_arquivo": 'input[type="file"][accept*="video"]',
-    "botao_criar": f"{_NOVO_POST}, {_POSTAR}",
+    "botao_criar": f"{_NOVO_POST}, {_POSTAR_NA_BARRA}",
     # So diz se a barra ainda e a antiga, em que "Postar" vem depois, num menu.
     "botao_novo_post": _NOVO_POST,
     "opcao_postar": _POSTAR,
@@ -355,7 +355,7 @@ def executar_roteiro(
 
 
 def _clicar_em_criar(pagina: Pagina) -> bool:
-    """Clica em criar e diz se vem um menu. "Postar" direto na barra (D-1351) não
+    """Clica em criar e diz se pode vir um menu. "Postar" direto na barra (D-1351) não
     tem: o item fica atrás do modal, e clicá-lo de novo travaria o roteiro."""
     tem_menu = pagina.existe("botao_novo_post", segundos=1.0)
     _passo(pagina.clicar, Passo.COMPOSITOR, "botao_criar", segundos=SEGUNDOS_PARA_ELEMENTO)
