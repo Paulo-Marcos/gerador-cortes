@@ -41,6 +41,8 @@ class Situacao(StrEnum):
     BRUTO_SEM_REGISTRO = "bruto_sem_registro"
     SEM_BRUTO = "sem_bruto"
     SEM_MEDIDA = "sem_medida"
+    # Sem medida e sem o vídeo da live: não há mais como medir.
+    SEM_LIVE = "sem_live"
     SEM_SINAL = "sem_sinal"
     FALHOU = "falhou"
 

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any, Concatenate, ParamSpec
 
@@ -33,7 +33,7 @@ from app.domain.short.sincronia_do_short import ATRASO_MAXIMO_MS, validar
 from app.infrastructure import trechos_do_bruto
 from app.infrastructure.render.imagem_adiantada import ImagemAdiantada
 from app.infrastructure.render.imagem_do_short import mover_a_imagem
-from app.models import Corte, Projeto, Short
+from app.models import Corte, Projeto, Short, StatusShort
 from app.services.fala_do_bruto import bruto_em_disco
 from app.services.shorts_do_bruto import janelas_de, ler_bruto
 from app.services.shorts_progress import ShortsProgress
@@ -43,7 +43,8 @@ from app.services.sincronia_do_bruto import (
     listar_atrasos_da_webcam,
     obter_recortes_das_camadas,
 )
-from app.services.sincronia_por_parte import _ler_medida
+from app.services.sincronia_por_parte import _em_fracoes, _ler_medida
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 P = ParamSpec("P")
@@ -102,7 +103,7 @@ async def preparar_imagem(db: AsyncSession, short_id: str, bruto: Resolucao) -> 
     """O ajuste com que este short sai."""
     short, corte, projeto = await _ler(db, short_id)
     plano = _planejar(short, corte, projeto, _ler_medida(projeto))
-    if plano.situacao is Situacao.SEM_MEDIDA and _video_da_live(projeto):
+    if plano.situacao is Situacao.SEM_MEDIDA:
         # Com a live em disco, `medir_a_live_se_preciso` acabou de tentar.
         plano = PlanoAutomatico(Situacao.FALHOU)
     aplicados = _o_que_se_aplica(short, plano)
@@ -145,7 +146,7 @@ def _planejar(
         medidos = _atrasos_da_montagem(projeto, trechos)
     elif medida is None or falta_confirmar_o_atraso(medida["camadas"]["webcam"]):
         # A medida antiga que desconfia da live inteira e não confirma daria a conta errada.
-        return PlanoAutomatico(Situacao.SEM_MEDIDA)
+        return PlanoAutomatico(_sem_medida(projeto))
     elif not medida["camadas"]["webcam"]["conclusiva"]:
         return PlanoAutomatico(Situacao.SEM_SINAL)
     else:
@@ -163,6 +164,10 @@ def _planejar(
         corrigidos=[(i, f) for i, f in aplicada.webcam] if aplicada else None,
         do_operador=partes,
     )
+
+
+def _sem_medida(projeto: Projeto) -> Situacao:
+    return Situacao.SEM_MEDIDA if _video_da_live(projeto) else Situacao.SEM_LIVE
 
 
 def _atrasos_da_montagem(
@@ -207,7 +212,8 @@ def _descrever_como_sai(
 
 async def obter_ajuste(short_id: str) -> dict[str, Any]:
     async with AsyncSessionLocal() as db:
-        return _descrever(*await _ler(db, short_id))
+        short, corte, projeto = await _ler(db, short_id)
+        return await _responder(db, short, corte, projeto)
 
 
 async def ajustar(short_id: str, atraso_ms: int | None, alvo: str) -> dict[str, Any]:
@@ -217,7 +223,66 @@ async def ajustar(short_id: str, atraso_ms: int | None, alvo: str) -> dict[str, 
         short, corte, projeto = await _ler(db, short_id)
         short.sincronia_ms, short.sincronia_alvo = sincronia.atraso_ms, sincronia.alvo
         short.sincronia_no_bruto = "" if atraso_ms is None else ler_bruto(short, corte)
-        return _descrever(short, corte, projeto)
+        short.sincronia_levada = False
+        return await _responder(db, short, corte, projeto)
+
+
+async def _responder(
+    db: AsyncSession, short: Short, corte: Corte, projeto: Projeto
+) -> dict[str, Any]:
+    quer = {(short.sincronia_alvo, short.sincronia_ms)} if short.sincronia_ms else set()
+    mudam = [o for o in await _ler_outros(db, short) if _aceita(o, short)]
+    return {
+        **_descrever(short, corte, projeto),
+        "outros": {
+            "mudam": len(mudam),
+            "renderizados": sum(
+                bool(o.arquivo_short_path) and _quanto_anda(ler_do_video(o)) != quer for o in mudam
+            ),
+        },
+    }
+
+
+def _foi_acertado(short: Short) -> bool:
+    """O operador decidiu neste short, e não em outro do corte."""
+    return short.sincronia_ms is not None and not short.sincronia_levada
+
+
+def _aceita(outro: Short, short: Short) -> bool:
+    """Levar o ajuste de `short` mudaria `outro`."""
+    igual = (outro.sincronia_ms, outro.sincronia_alvo) == (
+        short.sincronia_ms,
+        short.sincronia_alvo,
+    )
+    return not _foi_acertado(outro) and not igual
+
+
+async def _ler_outros(db: AsyncSession, short: Short) -> list[Short]:
+    """Os outros shorts do corte que ainda valem."""
+    outros = await db.scalars(
+        select(Short).where(
+            Short.corte_id == short.corte_id,
+            Short.id != short.id,
+            Short.status != StatusShort.REJEITADO,
+        )
+    )
+    return list(outros)
+
+
+async def levar_aos_outros(short_id: str) -> dict[str, int]:
+    """Usa a decisão deste short nos outros do corte. O que já foi acertado à mão fica."""
+    async with AsyncSessionLocal() as db, db.begin():
+        short, _, _ = await _ler(db, short_id)
+        mudados = mantidos = 0
+        for outro in await _ler_outros(db, short):
+            if not _aceita(outro, short):
+                mantidos += _foi_acertado(outro)
+                continue
+            mudados += 1
+            outro.sincronia_ms, outro.sincronia_alvo = short.sincronia_ms, short.sincronia_alvo
+            outro.sincronia_no_bruto = short.sincronia_no_bruto
+            outro.sincronia_levada = True
+        return {"mudados": mudados, "mantidos": mantidos}
 
 
 async def _ler(db: AsyncSession, short_id: str) -> tuple[Short, Corte, Projeto]:
@@ -245,7 +310,12 @@ def _descrever(short: Short, corte: Corte, projeto: Projeto) -> dict[str, Any]:
         "atraso_ms": short.sincronia_ms,
         "alvo": short.sincronia_alvo,
         "maximo_ms": ATRASO_MAXIMO_MS,
-        "automatico": {"situacao": plano.situacao.value, "atraso_ms": plano.atraso_ms},
+        "automatico": {
+            "situacao": plano.situacao.value,
+            "atraso_ms": plano.atraso_ms,
+            "pedacos": [asdict(p) for p in plano.pedacos],
+        },
+        "caixa_da_webcam": _em_fracoes(obter_recortes_das_camadas(corte, projeto)["webcam"]),
         # O ajuste é a soma sobre o que o bruto mostrava: outro bruto pode já vir corrigido.
         "bruto_mudou": bool(short.sincronia_ms)
         and short.sincronia_no_bruto != ler_bruto(short, corte),

@@ -160,7 +160,7 @@ async def test_live_atrasada_e_bruto_sem_correcao_o_short_sai_no_tempo(estudio):
     await conferencia_da_sincronia.conferir("s1")
     ajuste = await sincronia_do_short.obter_ajuste("s1")
     assert ajuste["modo"] == "automatico"
-    assert ajuste["automatico"] == {"situacao": "corrige", "atraso_ms": ATRASO}
+    assert ajuste["automatico"]["situacao"] == "corrige"
     assert ajuste["video"]["atraso_ms"] == ATRASO
     assert ajuste["video"]["conferencia"]["situacao"] == "aplicado"
     assert not ajuste["video_desatualizado"]

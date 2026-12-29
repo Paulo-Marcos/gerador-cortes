@@ -11,6 +11,7 @@ import {
   buildChromePaths,
   chromeClipPath,
 } from '@/shared/palco/youtubeChrome';
+import { desenharColagem, type ColagemNaPrevia } from './colagemNaPrevia';
 import { EcoDaPrevia } from './EcoDaPrevia';
 import type { PlanoDesenhavel } from './shortsApi';
 import {
@@ -67,6 +68,8 @@ interface Props {
   children?: React.ReactNode;
   /** D-937: o quadro da prévia, para o cabeçalho se arrastar medido nele. */
   quadroRef?: RefObject<HTMLDivElement | null>;
+  /** RN-88: a imagem do short já no tempo da voz. */
+  colagem?: ColagemNaPrevia;
 }
 
 /** O mesmo recorte das janelas do palco vertical (`OPTS_COM_MARGEM`). */
@@ -76,13 +79,13 @@ const OPTS_COLADA = { radius: 0, chamferTR: 0, chamferBR: 0, offset: 8 };
 /** O trilho do chrome, em px do quadro — espelha `StageChrome pad` do renderer. */
 const PAD_DO_TRILHO = 40;
 
-export function PalcoPrevia({ plano, video, children, quadroRef }: Props) {
+export function PalcoPrevia({ plano, video, children, quadroRef, colagem }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   // D-911: o estilo do palco vem do canal ativo (ver `CamadaDoPalcoLimpo`).
   const componentes = usePalcoParaPrevia();
   const limpo = componentes.estilo === 'limpo';
   // No limpo o recorte recua das bordas pelo contorno do canal; fora dele, nulo.
-  useDesenhoDosRecortes(canvas, plano, video, limpo ? componentes.contorno_short : null);
+  useDesenhoDosRecortes(canvas, plano, video, limpo ? componentes.contorno_short : null, colagem);
 
   const { largura, altura } = plano.canvas;
   const comMoldura = plano.moldura !== 'nenhuma';
@@ -318,6 +321,7 @@ function useDesenhoDosRecortes(
   plano: PlanoDesenhavel,
   video: RefObject<HTMLVideoElement | null>,
   contornoLimpo: number | null,
+  colagem?: ColagemNaPrevia,
 ) {
   useEffect(() => {
     const tela = canvas.current;
@@ -376,6 +380,7 @@ function useDesenhoDosRecortes(
           destino.w,
           destino.h,
         );
+        if (colagem) desenharColagem(ctx, recorte, colagem);
         ctx.restore();
       }
     };
@@ -384,7 +389,7 @@ function useDesenhoDosRecortes(
     return () => {
       vivo = false;
     };
-  }, [canvas, plano, video, contornoLimpo]);
+  }, [canvas, plano, video, contornoLimpo, colagem]);
 }
 
 export { chromeClipPath };
