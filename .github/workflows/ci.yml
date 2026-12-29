@@ -314,11 +314,21 @@ jobs:
         run: .venv\Scripts\python.exe -m pytest -n auto
 
   e2e:
-    name: Ponta a ponta (app no Chromium)
+    name: Ponta a ponta (app no Chromium, ${{ matrix.parte }})
     runs-on: ubuntu-latest
     # A suíte abre o app inteiro num canal inventado; fica fora do `testpaths`, por isso tem job.
-    # 3 min 35 s na primeira execução (25/12/2026), 2 min 6 s deles nos testes.
+    # Inteira, levava 13 min na mediana e 15 no pior caso (29/12/2026), 13,4 deles nos testes.
+    # As duas partes rodam cada uma na sua máquina: o Vite recusa dois builds da mesma pasta.
+    # `fluxos` é tudo o que não é `test_telas.py`, para um arquivo novo entrar sozinho.
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - parte: telas
+            testes: e2e/test_telas.py
+          - parte: fluxos
+            testes: e2e --ignore=e2e/test_telas.py
     defaults:
       run:
         working-directory: backend
@@ -357,7 +367,7 @@ jobs:
           playwright install --with-deps chromium
 
       - name: Run pytest e2e
-        run: pytest e2e
+        run: pytest ${{ matrix.testes }}
 
   ci-ok:
     # D-820: o único check que a proteção da main exige. Ela exigia cada job
