@@ -141,6 +141,9 @@ async def test_short_que_nao_existe(fabrica):
         await sincronia_do_short.obter_ajuste("nenhum")
 
 
+_DEGRAU = {"inicio_seg": 0, "fim_seg": 9999, "atraso_ms": -433, "conferido": True}
+
+
 def _medida(*, conclusiva=True, inteira=0, versao=VERSAO, **outros):
     camada = {"conclusiva": conclusiva, "degraus": []}
     camada |= outros or {"atraso_da_live_ms": inteira}
@@ -169,6 +172,7 @@ async def _automatico(fabrica):
         ("{estragado", "sem_medida", 0),
         # Gravada antes de o atraso da live inteira existir: calar não é estar no tempo.
         (_medida(atraso_normal_ms=733), "sem_medida", 0),
+        (_medida(atraso_normal_ms=733, degraus=[_DEGRAU]), "sem_medida", 0),
     ],
 )
 async def test_a_tela_diz_o_que_o_automatico_faz(fabrica, medida, situacao, ms):
