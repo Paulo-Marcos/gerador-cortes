@@ -81,6 +81,8 @@ class Short(Base):
     sincronia_ms: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     sincronia_alvo: Mapped[str] = mapped_column(String(20), default="webcam")
     sincronia_no_bruto: Mapped[str] = mapped_column(String(1000), default="")
+    # O valor veio de outro short do corte: refinar lá e levar de novo o muda.
+    sincronia_levada: Mapped[bool] = mapped_column(Boolean, default=False)
     sincronia_do_video: Mapped[str] = mapped_column(Text, default="")
     # As cenas do short sairam do app (D-560): nada as cria nem desenha, e so a
     # juncao de cortes ainda desloca os tempos das antigas. A coluna fica porque

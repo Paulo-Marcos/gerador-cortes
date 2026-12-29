@@ -66,7 +66,7 @@ export function useAtualizarShort(corteId: string, aoFalhar?: (erro: Error) => v
     // Relê o que deriva do trecho, e só a última da fila. O plano pedido antes não serve mais.
     onSettled: () => {
       if (qc.isMutating({ mutationKey: chave }) > 1) return;
-      const padroes = [['shorts', 'palco-padrao', corteId], ganchoPadraoKey(corteId)];
+      const padroes = [['shorts', 'palco-padrao', corteId], ganchoPadraoKey(corteId), ['shorts', 'sincronia']];
       for (const queryKey of [lista, FIRES_KEY, ...padroes]) void qc.invalidateQueries({ queryKey });
       relerOPlano(qc, [...PALCO_KEY, 'desenho']);
     },
