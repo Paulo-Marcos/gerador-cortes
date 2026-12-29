@@ -5,8 +5,9 @@ corte pronto, a fila só alonga, o conteúdo chega velho e, no TikTok, o que pas
 de 10 dias fica sem data. Aqui a fila tem uma META em dias. Enquanto ela cabe na
 meta, nada muda. Quando passa:
 
-  - o **ritmo** sobe só o necessário: fila ÷ meta, nunca abaixo do normal nem
-    acima do máximo do destino. Não há estado guardado: a conta se refaz a cada
+  - o **ritmo** sobe só o necessário: parte de fila ÷ meta e vai ao menor que dá
+    data a todos dentro da meta, nunca abaixo do normal nem acima do máximo do
+    destino. Não há estado guardado: a conta se refaz a cada
     agenda, então a fila que encolheu volta ao ritmo normal sozinha;
   - os itens novos ocupam os PRÓXIMOS dias, até o ritmo de cada um: primeiro as
     horas normais que sobraram, depois **horas extras** dentro da janela forte do
@@ -21,7 +22,7 @@ Puro como o `escalonamento`: quem chama traz o relógio e os horários ocupados.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 from math import ceil
 
@@ -74,7 +75,7 @@ def ritmo_normal(parametros: ParametrosDoDestino) -> int:
 
 
 def ritmo_para(total: int, parametros: ParametrosDoDestino) -> int:
-    """O menor ritmo que põe `total` itens dentro da meta, entre o normal e o máximo.
+    """`total` itens divididos pela meta, entre o normal e o máximo: o ponto de partida.
 
     >>> from app.domain.publicacao.escalonamento import RitmoDaFila
     >>> p = ParametrosDoDestino(("16:00", "19:00", "22:00"), 1, 3, 180, fila=RitmoDaFila(5, 5, 60))
@@ -114,6 +115,19 @@ def _tem_hora_pela_frente(dia: date, parametros: ParametrosDoDestino, agora: dat
     return any(hora > agora + MARGEM_MINIMA for hora in horas)
 
 
+@dataclass(frozen=True)
+class FilaAcelerada:
+    """As vagas dos itens novos e o ritmo que as produziu."""
+
+    ritmo: int
+    vagas: list[Vaga]
+
+    def rende(self) -> tuple[int, float]:
+        """Quantos têm data e, no empate, quem termina antes."""
+        horas = [vaga.agendamento.quando for vaga in self.vagas if vaga.agendamento]
+        return len(horas), -max(horas).timestamp() if horas else 0
+
+
 def distribuir_fila_grande(
     quantidade: int,
     parametros: ParametrosDoDestino,
@@ -123,27 +137,58 @@ def distribuir_fila_grande(
     ocupados: Sequence[datetime],
     vizinha: FilaVizinha = SEM_VIZINHA,
     horizonte_dias: int | None = None,
-) -> list[Vaga]:
-    """Põe os itens novos nas vagas dos próximos dias, no ritmo que a fila pede.
+) -> FilaAcelerada:
+    """Põe os itens novos nas vagas dos próximos dias, no menor ritmo que resolve.
+
+    A divisão da fila pela meta não vê o horizonte da plataforma, os dias parados
+    nem o que resta de hoje; por isso o ritmo sobe de um em um enquanto sobrar item
+    sem data ou fora da meta. Se nem o máximo resolve, vale o que rende mais.
 
     `ocupados` são os horários deste destino desde ontem: os de hoje que já
     saíram contam no ritmo do dia, mas só os futuros contam na fila.
     """
     a_frente = sum(1 for instante in ocupados if instante > agora)
-    ritmo = ritmo_para(a_frente + quantidade, parametros)
+    partida = ritmo_para(a_frente + quantidade, parametros)
+    maximo = max(partida, parametros.fila.maximo_por_dia if parametros.fila else partida)
+    tentativas: list[FilaAcelerada] = []
+    for ritmo in range(partida, maximo + 1):
+        vagas = _preencher(
+            quantidade,
+            ritmo,
+            _Dia(agora.date(), parametros, faixas, vizinha, agora + MARGEM_MINIMA, None),
+            ocupados,
+            horizonte_dias,
+        )
+        if tentativas and vagas == tentativas[-1].vagas:
+            break  # não há mais hora livre: subir de novo daria no mesmo
+        tentativas.append(FilaAcelerada(ritmo, vagas))
+        fim = vagas[-1].agendamento if vagas else None
+        if fim is not None and cabe_na_meta(fim.quando, parametros, agora=agora):
+            break
+    return max(tentativas, key=FilaAcelerada.rende)
+
+
+def _preencher(
+    quantidade: int,
+    ritmo: int,
+    primeiro: _Dia,
+    ocupados: Sequence[datetime],
+    horizonte_dias: int | None,
+) -> list[Vaga]:
+    agora = primeiro.depois_de - MARGEM_MINIMA
     fim = agora + timedelta(days=horizonte_dias) if horizonte_dias else None
     marcados = [instante.astimezone(agora.tzinfo) for instante in ocupados]
 
     vagas: list[Vaga] = []
-    dia = agora.date()
+    dia = primeiro.dia
     for _ in range(DIAS_A_PERCORRER):
         if len(vagas) >= quantidade or (fim is not None and dia > fim.date()):
             break
-        if dia.weekday() in parametros.dias_ativos:
+        if dia.weekday() in primeiro.parametros.dias_ativos:
             livres = ritmo - sum(1 for instante in marcados if instante.date() == dia)
             novos = _horas_novas(
                 min(livres, quantidade - len(vagas)),
-                _Dia(dia, parametros, faixas, vizinha, agora + MARGEM_MINIMA, fim),
+                replace(primeiro, dia=dia, ate=fim),
                 marcados,
             )
             marcados += novos
@@ -191,7 +236,8 @@ class _Dia:
 
     def normais(self) -> list[datetime]:
         horas = candidatos_do_dia(self.dia, self.parametros, self.depois_de.tzinfo)
-        return [hora for hora in horas if self.aceita(hora)]
+        # O bloco que atravessa a meia-noite entraria no dia seguinte, talvez parado.
+        return [hora for hora in horas if self.aceita(hora) and hora.date() == self.dia]
 
     def da_vizinha(self) -> list[datetime]:
         horas = [hora.astimezone(self.depois_de.tzinfo) for hora in self.vizinha.ocupados]
@@ -275,6 +321,8 @@ class SituacaoDaFila:
     horizonte_dias: int | None = None
     sem_espaco: bool = False
     """A fila pede mais por dia, mas não há hora extra que caiba (`ritmo_possivel`)."""
+    so_marcados: bool = False
+    """Nada entrando: o ritmo maior é o de quem ainda vai entrar, não o destes."""
 
     @property
     def grande(self) -> bool:
@@ -303,6 +351,12 @@ def frase_da_fila(situacao: SituacaoDaFila) -> str:
         )
     elif not situacao.grande:
         frase = f"{inicio}, no ritmo normal de {situacao.ritmo_normal} por dia."
+    elif situacao.so_marcados:
+        frase = (
+            f"{inicio}. Fila grande: o que entrar agora ocupa os próximos dias, até "
+            f"{situacao.ritmo} por dia (o normal é {situacao.ritmo_normal}). "
+            "O que já está marcado não muda."
+        )
     else:
         frase = (
             f"{inicio}. Fila grande: até {situacao.ritmo} por dia até voltar ao normal "

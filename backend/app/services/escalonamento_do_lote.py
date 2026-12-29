@@ -18,6 +18,7 @@ pelo `prever`, com o ritmo e a fila dele, separados dos shorts (RN-29).
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -94,7 +95,8 @@ async def prever(
     vagas dos próximos dias quando a fila passa da meta (RN-84).
     """
     agora = agora or datetime.now().astimezone()
-    planos = await _planejar([p.value for p in plataformas], len(alvos), agora)
+    refeitos = {alvo for _, alvo in alvos}
+    planos = await _planejar([p.value for p in plataformas], len(alvos), agora, refeitos)
     return [linha for plano in planos for linha in _linhas(alvos, plano)]
 
 
@@ -122,21 +124,29 @@ class FilaDoDestino:
 
 
 async def descrever_filas(
-    plataformas: list[str], entrando: int, *, agora: datetime | None = None
+    plataformas: list[str],
+    entrando: int,
+    *,
+    refeitos: Collection[str] = (),
+    agora: datetime | None = None,
 ) -> list[FilaDoDestino]:
-    """A situação de cada fila se `entrando` itens novos forem agendados agora."""
+    """A situação de cada fila se `entrando` itens novos forem agendados agora.
+
+    `refeitos` são os vídeos que estão entrando: a vaga antiga deles não conta.
+    """
     agora = agora or datetime.now().astimezone()
     filas = []
-    planos = await _planejar(plataformas, entrando, agora)
+    planos = await _planejar(plataformas, entrando, agora, refeitos)
     for plano in planos:
-        a_frente = [m for m in await _ocupados(plano.plataforma, plano.ultimo, agora) if m > agora]
+        ocupados = await _ocupados(plano.plataforma, plano.ultimo, agora, refeitos)
+        a_frente = [m for m in ocupados if m > agora]
         todos = a_frente + plano.horas()
         ate = max(todos).astimezone(agora.tzinfo) if todos else None
         fila = plano.parametros.fila
         normal = ritmo_normal(plano.parametros)
         pedido = ritmo = normal
         if plano.passou_da_meta:
-            pedido = ritmo_para(len(a_frente) + entrando, plano.parametros)
+            pedido = plano.ritmo or ritmo_para(len(a_frente), plano.parametros)
         if pedido > normal:
             vizinha = await _vizinha(plano.plataforma, [], agora)
             ritmo = ritmo_possivel(
@@ -152,6 +162,7 @@ async def descrever_filas(
             sem_data=entrando - len(plano.horas()),
             horizonte_dias=HORIZONTE_EM_DIAS.get(plano.plataforma),
             sem_espaco=pedido > normal and ritmo == normal,
+            so_marcados=entrando == 0,
         )
         filas.append(FilaDoDestino(plano.plataforma, situacao.grande, frase_da_fila(situacao)))
     return filas
@@ -168,12 +179,16 @@ class _Plano:
     vagas: list[Vaga]
     passou_da_meta: bool
     """No ritmo normal a fila não caberia: as vagas já vêm do ritmo que ela pede."""
+    ritmo: int | None = None
+    """O ritmo que produziu as vagas da fila grande; `None` no normal ou sem item novo."""
 
     def horas(self) -> list[datetime]:
         return [vaga.agendamento.quando for vaga in self.vagas if vaga.agendamento]
 
 
-async def _planejar(plataformas: list[str], quantidade: int, agora: datetime) -> list[_Plano]:
+async def _planejar(
+    plataformas: list[str], quantidade: int, agora: datetime, refeitos: Collection[str] = ()
+) -> list[_Plano]:
     faixas = tuple(escalonamento_settings.resolver_referencia())
     planos: list[_Plano] = []
     for plataforma in plataformas:
@@ -184,17 +199,29 @@ async def _planejar(plataformas: list[str], quantidade: int, agora: datetime) ->
             quantidade, parametros, agora=agora, ultimo=ultimo, horizonte_dias=horizonte
         )
         passou = not _cabe(vagas, ultimo, parametros, agora)
+        ocupados: list[datetime] = []
+        if passou:
+            # O último lido no registro pode ser de um envio dispensado ou refeito, que
+            # não ocupa vaga: a fila só é grande se passar da meta também sem eles.
+            ocupados = await _ocupados(plataforma, ultimo, agora, refeitos)
+            ultimo = max(ocupados, default=None)
+            vagas = escalonar(
+                quantidade, parametros, agora=agora, ultimo=ultimo, horizonte_dias=horizonte
+            )
+            passou = not _cabe(vagas, ultimo, parametros, agora)
+        ritmo = None
         if passou and quantidade:
-            vagas = distribuir_fila_grande(
+            acelerada = distribuir_fila_grande(
                 quantidade,
                 parametros,
                 faixas,
                 agora=agora,
-                ocupados=await _ocupados(plataforma, ultimo, agora),
+                ocupados=ocupados,
                 vizinha=await _vizinha(plataforma, planos, agora),
                 horizonte_dias=horizonte,
             )
-        planos.append(_Plano(plataforma, parametros, faixas, ultimo, vagas, passou))
+            vagas, ritmo = acelerada.vagas, acelerada.ritmo
+        planos.append(_Plano(plataforma, parametros, faixas, ultimo, vagas, passou, ritmo))
     return planos
 
 
@@ -218,13 +245,15 @@ async def _ultimo(plataforma: str) -> datetime | None:
     return max(gravados, em_voo) if gravados and em_voo else gravados or em_voo
 
 
-async def _ocupados(plataforma: str, ultimo: datetime | None, agora: datetime) -> list[datetime]:
+async def _ocupados(
+    plataforma: str, ultimo: datetime | None, agora: datetime, refeitos: Collection[str] = ()
+) -> list[datetime]:
     """Os horários da fila de ontem em diante; sem nada depois disso, não há o que ler."""
     desde = agora - PASSADO_QUE_CONTA
     if ultimo is None or ultimo < desde:
         return []
     if plataforma != YOUTUBE_LONGO:
-        return await fila_agendada.horarios_marcados(plataforma, desde)
+        return await fila_agendada.horarios_marcados(plataforma, desde, refeitos=refeitos)
     gravados = await fila_agendada.horarios_no_youtube(desde)
     em_voo = [quando for quando in agenda_youtube_em_voo.todas() if quando >= desde]
     return gravados + [quando for quando in em_voo if quando not in gravados]

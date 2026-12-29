@@ -110,6 +110,14 @@
       },
       "AgendaPrevistaResponse": {
         "properties": {
+          "filas": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FilaDoDestino"
+            },
+            "title": "Filas",
+            "type": "array"
+          },
           "itens": {
             "items": {
               "$ref": "#/components/schemas/LinhaDaAgenda"
@@ -119,7 +127,8 @@
           }
         },
         "required": [
-          "itens"
+          "itens",
+          "filas"
         ],
         "title": "AgendaPrevistaResponse",
         "type": "object"
@@ -11334,6 +11343,17 @@
             },
             "title": "Alvos",
             "type": "array"
+          },
+          "com_filas": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Com Filas"
           },
           "plataformas": {
             "items": {

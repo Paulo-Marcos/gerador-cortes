@@ -49,6 +49,10 @@ TODOS_OS_DIAS: frozenset[int] = frozenset(range(len(DIAS_DA_SEMANA)))
 # `weekday()` do sábado: a partir dele o público do canal chega mais cedo.
 PRIMEIRO_DIA_DO_FIM_DE_SEMANA = 5
 HORAS_DO_DIA = 24
+MINUTOS_DO_DIA = HORAS_DO_DIA * 60
+DIAS_DO_ANO = 365
+# Freio contra o número digitado errado, e não uma recomendação (RN-84).
+MAXIMO_POR_DIA = 50
 
 # Os destinos que o escalonamento conhece, na ordem da tela. O Instagram entrou
 # na D-1010: quem agenda é o criador de Reels do Meta Business Suite.
@@ -311,12 +315,14 @@ def validar_ritmo_da_fila(ritmo: RitmoDaFila) -> None:
 
     >>> validar_ritmo_da_fila(RitmoDaFila(5, 5, 60))
     """
-    if ritmo.meta_dias < 1:
-        raise EscalonamentoInvalido("a meta da fila precisa ser ao menos um dia")
-    if ritmo.maximo_por_dia < 1:
-        raise EscalonamentoInvalido("o máximo por dia precisa ser ao menos um item")
-    if ritmo.intervalo_extra_min < 1:
-        raise EscalonamentoInvalido("o intervalo dos extras precisa ser ao menos um minuto")
+    if not 1 <= ritmo.meta_dias <= DIAS_DO_ANO:
+        raise EscalonamentoInvalido(f"a meta da fila vai de 1 a {DIAS_DO_ANO} dias")
+    if not 1 <= ritmo.maximo_por_dia <= MAXIMO_POR_DIA:
+        raise EscalonamentoInvalido(f"o máximo por dia vai de 1 a {MAXIMO_POR_DIA} itens")
+    if not 1 <= ritmo.intervalo_extra_min <= MINUTOS_DO_DIA:
+        raise EscalonamentoInvalido(
+            f"o intervalo dos extras vai de 1 a {MINUTOS_DO_DIA} minutos (um dia)"
+        )
 
 
 # --------------------------------------------------------------------------- #

@@ -381,3 +381,16 @@ def test_a_rota_das_filas_aceita_os_shorts_e_o_youtube_longo(client):
             {"plataforma": "youtube", "grande": False, "frase": "Fila vazia."},
         ]
     }
+
+
+def test_a_agenda_traz_a_fila_so_quando_a_tela_pede(client):
+    pedido = {"alvos": ["corte:c1", "corte:c2"], "plataformas": ["tiktok", "youtube"]}
+
+    sem = client.post("/api/shorts/lote/agenda", json=pedido).json()
+    com = client.post("/api/shorts/lote/agenda", json={**pedido, "com_filas": True}).json()
+    avulsa = client.get("/api/shorts/lote/filas?plataformas=tiktok&plataformas=youtube&entrando=2")
+
+    assert sem["filas"] == []
+    assert com["itens"] == sem["itens"]
+    assert [fila["plataforma"] for fila in com["filas"]] == ["tiktok", "youtube"]
+    assert com["filas"] == avulsa.json()["filas"], "a mesma fila, pelas duas rotas"

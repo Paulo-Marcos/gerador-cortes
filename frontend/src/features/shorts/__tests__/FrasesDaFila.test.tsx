@@ -36,6 +36,7 @@ function desenhar(tela: ReactElement, plataforma: string, entrando: number) {
         motivo: '',
       },
     ],
+    filas: [{ ...GRANDE, plataforma }],
   });
   return renderToStaticMarkup(<QueryClientProvider client={cliente}>{tela}</QueryClientProvider>);
 }
@@ -91,6 +92,27 @@ describe('o pedido', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
+  });
+
+  it('do lote é um só: a agenda já traz a fila de cada rede', async () => {
+    const pedidos: Request[] = [];
+    vi.stubGlobal('fetch', async (pedido: Request) => {
+      pedidos.push(pedido);
+      return new Response(JSON.stringify({ itens: [], filas: [GRANDE] }), {
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+    const { loteApi } = await import('../loteApi');
+
+    const { filas } = await loteApi.preverAgendaComFilas(['short:s1'], ['tiktok']);
+
+    expect(filas).toEqual([GRANDE]);
+    expect(pedidos.map((p) => new URL(p.url).pathname)).toEqual(['/api/shorts/lote/agenda']);
+    expect(await pedidos[0].json()).toEqual({
+      alvos: ['short:s1'],
+      plataformas: ['tiktok'],
+      com_filas: true,
+    });
   });
 
   it('leva todas as redes e quantos estão entrando', async () => {

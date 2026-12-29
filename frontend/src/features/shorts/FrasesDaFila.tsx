@@ -10,11 +10,10 @@ import { rotuloCurto } from './pecasDoLote';
 
 export const FILAS_KEY = ['shorts', 'lote', 'filas'] as const;
 
-export function useFilas(plataformas: string[], entrando: number, ligado = true) {
+function useFilas(plataformas: string[], entrando: number) {
   return useQuery({
     queryKey: [...FILAS_KEY, plataformas, entrando],
     queryFn: () => loteApi.verFilas(plataformas, entrando),
-    enabled: ligado && plataformas.length > 0,
     // Como a agenda: um lote disparado há pouco já mudou a resposta.
     staleTime: 0,
   });

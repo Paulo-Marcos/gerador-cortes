@@ -98,8 +98,9 @@ export function RitmoDaFilaForm({ destino, rotulo, fila, padrao }: Props) {
         </div>
       )}
       <p className="text-micro text-fg-2">
-        Os vídeos a mais entram nos próximos dias, em horários extras na hora forte do público. O que
-        já está agendado não muda de lugar.
+        {valores.ligado
+          ? 'Os vídeos a mais entram nos próximos dias, em horários extras na hora forte do público. O que já está agendado não muda de lugar.'
+          : 'Desligado, a fila segue só os blocos acima, sempre depois do último agendado.'}
       </p>
       <div className="flex items-center justify-between gap-2">
         <button

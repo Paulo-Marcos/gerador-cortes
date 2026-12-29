@@ -256,6 +256,7 @@ function DataDosAvulsos({
         Vale para o botão de cada corte; o lote distribui pelo próprio Quando.
       </span>
       <FilaDaRede plataforma="tiktok_horizontal" entrando={1} />
+      <span className="text-micro text-fg-2">A fila conta os lotes; os avulsos daqui ainda não.</span>
     </>
   );
 }

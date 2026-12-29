@@ -87,6 +87,8 @@ class ItemDaAgendaRequest(BaseModel):
 class PreverAgendaRequest(BaseModel):
     alvos: list[str]
     plataformas: list[str]
+    # RN-84: a tela do lote mostra a fila junto da agenda; a sugestão do avulso, não.
+    com_filas: bool | None = None
 
 
 class LoteRequest(BaseModel):
@@ -132,7 +134,15 @@ async def prever_agenda(body: PreverAgendaRequest):
     linhas = await escalonamento_do_lote.prever(alvos, plataformas)
     if youtube in body.plataformas:
         linhas += await escalonamento_do_lote.prever_youtube(alvos)
-    return {"itens": [linha.como_dict() for linha in linhas]}
+    filas = []
+    if body.com_filas:
+        filas = await escalonamento_do_lote.descrever_filas(
+            body.plataformas, len(alvos), refeitos={alvo for _, alvo in alvos}
+        )
+    return {
+        "itens": [linha.como_dict() for linha in linhas],
+        "filas": [asdict(fila) for fila in filas],
+    }
 
 
 @router.get("/lote/filas", response_model=esquemas.FilasResponse)

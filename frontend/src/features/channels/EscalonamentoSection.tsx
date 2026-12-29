@@ -128,8 +128,8 @@ function ApresentacaoDosHorarios() {
         Um lote de shorts lançado de uma vez disputa as mesmas impressões; o YouTube trata uma
         cadência inumana como sinal de conteúdo inautêntico. Com a janela do canal, o lote
         "distribuir pela janela" espaça cada item nos blocos abaixo, enche o dia e passa para o
-        seguinte, partindo do último já agendado naquela rede. Quando a fila passa da meta, ele
-        publica mais por dia até ela voltar.
+        seguinte, partindo do último já agendado naquela rede. Com o controle da fila ligado,
+        quando ela passa da meta o que entra ocupa os próximos dias, com mais vídeos por dia.
       </p>
     </div>
   );

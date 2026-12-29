@@ -7,36 +7,54 @@ meio. Só leitura.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from datetime import UTC, datetime
 
 from app.domain.publicacao.agendamento import instante_do_youtube
+from app.domain.publicacao.ritmo_publicacao import EstadoItem
 from app.models import Corte, PublicacaoShort, YoutubeVideoStat
 from app.services import registro_do_lote
 from sqlalchemy import select
 
 
-async def horarios_marcados(plataforma: str, desde: datetime) -> list[datetime]:
+async def horarios_marcados(
+    plataforma: str, desde: datetime, *, refeitos: Collection[str] = ()
+) -> list[datetime]:
     """Quando cada item desta plataforma vai (ou foi) ao ar, de `desde` em diante.
 
     A data marcada vale mais que a da publicação: no agendado, `publicado_em` é a
-    hora em que o robô terminou. O mesmo vídeo na mesma hora (o lote que foi
-    refeito) ocupa uma vaga só.
+    hora em que o robô terminou. O publicado ocupa a data dele, e o republicado as
+    duas: os posts existem. O que ainda não saiu ocupa uma vaga por vídeo, a do
+    pedido mais novo, e nenhuma se o operador o dispensou (RN-54), se o vídeo saiu
+    depois ou se está em `refeitos`, os que vão receber data nova agora.
     """
     async with registro_do_lote.AsyncSessionLocal() as db:
         linhas = (
             await db.execute(
                 select(
                     PublicacaoShort.alvo_id,
+                    PublicacaoShort.estado,
                     PublicacaoShort.agendado_para,
                     PublicacaoShort.publicado_em,
-                ).where(
+                    PublicacaoShort.dispensada_em,
+                )
+                .where(
                     PublicacaoShort.plataforma == plataforma,
                     PublicacaoShort.estado.not_in(registro_do_lote.ESTADOS_SEM_VAGA),
                 )
+                .order_by(PublicacaoShort.criado_em)
             )
         ).all()
-    vagas = {(alvo, agendado or publicado) for alvo, agendado, publicado in linhas}
-    return _de_utc([quando for _, quando in vagas if quando], desde)
+    publicados: set[tuple[str, datetime | None]] = set()
+    pendentes: dict[str, datetime | None] = {}
+    for alvo, estado, agendado, publicado, dispensada in linhas:
+        if estado == EstadoItem.PUBLICADO.value:
+            publicados.add((alvo, agendado or publicado))
+            pendentes.pop(alvo, None)
+        else:
+            pendentes[alvo] = None if dispensada or alvo in refeitos else agendado
+    vagas = [quando for _, quando in publicados] + list(pendentes.values())
+    return _de_utc([quando for quando in vagas if quando], desde)
 
 
 async def horarios_no_youtube(desde: datetime) -> list[datetime]:

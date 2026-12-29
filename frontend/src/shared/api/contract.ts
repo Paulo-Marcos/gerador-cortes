@@ -6076,6 +6076,11 @@ export interface components {
         };
         /** AgendaPrevistaResponse */
         AgendaPrevistaResponse: {
+            /**
+             * Filas
+             * @default []
+             */
+            filas: components["schemas"]["FilaDoDestino"][];
             /** Itens */
             itens: components["schemas"]["LinhaDaAgenda"][];
         };
@@ -10377,6 +10382,8 @@ export interface components {
         PreverAgendaRequest: {
             /** Alvos */
             alvos: string[];
+            /** Com Filas */
+            com_filas?: boolean | null;
             /** Plataformas */
             plataformas: string[];
         };

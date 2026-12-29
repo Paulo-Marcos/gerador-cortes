@@ -54,7 +54,7 @@ def _distribuir(quantidade, parametros=TIKTOK, *, agora=SEGUNDA_10H, ocupados=()
     k.setdefault("horizonte_dias", 10)
     return distribuir_fila_grande(
         quantidade, parametros, PADRAO_DO_PUBLICO, agora=agora, ocupados=ocupados, **k
-    )
+    ).vagas
 
 
 def _por_dia(horas) -> list[int]:
@@ -208,7 +208,7 @@ class TestAHoraExtra:
         assert min(abs(e - h) for e in extras for h in horas if h != e) >= timedelta(minutes=60)
 
     def test_sem_referencia_do_publico_usa_a_tarde_e_a_noite(self):
-        vagas = distribuir_fila_grande(20, TIKTOK, (), agora=SEGUNDA_10H, ocupados=())
+        vagas = distribuir_fila_grande(20, TIKTOK, (), agora=SEGUNDA_10H, ocupados=()).vagas
 
         assert all(16 <= h.hour < 23 for h in _horas(vagas))
 
