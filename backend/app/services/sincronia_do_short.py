@@ -17,7 +17,11 @@ from app.core.channel_paths import resolver_do_projeto
 from app.core.logging import operational_error, operational_info
 from app.database import AsyncSessionLocal
 from app.domain.compartilhado.erros import NaoEncontrado
-from app.domain.projeto.sincronia_da_live import converter_caixa_em_pixels, ler_degraus
+from app.domain.projeto.sincronia_da_live import (
+    converter_caixa_em_pixels,
+    falta_confirmar_o_atraso,
+    ler_degraus,
+)
 from app.domain.short.formato_video import Resolucao
 from app.domain.short.sincronia_automatica import (
     PlanoAutomatico,
@@ -81,10 +85,12 @@ async def medir_a_live_se_preciso(short_id: str) -> None:
     """
     try:
         async with AsyncSessionLocal() as db:
-            short, _, projeto = await _ler(db, short_id)
+            short, corte, projeto = await _ler(db, short_id)
         video = _video_da_live(projeto)
-        if short.sincronia_ms is not None or projeto.video_montado or video is None:
+        if short.sincronia_ms is not None or video is None:
             return
+        if _planejar(short, corte, projeto, None).situacao is not Situacao.SEM_MEDIDA:
+            return  # outro motivo já decide, e a medida não mudaria nada
         await obter_medida_em_dia(
             projeto.id, video, ao_medir=lambda: ShortsProgress.na_fila(short_id, _MEDINDO)
         )
@@ -125,14 +131,16 @@ def _planejar(
 ) -> PlanoAutomatico:
     """O automático deste short com o que se sabe agora, sem medir nada."""
     bruto = bruto_em_disco(corte.arquivo_clip_path, corte.projeto_id)
-    trechos = trechos_do_bruto.ler_trechos(bruto) if bruto else None
-    if bruto is None or not trechos:
+    if bruto is None:
+        return PlanoAutomatico(Situacao.SEM_BRUTO)
+    trechos = trechos_do_bruto.ler_trechos(bruto)
+    if not trechos:
         return PlanoAutomatico(Situacao.BRUTO_SEM_REGISTRO)
     ajuste_do_som = trechos_do_bruto.ler_audio_offset_ms(bruto)
     if (corte.audio_offset_ms or 0) if ajuste_do_som is None else ajuste_do_som:
         # Ele acertou o corte de ouvido, e esse número já traz o atraso inteiro da câmera.
         return PlanoAutomatico(Situacao.AJUSTADO_NO_CORTE)
-    degraus = []
+    degraus, falta_confirmar = [], False
     if projeto.video_montado:
         medidos = _atrasos_da_montagem(projeto, trechos)
     elif medida is None:
@@ -140,19 +148,24 @@ def _planejar(
     elif not medida["camadas"]["webcam"]["conclusiva"]:
         return PlanoAutomatico(Situacao.SEM_SINAL)
     else:
-        degraus = ler_degraus(medida["camadas"]["webcam"]["degraus"])
-        inteira = int(medida["camadas"]["webcam"].get("atraso_da_live_ms") or 0)
+        webcam = medida["camadas"]["webcam"]
+        degraus, falta_confirmar = ler_degraus(webcam["degraus"]), falta_confirmar_o_atraso(webcam)
+        inteira = int(webcam.get("atraso_da_live_ms") or 0)
         medidos = [(d, inteira) for d in listar_atrasos_da_webcam(medida, trechos)]
     aplicada = trechos_do_bruto.ler_sincronia(bruto)
     partes = [(p.inicio_seg, p.fim_seg) for p in ler_partes_do_corte(corte)]
     partes += [(p["inicio_seg"], p["fim_seg"]) for p in (aplicada.partes if aplicada else [])]
-    return planejar(
+    plano = planejar(
         janelas_de(short),
         [TrechoDoBruto(i, f, *m) for (i, f), m in zip(trechos, medidos, strict=True)],
         degraus=degraus,
         corrigidos=[(i, f) for i, f in aplicada.webcam] if aplicada else None,
         do_operador=partes,
     )
+    if falta_confirmar and plano.situacao in (Situacao.NO_TEMPO, Situacao.JA_NO_BRUTO):
+        # A medida antiga desconfia da live inteira e não confirma: não dá para dizer "no tempo".
+        return PlanoAutomatico(Situacao.SEM_MEDIDA)
+    return plano
 
 
 def _atrasos_da_montagem(
@@ -240,7 +253,9 @@ def _descrever(short: Short, corte: Corte, projeto: Projeto) -> dict[str, Any]:
         "bruto_mudou": bool(short.sincronia_ms)
         and short.sincronia_no_bruto != ler_bruto(short, corte),
         "video": do_video,
+        # Sem o bruto não se sabe o que o automático faria, nem dá para renderizar de novo.
         "video_desatualizado": bool(short.arquivo_short_path)
+        and not (agora["modo"] == "automatico" and plano.situacao is Situacao.SEM_BRUTO)
         and _quanto_anda(do_video) != _quanto_anda(agora),
     }
 

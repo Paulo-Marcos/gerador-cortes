@@ -86,7 +86,8 @@ def planejar_colagens(
     inicio, _ = trecho
     leituras, filtros, base = [], [], "0:v"
     for n, (caixa, atraso_ms, janelas) in enumerate(_agrupar(pedacos), primeira_entrada):
-        comeco, termino = janelas[0][0] - inicio, janelas[-1][1] - inicio
+        # O gancho pode repetir um pedaço de outro trecho: quem começa por último acaba antes.
+        comeco, termino = janelas[0][0] - inicio, max(fim for _, fim in janelas) - inicio
         busca = max(0.0, inicio + comeco + (atraso_ms - RECUO_MS) / 1000)
         # Negativo quando nem o fim do pedaço tem fonte (parte adiantada no zero da live).
         leituras.append((busca, max(0.1, inicio + termino + atraso_ms / 1000 - busca + _SOBRA_SEG)))

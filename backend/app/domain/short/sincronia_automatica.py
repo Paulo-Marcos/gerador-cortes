@@ -39,6 +39,7 @@ class Situacao(StrEnum):
     POUCO = "pouco"
     AJUSTADO_NO_CORTE = "ajustado_no_corte"
     BRUTO_SEM_REGISTRO = "bruto_sem_registro"
+    SEM_BRUTO = "sem_bruto"
     SEM_MEDIDA = "sem_medida"
     SEM_SINAL = "sem_sinal"
     FALHOU = "falhou"

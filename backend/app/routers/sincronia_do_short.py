@@ -29,6 +29,7 @@ class AutomaticoDoShort(RespostaApi):
         "pouco",
         "ajustado_no_corte",
         "bruto_sem_registro",
+        "sem_bruto",
         "sem_medida",
         "sem_sinal",
     ]

@@ -1,13 +1,17 @@
 """O ajuste de sincronia do short: gravar, avisar e chegar ao render (RN-88)."""
 
 import json
+from contextlib import asynccontextmanager
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import AsyncMock
 
 import pytest
 from app.domain.compartilhado.erros import NaoEncontrado, PedidoInvalido
+from app.domain.short.arranjo_short import de_chave, montar_modelo
+from app.domain.short.palco_short import montar_plano
 from app.infrastructure import trechos_do_bruto
-from app.models import Corte, Projeto
+from app.models import Corte, Projeto, Short
 from app.services import palco_shorts, sincronia_do_short
 from app.services.render import render_short
 from app.services.shorts_do_bruto import janelas_de
@@ -137,8 +141,9 @@ async def test_short_que_nao_existe(fabrica):
         await sincronia_do_short.obter_ajuste("nenhum")
 
 
-def _medida(*, conclusiva=True, inteira=0, versao=VERSAO):
-    camada = {"conclusiva": conclusiva, "degraus": [], "atraso_da_live_ms": inteira}
+def _medida(*, conclusiva=True, inteira=0, versao=VERSAO, **outros):
+    camada = {"conclusiva": conclusiva, "degraus": []}
+    camada |= outros or {"atraso_da_live_ms": inteira}
     return json.dumps({"versao": versao, "camadas": {"webcam": camada}})
 
 
@@ -162,6 +167,8 @@ async def _automatico(fabrica):
         (_medida(conclusiva=False), "sem_sinal", 0),
         (_medida(inteira=733, versao=VERSAO - 1), "sem_medida", 0),
         ("{estragado", "sem_medida", 0),
+        # Gravada antes de o atraso da live inteira existir: calar não é estar no tempo.
+        (_medida(atraso_normal_ms=733), "sem_medida", 0),
     ],
 )
 async def test_a_tela_diz_o_que_o_automatico_faz(fabrica, medida, situacao, ms):
@@ -228,3 +235,76 @@ async def test_quem_ajustou_a_mao_nao_espera_medicao(fabrica, monkeypatch):
     await sincronia_do_short.ajustar("s1", 0, "webcam")
     await sincronia_do_short.medir_a_live_se_preciso("s1")
     medidor.assert_not_awaited()
+
+
+async def test_quem_nao_usa_a_medida_nao_espera_por_ela(fabrica, monkeypatch):
+    medidor = await _com_a_live_em_disco(fabrica, monkeypatch, None)
+    corte = await fabrica.b.corte()
+    bruto = fabrica.b.projetos / "p1" / "cortes" / "c1" / Path(corte.arquivo_clip_path).name
+    trechos_do_bruto.gravar(bruto, [(1000.0, 1100.0)], audio_offset_ms=-700)
+    await sincronia_do_short.medir_a_live_se_preciso("s1")
+    medidor.assert_not_awaited()
+
+
+async def test_descartar_o_bruto_nao_envelhece_o_video_pronto(fabrica):
+    await fabrica.renderizado()
+    saiu = {"modo": "automatico", "alvo": "webcam", "situacao": "corrige", "atraso_ms": 733}
+    saiu |= {"pedacos": [[40, 60, 733]], "conferencia": None}
+    async with fabrica.b.sessoes() as db, db.begin():
+        (await db.get_one(Short, "s1")).sincronia_do_video = json.dumps(saiu)
+    await _gravar(fabrica, projeto={"sincronia_da_live": _medida(inteira=733)})
+    assert not (await sincronia_do_short.obter_ajuste("s1"))["video_desatualizado"]
+
+    await _gravar(fabrica, corte={"arquivo_clip_path": ""})
+
+    lido = await sincronia_do_short.obter_ajuste("s1")
+    assert lido["automatico"]["situacao"] == "sem_bruto"
+    assert not lido["video_desatualizado"]
+
+
+async def test_o_short_com_palco_tambem_sai_ajustado(fabrica, monkeypatch, tmp_path):
+    await fabrica.marcar()
+    await sincronia_do_short.ajustar("s1", 200, "webcam")
+    contexto, _ = await _comando(fabrica, monkeypatch, tmp_path)
+    regioes = {"pessoa": {"x": 0, "y": 0, "w": 480, "h": 270}}
+    regioes["tela"] = {"x": 480, "y": 0, "w": 1440, "h": 810}
+    plano = montar_plano(montar_modelo(de_chave("dividida_empilhada"), regioes), regioes)
+    comando = render_short._comando_do_quadro(
+        replace(contexto, plano=plano),
+        tmp_path / "s.mp4",
+        inicio_seg=40.0,
+        duracao_seg=10.0,
+        com_filtro=False,
+    )
+    assert [str(c) for c in comando].count(str(contexto.bruto)) == 2
+
+
+@pytest.mark.parametrize("final", [True, False])
+async def test_o_render_mede_antes_da_vaga_e_confere_depois(fabrica, monkeypatch, final):
+    await fabrica.marcar()
+    passos = []
+
+    @asynccontextmanager
+    async def vaga(_avisar):
+        passos.append("vaga")
+        yield
+
+    async def medir(short_id):
+        passos.append(f"mede {short_id}")
+
+    async def renderizar(_short_id):
+        passos.append("render")
+
+    monkeypatch.setattr(render_short, "vaga_de_render", vaga)
+    monkeypatch.setattr(render_short, "medir_a_live_se_preciso", medir)
+    for nome in ("renderizar_short", "renderizar_previa"):
+        monkeypatch.setattr(render_short, nome, renderizar)
+    monkeypatch.setattr(render_short.conferencia_da_legenda, "pedir", lambda _ids: None)
+    monkeypatch.setattr(
+        render_short, "conferir_a_sincronia", lambda i: passos.append(f"confere {i}")
+    )
+    ShortsProgress.iniciar("s1", estagio="final")
+
+    await render_short._renderizar_em_background("s1", final=final)
+
+    assert passos == ["mede s1", "vaga", "render", *(["confere s1"] if final else [])]
