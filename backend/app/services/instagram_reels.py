@@ -9,7 +9,8 @@ Calibrados contra a página real, numa sessão logada, com o roteiro completo
 rodando de ponta a ponta. Quatro palpites meus morreram ali, e vale registrar
 quais — é o que poupa a próxima pessoa:
 
-1. **O botão de criar é "Novo post"**, não "Nova publicação" nem "New post".
+1. **O botão de criar é "Novo post"**; em 29/12/2026 (D-1351) a barra passou a
+   mostrar "Postar" direto, sem ele. As duas formas são aceitas.
 2. **A legenda é um `contenteditable`** com `aria-label="Adicione uma legenda..."`,
    e não um `<textarea>`. Ancorar só em `div[contenteditable]` pegaria qualquer
    campo rico que o modal venha a ter.
@@ -119,40 +120,31 @@ SEGUNDOS_PARA_CONFIRMAR_PUBLICACAO = 120.0
 MAXIMO_DE_AVANCOS = 4
 
 
-# Os seletores, num lugar só. Ver o aviso no topo do módulo: estes NÃO foram
-# medidos na página real, ao contrário dos do TikTok.
-#
-# A âncora preferida é `aria-label` e o texto do botão, porque o Instagram não
-# publica ganchos de teste e as classes dele são geradas — `x1i10hfl x972fbf`
-# muda a cada build e não significa nada para ninguém.
-#
-# Cada chave lista as variantes em português e inglês: a interface segue o
-# idioma da conta, e um roteiro que só fala inglês falha na conta dele.
+# MEDIDO em 10/09/2026. O `:has()` sobe do <svg> ao elemento clicavel; as outras
+# variantes sao rede.
+_NOVO_POST = (
+    'a:has(svg[aria-label="Novo post"]), '
+    'div[role="button"]:has(svg[aria-label="Novo post"]), '
+    'a:has(svg[aria-label="New post"]), '
+    'div[role="button"]:has(svg[aria-label="New post"]), '
+    'a:has(svg[aria-label="Nova publicação"]), '
+    'div[role="button"]:has(svg[aria-label="Nova publicação"])'
+)
+# O item "Postar": no menu do "Novo post" (conta profissional, 16/09/2026) ou
+# direto na barra (29/12/2026, D-1351). "Post" e rede do ingles, NAO medida.
+_POSTAR = 'a[role="link"]:has(svg[aria-label="Postar"]), a[role="link"]:has(svg[aria-label="Post"])'
+
+
+# Os seletores, num lugar só. A âncora preferida é `aria-label` e o texto do
+# botão (classes geradas mudam a cada build), em português e inglês.
 SELETORES: dict[str, str] = {
     # PURO CSS obrigatório: quem resolve é o `querySelector` do navegador, via
     # CDP (D-544) — nada de `:has-text` aqui.
     "campo_do_arquivo": 'input[type="file"][accept*="video"]',
-    # MEDIDO em 10/09/2026: em portugues o rotulo e "Novo post" — nao "Nova
-    # publicacao", que era o palpite. As outras variantes ficam como rede: a
-    # interface segue o idioma da conta, e o rotulo ja mudou antes.
-    #
-    # O `:has()` sobe do <svg> para o elemento clicavel: o icone nao recebe o
-    # clique, o container dele recebe.
-    "botao_criar": (
-        'a:has(svg[aria-label="Novo post"]), '
-        'div[role="button"]:has(svg[aria-label="Novo post"]), '
-        'a:has(svg[aria-label="New post"]), '
-        'div[role="button"]:has(svg[aria-label="New post"]), '
-        'a:has(svg[aria-label="Nova publicação"]), '
-        'div[role="button"]:has(svg[aria-label="Nova publicação"])'
-    ),
-    # MEDIDO em 16/09/2026, depois de a conta virar profissional (criador): o
-    # "Novo post" abre um menu Postar / Video ao vivo / Anuncio. A ancora e o
-    # `a[role=link]` que envolve o icone — o elemento clicavel, pelo mesmo
-    # motivo do `botao_criar`. "Post" e rede do ingles, NAO medida.
-    "opcao_postar": (
-        'a[role="link"]:has(svg[aria-label="Postar"]), a[role="link"]:has(svg[aria-label="Post"])'
-    ),
+    "botao_criar": f"{_NOVO_POST}, {_POSTAR}",
+    # So diz se a barra ainda e a antiga, em que "Postar" vem depois, num menu.
+    "botao_novo_post": _NOVO_POST,
+    "opcao_postar": _POSTAR,
     "dialogo": 'div[role="dialog"]',
     # A porta de entrada. MEDIDO em 10/09/2026: deslogado, o Instagram serve o
     # formulario em `/` sem redirecionar, entao a URL nao denuncia nada — e sem
@@ -276,12 +268,12 @@ def executar_roteiro(
         sem_sessao = pede_login(pagina.url_atual()) or pagina.existe("marca_de_login", segundos=2.0)
         raise RoteiroInterrompido(
             Passo.SESSAO if sem_sessao else Passo.COMPOSITOR,
-            "a home do Instagram nao carregou",
+            "nao achei 'Novo post' nem 'Postar' na tela",
         )
     feitos.append(Passo.SESSAO)
 
-    _passo(pagina.clicar, Passo.COMPOSITOR, "botao_criar", segundos=SEGUNDOS_PARA_ELEMENTO)
-    _escolher_postar_no_menu(pagina)
+    tem_menu = _clicar_em_criar(pagina)
+    _escolher_postar_no_menu(pagina, tem_menu)
     # `visivel=False`: o `<input type=file>` do compositor é escondido por CSS —
     # o botão "Selecionar do computador" é a fachada dele.
     if not pagina.existe("campo_do_arquivo", segundos=SEGUNDOS_PARA_ELEMENTO, visivel=False):
@@ -362,14 +354,22 @@ def executar_roteiro(
     }
 
 
-def _escolher_postar_no_menu(pagina: Pagina) -> None:
+def _clicar_em_criar(pagina: Pagina) -> bool:
+    """Clica em criar e diz se vem um menu. "Postar" direto na barra (D-1351) não
+    tem: o item fica atrás do modal, e clicá-lo de novo travaria o roteiro."""
+    tem_menu = pagina.existe("botao_novo_post", segundos=1.0)
+    _passo(pagina.clicar, Passo.COMPOSITOR, "botao_criar", segundos=SEGUNDOS_PARA_ELEMENTO)
+    return tem_menu
+
+
+def _escolher_postar_no_menu(pagina: Pagina, tem_menu: bool) -> None:
     """Escolhe "Postar" quando o "Novo post" abre um menu, e não o compositor.
 
     MEDIDO em 16/09/2026: em conta PROFISSIONAL o "Novo post" vira "Criar" e
     abre Postar / Vídeo ao vivo / Anúncio. Conta pessoal vai direto ao
     compositor, então o menu é condicional — não achá-lo é o caso de lá.
     """
-    if pagina.existe("opcao_postar", segundos=SEGUNDOS_PARA_MENU_DE_CRIAR):
+    if tem_menu and pagina.existe("opcao_postar", segundos=SEGUNDOS_PARA_MENU_DE_CRIAR):
         _passo(pagina.clicar, Passo.COMPOSITOR, "opcao_postar", segundos=SEGUNDOS_PARA_ELEMENTO)
         logger.info("[InstagramReels] menu de criar da conta profissional: Postar")
 
