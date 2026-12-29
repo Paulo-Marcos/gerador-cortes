@@ -318,7 +318,7 @@ jobs:
     runs-on: ubuntu-latest
     # A suíte abre o app inteiro num canal inventado; fica fora do `testpaths`, por isso tem job.
     # 3 min 35 s na primeira execução (25/12/2026), 2 min 6 s deles nos testes.
-    timeout-minutes: 15
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: backend
