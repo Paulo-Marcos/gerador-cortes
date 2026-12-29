@@ -57,6 +57,9 @@ from app.routers import (
     youtube_browser,
 )
 from app.routers import (
+    desempenho_dos_reels as reels_router,
+)
+from app.routers import (
     settings as app_settings,
 )
 from app.routers.errors import registrar_tratadores
@@ -64,6 +67,7 @@ from app.routers.resposta_api import RespostaApi
 from app.routers.seguranca_local import ORIGEM_LOCAL_REGEX, GuardaDeOrigemLocal
 from app.services import (
     cache_dos_perfis,
+    desempenho_dos_reels,
     encerramento,
     pasta_de_rerender,
     retomada_da_cadeia,
@@ -148,6 +152,8 @@ async def lifespan(app: FastAPI):
     # 10/07 a 27/10 nasceu de ela depender de um clique). Task de fundo: não segura
     # o boot, e o encerramento a cancela.
     fire_and_forget(youtube_stats.sincronizar_periodicamente(), name="youtube-stats-periodico")
+    # RN-87: o Instagram só dá o acumulado de hoje; sem a leitura diária, a medida se perde.
+    fire_and_forget(desempenho_dos_reels.ler_periodicamente(), name="reels-periodico")
 
     # D-1299: o cache dos perfis do navegador do robô que estão fechados. Em
     # fundo: o primeiro boot pode apagar gigabytes.
@@ -211,6 +217,9 @@ app.include_router(fila_de_render.router, prefix="/api/fila-de-render", tags=["F
 app.include_router(fila_de_ia.router, prefix="/api/fila-de-ia", tags=["Fila de IA"])
 app.include_router(youtube_browser.router, prefix="/api/youtube", tags=["YouTube Browser"])
 app.include_router(frente_ao_canal.router, prefix="/api/frente-ao-canal", tags=["Análises"])
+app.include_router(
+    reels_router.router, prefix="/api/desempenho-dos-reels", tags=["Desempenho dos Reels"]
+)
 app.include_router(app_settings.router, prefix="/api/settings", tags=["Settings"])
 app.include_router(mascot.router, prefix="/api/mascot", tags=["Mascote"])
 app.include_router(operador.router, prefix="/api/operador", tags=["Operador"])

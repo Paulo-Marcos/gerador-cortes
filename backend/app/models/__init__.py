@@ -24,6 +24,7 @@ from app.models.linha_do_tempo import MarcoDaEsteira
 from app.models.medidas import CurvaDeRetencao, MedidaDos28Dias
 from app.models.passagens import Montagem, PassagemGuardada, Tema
 from app.models.projeto import Corte, MetadadoCorte, Projeto
+from app.models.reels import LeituraDoReel, ReelDoInstagram
 from app.models.shorts import (
     ErroDoRobo,
     MetadadoShort,
@@ -46,6 +47,8 @@ __all__ = [
     "LiveCandidata",
     "MarcoDaEsteira",
     "MedidaDos28Dias",
+    "LeituraDoReel",
+    "ReelDoInstagram",
     "CurvaDeRetencao",
     "MetadadoCorte",
     "MetadadoShort",

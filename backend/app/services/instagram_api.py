@@ -30,7 +30,9 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import tempfile
+import threading
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -44,6 +46,7 @@ from app.infrastructure import instagram_graph
 from app.services.conta_do_destino import conferir_conta
 from app.services.depois_do_envio import gravar_o_link
 from app.services.publicacao_destinos import Destino, PacotePublicacao
+from app.services.reels_publicados import anotar_reel_publicado
 
 logger = logging.getLogger(__name__)
 
@@ -64,23 +67,30 @@ SEM_TOKEN = (
 )
 
 
+# A leitura dos Reels (RN-87) e a publicação usam o token ao mesmo tempo, em threads.
+_um_token_por_vez = threading.Lock()
+
+
 def _caminho_do_token() -> Path:
     return active_channel_root() / ARQUIVO_DO_TOKEN
 
 
-def _ler_token_guardado() -> tuple[str, datetime | None]:
+def _ler_token_guardado(caminho: Path | None = None) -> tuple[str, datetime | None]:
     try:
-        dados = json.loads(_caminho_do_token().read_text(encoding="utf-8"))
+        dados = json.loads((caminho or _caminho_do_token()).read_text(encoding="utf-8"))
         return str(dados.get("token") or ""), datetime.fromisoformat(dados["renovado_em"])
     except (OSError, ValueError, KeyError, TypeError):
         return "", None
 
 
-def _guardar_token(token: str) -> None:
-    caminho = _caminho_do_token()
+def _guardar_token(token: str, caminho: Path | None = None) -> None:
+    """Troca o arquivo de uma vez: quem o pegasse pela metade voltaria ao token do `.env`."""
+    caminho = caminho or _caminho_do_token()
     caminho.parent.mkdir(parents=True, exist_ok=True)
     dados = {"token": token, "renovado_em": datetime.utcnow().isoformat()}
-    caminho.write_text(json.dumps(dados), encoding="utf-8")
+    novo = caminho.with_name(f"novo-{caminho.name}")
+    novo.write_text(json.dumps(dados), encoding="utf-8")
+    os.replace(novo, caminho)
 
 
 def configurado() -> bool:
@@ -98,22 +108,32 @@ def configurado() -> bool:
 
 
 def token_atual() -> str:
-    """O token em uso, renovado quando passou da idade. Vazio quando não há."""
-    guardado, renovado_em = _ler_token_guardado()
+    """O token em uso, renovado quando passou da idade. Vazio quando não há.
+
+    O arquivo se resolve uma vez só: com o canal trocado durante a renovação, o token de
+    um iria parar na pasta do outro.
+    """
+    with _um_token_por_vez:
+        return _token_do_arquivo(_caminho_do_token())
+
+
+def _token_do_arquivo(caminho: Path) -> str:
+    guardado, renovado_em = _ler_token_guardado(caminho)
     if not guardado:
-        if not settings.instagram_access_token:
-            return ""
-        _guardar_token(settings.instagram_access_token)
-        return settings.instagram_access_token
+        do_env = settings.instagram_access_token.strip()
+        if do_env:
+            _guardar_token(do_env, caminho)
+        return do_env
     if renovado_em and datetime.utcnow() - renovado_em > RENOVAR_DEPOIS_DE:
         try:
             novo, _validade = instagram_graph.renovar_token(guardado)
             if novo:
-                _guardar_token(novo)
+                _guardar_token(novo, caminho)
                 logger.info("[Instagram] token renovado por mais 60 dias")
                 return novo
         except Exception as exc:  # noqa: BLE001 — o token velho ainda vale até expirar
-            logger.warning("[Instagram] nao consegui renovar o token: %s", exc)
+            # Só o tipo: o texto do httpx repete o cabeçalho quando o token é malformado.
+            logger.warning("[Instagram] nao consegui renovar o token: %s", type(exc).__name__)
     return guardado
 
 
@@ -166,7 +186,7 @@ def publicar_reel(video: Path, legenda: str, capa: Path | None) -> dict:
     midia = instagram_graph.publicar(token, conta, container.id)
     url = instagram_graph.permalink(token, midia)
     logger.info("[Instagram] reel publicado: %s", url or midia)
-    return {"video_id": midia, "url": url, "capa_aplicada": bool(capa_url)}
+    return {"video_id": midia, "conta_id": conta, "url": url, "capa_aplicada": bool(capa_url)}
 
 
 class DestinoInstagramReelsApi(Destino):
@@ -190,6 +210,7 @@ class DestinoInstagramReelsApi(Destino):
         resultado = await asyncio.to_thread(publicar_reel, pacote.arquivo, legenda, pacote.capa)
         if pacote.ao_subir:  # RN-67: o link se grava antes de a vez passar para outro envio
             await gravar_o_link("short", resultado["url"], "", pacote.ao_subir)
+        await anotar_reel_publicado(resultado, resultado.pop("conta_id", ""), pacote.alvo_id)
         return {"plataforma": self.plataforma.value, **resultado, "avisos": []}
 
 
