@@ -51,6 +51,7 @@ from app.routers import (
     riscados,
     ritmo_das_cenas,
     shorts,
+    sincronia_do_short,
     sincronia_por_parte,
     sincronizacao,
     temas,
@@ -239,6 +240,7 @@ app.include_router(
 # D-1015: boletim técnico do vídeo final (volume, imagem parada, emendas), sem IA.
 app.include_router(boletim_tecnico.router, prefix="/api/boletim-tecnico", tags=["Boletim Técnico"])
 app.include_router(shorts.router, prefix="/api/shorts", tags=["Shorts"])
+app.include_router(sincronia_do_short.router, prefix="/api/shorts", tags=["Shorts"])
 # D-804: a capa gerada no ChatGPT do operador, pelo navegador dele.
 app.include_router(capa_no_chatgpt.router, prefix="/api/capa-chatgpt", tags=["Capa no ChatGPT"])
 app.include_router(capa_tiktok_estilo.router, prefix="/api/capa-tiktok", tags=["Capa do TikTok"])
