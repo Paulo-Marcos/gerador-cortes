@@ -5609,6 +5609,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shorts/{short_id}/sincronia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Obter Sincronia */
+        get: operations["obter_sincronia_api_shorts__short_id__sincronia_get"];
+        /** Ajustar Sincronia */
+        put: operations["ajustar_sincronia_api_shorts__short_id__sincronia_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shorts/{short_id}/video": {
         parameters: {
             query?: never;
@@ -6490,6 +6508,19 @@ export interface components {
             /** Tema */
             tema: string;
         };
+        /**
+         * AutomaticoDoShort
+         * @description O que a medida da live manda fazer neste short, com o que se sabe agora.
+         */
+        AutomaticoDoShort: {
+            /** Atraso Ms */
+            atraso_ms: number;
+            /**
+             * Situacao
+             * @enum {string}
+             */
+            situacao: "corrige" | "no_tempo" | "ja_no_bruto" | "pouco" | "ajustado_no_corte" | "bruto_sem_registro" | "sem_bruto" | "sem_medida" | "sem_sinal";
+        };
         /** AvaliacaoBrutoFeitaResponse */
         AvaliacaoBrutoFeitaResponse: {
             avaliacao: components["schemas"]["AvaliacaoBrutoResponse"];
@@ -7137,6 +7168,19 @@ export interface components {
             mediana: number | null;
             /** Valor */
             valor: number;
+        };
+        /**
+         * ConferenciaDaSincronia
+         * @description Se a imagem do vídeo andou o que se pediu. Não julga a boca.
+         */
+        ConferenciaDaSincronia: {
+            /**
+             * Situacao
+             * @enum {string}
+             */
+            situacao: "aplicado" | "fora" | "nao_deu";
+            /** Sobra Ms */
+            sobra_ms: number;
         };
         /** ConferenciaDasCenasResponse */
         ConferenciaDasCenasResponse: {
@@ -11335,6 +11379,61 @@ export interface components {
             medida: "sem_medida" | "sem_sinal" | "medida";
             /** Webcam Atrasada */
             webcam_atrasada?: components["schemas"]["WebcamAtrasada"][] | null;
+        };
+        /** SincroniaDoShortRequest */
+        SincroniaDoShortRequest: {
+            /**
+             * Alvo
+             * @default webcam
+             * @enum {string}
+             */
+            alvo: "webcam" | "imagem";
+            /** Atraso Ms */
+            atraso_ms: number | null;
+        };
+        /** SincroniaDoShortResponse */
+        SincroniaDoShortResponse: {
+            /**
+             * Alvo
+             * @enum {string}
+             */
+            alvo: "webcam" | "imagem";
+            /** Atraso Ms */
+            atraso_ms: number | null;
+            automatico: components["schemas"]["AutomaticoDoShort"];
+            /** Bruto Mudou */
+            bruto_mudou: boolean;
+            /** Maximo Ms */
+            maximo_ms: number;
+            /**
+             * Modo
+             * @enum {string}
+             */
+            modo: "automatico" | "manual" | "como_esta";
+            video: components["schemas"]["SincroniaDoVideo"] | null;
+            /** Video Desatualizado */
+            video_desatualizado: boolean;
+        };
+        /**
+         * SincroniaDoVideo
+         * @description Com que ajuste o vídeo pronto saiu.
+         */
+        SincroniaDoVideo: {
+            /**
+             * Alvo
+             * @enum {string}
+             */
+            alvo: "webcam" | "imagem";
+            /** Atraso Ms */
+            atraso_ms: number;
+            conferencia: components["schemas"]["ConferenciaDaSincronia"] | null;
+            /**
+             * Modo
+             * @enum {string}
+             */
+            modo: "automatico" | "manual" | "como_esta";
+            /** Situacao */
+            situacao: string;
         };
         /** SincroniaLegendaRequest */
         SincroniaLegendaRequest: {
@@ -21913,6 +22012,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RenderDisparadoResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    obter_sincronia_api_shorts__short_id__sincronia_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                short_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SincroniaDoShortResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ajustar_sincronia_api_shorts__short_id__sincronia_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                short_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SincroniaDoShortRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SincroniaDoShortResponse"];
                 };
             };
             /** @description Validation Error */

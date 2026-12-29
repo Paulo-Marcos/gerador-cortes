@@ -75,6 +75,13 @@ class Short(Base):
     # Não reusa o `foco_x`: aquele é fração do quadro inteiro, só age sem palco, e
     # há short com ele gravado que mudaria de lugar.
     acompanhar_rosto: Mapped[bool] = mapped_column(Boolean, default=False)
+    # RN-88: quanto a imagem anda em relação à voz, por cima do bruto. NULL = automático, pela
+    # medida da live; 0 = "como está"; outro valor = à mão. O bruto em que ele ajustou, para
+    # pedir conferência quando trocar, e, em JSON, com que ajuste o vídeo pronto saiu.
+    sincronia_ms: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    sincronia_alvo: Mapped[str] = mapped_column(String(20), default="webcam")
+    sincronia_no_bruto: Mapped[str] = mapped_column(String(1000), default="")
+    sincronia_do_video: Mapped[str] = mapped_column(Text, default="")
     # As cenas do short sairam do app (D-560): nada as cria nem desenha, e so a
     # juncao de cortes ainda desloca os tempos das antigas. A coluna fica porque
     # os bancos existentes a tem, com NOT NULL.
