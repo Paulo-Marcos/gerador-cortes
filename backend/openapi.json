@@ -1596,6 +1596,13 @@
             "title": "Atraso Ms",
             "type": "integer"
           },
+          "pedacos": {
+            "items": {
+              "$ref": "#/components/schemas/PedacoAtrasado"
+            },
+            "title": "Pedacos",
+            "type": "array"
+          },
           "situacao": {
             "enum": [
               "corrige",
@@ -1606,6 +1613,7 @@
               "bruto_sem_registro",
               "sem_bruto",
               "sem_medida",
+              "sem_live",
               "sem_sinal"
             ],
             "title": "Situacao",
@@ -1614,7 +1622,8 @@
         },
         "required": [
           "situacao",
-          "atraso_ms"
+          "atraso_ms",
+          "pedacos"
         ],
         "title": "AutomaticoDoShort",
         "type": "object"
@@ -2594,6 +2603,35 @@
           "imagem_url"
         ],
         "title": "CabecalhoResponse",
+        "type": "object"
+      },
+      "CaixaDaWebcam": {
+        "description": "Onde a webcam fica no quadro do bruto, em frações dele.",
+        "properties": {
+          "h": {
+            "title": "H",
+            "type": "number"
+          },
+          "w": {
+            "title": "W",
+            "type": "number"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "w",
+          "h"
+        ],
+        "title": "CaixaDaWebcam",
         "type": "object"
       },
       "CaixaDoCardModel": {
@@ -9240,6 +9278,24 @@
         "title": "OcorrenciaDoEixo",
         "type": "object"
       },
+      "OutrosShorts": {
+        "properties": {
+          "mantidos": {
+            "title": "Mantidos",
+            "type": "integer"
+          },
+          "mudados": {
+            "title": "Mudados",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mudados",
+          "mantidos"
+        ],
+        "title": "OutrosShorts",
+        "type": "object"
+      },
       "OverlayCodec": {
         "enum": [
           "vp9",
@@ -10494,6 +10550,30 @@
           "pausada"
         ],
         "title": "PausaDaFilaResponse",
+        "type": "object"
+      },
+      "PedacoAtrasado": {
+        "description": "De quando a quando, no tempo do bruto, a webcam anda `atraso_ms`.",
+        "properties": {
+          "atraso_ms": {
+            "title": "Atraso Ms",
+            "type": "integer"
+          },
+          "fim_seg": {
+            "title": "Fim Seg",
+            "type": "number"
+          },
+          "inicio_seg": {
+            "title": "Inicio Seg",
+            "type": "number"
+          }
+        },
+        "required": [
+          "inicio_seg",
+          "fim_seg",
+          "atraso_ms"
+        ],
+        "title": "PedacoAtrasado",
         "type": "object"
       },
       "PedidoCapaChatgpt": {
@@ -11826,6 +11906,25 @@
           "altura"
         ],
         "title": "QuadroCapa",
+        "type": "object"
+      },
+      "QuantosMudam": {
+        "description": "Os outros shorts do corte que levar este ajuste mudaria.",
+        "properties": {
+          "mudam": {
+            "title": "Mudam",
+            "type": "integer"
+          },
+          "renderizados": {
+            "title": "Renderizados",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mudam",
+          "renderizados"
+        ],
+        "title": "QuantosMudam",
         "type": "object"
       },
       "QuemSegueOPalcoResponse": {
@@ -13888,6 +13987,9 @@
             "title": "Bruto Mudou",
             "type": "boolean"
           },
+          "caixa_da_webcam": {
+            "$ref": "#/components/schemas/CaixaDaWebcam"
+          },
           "maximo_ms": {
             "title": "Maximo Ms",
             "type": "integer"
@@ -13900,6 +14002,9 @@
             ],
             "title": "Modo",
             "type": "string"
+          },
+          "outros": {
+            "$ref": "#/components/schemas/QuantosMudam"
           },
           "video": {
             "anyOf": [
@@ -13922,6 +14027,8 @@
           "alvo",
           "maximo_ms",
           "automatico",
+          "caixa_da_webcam",
+          "outros",
           "bruto_mudou",
           "video",
           "video_desatualizado"
@@ -30458,6 +30565,48 @@
           }
         },
         "summary": "Ajustar Sincronia",
+        "tags": [
+          "Shorts"
+        ]
+      }
+    },
+    "/api/shorts/{short_id}/sincronia/levar": {
+      "post": {
+        "operationId": "levar_aos_outros_api_shorts__short_id__sincronia_levar_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "short_id",
+            "required": true,
+            "schema": {
+              "title": "Short Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutrosShorts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Levar Aos Outros",
         "tags": [
           "Shorts"
         ]

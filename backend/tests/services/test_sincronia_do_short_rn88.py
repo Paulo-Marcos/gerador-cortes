@@ -10,8 +10,10 @@ import pytest
 from app.domain.compartilhado.erros import NaoEncontrado, PedidoInvalido
 from app.domain.short.arranjo_short import de_chave, montar_modelo
 from app.domain.short.palco_short import montar_plano
+from app.domain.short.sincronia_automatica import Situacao
 from app.infrastructure import trechos_do_bruto
 from app.models import Corte, Projeto, Short
+from app.routers.sincronia_do_short import AutomaticoDoShort
 from app.services import palco_shorts, sincronia_do_short
 from app.services.render import render_short
 from app.services.shorts_do_bruto import janelas_de
@@ -49,12 +51,16 @@ async def _comando(fabrica, monkeypatch, tmp_path):
 
 async def test_o_short_nasce_sem_ajuste(fabrica):
     await fabrica.marcar()
-    assert await sincronia_do_short.obter_ajuste("s1") == {
+    lido = await sincronia_do_short.obter_ajuste("s1")
+    assert 0 < lido["caixa_da_webcam"]["w"] < 1
+    assert lido == {
         "modo": "automatico",
         "atraso_ms": None,
         "alvo": "webcam",
         "maximo_ms": 1500,
-        "automatico": {"situacao": "sem_medida", "atraso_ms": 0},
+        "automatico": {"situacao": "sem_live", "atraso_ms": 0, "pedacos": []},
+        "caixa_da_webcam": lido["caixa_da_webcam"],
+        "outros": {"mudam": 0, "renderizados": 0},
         "bruto_mudou": False,
         "video": None,
         "video_desatualizado": False,
@@ -168,17 +174,20 @@ async def _automatico(fabrica):
         (_medida(inteira=200), "pouco", 200),
         (_medida(), "no_tempo", 0),
         (_medida(conclusiva=False), "sem_sinal", 0),
-        (_medida(inteira=733, versao=VERSAO - 1), "sem_medida", 0),
-        ("{estragado", "sem_medida", 0),
+        (_medida(inteira=733, versao=VERSAO - 1), "sem_live", 0),
+        ("{estragado", "sem_live", 0),
         # Gravada antes de o atraso da live inteira existir: calar não é estar no tempo.
-        (_medida(atraso_normal_ms=733), "sem_medida", 0),
-        (_medida(atraso_normal_ms=733, degraus=[_DEGRAU]), "sem_medida", 0),
+        (_medida(atraso_normal_ms=733), "sem_live", 0),
+        (_medida(atraso_normal_ms=733, degraus=[_DEGRAU]), "sem_live", 0),
     ],
 )
 async def test_a_tela_diz_o_que_o_automatico_faz(fabrica, medida, situacao, ms):
     await fabrica.marcar()
     await _gravar(fabrica, projeto={"sincronia_da_live": medida})
-    assert await _automatico(fabrica) == {"situacao": situacao, "atraso_ms": ms}
+    lido = await _automatico(fabrica)
+    assert (lido["situacao"], lido["atraso_ms"]) == (situacao, ms)
+    pedaco = {"inicio_seg": 40.0, "fim_seg": 60.0, "atraso_ms": ms}
+    assert lido["pedacos"] == ([pedaco] if situacao == "corrige" else [])
 
 
 async def test_o_corte_acertado_de_ouvido_nao_e_corrigido_de_novo(fabrica):
@@ -218,6 +227,7 @@ async def test_a_live_sem_medida_e_medida_ao_renderizar_com_andamento(fabrica, m
         await _gravar(fabrica, projeto={"sincronia_da_live": _medida(inteira=733)})
 
     medidor = await _com_a_live_em_disco(fabrica, monkeypatch, medir)
+    assert (await _automatico(fabrica))["situacao"] == "sem_medida"
     ShortsProgress.iniciar("s1", estagio="final")
 
     await sincronia_do_short.medir_a_live_se_preciso("s1")
@@ -239,6 +249,47 @@ async def test_quem_ajustou_a_mao_nao_espera_medicao(fabrica, monkeypatch):
     await sincronia_do_short.ajustar("s1", 0, "webcam")
     await sincronia_do_short.medir_a_live_se_preciso("s1")
     medidor.assert_not_awaited()
+
+
+async def test_levar_aos_outros_nao_passa_por_cima_de_quem_foi_acertado(fabrica):
+    await fabrica.marcar()
+    await fabrica.marcar((70, 90), short_id="s2")
+    await fabrica.marcar((10, 20), short_id="s3", sincronia_ms=80)
+    await fabrica.marcar((20, 30), short_id="s4", status="rejeitado")
+    await fabrica.marcar((30, 38), short_id="s5", arquivo_short_path="s5.mp4")
+    antes = await sincronia_do_short.ajustar("s1", 200, "imagem")
+    assert antes["outros"] == {"mudam": 2, "renderizados": 1}
+
+    assert await sincronia_do_short.levar_aos_outros("s1") == {"mudados": 2, "mantidos": 1}
+
+    levado = await sincronia_do_short.obter_ajuste("s2")
+    assert (levado["atraso_ms"], levado["alvo"], levado["bruto_mudou"]) == (200, "imagem", False)
+    assert (await fabrica.short("s3")).sincronia_ms == 80
+    assert (await fabrica.short("s4")).sincronia_ms is None
+
+    # Refinou e levou de novo: muda quem recebeu, menos o que foi acertado depois.
+    assert (await sincronia_do_short.obter_ajuste("s1"))["outros"]["mudam"] == 0
+    await sincronia_do_short.ajustar("s5", 220, "imagem")
+    await sincronia_do_short.ajustar("s1", 260, "imagem")
+    assert await sincronia_do_short.levar_aos_outros("s1") == {"mudados": 1, "mantidos": 2}
+    assert (await fabrica.short("s2")).sincronia_ms == 260
+    assert (await fabrica.short("s5")).sincronia_ms == 220
+
+
+async def test_so_pede_novo_render_o_video_que_sairia_diferente(fabrica):
+    await fabrica.marcar()
+    await fabrica.marcar((70, 90), short_id="s2", arquivo_short_path="s2.mp4")
+    # O vídeo do s2 saiu como o bruto: "como está" não o muda, um ajuste sim.
+    como_esta = await sincronia_do_short.ajustar("s1", 0, "webcam")
+    assert como_esta["outros"] == {"mudam": 1, "renderizados": 0}
+    ajustado = await sincronia_do_short.ajustar("s1", 200, "webcam")
+    assert ajustado["outros"] == {"mudam": 1, "renderizados": 1}
+
+
+async def test_a_tela_conhece_todo_motivo_do_automatico():
+    aceitos = AutomaticoDoShort.model_json_schema()["properties"]["situacao"]["enum"]
+    # `falhou` só existe no vídeo que saiu sem a medida.
+    assert set(aceitos) == {s.value for s in Situacao} - {Situacao.FALHOU}
 
 
 async def test_quem_nao_usa_a_medida_nao_espera_por_ela(fabrica, monkeypatch):

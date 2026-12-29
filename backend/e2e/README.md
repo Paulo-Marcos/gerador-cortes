@@ -27,6 +27,7 @@ geometria e navegação, nunca imagem.
 | "Gerar vídeo" acompanha a montagem até o fim sem recarregar, e o vídeo montado não oferece analisar nem baixar | Montar vídeo → Cortes da live, com a montagem simulada |
 | O vídeo montado não oferece guardar passagem, e lembra que o crédito é à mão | Editor e Metadados |
 | O corte sem palco próprio herda o da live, senão o do canal, e nada do herdado é gravado nele | Fire |
+| A frase da sincronia do short, a prévia já no tempo da voz (no bruto e no palco) e o ajuste à mão, que fica depois de recarregar | Fire, com a medida da live simulada |
 | A lista de assuntos da live abre no assunto do momento, e o clique leva o player até ele | Editor, com o mapa simulado |
 
 ## Rodar

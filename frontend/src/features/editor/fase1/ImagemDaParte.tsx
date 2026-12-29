@@ -10,6 +10,8 @@ export interface PreviaDaParte {
 interface Fonte {
   videoRef: RefObject<HTMLVideoElement | null>;
   src: string;
+  /** Para quem também desenha este vídeo em outro lugar (o palco do short, RN-88). */
+  segundoRef?: RefObject<HTMLVideoElement | null>;
 }
 
 interface Props extends Fonte {
@@ -23,13 +25,14 @@ interface Props extends Fonte {
  * `t + atraso` por cima do player, recortado no que a parte ajusta: é o que o bruto vai
  * colar ali. O player principal continua dono do tempo, dos controles e da voz.
  */
-export function ImagemDaParte({ videoRef, src, ligada, previa }: Props) {
+export function ImagemDaParte({ videoRef, src, segundoRef, ligada, previa }: Props) {
   if (!ligada || !previa?.pedacos.length) return null;
-  return <SegundoVideo videoRef={videoRef} src={src} {...previa} />;
+  return <SegundoVideo videoRef={videoRef} src={src} segundoRef={segundoRef} {...previa} />;
 }
 
-function SegundoVideo({ videoRef, src, pedacos, caixas }: Fonte & PreviaDaParte) {
-  const segundoRef = useRef<HTMLVideoElement>(null);
+function SegundoVideo({ videoRef, src, segundoRef: deFora, pedacos, caixas }: Fonte & PreviaDaParte) {
+  const daqui = useRef<HTMLVideoElement>(null);
+  const segundoRef = deFora ?? daqui;
   const dadosRef = useRef({ pedacos, caixas });
   dadosRef.current = { pedacos, caixas };
 
@@ -68,7 +71,7 @@ function SegundoVideo({ videoRef, src, pedacos, caixas }: Fonte & PreviaDaParte)
       segundo.style.visibility = passo.mostrar ? 'visible' : 'hidden';
     });
     return () => cancelAnimationFrame(quadro);
-  }, [videoRef]);
+  }, [videoRef, segundoRef]);
 
   return (
     <video

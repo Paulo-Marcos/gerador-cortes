@@ -5627,6 +5627,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shorts/{short_id}/sincronia/levar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Levar Aos Outros */
+        post: operations["levar_aos_outros_api_shorts__short_id__sincronia_levar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shorts/{short_id}/video": {
         parameters: {
             query?: never;
@@ -6515,11 +6532,13 @@ export interface components {
         AutomaticoDoShort: {
             /** Atraso Ms */
             atraso_ms: number;
+            /** Pedacos */
+            pedacos: components["schemas"]["PedacoAtrasado"][];
             /**
              * Situacao
              * @enum {string}
              */
-            situacao: "corrige" | "no_tempo" | "ja_no_bruto" | "pouco" | "ajustado_no_corte" | "bruto_sem_registro" | "sem_bruto" | "sem_medida" | "sem_sinal";
+            situacao: "corrige" | "no_tempo" | "ja_no_bruto" | "pouco" | "ajustado_no_corte" | "bruto_sem_registro" | "sem_bruto" | "sem_medida" | "sem_live" | "sem_sinal";
         };
         /** AvaliacaoBrutoFeitaResponse */
         AvaliacaoBrutoFeitaResponse: {
@@ -6860,6 +6879,20 @@ export interface components {
             nome_efetivo: string;
             posicao: components["schemas"]["PosicaoModel"];
             posicao_short: components["schemas"]["PosicaoModel"];
+        };
+        /**
+         * CaixaDaWebcam
+         * @description Onde a webcam fica no quadro do bruto, em frações dele.
+         */
+        CaixaDaWebcam: {
+            /** H */
+            h: number;
+            /** W */
+            w: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
         };
         /**
          * CaixaDoCardModel
@@ -9540,6 +9573,13 @@ export interface components {
             /** Valor */
             valor: string;
         };
+        /** OutrosShorts */
+        OutrosShorts: {
+            /** Mantidos */
+            mantidos: number;
+            /** Mudados */
+            mudados: number;
+        };
         /**
          * OverlayCodec
          * @enum {string}
@@ -10011,6 +10051,18 @@ export interface components {
         PausaDaFilaResponse: {
             /** Pausada */
             pausada: boolean;
+        };
+        /**
+         * PedacoAtrasado
+         * @description De quando a quando, no tempo do bruto, a webcam anda `atraso_ms`.
+         */
+        PedacoAtrasado: {
+            /** Atraso Ms */
+            atraso_ms: number;
+            /** Fim Seg */
+            fim_seg: number;
+            /** Inicio Seg */
+            inicio_seg: number;
         };
         /** PedidoCapaChatgpt */
         PedidoCapaChatgpt: {
@@ -10556,6 +10608,16 @@ export interface components {
             altura: number;
             /** Largura */
             largura: number;
+        };
+        /**
+         * QuantosMudam
+         * @description Os outros shorts do corte que levar este ajuste mudaria.
+         */
+        QuantosMudam: {
+            /** Mudam */
+            mudam: number;
+            /** Renderizados */
+            renderizados: number;
         };
         /**
          * QuemSegueOPalcoResponse
@@ -11403,6 +11465,7 @@ export interface components {
             automatico: components["schemas"]["AutomaticoDoShort"];
             /** Bruto Mudou */
             bruto_mudou: boolean;
+            caixa_da_webcam: components["schemas"]["CaixaDaWebcam"];
             /** Maximo Ms */
             maximo_ms: number;
             /**
@@ -11410,6 +11473,7 @@ export interface components {
              * @enum {string}
              */
             modo: "automatico" | "manual" | "como_esta";
+            outros: components["schemas"]["QuantosMudam"];
             video: components["schemas"]["SincroniaDoVideo"] | null;
             /** Video Desatualizado */
             video_desatualizado: boolean;
@@ -22078,6 +22142,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SincroniaDoShortResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    levar_aos_outros_api_shorts__short_id__sincronia_levar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                short_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutrosShorts"];
                 };
             };
             /** @description Validation Error */

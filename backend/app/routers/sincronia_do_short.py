@@ -19,6 +19,36 @@ class SincroniaDoShortRequest(BaseModel):
     alvo: Literal["webcam", "imagem"] = "webcam"
 
 
+class PedacoAtrasado(RespostaApi):
+    """De quando a quando, no tempo do bruto, a webcam anda `atraso_ms`."""
+
+    inicio_seg: float
+    fim_seg: float
+    atraso_ms: int
+
+
+class CaixaDaWebcam(RespostaApi):
+    """Onde a webcam fica no quadro do bruto, em frações dele."""
+
+    x: float
+    y: float
+    w: float
+    h: float
+
+
+class QuantosMudam(RespostaApi):
+    """Os outros shorts do corte que levar este ajuste mudaria."""
+
+    mudam: int
+    renderizados: int
+
+
+class OutrosShorts(RespostaApi):
+    mudados: int
+    # Já tinham ajuste à mão, e ficaram com ele.
+    mantidos: int
+
+
 class AutomaticoDoShort(RespostaApi):
     """O que a medida da live manda fazer neste short, com o que se sabe agora."""
 
@@ -31,10 +61,12 @@ class AutomaticoDoShort(RespostaApi):
         "bruto_sem_registro",
         "sem_bruto",
         "sem_medida",
+        "sem_live",
         "sem_sinal",
     ]
     # Em `corrige`, o maior ajuste; em `pouco`, o que se mediu e não se corrige.
     atraso_ms: int
+    pedacos: list[PedacoAtrasado]
 
 
 class ConferenciaDaSincronia(RespostaApi):
@@ -62,6 +94,8 @@ class SincroniaDoShortResponse(RespostaApi):
     alvo: Literal["webcam", "imagem"]
     maximo_ms: int
     automatico: AutomaticoDoShort
+    caixa_da_webcam: CaixaDaWebcam
+    outros: QuantosMudam
     # O bruto foi trocado depois do ajuste à mão: é preciso conferir de novo.
     bruto_mudou: bool
     video: SincroniaDoVideo | None
@@ -77,3 +111,8 @@ async def obter_sincronia(short_id: str) -> dict:
 @router.put("/{short_id}/sincronia", response_model=SincroniaDoShortResponse)
 async def ajustar_sincronia(short_id: str, pedido: SincroniaDoShortRequest) -> dict:
     return await sincronia_do_short.ajustar(short_id, pedido.atraso_ms, pedido.alvo)
+
+
+@router.post("/{short_id}/sincronia/levar", response_model=OutrosShorts)
+async def levar_aos_outros(short_id: str):
+    return await sincronia_do_short.levar_aos_outros(short_id)
