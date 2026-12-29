@@ -146,3 +146,10 @@ def test_a_webcam_colada_nao_deixa_borda(tmp_path):
         captura.set(cv2.CAP_PROP_POS_FRAMES, 10)
         quadros.append(captura.read()[1].astype(int))
     assert np.abs(quadros[0] - quadros[1]).max() <= 12
+
+
+def test_trecho_repetido_dentro_de_outro_nao_encurta_o_ajuste(bruto, tmp_path):
+    """O gancho repete um pedaço do trecho longo: ele começa por último e acaba primeiro."""
+    longo, gancho = _mover(200, None).pedacos, _mover(200, None, 1.1, 1.3).pedacos
+    saiu = _recortar(bruto, tmp_path / "s.mp4", ImagemDoShort(longo + gancho), palco=False)
+    assert (saiu["webcam"] - saiu["voz"]) * 1000 == pytest.approx(0, abs=40)

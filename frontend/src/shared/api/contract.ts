@@ -6482,7 +6482,7 @@ export interface components {
              * Situacao
              * @enum {string}
              */
-            situacao: "corrige" | "no_tempo" | "ja_no_bruto" | "pouco" | "ajustado_no_corte" | "bruto_sem_registro" | "sem_medida" | "sem_sinal";
+            situacao: "corrige" | "no_tempo" | "ja_no_bruto" | "pouco" | "ajustado_no_corte" | "bruto_sem_registro" | "sem_bruto" | "sem_medida" | "sem_sinal";
         };
         /** AvaliacaoBrutoFeitaResponse */
         AvaliacaoBrutoFeitaResponse: {
