@@ -19,7 +19,7 @@ from typing import Literal
 
 from app.config import settings
 from app.core.channel_paths import youtube_client_secrets_path
-from app.infrastructure import antigravity_cli_client, claude_cli_client
+from app.infrastructure import antigravity_cli_client, asr_local, claude_cli_client
 from app.infrastructure.encoder_detector import encoder_da_maquina
 from app.infrastructure.executaveis_do_navegador import chrome_no_disco
 from app.infrastructure.render.video_encoder import VideoEncoder
@@ -61,6 +61,9 @@ class Sondas:
     # D-720: o Claude pela chave de API, quando a instalação escolheu esse caminho.
     claude_por_api: Callable[[], bool] = lambda: False
     tem_chave_anthropic: Callable[[], bool] = lambda: False
+    # D-1350: a chave e a biblioteca são coisas separadas; na PROD só a chave faltava.
+    asr_ligado: Callable[[], bool] = lambda: True
+    asr_instalado: Callable[[], bool] = lambda: True
 
 
 def _resolver_ou_none(
@@ -91,6 +94,8 @@ def sondas_da_maquina() -> Sondas:
         tem_chave_gemini=lambda: bool(settings.gemini_api_key),
         claude_por_api=lambda: settings.ia_claude_transporte == "api",
         tem_chave_anthropic=lambda: bool(settings.ia_anthropic_api_key.strip()),
+        asr_ligado=lambda: settings.asr_local_habilitado,
+        asr_instalado=lambda: asr_local.instalado(),
     )
 
 
@@ -174,6 +179,30 @@ def _claude(sondas: Sondas) -> Checagem:
     )
 
 
+def _asr_dos_shorts(sondas: Sondas) -> Checagem:
+    """A transcrição que dá a legenda dos shorts e a confere (RN-58).
+
+    Desligada, nada quebra: a legenda só sai pior. Por isso precisa aparecer aqui.
+    """
+    ligado, instalado = sondas.asr_ligado(), sondas.asr_instalado()
+    faltas, passos = [], []
+    if not instalado:
+        faltas.append("falta o faster-whisper")
+        passos.append("Rode bin\\bootstrap.ps1 para instalar o faster-whisper.")
+    if not ligado:
+        faltas.append("desligada")
+        passos.append("Ponha ASR_LOCAL_HABILITADO=true no backend/.env e reinicie o app.")
+    return Checagem(
+        id="asr_shorts",
+        nome="Transcrição dos shorts",
+        obrigatorio=False,
+        ok=ligado and instalado,
+        detalhe=", ".join(faltas) or "legenda transcrita neste computador",
+        como_resolver="Sem ela, o short usa a legenda automática do YouTube, e a "
+        f"sincronia da legenda não é conferida. {' '.join(passos)}",
+    )
+
+
 def checar(sondas: Sondas) -> list[Checagem]:
     """Todos os itens, obrigatórios primeiro. Síncrono: chame fora do event loop."""
     client_secrets = sondas.client_secrets()
@@ -240,4 +269,5 @@ def checar(sondas: Sondas) -> list[Checagem]:
             "Sem ele, o upload assistido no TikTok e no Instagram fica indisponível. "
             "Instale o Chrome ou defina CHROME_PATH.",
         ),
+        _asr_dos_shorts(sondas),
     ]

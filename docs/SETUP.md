@@ -195,6 +195,10 @@ O `.env` guarda só **segredos**; o resto é configurado pela tela.
 | `GEMINI_API_KEY` | imagens de capa pela API do Gemini | não |
 | `HUGGINGFACE_TOKEN` | diarização de falantes (ver abaixo) | não |
 
+Um ajuste também mora ali: `ASR_LOCAL_HABILITADO=true` liga a transcrição dos shorts neste
+computador. Desligada (o padrão), a legenda sai da automática do YouTube e a sincronia não é
+conferida; ligada, cada render de short demora mais. O cartão **Pré-requisitos** mostra o estado.
+
 ### Diarização de falantes (opcional)
 
 Em vídeos de reação, a IA às vezes atribui ao dono do canal uma fala de outra pessoa.
