@@ -131,12 +131,12 @@ _NOVO_POST = (
 # "Postar": no menu do "Novo post" (16/09/2026) ou direto na barra, MEDIDO em
 # 29/12/2026 (D-1351): <a role=link> visivel. "Post" e rede do ingles, NAO medida.
 _POSTAR = 'a[role="link"]:has(svg[aria-label="Postar"]), a[role="link"]:has(svg[aria-label="Post"])'
-# Na barra, "Postar" so vale sem "Novo post": o clique vai no primeiro do DOM.
-_SEM_NOVO = 'body:not(:has(svg[aria-label$=" post"], svg[aria-label="Nova publicação"])) '
+# Na barra, "Postar" so vale sem "Novo post" (rotulos exatos): o clique vai no 1o do DOM.
+_ROTULOS = '[aria-label="Novo post"], [aria-label="New post"], [aria-label="Nova publicação"]'
+_SEM_NOVO = f"body:not(:has({_ROTULOS})) "
 _POSTAR_NA_BARRA = ", ".join(_SEM_NOVO + item for item in _POSTAR.split(", "))
 
 
-# Os seletores, num lugar só: `aria-label` e texto do botão, em português e inglês.
 SELETORES: dict[str, str] = {
     # PURO CSS obrigatório: quem resolve é o `querySelector` do navegador, via
     # CDP (D-544) — nada de `:has-text` aqui.
