@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.config import settings
-from app.core.channel_paths import para_relativo_ao_projeto, projetos_dir, resolver_do_projeto
+from app.core.channel_paths import para_relativo_ao_projeto, projetos_dir
 from app.database import AsyncSessionLocal
 from app.domain.short import gancho_short, segmentos_short
 
@@ -54,6 +54,8 @@ from app.models import Corte, Short, StatusShort
 from app.services import conferencia_da_legenda, legendas_short, palco_padrao, palco_por_escopo
 from app.services.app_settings import AppSettingsService
 from app.services.cancelamento_jobs import TrabalhoEmVoo
+from app.services.conferencia_da_sincronia import conferir_a_sincronia
+from app.services.fala_do_bruto import bruto_em_disco
 from app.services.render.camada_short import props_da_camada
 from app.services.render.palco_do_short import (
     fundo_do_quadro,
@@ -71,6 +73,7 @@ from app.services.render.remotion_render import vaga_de_render
 from app.services.shorts import foco_efetivo
 from app.services.shorts_do_bruto import gravar_o_que_mostra, por_que_nao_ha_janela
 from app.services.shorts_progress import ShortsProgress, diretorio_do_short, localizar_short
+from app.services.sincronia_do_short import ImagemDoShort, medir_a_live_se_preciso, preparar_imagem
 from app.services.tasks import fire_and_forget
 from app.services.uso_do_bruto import bruto_parado
 
@@ -92,6 +95,7 @@ class ResultadoRender:
     palavras: int
     cortes: tuple[tuple[float, float], ...] = ()  # RN-73: o que saiu do bruto
     sem_palco: bool = False  # D-1347
+    sincronia: str = ""  # RN-88
 
 
 async def renderizar_previa(short_id: str) -> dict:
@@ -166,6 +170,7 @@ async def _renderizar_em_background(short_id: str, *, final: bool) -> None:
     try:
         lugar = await localizar_short(short_id)
         ShortsProgress.vincular(short_id, lugar)
+        await medir_a_live_se_preciso(short_id)  # RN-88: fora da vaga, são minutos
         # D-843: a mesma vaga dos cortes; sem ela, o recorte morria no timeout atrás de todos.
         async with vaga_de_render(lambda motivo: ShortsProgress.na_fila(short_id, motivo)):
             ShortsProgress.na_fila(short_id, None)
@@ -181,6 +186,7 @@ async def _renderizar_em_background(short_id: str, *, final: bool) -> None:
     else:
         if final:  # RN-58: fora da vaga e do `try`, não segura nem derruba o render
             conferencia_da_legenda.pedir([short_id])
+            conferir_a_sincronia(short_id)
 
 
 async def _produzir(short_id: str, *, com_filtro: bool, nome: str) -> ResultadoRender:
@@ -269,6 +275,7 @@ async def _produzir(short_id: str, *, com_filtro: bool, nome: str) -> ResultadoR
         palavras=legenda.total,
         cortes=tuple(contexto.cortes_do_bruto),
         sem_palco=saiu_sem_palco(contexto.plano, contexto.moldura, contexto.palco_png),
+        sincronia=contexto.imagem.registro,
     )
 
 
@@ -312,6 +319,7 @@ class _ContextoRender:
     # D-604: as fatias do bruto que este short toca, na ordem de toque. Lista
     # vazia = a janela unica `[inicio_seg, fim_seg]`, que e o caso normal.
     segmentos: list[segmentos_short.Segmento]
+    imagem: ImagemDoShort  # RN-88
 
     @property
     def duracao_seg(self) -> float:
@@ -418,6 +426,7 @@ async def _montar_contexto(short_id: str) -> _ContextoRender:
             fundo=fundo_do_quadro(palco),
             palco_png=await palco_em_png(palco),
             moldes=moldes_do_short(palco),
+            imagem=await preparar_imagem(db, short_id, origem),
         )
 
 
@@ -570,7 +579,7 @@ def _comando_do_quadro(
             contexto.short_id[:8],
             contexto.origem_palco,
         )
-        return build_recorte_vertical_cmd(
+        return contexto.imagem.mover(build_recorte_vertical_cmd)(
             contexto.bruto,
             saida,
             inicio_seg=inicio_seg,
@@ -587,7 +596,7 @@ def _comando_do_quadro(
         contexto.plano.modelo.id,
         [r.regiao for r in contexto.plano.recortes],
     )
-    return build_palco_vertical_cmd(
+    return contexto.imagem.mover(build_palco_vertical_cmd)(
         contexto.bruto,
         saida,
         inicio_seg=inicio_seg,
@@ -602,27 +611,17 @@ def _comando_do_quadro(
 
 
 async def _medir(bruto: Path) -> Resolucao:
-    """A resolucao real do bruto (D-481).
-
-    Falha ALTO em vez de assumir 1920x1080. Um palpite errado aqui nao produz um
-    short torto: produz um crop maior que o quadro, e o ffmpeg aborta com -22 no
-    meio do render, com uma mensagem que nao aponta para a causa. Se o ffprobe
-    nao le o arquivo, o ffmpeg tambem nao leria — melhor dizer isso agora.
-    """
+    """A resolucao real do bruto (D-481), ou erro: um palpite abortaria o ffmpeg no meio."""
     medida = await probe_resolucao(bruto)
     if medida is None:
         raise ValueError(
-            f"Nao consegui medir a resolucao de {bruto.name} — sem ela o recorte 9:16 "
-            "seria um chute e o ffmpeg falharia no meio do render."
+            f"Nao consegui medir a resolucao de {bruto.name}: sem ela, o recorte 9:16 e um chute."
         )
     return Resolucao(largura=medida[0], altura=medida[1])
 
 
 def _bruto_em_disco(corte: Corte) -> Path | None:
-    if not corte.arquivo_clip_path:
-        return None
-    caminho = resolver_do_projeto(corte.arquivo_clip_path, corte.projeto_id)
-    return caminho if caminho.is_file() else None
+    return bruto_em_disco(corte.arquivo_clip_path, corte.projeto_id)
 
 
 async def _gravar_caminho(short_id: str, resultado: ResultadoRender, *, final: bool) -> None:
@@ -640,6 +639,7 @@ async def _gravar_caminho(short_id: str, resultado: ResultadoRender, *, final: b
             short.arquivo_short_path = resultado.caminho_relativo
             short.status = StatusShort.RENDERIZADO
             short.video_sem_palco = resultado.sem_palco
+            short.sincronia_do_video = resultado.sincronia
         else:
             short.arquivo_previa_path = resultado.caminho_relativo
             short.previa_sem_palco = resultado.sem_palco

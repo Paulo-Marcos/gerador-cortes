@@ -1589,6 +1589,35 @@
         "title": "AuditoriaDescartado",
         "type": "object"
       },
+      "AutomaticoDoShort": {
+        "description": "O que a medida da live manda fazer neste short, com o que se sabe agora.",
+        "properties": {
+          "atraso_ms": {
+            "title": "Atraso Ms",
+            "type": "integer"
+          },
+          "situacao": {
+            "enum": [
+              "corrige",
+              "no_tempo",
+              "ja_no_bruto",
+              "pouco",
+              "ajustado_no_corte",
+              "bruto_sem_registro",
+              "sem_medida",
+              "sem_sinal"
+            ],
+            "title": "Situacao",
+            "type": "string"
+          }
+        },
+        "required": [
+          "situacao",
+          "atraso_ms"
+        ],
+        "title": "AutomaticoDoShort",
+        "type": "object"
+      },
       "AvaliacaoBrutoFeitaResponse": {
         "properties": {
           "avaliacao": {
@@ -3362,6 +3391,30 @@
           "faltam"
         ],
         "title": "ComparacaoComOCanal",
+        "type": "object"
+      },
+      "ConferenciaDaSincronia": {
+        "description": "Se a imagem do vídeo andou o que se pediu. Não julga a boca.",
+        "properties": {
+          "situacao": {
+            "enum": [
+              "aplicado",
+              "fora",
+              "nao_deu"
+            ],
+            "title": "Situacao",
+            "type": "string"
+          },
+          "sobra_ms": {
+            "title": "Sobra Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "situacao",
+          "sobra_ms"
+        ],
+        "title": "ConferenciaDaSincronia",
         "type": "object"
       },
       "ConferenciaDasCenasResponse": {
@@ -13720,6 +13773,153 @@
           "automaticas"
         ],
         "title": "SincroniaDoCorteResponse",
+        "type": "object"
+      },
+      "SincroniaDoShortRequest": {
+        "properties": {
+          "alvo": {
+            "default": "webcam",
+            "enum": [
+              "webcam",
+              "imagem"
+            ],
+            "title": "Alvo",
+            "type": "string"
+          },
+          "atraso_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Atraso Ms"
+          }
+        },
+        "required": [
+          "atraso_ms"
+        ],
+        "title": "SincroniaDoShortRequest",
+        "type": "object"
+      },
+      "SincroniaDoShortResponse": {
+        "properties": {
+          "alvo": {
+            "enum": [
+              "webcam",
+              "imagem"
+            ],
+            "title": "Alvo",
+            "type": "string"
+          },
+          "atraso_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Atraso Ms"
+          },
+          "automatico": {
+            "$ref": "#/components/schemas/AutomaticoDoShort"
+          },
+          "bruto_mudou": {
+            "title": "Bruto Mudou",
+            "type": "boolean"
+          },
+          "maximo_ms": {
+            "title": "Maximo Ms",
+            "type": "integer"
+          },
+          "modo": {
+            "enum": [
+              "automatico",
+              "manual",
+              "como_esta"
+            ],
+            "title": "Modo",
+            "type": "string"
+          },
+          "video": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SincroniaDoVideo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "video_desatualizado": {
+            "title": "Video Desatualizado",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "modo",
+          "atraso_ms",
+          "alvo",
+          "maximo_ms",
+          "automatico",
+          "bruto_mudou",
+          "video",
+          "video_desatualizado"
+        ],
+        "title": "SincroniaDoShortResponse",
+        "type": "object"
+      },
+      "SincroniaDoVideo": {
+        "description": "Com que ajuste o vídeo pronto saiu.",
+        "properties": {
+          "alvo": {
+            "enum": [
+              "webcam",
+              "imagem"
+            ],
+            "title": "Alvo",
+            "type": "string"
+          },
+          "atraso_ms": {
+            "title": "Atraso Ms",
+            "type": "integer"
+          },
+          "conferencia": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConferenciaDaSincronia"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "modo": {
+            "enum": [
+              "automatico",
+              "manual",
+              "como_esta"
+            ],
+            "title": "Modo",
+            "type": "string"
+          },
+          "situacao": {
+            "title": "Situacao",
+            "type": "string"
+          }
+        },
+        "required": [
+          "modo",
+          "alvo",
+          "situacao",
+          "atraso_ms",
+          "conferencia"
+        ],
+        "title": "SincroniaDoVideo",
         "type": "object"
       },
       "SincroniaLegendaRequest": {
@@ -30052,6 +30252,98 @@
           }
         },
         "summary": "Renderizar",
+        "tags": [
+          "Shorts"
+        ]
+      }
+    },
+    "/api/shorts/{short_id}/sincronia": {
+      "get": {
+        "operationId": "obter_sincronia_api_shorts__short_id__sincronia_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "short_id",
+            "required": true,
+            "schema": {
+              "title": "Short Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SincroniaDoShortResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Obter Sincronia",
+        "tags": [
+          "Shorts"
+        ]
+      },
+      "put": {
+        "operationId": "ajustar_sincronia_api_shorts__short_id__sincronia_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "short_id",
+            "required": true,
+            "schema": {
+              "title": "Short Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SincroniaDoShortRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SincroniaDoShortResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ajustar Sincronia",
         "tags": [
           "Shorts"
         ]
