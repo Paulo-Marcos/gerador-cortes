@@ -22,6 +22,7 @@ fala com `graph.instagram.com`; o do login do Facebook (`EAA…`), com
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -37,7 +38,15 @@ _TIMEOUT_DO_ENVIO_S = 900.0
 
 
 class ErroDoInstagram(RuntimeError):
-    """A Meta recusou; a mensagem é a dela, que costuma dizer o que fazer."""
+    """A Meta recusou; a mensagem é a dela, que costuma dizer o que fazer.
+
+    `codigo` é o número do erro na Graph API (0 quando ela não diz): é por ele, e não
+    pelo texto, que se separa a permissão que falta do token vencido.
+    """
+
+    def __init__(self, mensagem: str, *, codigo: int = 0) -> None:
+        super().__init__(mensagem)
+        self.codigo = codigo
 
 
 # A recusa da Meta e a rede que caiu no caminho: para quem conta, as duas são da API.
@@ -67,6 +76,10 @@ def _cliente(token: str, timeout: float = _TIMEOUT_S) -> httpx.Client:
     return httpx.Client(timeout=timeout, headers={"Authorization": f"Bearer {token}"})
 
 
+# "Malformed access token IGAA…": há recusa da Meta que repete o token inteiro.
+_TOKEN = re.compile(r"(?:IGAA|IGQ|EAA)[\w-]+")
+
+
 def _resposta(resposta: httpx.Response) -> dict:
     try:
         corpo = resposta.json()
@@ -74,8 +87,12 @@ def _resposta(resposta: httpx.Response) -> dict:
         corpo = {}
     if resposta.is_error or "error" in corpo:
         erro = corpo.get("error") or {}
-        mensagem = erro.get("error_user_msg") or erro.get("message") or resposta.text[:300]
-        raise ErroDoInstagram(f"Instagram recusou ({resposta.status_code}): {mensagem}")
+        mensagem = str(erro.get("error_user_msg") or erro.get("message") or resposta.text[:300])
+        codigo = str(erro.get("code") or "")
+        raise ErroDoInstagram(
+            f"Instagram recusou ({resposta.status_code}): {_TOKEN.sub('[token]', mensagem)}",
+            codigo=int(codigo) if codigo.isdecimal() else 0,
+        )
     return corpo
 
 
