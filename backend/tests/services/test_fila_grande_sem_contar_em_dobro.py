@@ -152,6 +152,16 @@ async def test_a_fila_curta_tambem_nao_parte_do_dispensado(banco):
 
 
 @pytest.mark.asyncio
+async def test_o_dispensado_que_saiu_mesmo_assim_segura_a_vaga(banco):
+    """A vigília do robô viu a publicação depois da dispensa: o post existe na rede."""
+    dispensado = datetime(2030, 1, 6, 15)
+    saiu = datetime(2030, 1, 6, 18)
+    await _gravar(banco, _dias(1), estado="publicado", publicado_em=saiu, dispensada_em=dispensado)
+
+    assert (await _agenda(_videos(1, "novo")))[0] == "2030-01-08T16:00"
+
+
+@pytest.mark.asyncio
 async def test_o_video_republicado_ocupa_as_duas_datas(banco):
     """Os dois posts existem na rede: aqui não é repetição, são duas vagas."""
     saiu = datetime(2030, 1, 6, 18)
