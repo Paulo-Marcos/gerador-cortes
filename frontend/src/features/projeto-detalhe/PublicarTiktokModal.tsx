@@ -6,7 +6,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PASSO_EM_SEGUNDOS } from '@/features/shorts/agendamentoDoLote';
 import { FilaDaRede } from '@/features/shorts/FrasesDaFila';
+import { LOTE_KEY } from '@/features/shorts/useLotePublicacao';
 import { useDataDoAvulso } from './useHorarioSugerido';
+import { criarHoraPorEnvio, type ComHora } from './horaPorEnvio';
 import { Modal } from '@/components/ui/modal';
 import { cn } from '@/lib/utils';
 import { resolveThumbUrl } from '@/lib/api';
@@ -142,7 +144,15 @@ function useDataDosAvulsos(open: boolean) {
       setMexida(true);
       aplicar(valor);
     };
-  return [agendarPara, peloOperador<string>(setAgendarPara), peloOperador(marcar), mexida] as const;
+  // RN-84: cada linha que sai leva a hora do campo, e o campo passa para a próxima vaga.
+  const [comHora] = useState(() =>
+    criarHoraPorEnvio({
+      plataforma: 'tiktok_horizontal',
+      mudarCampo: setAgendarPara,
+      segurouAHora: paramosNoPublicar,
+    }),
+  );
+  return [agendarPara, peloOperador<string>(setAgendarPara), peloOperador(marcar), mexida, comHora] as const;
 }
 
 export function PublicarTiktokModal({ open, onClose, projetoId, cortes }: Props) {
@@ -153,7 +163,7 @@ export function PublicarTiktokModal({ open, onClose, projetoId, cortes }: Props)
   // D-580: uma data para os envios avulsos, e não uma por linha: um campo por
   // linha seria a mesma data digitada N vezes. D-934/D-1022: abre na próxima vaga
   // da janela do canal; o lote tem o próprio "Quando".
-  const [agendarPara, setAgendarPara, marcarDiaEHora, mexeuNaData] = useDataDosAvulsos(open);
+  const [agendarPara, setAgendarPara, marcarDiaEHora, mexeuNaData, comHora] = useDataDosAvulsos(open);
   // D-834: o "publicar sozinho" era só do lote; agora vale para cada corte também.
   // D-1208: fechado, os dois voltam ao padrão — mexer neles pede confirmação ao sair.
   const [publicarSozinho, setPublicarSozinho] = useInterruptorDaAbertura(open);
@@ -223,6 +233,7 @@ export function PublicarTiktokModal({ open, onClose, projetoId, cortes }: Props)
                   preparado={Boolean(preparados[corte.corte_id])}
                   envio={envio}
                   destino={destino}
+                  comHora={comHora}
                   onPreparado={() => marcarPreparado(corte.corte_id)}
                 />
               ))}
@@ -253,10 +264,9 @@ function DataDosAvulsos({
       />
       <span className="text-micro leading-relaxed text-fg-2">
         O robô liga o “Programar” no Studio e marca a data antes de devolver a aba.
-        Vale para o botão de cada corte; o lote distribui pelo próprio Quando.
+        Cada corte que sai leva esta hora, e o campo passa para a próxima vaga. O lote distribui pelo próprio Quando.
       </span>
       <FilaDaRede plataforma="tiktok_horizontal" entrando={1} />
-      <span className="text-micro text-fg-2">A fila conta os lotes; os avulsos daqui ainda não.</span>
     </>
   );
 }
@@ -267,6 +277,7 @@ function LinhaDoCorte({
   preparado,
   envio,
   destino,
+  comHora,
   onPreparado,
 }: {
   corte: StatusExportCorte;
@@ -274,6 +285,7 @@ function LinhaDoCorte({
   preparado: boolean;
   envio: EnvioAssistido;
   destino: DestinoVisto;
+  comHora: ComHora;
   onPreparado: () => void;
 }) {
   const [copiada, setCopiada] = useState(false);
@@ -286,19 +298,17 @@ function LinhaDoCorte({
     onSuccess: () => setConfirmadoAgora(true),
   });
 
-  // D-540: o robô do D-537, no lugar onde o operador realmente publica.
-  // RN-31: o canal é conferido aqui, no clique, porque o robô sobe no que estiver ativo.
+  // RN-31: o canal é conferido aqui, no clique, porque o robô (D-540) sobe no que estiver ativo.
   const assistido = useMutation({
     mutationFn: (semCapa: boolean) =>
-      conferirDestinoVisto(cliente, destino).then(() => shortsApi.assistidoTiktokHorizontal(corte.corte_id, { ...envio, semCapa })),
+      comHora(envio.agendarPara, (agendarPara) =>
+        conferirDestinoVisto(cliente, destino).then(() => shortsApi.assistidoTiktokHorizontal(corte.corte_id, { ...envio, agendarPara, semCapa }))),
     onSuccess: (dados) => (dados.publicado ? setConfirmadoAgora(true) : onPreparado()),
+    onSettled: () => void cliente.invalidateQueries({ queryKey: LOTE_KEY }), // sem esperar: o erro aparece já
   });
 
-  // D-546: depois que a aba fica pronta, o backend continua de olho nela. Aqui
-  // só perguntamos ao servidor de tempos em tempos se ele já viu a publicação —
-  // uma requisição a cada cinco segundos enquanto UMA linha espera; um canal de
-  // tempo real seria infra nova para um booleano que muda uma vez. D-893: idem
-  // quando o roteiro parou depois do clique em Publicar.
+  // D-546: com a aba pronta, o backend fica de olho nela, e aqui se pergunta a cada cinco
+  // segundos se ele já viu a publicação. D-893: idem no que parou depois do Publicar.
   const { conferindo, esperando: esperandoPublicar } = esperaPelaPublicacao(assistido, publicado);
   const cliente = useQueryClient();
   useEffect(() => {

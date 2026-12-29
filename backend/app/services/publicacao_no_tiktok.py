@@ -23,9 +23,15 @@ from app.domain.publicacao.publicacao import (
     legenda_unica,
     segurar_sem_capa_vertical,
 )
+from app.domain.publicacao.ritmo_publicacao import EstadoItem
 from app.domain.publicacao.tiktok_studio import Passo, RoteiroInterrompido, marca_da_aba
 from app.models import Corte
-from app.services import erros_do_robo, janela_do_robo, tiktok_studio
+from app.services import (
+    avulso_na_fila,
+    erros_do_robo,
+    janela_do_robo,
+    tiktok_studio,
+)
 from app.services.navegador_assistido import sessao_no_chrome
 from app.services.nova_tentativa_do_robo import subir_com_nova_tentativa
 from app.services.tasks import fire_and_forget
@@ -113,15 +119,26 @@ async def _subir_e_entregar(
         pacote.get("plataforma", ""),
         ModoPublicacao.ASSISTIDO.value,
     )
+    registro_id = await avulso_na_fila.reservar(corte_id, agendamento) if corte_id else ""
     try:
         relatorio = await _subir_contando_os_erros(envio, subir)
-    except RoteiroInterrompido as exc:
+    except Exception as exc:
         # D-893: parar no PUBLICAR é parar depois do clique — o post pode ter
         # saído. A orientação manda conferir na aba; ela precisa estar na tela
         # e vigiada, senão o corte não se marca e o botão publica de novo.
-        if exc.passo == Passo.PUBLICAR:
+        depois_do_clique = getattr(exc, "passo", None) == Passo.PUBLICAR
+        if registro_id and depois_do_clique:
+            recado = avulso_na_fila.CONFERIR_NA_ABA
+            await avulso_na_fila.concluir(
+                registro_id, corte_id, EstadoItem.CONFERIR, agendamento, recado
+            )
+        elif registro_id:
+            await avulso_na_fila.soltar(registro_id)
+        if depois_do_clique:
             await _entregar_a_aba_ao_operador(corte_id, marca)
         raise
+    finally:
+        avulso_na_fila.o_robo_parou(registro_id)
     relatorio = {**relatorio, "avisos": [*avisos, *relatorio.get("avisos", [])]}
 
     if relatorio.get("publicado"):
@@ -129,8 +146,14 @@ async def _subir_e_entregar(
         # mostrar, e a marca vem já — como o lote faz com o mesmo veredito.
         if corte_id:
             await marcar_corte_publicado(corte_id)
+            await avulso_na_fila.concluir(registro_id, corte_id, EstadoItem.PUBLICADO, agendamento)
         return {**pacote, **relatorio, "legenda": legenda, "vigiando": False}, False
 
+    if corte_id:
+        recado = avulso_na_fila.ESPERA_NA_ABA
+        await avulso_na_fila.concluir(
+            registro_id, corte_id, EstadoItem.SUA_VEZ, agendamento, recado
+        )
     await _entregar_a_aba_ao_operador(corte_id, marca)
     return {**pacote, **relatorio, "legenda": legenda, "vigiando": bool(corte_id)}, True
 
@@ -168,6 +191,13 @@ async def _entregar_a_aba_ao_operador(corte_id: str, marca: str) -> None:
         vigiar_publicacao(corte_id, marca)
     conexao = sessao_no_chrome(tiktok_studio.perfil_do_chrome())
     await asyncio.to_thread(janela_do_robo.mostrar, conexao)
+
+
+async def confirmar_a_mao(corte_id: str) -> datetime:
+    """O "publiquei" da linha do corte: a marca, e o fim da pendência dele na Fila (RN-84)."""
+    publicado_em = await marcar_corte_publicado(corte_id)
+    await avulso_na_fila.encerrar_a_mao(corte_id)
+    return publicado_em
 
 
 async def marcar_corte_publicado(corte_id: str) -> datetime:
@@ -220,6 +250,7 @@ async def _marcar_quando_publicar(corte_id: str, marca: str = "") -> None:
         if not await tiktok_studio.aguardar_publicacao(marca=marca):
             return
         await marcar_corte_publicado(corte_id)
+        await avulso_na_fila.encerrar_pela_vigilia(corte_id)
         logger.info("[TikTokStudio] corte %s marcado como publicado", corte_id[:8])
     except Exception as exc:  # noqa: BLE001 — tarefa de fundo nao derruba nada
         logger.warning("[TikTokStudio] nao consegui marcar %s: %s", corte_id[:8], exc)

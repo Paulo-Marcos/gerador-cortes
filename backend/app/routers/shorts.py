@@ -1004,7 +1004,7 @@ async def confirmar_tiktok_horizontal(corte_id: str):
     do upload do YouTube, e o TikTok — que sobe o MESMO MP4 — ficava sem
     material, sem volta a não ser render novo.
     """
-    publicado_em = await publicacao_no_tiktok.marcar_corte_publicado(corte_id)
+    publicado_em = await publicacao_no_tiktok.confirmar_a_mao(corte_id)
     return {"tiktok_publicado_em": publicado_em.isoformat()}
 
 

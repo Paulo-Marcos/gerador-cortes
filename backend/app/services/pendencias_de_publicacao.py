@@ -22,7 +22,7 @@ from app.domain.publicacao.pendencia import (
 )
 from app.domain.publicacao.publicacao import LIMITES, Plataforma
 from app.models import Corte, PublicacaoShort
-from app.services import envio_unico, publicacao_lote, registro_do_lote
+from app.services import avulso_na_fila, envio_unico, publicacao_lote, registro_do_lote
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -51,7 +51,7 @@ async def listar() -> dict:
         publicada_em = publicadas.get((pendencia.alvo_id, pendencia.plataforma))
         ja_saiu = publicada_em is not None and publicada_em >= pendencia.criado_em
         # Sem rótulo, o short ou o corte foi apagado: não há mais o que publicar.
-        subindo = envio_unico.esta_subindo(pendencia.alvo_id, pendencia.plataforma)
+        subindo = _subindo_agora(pendencia)
         if ja_saiu or subindo or pendencia.lote_id == em_curso or pendencia.alvo_id not in rotulos:
             continue
         descrita = _descrever(pendencia, rotulos[pendencia.alvo_id], agora)
@@ -80,6 +80,13 @@ def _lote_em_curso() -> str | None:
     return lote.id if lote is not None and not lote.terminou else None
 
 
+def _subindo_agora(pendencia: PublicacaoShort) -> bool:
+    """Por API, ou pelo robô num envio avulso (RN-84)."""
+    return envio_unico.esta_subindo(
+        pendencia.alvo_id, pendencia.plataforma
+    ) or avulso_na_fila.esta_subindo(pendencia.id)
+
+
 async def _pendencia_parada(db: AsyncSession, pendencia_id: str) -> PublicacaoShort:
     """O registro, se ele ainda espera um gesto e nenhuma raia está mexendo nele."""
     pendencia = await db.get(PublicacaoShort, pendencia_id)
@@ -87,7 +94,7 @@ async def _pendencia_parada(db: AsyncSession, pendencia_id: str) -> PublicacaoSh
         raise NaoEncontrado("Esta publicação não está mais na fila.")
     if pendencia.estado not in ESTADOS_PENDENTES:
         raise PedidoInvalido("Esta publicação já terminou: não há o que dispensar ou retomar.")
-    if envio_unico.esta_subindo(pendencia.alvo_id, pendencia.plataforma):
+    if _subindo_agora(pendencia):
         raise PedidoInvalido("Este vídeo está subindo agora. Espere o envio terminar.")
     if pendencia.lote_id == _lote_em_curso():
         raise PedidoInvalido("Este envio está em andamento. Espere o lote terminar ou cancele-o.")
