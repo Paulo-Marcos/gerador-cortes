@@ -9,6 +9,7 @@ export type AtualizarSettingsBody = Schema<'UpdateAppSettingsRequest'>;
 export type Navegador = Schema<'NavegadorDoRobo'>['navegador'];
 export type RoboDoStudio = Schema<'RoboDoStudio'>;
 export type ContaDoDestino = Schema<'ContaDoDestino'>;
+export type DesempenhoDosReels = Schema<'DesempenhoDosReels'>;
 export type PapelModelo = Schema<'PapelModeloResponse'>;
 export type ModelosDisponiveis = Schema<'ModelosDisponiveisResponse'>;
 
@@ -41,6 +42,10 @@ export const settingsApi = {
         params: { path: { destino } },
       }),
     ),
+
+  /** RN-87: a leitura diária das views dos Reels da conta do canal. */
+  obterDesempenhoDosReels: () => dados(api.GET('/api/desempenho-dos-reels')),
+  lerDesempenhoDosReels: () => dados(api.POST('/api/desempenho-dos-reels/ler')),
 
   /** D-924: que modelo atende cada faixa de IA, no canal ativo. Vazio = padrão. */
   obterModelosIa: () => dados(api.GET('/api/editorial-skills/modelos-ia')),
