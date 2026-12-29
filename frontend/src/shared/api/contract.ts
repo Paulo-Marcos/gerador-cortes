@@ -2045,6 +2045,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/desempenho-dos-reels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ver Desempenho Dos Reels */
+        get: operations["ver_desempenho_dos_reels_api_desempenho_dos_reels_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desempenho-dos-reels/ler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ler Desempenho Dos Reels
+         * @description Lê agora, em fundo: com muitos Reels passa de um minuto, e a tela acompanha pelo GET.
+         */
+        post: operations["ler_desempenho_dos_reels_api_desempenho_dos_reels_ler_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/diarizacao/corte/{corte_id}/diarizar": {
         parameters: {
             query?: never;
@@ -7564,6 +7601,24 @@ export interface components {
             /** Nome */
             nome: string;
         };
+        /** DesempenhoDosReels */
+        DesempenhoDosReels: {
+            /** Aguardando */
+            aguardando: number;
+            /** Arquivo Do Token */
+            arquivo_do_token: string;
+            /** Lendo */
+            lendo: boolean;
+            /** Medidos */
+            medidos: number;
+            /** Mensagem */
+            mensagem: string;
+            /** Sem Medida */
+            sem_medida: number;
+            situacao: components["schemas"]["Situacao"];
+            /** Ultima Leitura Em */
+            ultima_leitura_em: string | null;
+        };
         /** DesfazerRodadaRequest */
         DesfazerRodadaRequest: {
             /** Versao */
@@ -11296,6 +11351,11 @@ export interface components {
              */
             status: "ok" | "nada_a_fazer";
         };
+        /**
+         * Situacao
+         * @enum {string}
+         */
+        Situacao: "sem_token" | "sem_conta" | "canal_trocado" | "conta_divergente" | "falta_permissao" | "token_recusado" | "limite_de_uso" | "falhou" | "ok";
         /** SituacaoDaCadeiaResponse */
         SituacaoDaCadeiaResponse: {
             /** Aguardando A Vez */
@@ -16021,6 +16081,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ver_desempenho_dos_reels_api_desempenho_dos_reels_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesempenhoDosReels"];
+                };
+            };
+        };
+    };
+    ler_desempenho_dos_reels_api_desempenho_dos_reels_ler_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesempenhoDosReels"];
                 };
             };
         };

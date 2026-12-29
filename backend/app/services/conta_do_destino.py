@@ -71,6 +71,12 @@ def conferir_conta(destino: str, logada: Conta) -> None:
         logger.info("[Conta] %s do canal %s aprendida: %s", destino, canal, logada.legivel())
 
 
+def conta_gravada(destino: str) -> str:
+    """O id da conta do destino no canal ativo, ou "": só lê, nunca aprende."""
+    gravada = conta_do_destino_store.ler_todas(*_banco_e_canal()).get(destino)
+    return gravada[0] if gravada else ""
+
+
 def conferir_conta_do_login(canal: str, logada: Conta) -> None:
     """Recusa o login do YouTube com a conta de outro canal, sem aprender nada (RN-57).
 

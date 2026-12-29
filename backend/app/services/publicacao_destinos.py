@@ -84,6 +84,8 @@ class PacotePublicacao:
     avisos: list[str] = field(default_factory=list)
     # D-895: o corte longo no YouTube, que o robô liga como "vídeo relacionado".
     url_video_longo: str = ""
+    # O short (ou corte) deste vídeo: liga o Reel publicado ao short dele (RN-87).
+    alvo_id: str = ""
     # Quem chama grava o link assim que o vídeo sobe, antes da capa: o app fechado no meio
     # não pode esquecer o que já está no canal. Só o YouTube tem passos depois do envio.
     ao_subir: Callable[[str], Awaitable[None]] | None = None
@@ -118,6 +120,7 @@ class Destino:
             capa=contexto.capa,
             metadados=adaptar(contexto.base, self.plataforma),
             url_video_longo=contexto.base.url_video_longo,
+            alvo_id=contexto.short_id,
             avisos=validar(
                 self.plataforma,
                 duracao_seg=contexto.duracao_seg,

@@ -4416,6 +4416,61 @@
         "title": "DefinirNomeDoOperador",
         "type": "object"
       },
+      "DesempenhoDosReels": {
+        "properties": {
+          "aguardando": {
+            "title": "Aguardando",
+            "type": "integer"
+          },
+          "arquivo_do_token": {
+            "title": "Arquivo Do Token",
+            "type": "string"
+          },
+          "lendo": {
+            "title": "Lendo",
+            "type": "boolean"
+          },
+          "medidos": {
+            "title": "Medidos",
+            "type": "integer"
+          },
+          "mensagem": {
+            "title": "Mensagem",
+            "type": "string"
+          },
+          "sem_medida": {
+            "title": "Sem Medida",
+            "type": "integer"
+          },
+          "situacao": {
+            "$ref": "#/components/schemas/Situacao"
+          },
+          "ultima_leitura_em": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultima Leitura Em"
+          }
+        },
+        "required": [
+          "situacao",
+          "mensagem",
+          "lendo",
+          "ultima_leitura_em",
+          "medidos",
+          "aguardando",
+          "sem_medida",
+          "arquivo_do_token"
+        ],
+        "title": "DesempenhoDosReels",
+        "type": "object"
+      },
       "DesfazerRodadaRequest": {
         "properties": {
           "versao": {
@@ -13757,6 +13812,21 @@
         "title": "SincroniaPosProducaoResponse",
         "type": "object"
       },
+      "Situacao": {
+        "enum": [
+          "sem_token",
+          "sem_conta",
+          "canal_trocado",
+          "conta_divergente",
+          "falta_permissao",
+          "token_recusado",
+          "limite_de_uso",
+          "falhou",
+          "ok"
+        ],
+        "title": "Situacao",
+        "type": "string"
+      },
       "SituacaoDaCadeiaResponse": {
         "properties": {
           "aguardando_a_vez": {
@@ -21971,6 +22041,49 @@
         "summary": "Waveform Peaks Corte",
         "tags": [
           "Cortes"
+        ]
+      }
+    },
+    "/api/desempenho-dos-reels": {
+      "get": {
+        "operationId": "ver_desempenho_dos_reels_api_desempenho_dos_reels_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesempenhoDosReels"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ver Desempenho Dos Reels",
+        "tags": [
+          "Desempenho dos Reels"
+        ]
+      }
+    },
+    "/api/desempenho-dos-reels/ler": {
+      "post": {
+        "description": "Lê agora, em fundo: com muitos Reels passa de um minuto, e a tela acompanha pelo GET.",
+        "operationId": "ler_desempenho_dos_reels_api_desempenho_dos_reels_ler_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesempenhoDosReels"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ler Desempenho Dos Reels",
+        "tags": [
+          "Desempenho dos Reels"
         ]
       }
     },
