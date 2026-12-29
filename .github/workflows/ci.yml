@@ -314,11 +314,33 @@ jobs:
         run: .venv\Scripts\python.exe -m pytest -n auto
 
   e2e:
-    name: Ponta a ponta (app no Chromium)
+    name: Ponta a ponta (app no Chromium, ${{ matrix.fatia }})
     runs-on: ubuntu-latest
     # A suíte abre o app inteiro num canal inventado; fica fora do `testpaths`, por isso tem job.
-    # 3 min 35 s na primeira execução (25/12/2026), 2 min 6 s deles nos testes.
-    timeout-minutes: 25
+    # D-1352: em fila única eram 13 min 37 s só de testes (287 casos, 29/12/2026).
+    # Cada arquivo sobe o próprio backend e build, então dá para dividi-los entre
+    # duas máquinas. A fatia "resto" é a suíte menos o que a outra cita: arquivo
+    # novo cai nela sozinho. Ao mudar uma lista, mude a outra (o teste d1352 cobra).
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - fatia: telas
+            alvo: >-
+              e2e/test_telas.py
+              e2e/test_assuntos_da_live.py
+              e2e/test_lista_de_cortes.py
+              e2e/test_movimento_reduzido.py
+              e2e/test_webcam_atrasada.py
+          - fatia: resto
+            alvo: >-
+              e2e
+              --ignore=e2e/test_telas.py
+              --ignore=e2e/test_assuntos_da_live.py
+              --ignore=e2e/test_lista_de_cortes.py
+              --ignore=e2e/test_movimento_reduzido.py
+              --ignore=e2e/test_webcam_atrasada.py
     defaults:
       run:
         working-directory: backend
@@ -357,7 +379,7 @@ jobs:
           playwright install --with-deps chromium
 
       - name: Run pytest e2e
-        run: pytest e2e
+        run: pytest ${{ matrix.alvo }}
 
   ci-ok:
     # D-820: o único check que a proteção da main exige. Ela exigia cada job
