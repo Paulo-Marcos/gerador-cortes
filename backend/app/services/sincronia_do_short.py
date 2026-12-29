@@ -140,32 +140,29 @@ def _planejar(
     if (corte.audio_offset_ms or 0) if ajuste_do_som is None else ajuste_do_som:
         # Ele acertou o corte de ouvido, e esse número já traz o atraso inteiro da câmera.
         return PlanoAutomatico(Situacao.AJUSTADO_NO_CORTE)
-    degraus, falta_confirmar = [], False
+    degraus = []
     if projeto.video_montado:
         medidos = _atrasos_da_montagem(projeto, trechos)
-    elif medida is None:
+    elif medida is None or falta_confirmar_o_atraso(medida["camadas"]["webcam"]):
+        # A medida antiga que desconfia da live inteira e não confirma daria a conta errada.
         return PlanoAutomatico(Situacao.SEM_MEDIDA)
     elif not medida["camadas"]["webcam"]["conclusiva"]:
         return PlanoAutomatico(Situacao.SEM_SINAL)
     else:
         webcam = medida["camadas"]["webcam"]
-        degraus, falta_confirmar = ler_degraus(webcam["degraus"]), falta_confirmar_o_atraso(webcam)
+        degraus = ler_degraus(webcam["degraus"])
         inteira = int(webcam.get("atraso_da_live_ms") or 0)
         medidos = [(d, inteira) for d in listar_atrasos_da_webcam(medida, trechos)]
     aplicada = trechos_do_bruto.ler_sincronia(bruto)
     partes = [(p.inicio_seg, p.fim_seg) for p in ler_partes_do_corte(corte)]
     partes += [(p["inicio_seg"], p["fim_seg"]) for p in (aplicada.partes if aplicada else [])]
-    plano = planejar(
+    return planejar(
         janelas_de(short),
         [TrechoDoBruto(i, f, *m) for (i, f), m in zip(trechos, medidos, strict=True)],
         degraus=degraus,
         corrigidos=[(i, f) for i, f in aplicada.webcam] if aplicada else None,
         do_operador=partes,
     )
-    if falta_confirmar and plano.situacao in (Situacao.NO_TEMPO, Situacao.JA_NO_BRUTO):
-        # A medida antiga desconfia da live inteira e não confirma: não dá para dizer "no tempo".
-        return PlanoAutomatico(Situacao.SEM_MEDIDA)
-    return plano
 
 
 def _atrasos_da_montagem(
