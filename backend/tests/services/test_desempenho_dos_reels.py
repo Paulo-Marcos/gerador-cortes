@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import sqlite3
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -204,6 +205,24 @@ class TestLaco:
             await asyncio.wait_for(svc.ler_periodicamente(), timeout=0.3)
         assert len(rodadas) >= 3
 
+    @pytest.mark.asyncio
+    async def test_banco_ocupado_ao_ler_a_conta_nao_mata_o_laco(self, meta, banco, monkeypatch):
+        leituras = []
+
+        def conta(_destino):
+            leituras.append(1)
+            if len(leituras) == 1:
+                raise sqlite3.OperationalError("database is locked")
+            return CONTA
+
+        meta.reel("m1", dias=1)
+        monkeypatch.setattr(conta_do_destino, "conta_gravada", conta)
+        monkeypatch.setattr(svc, "ESPERA_INICIAL_SEG", 0)
+        monkeypatch.setattr(svc, "INTERVALO_SEG", 0.01)
+        with pytest.raises(TimeoutError):
+            await asyncio.wait_for(svc.ler_periodicamente(), timeout=1)
+        assert meta.lidos() == ["m1"]
+
     def test_o_boot_o_dispara(self):
         fonte = (Path(__file__).resolve().parents[2] / "app" / "main.py").read_text("utf-8")
         assert "fire_and_forget(desempenho_dos_reels.ler_periodicamente()" in fonte
@@ -293,6 +312,16 @@ class TestRecusas:
         estado = await svc.estado()
         assert estado.situacao is Situacao.OK
         assert "1 de 1 Reels" in estado.mensagem
+
+    @pytest.mark.asyncio
+    async def test_a_conta_dos_nao_lidos_inclui_os_que_nem_foram_pedidos(self, meta, banco):
+        meta.reel("lido", dias=1)
+        await svc.ler_reels()
+        for i in range(5):
+            meta.reel(f"m{i}", dias=1)
+            meta.recusas[f"m{i}"] = {"code": 10, "message": "x"}
+        await svc.ler_reels()
+        assert "5 de 5 Reels" in (await svc.estado()).mensagem
 
     @pytest.mark.asyncio
     async def test_limite_de_uso_para_de_perguntar_e_aparece(self, meta, banco):

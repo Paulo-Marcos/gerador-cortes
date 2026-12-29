@@ -2,6 +2,8 @@
 
 import json
 import logging
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
 import pytest
@@ -36,6 +38,21 @@ def test_trocar_de_canal_durante_a_renovacao_nao_mistura_os_tokens(canais, monke
     monkeypatch.setattr(instagram_graph, "renovar_token", renovar)
     assert instagram_api.token_atual() == "IGAA-a-novo"
     assert (_guardado(raiz / "a"), _guardado(raiz / "b")) == ("IGAA-a-novo", "IGAA-b")
+
+
+def test_leitura_e_publicacao_juntas_renovam_uma_vez_so(canais, monkeypatch):
+    renovacoes = []
+
+    def renovar(token):
+        renovacoes.append(token)
+        time.sleep(0.05)  # tempo para as outras chegarem ao mesmo ponto
+        return "IGAA-novo", 1
+
+    monkeypatch.setattr(instagram_graph, "renovar_token", renovar)
+    with ThreadPoolExecutor(8) as threads:
+        tokens = list(threads.map(lambda _: instagram_api.token_atual(), range(8)))
+    assert renovacoes == ["IGAA-a"]
+    assert set(tokens) == {"IGAA-novo"}
 
 
 def test_gravacao_que_morre_no_meio_preserva_o_token_antigo(canais, monkeypatch):

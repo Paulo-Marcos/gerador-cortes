@@ -236,10 +236,10 @@ async def _ler_numeros(token: str, reels: list[ReelNaConta], *, leu_ha_pouco: bo
         return
     if not lidos and not leu_ha_pouco:
         raise _da_falha(falhas[0]) from falhas[0]
-    logger.info("[Instagram] %d de %d Reels não foram lidos", len(falhas), len(reels))
+    logger.info("[Instagram] %d de %d Reels não foram lidos", len(reels) - lidos, len(reels))
     raise LeituraParada(
         Situacao.OK,
-        f"Nesta rodada o Instagram não deu os números de {len(falhas)} de {len(reels)} Reels. "
+        f"Nesta rodada o Instagram não deu os números de {len(reels) - lidos} de {len(reels)} Reels. "
         "O app tenta de novo na próxima vez.",
     )
 
@@ -261,8 +261,8 @@ async def ler_reels() -> None:
     """Uma rodada. Não levanta: o que impediu fica no estado, para a tela dizer."""
     global _ultima_parada, _conta_da_parada
     async with _uma_por_vez:
-        _conta_da_parada = conta_do_destino.conta_gravada("instagram")
         try:
+            _conta_da_parada = conta_do_destino.conta_gravada("instagram")
             async with asyncio.timeout(TIMEOUT_SEG):
                 await _ler_a_conta()
         except LeituraParada as parada:
