@@ -310,7 +310,7 @@ def _run_sync(
             transient=True,
             causa=causa_da_falha.CODIGO_DE_SAIDA,
             codigo_saida=proc.returncode,
-            stderr=stderr,
+            stderr=causa_da_falha.fim_das_saidas(stderr, stdout),
         )
 
     raise ClaudeCliError(
