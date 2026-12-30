@@ -1,9 +1,9 @@
 """As novidades do app, em português, e o que o operador ainda não viu (D-922).
 
 Fonte: o `CHANGELOG.md` e os fragmentos de `changelog.d/` da pasta onde o app
-roda — a PROD mostra exatamente o que puxou. A tradução é feita pela IA da
-assinatura (Claude CLI) sob demanda, por versão, e guardada: cada entrada é
-traduzida uma vez.
+roda — a PROD mostra exatamente o que puxou. A tradução é feita pela IA
+que o canal escolheu para esta etapa (RN-89), sob demanda, por versão, e guardada:
+cada entrada é traduzida uma vez.
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 from app.core import channel_paths
 from app.domain.compartilhado.erros import NaoEncontrado, ServicoExternoFalhou
+from app.domain.compartilhado.gerador_ia import PedidoIA
 from app.domain.compartilhado.modelos_ia import Faixa
 from app.domain.novidades import traducao
 from app.domain.novidades.changelog import (
@@ -22,8 +23,10 @@ from app.domain.novidades.changelog import (
     ler_changelog,
     ler_fragmentos,
 )
-from app.infrastructure import claude_cli_client, novidades_store
-from app.services.canal import modelos_ia
+from app.infrastructure import novidades_store
+from app.infrastructure.causa_da_falha import ErroDoCli
+from app.infrastructure.gerador_ia import gerador_para
+from app.services.canal import ia_por_etapa, modelos_ia
 
 
 @dataclass(frozen=True)
@@ -96,13 +99,16 @@ async def traduzir(versao: str) -> tuple[int, int]:
     lote = pendentes[: traducao.LOTE]
     if not lote:
         return 0, 0
+    ia = ia_por_etapa.escolher(ia_por_etapa.Etapa.NOVIDADES)
+    modelos = modelos_ia.ler_modelos()
+    pedido = PedidoIA(
+        etapa="novidades",
+        modelo=modelos.claude(Faixa.MEDIO),
+        modelo_gemini=modelos.gemini(Faixa.MEDIO),
+    )
     try:
-        resposta = await claude_cli_client.generate_json(
-            traducao.montar_pedido(lote),
-            model=modelos_ia.ler_modelos().claude(Faixa.MEDIO),
-            contexto=claude_cli_client.LlmCallContext(etapa="novidades"),
-        )
-    except (claude_cli_client.ClaudeCliError, ValueError) as erro:
+        resposta = await gerador_para(ia).gerar_json(traducao.montar_pedido(lote), pedido)
+    except (ErroDoCli, ValueError) as erro:
         raise ServicoExternoFalhou(f"a IA não traduziu as novidades: {erro}") from erro
     novas = traducao.ler_resposta(resposta, {e.chave for e in lote})
     novidades_store.gravar_traducoes(db, novas)

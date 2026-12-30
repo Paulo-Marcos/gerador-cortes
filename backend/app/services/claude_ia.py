@@ -37,7 +37,7 @@ from app.domain.projeto.transcricao_utils import (
     limpar_e_ordenar_transcricao,
 )
 from app.infrastructure.gerador_ia import gerador_para
-from app.services.canal import editorial_scaffolds, editorial_skills
+from app.services.canal import editorial_scaffolds, editorial_skills, ia_por_etapa
 
 logger = logging.getLogger(__name__)
 
@@ -191,12 +191,12 @@ def sem_cercas_de_codigo(texto: str) -> str:
 class ClaudeIaService:
     """Orquestra gerações via Claude, reusando os serviços de domínio."""
 
-    # ── modo aditivo: dedup por bucket de 30s + merge de descartados (D-298) ──
-
     # ── geração dos cortes (decide direto vs lote pelo tamanho) ───────────────
 
     @staticmethod
-    async def gerar_cortes(transcricao: list, meta: dict, provider: ProviderIA = "claude") -> dict:
+    async def gerar_cortes(
+        transcricao: list, meta: dict, provider: ProviderIA | None = None
+    ) -> dict:
         """Gera cortes via Claude. Manda a transcrição inteira de uma vez
         (melhor coerência temática); cai para lote só se exceder o orçamento
         de contexto — decisão baseada em settings.claude_analise_max_chars_direto.
@@ -204,6 +204,7 @@ class ClaudeIaService:
         I-034: retorna `{cortes, descartados}` para que o caller possa persistir
         o audit trail editorial completo da skill cortador-expert.
         """
+        provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.ANALISE, provider)
         skill = editorial_skills.resolver_skill(SKILL_CORTES)
         mapa_falantes = meta.get("falantes_map") or None
         segmentos = ClaudeIaService._granularizar(transcricao)
@@ -240,9 +241,9 @@ class ClaudeIaService:
         meta: dict,
         total_chars: int,
         skill: editorial_skills.SkillResolvida,
-        mapa_falantes: dict | None = None,
-        picos_chat: list | None = None,
-        provider: ProviderIA = "claude",
+        mapa_falantes: dict | None,
+        picos_chat: list | None,
+        provider: ProviderIA,
     ) -> dict:
         """Fallback para transcrições muito longas: fatia em janelas e concatena,
         deduplicando cortes que começam quase no mesmo ponto (overlap dos chunks).
@@ -386,8 +387,6 @@ class ClaudeIaService:
                 )
         return "\n".join(linhas)
 
-    # ── encadeamento do "refazer transcrição" ─────────────────────────────────
-
     # ── Fase 2b: regerar trechos a remover (desvios) de UM corte ──────────────
 
     @staticmethod
@@ -396,8 +395,9 @@ class ClaudeIaService:
         meta: dict,
         existentes: list,
         mapa_falantes: dict | None = None,
-        provider: ProviderIA = "claude",
+        provider: ProviderIA | None = None,
     ) -> dict:
+        provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.TRECHOS, provider)
         # WHY: o prompt minimalista sub-extraía desvios (~3 por corte longo). Usamos o
         # pipeline rico do fluxo "manual IA": transcrição limpa e granular, em partes de
         # ~40min com 5min de overlap, cada uma com as regras da skill trechos-expert.

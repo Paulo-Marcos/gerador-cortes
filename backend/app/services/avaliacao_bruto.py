@@ -39,7 +39,7 @@ from app.domain.corte.motivos_na_live import ligar_a_live
 from app.domain.corte.segment_calculator import normalizar_desvio
 from app.infrastructure import trechos_do_bruto
 from app.models import AvaliacaoBruto, Corte, Projeto
-from app.services.canal import editorial_scaffolds, editorial_skills
+from app.services.canal import editorial_scaffolds, editorial_skills, ia_por_etapa
 from app.services.claude_ia import gerar_json, modelo_usado, registrar_skill_usada, sha1_curto
 from app.services.fala_do_bruto import bruto_em_disco
 from sqlalchemy import func, select
@@ -174,7 +174,7 @@ async def registrar_avaliacao(
     return _serializar(registro, do_bruto_atual=_do_bruto_atual(corte, registro))
 
 
-async def avaliar_bruto_via_claude(corte_id: str, provider: ProviderIA = "claude") -> dict:
+async def avaliar_bruto_via_claude(corte_id: str, provider: ProviderIA | None = None) -> dict:
     """Avalia a ESTRUTURA do bruto recém-gerado e registra o parecer (D-447).
 
     Roda depois da geração do bruto, sobre a transcrição que sobrou com as
@@ -186,6 +186,7 @@ async def avaliar_bruto_via_claude(corte_id: str, provider: ProviderIA = "claude
     no fluxo automático trata a falha como não-fatal: a avaliação é
     observação sobre o bruto, não parte da entrega dele.
     """
+    provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.AVALIACAO_DO_BRUTO, provider)
     contexto = await montar_contexto(corte_id)
 
     skill = editorial_skills.resolver_skill(_SKILL_AVALIACAO)

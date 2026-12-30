@@ -1,4 +1,5 @@
-"""RN-61: roda a cadeia da live no backend: Claude, Gemini e os trechos dos cortes novos.
+"""RN-61: roda a cadeia da live no backend: as análises (RN-89 diz com quais IAs) e os trechos
+dos cortes novos.
 No fim vem o mapa de assuntos (RN-75), que só a live nova pede.
 
 Morava em três lugares: a ingestão parava em `pronto` à espera de um clique, o "As duas"
@@ -16,7 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from app.core.por_loop import PorLoop
 from app.core.tarefas_ativas import NOME_DA_CADEIA, NOME_DOS_ASSUNTOS
@@ -27,7 +28,6 @@ from app.domain.corte.juncao_das_analises import SEPARADOR_DE_MODELOS
 from app.domain.projeto import cadeia_da_analise as dominio
 from app.domain.projeto.cadeia_da_analise import (
     ASSUNTOS,
-    IAS_DA_CADEIA,
     INTERROMPIDA,
     TRECHOS,
     Cadeia,
@@ -120,21 +120,20 @@ async def situacao(projeto_id: str) -> SituacaoDaCadeia:
     passo = andamento(projeto_id)
     if cadeia is not None and passo is None and TRECHOS in cadeia.falhas:
         cadeia.conferir_os_trechos(len(await _cortes_sem_trechos(projeto_id, exceto={})))
-    etapas = [
+    etapas = cadeia and [
         EtapaDaCadeia(
             etapa,
             cadeia.situacao(etapa, rodando=passo is not None and passo.etapa == etapa),
             cadeia.falhas.get(etapa, ""),
         )
-        for etapa in (*IAS_DA_CADEIA, TRECHOS)
-        if cadeia is not None
+        for etapa in (*cadeia.plano.analise, TRECHOS)
     ]
     assuntos = cadeia and cadeia.situacao_dos_assuntos(rodando=_separando_assuntos(passo))
     falta_algo = cadeia is not None and cadeia.incompleta
     return SituacaoDaCadeia(
         em_curso=passo is not None,
         aguardando_a_vez=passo is not None and passo.etapa == AGUARDANDO,
-        etapas=etapas,
+        etapas=etapas or [],
         trechos_feitos=passo.trechos_feitos if passo else 0,
         trechos_total=passo.trechos_total if passo else 0,
         pode_repetir=falta_algo and passo is None and parada and tem_transcricao,
@@ -161,11 +160,21 @@ def recusar_se_ha_analise(projeto_id: str) -> None:
         raise PedidoInvalido(_JA_EM_CURSO)
 
 
-async def pedir(projeto_id: str, *, usar_diarizacao: bool = True) -> None:
-    """O clique em "As duas": a cadeia inteira de novo, somando aos cortes que existem (D-298)."""
+async def pedir(
+    projeto_id: str,
+    *,
+    usar_diarizacao: bool = True,
+    ias: tuple[ProviderIA, ...] | None = None,
+) -> tuple[ProviderIA, ...]:
+    """A cadeia inteira de novo, somando aos cortes que existem (D-298). Sem `ias`, com as
+    que o canal escolheu para a análise (RN-89); devolve quais."""
+    plano = registro_da_cadeia.plano_de_agora()
+    if ias:
+        plano = replace(plano, analise=ias)
     anterior = await registro_da_cadeia.ler_da_live(projeto_id)
-    nova = dominio.pedir_de_novo(anterior, usar_diarizacao=usar_diarizacao)
+    nova = dominio.pedir_de_novo(anterior, usar_diarizacao=usar_diarizacao, plano=plano)
     await _disparar_a_pedido(projeto_id, nova)
+    return plano.analise
 
 
 async def repetir(projeto_id: str) -> None:
@@ -333,7 +342,7 @@ async def _separar_os_assuntos(projeto_id: str) -> None:
     # O pedido do editor pode ter saído antes de a cadeia começar.
     await esperar_as_tarefas(f"{NOME_DOS_ASSUNTOS}{projeto_id[:8]}")
     try:
-        await assuntos_da_live.gerar(projeto_id, cadeia.ias_sem_falha)
+        await assuntos_da_live.gerar(projeto_id, cadeia.ias_dos_assuntos)
     except Exception as erro:  # noqa: BLE001 — ver a docstring
         logger.warning("[Cadeia] sem o mapa de assuntos da live %s: %s", projeto_id[:8], erro)
         motivo = str(erro) or type(erro).__name__

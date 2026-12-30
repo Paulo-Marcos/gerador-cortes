@@ -23,6 +23,7 @@ from app.domain.projeto.transcricao_utils import TranscricaoIndisponivelError
 from app.infrastructure.disjuntor_ia import como_lote
 from app.models import Projeto
 from app.services import transcricao_em_segundo_plano
+from app.services.canal import ia_por_etapa
 from app.services.claude_ia import ProviderIA
 from app.services.corte import CorteService
 from app.services.ingestao import IngestaoService
@@ -84,10 +85,11 @@ def _esquecer(projeto_id: str, tarefa: asyncio.Task[None]) -> None:
 
 
 async def iniciar_trechos_de_todos(
-    db: AsyncSession, projeto_id: str, provider: ProviderIA = "claude"
+    db: AsyncSession, projeto_id: str, provider: ProviderIA | None = None
 ) -> None:
     """Confere a legenda antes de responder; o lote segue em segundo plano."""
     await garantir_legenda_com_fala(db, projeto_id)
+    provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.TRECHOS, provider)
     fire_and_forget(
         como_lote(CorteService.analisar_desvios_todos_impl(projeto_id, provider)),
         name=f"desvios-todos-{projeto_id[:8]}",

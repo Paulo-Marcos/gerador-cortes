@@ -23,6 +23,7 @@ from app.services import (
 )
 from app.services.analise import AnaliseService
 from app.services.bruto_do_corte import recusar_cenas_com_bruto_em_andamento
+from app.services.canal import ia_por_etapa
 from app.services.cenas_em_geracao import esta_gerando
 from app.services.cenas_remotion import CenasRemotionService
 from app.services.ciclo_de_vida import live_a_analisar
@@ -116,10 +117,10 @@ class PropostaDeAjusteResponse(RespostaApi):
 async def analisar_via_claude(
     projeto_id: str,
     usar_diarizacao: bool = True,
-    provider: ProviderIA = "claude",
+    provider: ProviderIA | None = None,
     db: AsyncSession = Depends(get_db),
 ):
-    """Analisa a transcrição via Claude (SÍNCRONO).
+    """Analisa a transcrição com uma IA só (SÍNCRONO); sem `provider`, a da etapa (RN-89).
 
     Gera os cortes primeiro e só então substitui os existentes (uma falha não
     apaga os cortes atuais), e encadeia o refazer-transcrição. Síncrono para dar
@@ -143,6 +144,7 @@ async def analisar_via_claude(
         )
     await _soltar_a_transacao(db)
     cadeia_da_analise.recusar_se_em_curso(projeto_id)
+    provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.ANALISE, provider)
     with pedidos_por_fora.analisando(projeto_id):
         try:
             resultado = await AnaliseService.analisar_via_claude(
@@ -166,7 +168,9 @@ async def analisar_via_claude(
 
 @router.post("/corte/{corte_id}/gerar-trechos", response_model=TrechosGeradosResponse)
 async def gerar_trechos_via_claude(
-    corte_id: str, provider: ProviderIA = "claude", db: AsyncSession = Depends(get_db)
+    corte_id: str,
+    provider: ProviderIA | None = None,
+    db: AsyncSession = Depends(get_db),
 ):
     """Regenera os trechos a remover (desvios) de um corte via Claude e
     ressincroniza a transcrição final.
@@ -182,7 +186,8 @@ async def gerar_trechos_via_claude(
     with pedidos_por_fora.gerando_trechos(corte_id):
         await trechos_com_legenda.garantir_legenda_com_fala(db, corte.projeto_id)
         await _soltar_a_transacao(db)
-        return await _gerar_os_trechos_do_corte(corte_id, provider)
+        ia = ia_por_etapa.escolher(ia_por_etapa.Etapa.TRECHOS, provider)
+        return await _gerar_os_trechos_do_corte(corte_id, ia)
 
 
 async def _gerar_os_trechos_do_corte(corte_id: str, provider: ProviderIA) -> dict:
@@ -203,7 +208,9 @@ async def _gerar_os_trechos_do_corte(corte_id: str, provider: ProviderIA) -> dic
 
 @router.post("/corte/{corte_id}/gerar-cenas", response_model=CenasGeradasResponse)
 async def gerar_cenas_via_claude(
-    corte_id: str, provider: ProviderIA = "claude", db: AsyncSession = Depends(get_db)
+    corte_id: str,
+    provider: ProviderIA | None = None,
+    db: AsyncSession = Depends(get_db),
 ):
     """Gera as cenas Remotion do corte via Claude (skill cenas-expert)."""
     corte = await db.get(Corte, corte_id)
@@ -212,6 +219,7 @@ async def gerar_cenas_via_claude(
     await _soltar_a_transacao(db)
     # D-1037: depois da espera, e sem outra até a reserva: decide com o status de agora.
     recusar_cenas_com_bruto_em_andamento(corte_id)
+    provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.CENAS, provider)
     try:
         resultado = await CenasRemotionService.gerar_cenas_via_claude(corte_id, provider=provider)
         return {
@@ -262,7 +270,7 @@ async def consultar_cenas_em_geracao(corte_id: str):
 @router.post("/corte/{corte_id}/gerar-metadados", response_model=GeracaoConcluidaResponse)
 async def gerar_metadados_via_claude(
     corte_id: str,
-    provider: ProviderIA = "claude",
+    provider: ProviderIA | None = None,
     substituir: bool = False,
     db: AsyncSession = Depends(get_db),
 ):
@@ -274,6 +282,7 @@ async def gerar_metadados_via_claude(
     if not corte:
         raise HTTPException(status_code=404, detail="Corte não encontrado")
     await _soltar_a_transacao(db)
+    provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.METADADOS, provider)
     try:
         resultado = await MetadadosService.gerar_metadados_via_claude(
             corte_id, provider=provider, substituir=substituir
@@ -297,13 +306,16 @@ async def gerar_metadados_via_claude(
 
 @router.post("/corte/{corte_id}/gerar-prompt-thumbnail", response_model=GeracaoConcluidaResponse)
 async def gerar_prompt_thumbnail_via_claude(
-    corte_id: str, provider: ProviderIA = "claude", db: AsyncSession = Depends(get_db)
+    corte_id: str,
+    provider: ProviderIA | None = None,
+    db: AsyncSession = Depends(get_db),
 ):
     """Gera o prompt de imagem da thumbnail via Claude (skill thumbnail-prompt-expert)."""
     corte = await db.get(Corte, corte_id)
     if not corte:
         raise HTTPException(status_code=404, detail="Corte não encontrado")
     await _soltar_a_transacao(db)
+    provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.THUMBNAIL, provider)
     try:
         resultado = await MetadadosService.gerar_prompt_thumbnail_via_claude(
             corte_id, provider=provider

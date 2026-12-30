@@ -173,7 +173,7 @@ async def listar_avaliacoes_recentes(limite: int = 100):
 
 
 @router.post("/padroes", response_model=PadroesThumbnailResponse, response_model_exclude_unset=True)
-async def analisar_padroes(provider: ProviderIA = "claude"):
+async def analisar_padroes(provider: ProviderIA | None = None):
     """Analisa os melhores prompts avaliados e propõe ajuste na skill (D-070).
 
     Operação custosa (chama o agente Claude). Devolve os padrões compilados +

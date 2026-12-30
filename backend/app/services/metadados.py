@@ -29,7 +29,7 @@ from app.infrastructure.channel_config_loader import (
 )
 from app.models import Corte, MetadadoCorte, Projeto
 from app.services import capitulos_do_corte, capitulos_por_ponto, channels
-from app.services.canal import capa_do_canal, editorial_scaffolds, editorial_skills
+from app.services.canal import capa_do_canal, editorial_scaffolds, editorial_skills, ia_por_etapa
 from app.services.canal.editorial_identity import identidade_do_mascote
 from app.services.claude_ia import (
     SKILL_METADADOS,
@@ -349,15 +349,15 @@ class MetadadosService:
 
     @staticmethod
     async def gerar_metadados_via_claude(
-        corte_id: str, provider: ProviderIA = "claude", substituir: bool = False
+        corte_id: str, provider: ProviderIA | None = None, substituir: bool = False
     ) -> dict:
-        """Gera metadados do corte via Claude usando contexto puro + skill.
+        """Gera metadados do corte usando contexto puro + skill.
 
-        WHY: a expertise editorial (regras de título, lista negra, famílias,
-        checklist) vive inteira em `.claude/skills/metadados-expert/SKILL.md`.
-        O service só fornece o input do corte — espelho do fluxo da thumbnail.
+        WHY: a expertise editorial (regras de título, lista negra, checklist) vive inteira na
+        skill `metadados-expert`; o service só fornece o input do corte.
         D-1043: preenche o que falta; `substituir` é o Regerar explícito.
         """
+        provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.METADADOS, provider)
         with reservar_ou_recusar(corte_id):
             skill = editorial_skills.resolver_skill(SKILL_METADADOS)
             ctx = await MetadadosService.montar_contexto_meta(corte_id)
@@ -398,13 +398,13 @@ class MetadadosService:
 
     @staticmethod
     async def gerar_prompt_thumbnail_via_claude(
-        corte_id: str, provider: ProviderIA = "claude"
+        corte_id: str, provider: ProviderIA | None = None
     ) -> dict:
-        """Gera o prompt de imagem da thumbnail via Claude (skill
-        thumbnail-prompt-expert), reusando o builder e o importador existentes.
+        """Gera o prompt de imagem da thumbnail, reusando o builder e o importador existentes.
 
         Salva o campo `prompt_thumbnail` (string) que o gerador de imagem consome.
         """
+        provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.THUMBNAIL, provider)
         ctx = await MetadadosService.montar_contexto_thumbnail(corte_id)
         # E-010: nome do mascote vem do instance/editorial (fallback neutro), não
         # mais do código — o canal atual segue "Sapo" porque o instance/ o fornece.

@@ -48,7 +48,7 @@ from app.domain.short.cenas_short_ia import recortar_transcricao_varios
 from app.domain.short.destaque_do_gancho import sem_marcas
 from app.infrastructure.ffmpeg_runner import run_ffmpeg_simple
 from app.models import Corte, MetadadoCorte, MetadadoShort, Short
-from app.services.canal import capa_do_canal, editorial_scaffolds, editorial_skills
+from app.services.canal import capa_do_canal, editorial_scaffolds, editorial_skills, ia_por_etapa
 from app.services.claude_ia import registrar_skill_usada
 from app.services.fala_do_bruto import ler_fala
 from app.services.shorts_do_bruto import (
@@ -376,7 +376,7 @@ async def _escrever_prompt_da_capa(short_id: str, provider: ProviderIA) -> str:
     return prompt_valido
 
 
-async def gerar_prompt(short_id: str, provider: ProviderIA = "claude") -> str:
+async def gerar_prompt(short_id: str, provider: ProviderIA | None = None) -> str:
     """Escreve o prompt da arte da capa e o guarda no metadado.
 
     GRAVA, e não só devolve, pelo mesmo motivo da D-524: é isso que torna o
@@ -387,6 +387,7 @@ async def gerar_prompt(short_id: str, provider: ProviderIA = "claude") -> str:
     Levanta `LookupError` (short inexistente) e `CapaShortError` (a skill não
     devolveu prompt utilizável).
     """
+    provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.CAPA_DO_SHORT, provider)
     try:
         prompt = await _escrever_prompt_da_capa(short_id, provider)
     except LookupError:

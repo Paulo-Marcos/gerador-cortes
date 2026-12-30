@@ -103,7 +103,7 @@ async def listar_do_projeto(projeto_id: str):
 
 
 @router.post("/corte/{corte_id}", response_model=AvaliacaoBrutoFeitaResponse)
-async def avaliar_agora(corte_id: str, provider: ProviderIA = "claude"):
+async def avaliar_agora(corte_id: str, provider: ProviderIA | None = None):
     """Reavalia o bruto atual do corte, de forma síncrona (o caller espera)."""
     try:
         return {"avaliacao": await avaliacao_store.avaliar_bruto_via_claude(corte_id, provider)}
