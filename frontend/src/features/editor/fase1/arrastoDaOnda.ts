@@ -1,14 +1,9 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import type WaveSurfer from 'wavesurfer.js';
+import { queryShadow } from '@/shared/onda/eixoDaOnda';
 
 // Arrastar a onda para os lados (fora do modo ponteiro). Saiu do `Waveform` na D-1159,
 // sem mudar o comportamento, para o `Waveform` caber no teto da catraca de função.
-
-/** O elemento de dentro do shadow DOM do wavesurfer (`.wrapper`, `.scroll`, `.cursor`). */
-export function queryShadow(container: HTMLElement | null, selector: string): HTMLElement | null {
-  const host = container?.firstElementChild as HTMLElement | undefined;
-  return (host?.shadowRoot?.querySelector(selector) as HTMLElement | null) ?? null;
-}
 
 type OndaRolavel = Partial<Pick<WaveSurfer, 'getScroll' | 'setScroll'>>;
 

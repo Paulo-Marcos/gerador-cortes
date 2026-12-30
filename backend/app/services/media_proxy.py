@@ -154,13 +154,14 @@ class MediaProxyService:
         return start_sec, end_sec
 
     @staticmethod
-    def _decode_proxy_to_f32(proxy_path: str) -> array:
+    def _decode_proxy_to_f32(proxy_path: str, filtro: str | None = None) -> array:
         cmd = [
             "ffmpeg",
             "-v",
             "error",
             "-i",
             proxy_path,
+            *(["-af", filtro] if filtro else []),
             "-ac",
             "1",
             "-ar",

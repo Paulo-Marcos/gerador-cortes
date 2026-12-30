@@ -412,9 +412,8 @@ export function useTranscricaoDoCorte(corteId: string) {
 }
 
 /**
- * D-541: a onda do bruto. Cache eterno — o arquivo não muda enquanto está lá, e
- * quando é regerado o backend troca a chave do cache dele sozinho (o hash
- * inclui mtime e tamanho), então um refetch traria o mesmo JSON.
+ * D-541: a onda do bruto. Relida ao abrir a tela, e só aí: o bruto pode ter sido
+ * refeito desde a última visita, e o <video> que ela acompanha também é lido ali.
  *
  * `retry: false` porque as duas falhas possíveis são definitivas até o operador
  * agir: não há bruto (404) ou o arquivo está quebrado (422). Insistir três
@@ -426,6 +425,7 @@ export function useOndaDoBruto(corteId: string) {
     queryFn: () => shortsApi.picosDoBruto(corteId),
     enabled: Boolean(corteId),
     staleTime: Infinity,
+    refetchOnMount: 'always',
     retry: false,
   });
 }
