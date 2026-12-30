@@ -9,6 +9,7 @@ import { mudancaDoPalco, SEGUIR_O_PALCO_PADRAO } from './aplicarPalco';
 import { CandidatoCard } from './CandidatoCard';
 import { idDoCard } from './estadoDoCandidato';
 import { PadroesDoCorte } from './PadroesDoCorte';
+import { usePadroesPorLer } from './leiturasDosPadroes';
 import type { EdicaoDoShort } from './useEdicaoDoShort';
 import {
   useCriarShortManual,
@@ -99,6 +100,8 @@ export function ColunaDeDecisoes({
   // mesmo tempo reconstroem a parede de controles que a D-492 desmontou.
   const [ajusteAberto, setAjusteAberto] = useState<string | null>(null);
 
+  // O bloco dos padrões fica acima dos cartões e, ao chegar, os empurraria.
+  const esperando = usePadroesPorLer(corteId) || carregando;
   const criarManual = useCriarShortManual(corteId);
   const enquadrarPeloRosto = useEnquadrarPeloRosto(corteId);
   const previa = useRenderizarPrevia(corteId);
@@ -205,7 +208,7 @@ export function ColunaDeDecisoes({
         </div>
       </div>
 
-      {carregando && (
+      {esperando && (
         <p className="py-8 text-center text-corpo text-fg-2">Carregando candidatos…</p>
       )}
 
@@ -213,14 +216,14 @@ export function ColunaDeDecisoes({
           primeira pede para tentar de novo, a segunda pede para gerar. */}
       {falhaDaLista && <FalhaDosCandidatos erro={falhaDaLista} aoTentar={onTentarLista} />}
 
-      {!carregando && !falhaDaLista && shorts.length === 0 && (
+      {!esperando && !falhaDaLista && shorts.length === 0 && (
         <p className="py-8 text-center text-corpo leading-relaxed text-fg-2">
           Nenhum candidato ainda. Gere o bruto de novo para a IA propor os trechos, ou marque
           um trecho à mão.
         </p>
       )}
 
-      {shorts.map((short) => (
+      {!esperando && shorts.map((short) => (
         <CandidatoCard
           key={short.id}
           short={short}
