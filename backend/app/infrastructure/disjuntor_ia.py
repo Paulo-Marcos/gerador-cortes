@@ -16,7 +16,8 @@ O estado vive na memória, como a fila que ele segura (RN-44), e por event loop.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Coroutine
+from collections.abc import Coroutine, Iterator
+from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -138,6 +139,25 @@ def nova_chamada(
 
 def suspensoes() -> list[Suspensao]:
     return [d.suspensao for d in _disjuntores.obter().values() if d.suspensao is not None]
+
+
+def esta_suspensa(provider: ProviderIA) -> bool:
+    return _disjuntores.obter()[provider].suspensao is not None
+
+
+def espera_a_retomada() -> bool:
+    """Quem está rodando agora é um lote, que espera em vez de ser recusado?"""
+    return _espera_a_retomada.get()
+
+
+@contextmanager
+def sem_esperar() -> Iterator[None]:
+    """Dentro do lote, a chamada volta a ser recusada na hora: há outra IA para tentar (RN-90)."""
+    antes = _espera_a_retomada.set(False)
+    try:
+        yield
+    finally:
+        _espera_a_retomada.reset(antes)
 
 
 def retomar(provider: ProviderIA) -> None:

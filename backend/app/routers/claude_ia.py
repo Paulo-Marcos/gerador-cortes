@@ -186,17 +186,20 @@ async def gerar_trechos_via_claude(
     with pedidos_por_fora.gerando_trechos(corte_id):
         await trechos_com_legenda.garantir_legenda_com_fala(db, corte.projeto_id)
         await _soltar_a_transacao(db)
-        ia = ia_por_etapa.escolher(ia_por_etapa.Etapa.TRECHOS, provider)
-        return await _gerar_os_trechos_do_corte(corte_id, ia)
+        return await _gerar_os_trechos_do_corte(corte_id, provider)
 
 
-async def _gerar_os_trechos_do_corte(corte_id: str, provider: ProviderIA) -> dict:
+async def _gerar_os_trechos_do_corte(corte_id: str, provider: ProviderIA | None) -> dict:
     try:
-        resultado = await CorteService.gerar_trechos_via_claude(corte_id, provider=provider)
+        resultado, quem = await ia_por_etapa.atender(
+            ia_por_etapa.Etapa.TRECHOS,
+            provider,
+            lambda ia: CorteService.gerar_trechos_via_claude(corte_id, provider=ia),
+        )
         return {
             "message": "Trechos regerados via IA",
             "corte_id": corte_id,
-            "provider": provider,
+            "provider": quem,
             **resultado,
         }
     except ValueError as exc:
@@ -219,13 +222,16 @@ async def gerar_cenas_via_claude(
     await _soltar_a_transacao(db)
     # D-1037: depois da espera, e sem outra até a reserva: decide com o status de agora.
     recusar_cenas_com_bruto_em_andamento(corte_id)
-    provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.CENAS, provider)
     try:
-        resultado = await CenasRemotionService.gerar_cenas_via_claude(corte_id, provider=provider)
+        resultado, quem = await ia_por_etapa.atender(
+            ia_por_etapa.Etapa.CENAS,
+            provider,
+            lambda ia: CenasRemotionService.gerar_cenas_via_claude(corte_id, provider=ia),
+        )
         return {
             "message": "Cenas geradas via IA",
             "corte_id": corte_id,
-            "provider": provider,
+            "provider": quem,
             **resultado,
         }
     except ErroDeDominio:
@@ -282,15 +288,18 @@ async def gerar_metadados_via_claude(
     if not corte:
         raise HTTPException(status_code=404, detail="Corte não encontrado")
     await _soltar_a_transacao(db)
-    provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.METADADOS, provider)
     try:
-        resultado = await MetadadosService.gerar_metadados_via_claude(
-            corte_id, provider=provider, substituir=substituir
+        resultado, quem = await ia_por_etapa.atender(
+            ia_por_etapa.Etapa.METADADOS,
+            provider,
+            lambda ia: MetadadosService.gerar_metadados_via_claude(
+                corte_id, provider=ia, substituir=substituir
+            ),
         )
         return {
             "message": "Metadados gerados via IA",
             "corte_id": corte_id,
-            "provider": provider,
+            "provider": quem,
             **resultado,
         }
     except ErroDeDominio:
@@ -315,15 +324,16 @@ async def gerar_prompt_thumbnail_via_claude(
     if not corte:
         raise HTTPException(status_code=404, detail="Corte não encontrado")
     await _soltar_a_transacao(db)
-    provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.THUMBNAIL, provider)
     try:
-        resultado = await MetadadosService.gerar_prompt_thumbnail_via_claude(
-            corte_id, provider=provider
+        resultado, quem = await ia_por_etapa.atender(
+            ia_por_etapa.Etapa.THUMBNAIL,
+            provider,
+            lambda ia: MetadadosService.gerar_prompt_thumbnail_via_claude(corte_id, provider=ia),
         )
         return {
             "message": "Prompt de thumbnail gerado via IA",
             "corte_id": corte_id,
-            "provider": provider,
+            "provider": quem,
             **resultado,
         }
     except ErroDeDominio:

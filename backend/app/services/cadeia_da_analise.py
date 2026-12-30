@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import dataclass, replace
+from functools import partial
 
 from app.core.por_loop import PorLoop
 from app.core.tarefas_ativas import NOME_DA_CADEIA, NOME_DOS_ASSUNTOS
@@ -39,6 +40,7 @@ from app.infrastructure.disjuntor_ia import como_lote
 from app.models import Corte, CorteSnapshot, Projeto, StatusCorte, StatusProjeto
 from app.services import assuntos_da_live, encerramento, pedidos_por_fora, registro_da_cadeia
 from app.services.analise import AnaliseService
+from app.services.canal import ia_por_etapa
 from app.services.ciclo_de_vida import live_a_analisar, mudar_projeto
 from app.services.corte import CorteService
 from app.services.depois_da_analise import (
@@ -276,21 +278,33 @@ async def _analisar(projeto_id: str) -> None:
         return
     for ia in cadeia.a_analisar:
         _em_curso[projeto_id].etapa = ia
-        await _analisar_com(projeto_id, ia, cadeia.usar_diarizacao)
+        await _analisar_com(projeto_id, ia, cadeia)
     await _marcar_erro_se_ninguem_analisou(projeto_id)
 
 
-async def _analisar_com(projeto_id: str, ia: ProviderIA, usar_diarizacao: bool) -> None:
-    try:
-        await AnaliseService.analisar_via_claude(
-            projeto_id, encadear_transcricao=False, usar_diarizacao=usar_diarizacao, provider=ia
+async def _analisar_com(projeto_id: str, ia: ProviderIA, cadeia: Cadeia) -> None:
+    async def analisar(com: ProviderIA) -> dict:
+        return await AnaliseService.analisar_via_claude(
+            projeto_id,
+            encadear_transcricao=False,
+            usar_diarizacao=cadeia.usar_diarizacao,
+            provider=com,
         )
+
+    quem = ia
+    try:
+        if len(cadeia.plano.analise) == 1:
+            _, quem = await ia_por_etapa.atender_sozinho(ia_por_etapa.Etapa.ANALISE, ia, analisar)
+        else:
+            await analisar(ia)  # Com as duas, a outra já tem a sua vez: sem troca (RN-90).
     except Exception as erro:  # noqa: BLE001 — uma IA que falha não impede a outra
         logger.warning("[Cadeia] %s falhou na live %s: %s", ia, projeto_id[:8], erro)
         motivo = str(erro) or type(erro).__name__
         await registro_da_cadeia.alterar(projeto_id, lambda c: c.falhar(ia, motivo))
         return
-    await registro_da_cadeia.alterar(projeto_id, lambda c: c.concluir(ia))
+    await registro_da_cadeia.alterar(
+        projeto_id, lambda c: c.concluir(ia) if quem == ia else c.trocar(ia, quem)
+    )
 
 
 async def _marcar_erro_se_ninguem_analisou(projeto_id: str) -> None:
@@ -352,7 +366,9 @@ async def _separar_os_assuntos(projeto_id: str) -> None:
 async def _gerar_os_trechos_do_corte(projeto_id: str, corte_id: str, ia: ProviderIA) -> None:
     # A `trechos-expert` lê a transcrição do corte, que o corte recém-criado ainda não tem.
     await CorteService.sincronizar_transcricao_corte(corte_id)
-    await CorteService.gerar_trechos_via_claude(corte_id, ia)
+    await ia_por_etapa.atender_sozinho(
+        ia_por_etapa.Etapa.TRECHOS, ia, partial(CorteService.gerar_trechos_via_claude, corte_id)
+    )
     atual = next((c for c in await _ler_cortes(projeto_id) if c.id == corte_id), None)
     if atual is not None:
         await registro_da_cadeia.alterar(projeto_id, lambda c: c.resolver(atual))

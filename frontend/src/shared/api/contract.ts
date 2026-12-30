@@ -2742,6 +2742,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fila-de-ia/trocas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar Trocas
+         * @description RN-90: o que a outra IA fez no lugar da escolhida, desde o último "Entendi".
+         */
+        get: operations["listar_trocas_api_fila_de_ia_trocas_get"];
+        put?: never;
+        post?: never;
+        /** Dispensar Trocas */
+        delete: operations["dispensar_trocas_api_fila_de_ia_trocas_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fila-de-ia/{provider}/retomar": {
         parameters: {
             query?: never;
@@ -9274,6 +9295,8 @@ export interface components {
         ListaIasPorEtapaResponse: {
             /** Etapas */
             etapas: components["schemas"]["IaDaEtapaResponse"][];
+            /** Troca Sozinha */
+            troca_sozinha: boolean;
         };
         /** ListaLlmCallsResponse */
         ListaLlmCallsResponse: {
@@ -12529,6 +12552,11 @@ export interface components {
             /** Total Desvios */
             total_desvios: number;
         };
+        /** TrocasResponse */
+        TrocasResponse: {
+            /** Avisos */
+            avisos: string[];
+        };
         /**
          * UltimaAvaliacaoBrutoResponse
          * @description `avaliacao` None = o corte nunca foi avaliado.
@@ -12572,10 +12600,15 @@ export interface components {
          * @description Etapa → IA; só as informadas mudam. Vazio volta ao padrão de fábrica.
          */
         UpdateIasPorEtapaRequest: {
-            /** Escolhas */
+            /**
+             * Escolhas
+             * @default {}
+             */
             escolhas: {
                 [key: string]: string;
             };
+            /** Troca Sozinha */
+            troca_sozinha?: boolean | null;
         };
         /**
          * UpdateModelosIaRequest
@@ -17788,6 +17821,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SuspensoesResponse"];
+                };
+            };
+        };
+    };
+    listar_trocas_api_fila_de_ia_trocas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrocasResponse"];
+                };
+            };
+        };
+    };
+    dispensar_trocas_api_fila_de_ia_trocas_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrocasResponse"];
                 };
             };
         };

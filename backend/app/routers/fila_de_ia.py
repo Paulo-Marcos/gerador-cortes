@@ -7,6 +7,7 @@ from datetime import datetime
 from app.domain.compartilhado.provider_ia import ProviderIA
 from app.routers.resposta_api import RespostaApi
 from app.services import suspensao_da_ia
+from app.services.canal import troca_de_ia
 from fastapi import APIRouter
 
 router = APIRouter()
@@ -24,6 +25,22 @@ class SuspensaoResponse(RespostaApi):
 
 class SuspensoesResponse(RespostaApi):
     suspensoes: list[SuspensaoResponse]
+
+
+class TrocasResponse(RespostaApi):
+    avisos: list[str]
+
+
+@router.get("/trocas", response_model=TrocasResponse)
+async def listar_trocas():
+    """RN-90: o que a outra IA fez no lugar da escolhida, desde o último "Entendi"."""
+    return {"avisos": troca_de_ia.avisos()}
+
+
+@router.delete("/trocas", response_model=TrocasResponse)
+async def dispensar_trocas():
+    troca_de_ia.dispensar_avisos()
+    return {"avisos": troca_de_ia.avisos()}
 
 
 @router.get("/suspensoes", response_model=SuspensoesResponse)

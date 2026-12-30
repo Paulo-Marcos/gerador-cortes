@@ -7,8 +7,12 @@ operador em silêncio (`tests/test_ia_por_etapa.py` reprova).
 
 from __future__ import annotations
 
+import inspect
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from functools import wraps
 from pathlib import Path
+from typing import Any, TypeVar
 
 from app.core import channel_paths
 from app.domain.compartilhado import ia_por_etapa as dominio
@@ -16,6 +20,9 @@ from app.domain.compartilhado.erros import PedidoInvalido
 from app.domain.compartilhado.ia_por_etapa import PADRAO, Etapa, IasPorEtapa, opcoes_de
 from app.domain.compartilhado.provider_ia import ProviderIA
 from app.infrastructure import modelos_ia_store
+from app.services.canal import troca_de_ia
+
+T = TypeVar("T")
 
 
 @dataclass(frozen=True)
@@ -148,6 +155,59 @@ def ler(*, db_path: Path | None = None, channel_id: str | None = None) -> IasPor
 def escolher(etapa: Etapa, pedida: ProviderIA | None = None) -> ProviderIA:
     """A IA que o operador pediu neste clique; sem pedido, a da etapa."""
     return pedida or ler().da(etapa)
+
+
+async def atender(
+    etapa: Etapa, pedida: ProviderIA | None, gerar: Callable[[ProviderIA], Awaitable[T]]
+) -> tuple[T, ProviderIA]:
+    """Gera com a IA pedida; sem pedido, com a da etapa ou a reserva dela (RN-90). Devolve
+    também quem atendeu, que é quem a tela e o banco devem nomear."""
+    ia = escolher(etapa, pedida)
+    if pedida:
+        return await gerar(ia), ia
+    return await atender_sozinho(etapa, ia, gerar)
+
+
+async def atender_sozinho(
+    etapa: Etapa, ia: ProviderIA, gerar: Callable[[ProviderIA], Awaitable[T]]
+) -> tuple[T, ProviderIA]:
+    """Para o disparo automático que já sabe a sua IA (a cadeia da live, os trechos)."""
+    if not ler().troca_sozinha:
+        return await gerar(ia), ia
+    rotulo = next(e.rotulo for e in ETAPAS if e.etapa == etapa)
+    return await troca_de_ia.com_a_outra_de_reserva(ia, rotulo, gerar)
+
+
+def com_troca(etapa: Etapa) -> Callable[[Callable[..., Awaitable[T]]], Callable[..., Awaitable[T]]]:
+    """Dá à função o `provider` resolvido: quem a chama sem ele ganha o da etapa e a troca."""
+
+    def decorar(gerar: Callable[..., Awaitable[T]]) -> Callable[..., Awaitable[T]]:
+        assinatura = inspect.signature(gerar)
+
+        @wraps(gerar)
+        async def com_a_ia(*args: Any, **kwargs: Any) -> T:
+            pedido = assinatura.bind_partial(*args, **kwargs)
+            pedida = pedido.arguments.pop("provider", None)
+
+            async def rodar(ia: ProviderIA) -> T:
+                return await gerar(**{**pedido.arguments, "provider": ia})
+
+            resultado, _ = await atender(etapa, pedida, rodar)
+            return resultado
+
+        return com_a_ia
+
+    return decorar
+
+
+def definir_a_troca(
+    ligada: bool, *, db_path: Path | None = None, channel_id: str | None = None
+) -> None:
+    """RN-90: liga ou desliga, no canal, a troca de IA nos disparos automáticos."""
+    db, cid = _db_e_canal(db_path, channel_id)
+    gravado = modelos_ia_store.ler(db, cid, "ia_por_etapa")
+    gravado[dominio.TROCA] = "" if ligada else dominio.DESLIGADA
+    modelos_ia_store.gravar(db, cid, dominio.so_o_que_difere(gravado), "ia_por_etapa")
 
 
 def descrever(

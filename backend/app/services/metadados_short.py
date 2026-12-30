@@ -176,9 +176,8 @@ async def gravar(short_id: str, post: PostDoShort, *, so_o_que_falta: bool = Fal
         return _serializar(meta)
 
 
-async def gerar_post(
-    short_id: str, provider: ProviderIA | None = None, *, so_o_que_falta: bool = False
-) -> dict:
+@ia_por_etapa.com_troca(ia_por_etapa.Etapa.POST_DO_SHORT)
+async def gerar_post(short_id: str, provider: ProviderIA, *, so_o_que_falta: bool = False) -> dict:
     """O titulo, a descricao e as hashtags que acompanham o short no feed.
 
     Skill separada dos `metadados-expert` do corte, e nao um parametro deles,
@@ -198,7 +197,6 @@ async def gerar_post(
     titulo. `so_o_que_falta` é o da escrita automática (ver `gravar`). Levanta
     `LookupError` (short inexistente) e `ValueError` (trecho sem fala).
     """
-    provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.POST_DO_SHORT, provider)
     contexto = await montar_contexto(short_id)
 
     skill = editorial_skills.resolver_skill(_SKILL_METADADOS_SHORT)

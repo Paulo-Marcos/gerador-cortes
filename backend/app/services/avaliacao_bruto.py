@@ -175,7 +175,8 @@ async def registrar_avaliacao(
     return _serializar(registro, do_bruto_atual=_do_bruto_atual(corte, registro))
 
 
-async def avaliar_bruto_via_claude(corte_id: str, provider: ProviderIA | None = None) -> dict:
+@ia_por_etapa.com_troca(ia_por_etapa.Etapa.AVALIACAO_DO_BRUTO)
+async def avaliar_bruto_via_claude(corte_id: str, provider: ProviderIA) -> dict:
     """Avalia a ESTRUTURA do bruto recém-gerado e registra o parecer (D-447).
 
     Roda depois da geração do bruto, sobre a transcrição que sobrou com as
@@ -187,7 +188,6 @@ async def avaliar_bruto_via_claude(corte_id: str, provider: ProviderIA | None = 
     no fluxo automático trata a falha como não-fatal: a avaliação é
     observação sobre o bruto, não parte da entrega dele.
     """
-    provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.AVALIACAO_DO_BRUTO, provider)
     contexto = await montar_contexto(corte_id)
 
     skill = editorial_skills.resolver_skill(_SKILL_AVALIACAO)
