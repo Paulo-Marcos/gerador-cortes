@@ -12,7 +12,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from functools import wraps
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any, Concatenate, ParamSpec, Protocol, TypeVar, cast
 
 from app.core import channel_paths
 from app.domain.compartilhado import ia_por_etapa as dominio
@@ -23,6 +23,16 @@ from app.infrastructure import modelos_ia_store
 from app.services.canal import troca_de_ia
 
 T = TypeVar("T")
+P = ParamSpec("P")
+T_co = TypeVar("T_co", covariant=True)
+
+
+class ComTroca(Protocol[P, T_co]):
+    """A geração decorada: a mesma, com o `provider` opcional. Mantém os tipos conferidos."""
+
+    async def __call__(
+        self, alvo_id: str, /, provider: ProviderIA | None = None, *args: P.args, **kwargs: P.kwargs
+    ) -> T_co: ...
 
 
 @dataclass(frozen=True)
@@ -178,10 +188,14 @@ async def atender_sozinho(
     return await troca_de_ia.com_a_outra_de_reserva(ia, rotulo, gerar)
 
 
-def com_troca(etapa: Etapa) -> Callable[[Callable[..., Awaitable[T]]], Callable[..., Awaitable[T]]]:
+def com_troca(
+    etapa: Etapa,
+) -> Callable[[Callable[Concatenate[str, ProviderIA, P], Awaitable[T]]], ComTroca[P, T]]:
     """Dá à função o `provider` resolvido: quem a chama sem ele ganha o da etapa e a troca."""
 
-    def decorar(gerar: Callable[..., Awaitable[T]]) -> Callable[..., Awaitable[T]]:
+    def decorar(
+        gerar: Callable[Concatenate[str, ProviderIA, P], Awaitable[T]],
+    ) -> ComTroca[P, T]:
         assinatura = inspect.signature(gerar)
 
         @wraps(gerar)
@@ -190,12 +204,12 @@ def com_troca(etapa: Etapa) -> Callable[[Callable[..., Awaitable[T]]], Callable[
             pedida = pedido.arguments.pop("provider", None)
 
             async def rodar(ia: ProviderIA) -> T:
-                return await gerar(**{**pedido.arguments, "provider": ia})
+                return await cast(Any, gerar)(**{**pedido.arguments, "provider": ia})
 
             resultado, _ = await atender(etapa, pedida, rodar)
             return resultado
 
-        return com_a_ia
+        return cast(ComTroca[P, T], com_a_ia)
 
     return decorar
 
