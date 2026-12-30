@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { CLAUDE_BRAND, ClaudeIcon } from '@/components/ui/claude-button';
 import { GEMINI_BRAND, GeminiIcon } from '@/components/ui/gemini-button';
-import type { ProviderIA } from '@/lib/providerIa';
+import { useEscolhaDaEtapa, type EtapaDeIa } from '@/lib/iaPorEtapa';
+import { IA_DE_FABRICA, type ProviderIA } from '@/lib/providerIa';
 import { cn } from '@/lib/utils';
 import { ICONE_DO_CONCEITO, Icon, type IconName } from '@/upgrade/Icon';
 
@@ -41,6 +42,13 @@ const TAMANHOS_SALA = {
 type MedidasDaAcao =
   (typeof TAMANHOS)[keyof typeof TAMANHOS] | (typeof TAMANHOS_SALA)[keyof typeof TAMANHOS_SALA];
 
+// RN-89: a IA da etapa fica acesa, com um fio embaixo: a cor sozinha não bastaria.
+const DA_ETAPA = 'bg-iris/13 shadow-[inset_0_-2px_0_var(--cc-iris)]';
+
+/** O balão do botão: diz também que aquela é a IA da etapa. */
+const dica = (acao: string, daEtapa: boolean) =>
+  daEtapa ? `${acao} (a escolhida para esta etapa)` : acao;
+
 /** As classes de um botão de provedor: o desenho (legado ou Sala escura) e o encaixe na fileira. */
 function classeDoProvedor(o: {
   sala: boolean;
@@ -51,6 +59,8 @@ function classeDoProvedor(o: {
   comDivisoria: boolean;
   /** Só o que NÃO está gerando esmaece: o que gira precisa ficar legível. */
   esmaecido: boolean;
+  /** A IA que o canal escolheu para esta etapa (RN-89). */
+  daEtapa: boolean;
 }) {
   const { sala, t, comNome } = o;
   return cn(
@@ -69,6 +79,7 @@ function classeDoProvedor(o: {
       : cn(comNome ? 'text-fg' : 'text-[var(--marca)]', 'hover:bg-poco focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foco'),
     'disabled:cursor-not-allowed',
     o.esmaecido && 'opacity-40',
+    o.daEtapa && DA_ETAPA,
     !comNome && t.botao,
   );
 }
@@ -144,12 +155,25 @@ interface AcaoDeIaProps {
    * `emVoo` deixa o botão ocupado junto do provedor da vez.
    */
   asDuas?: { onGerar: () => void; emVoo: boolean };
+  /** RN-89: a etapa, para destacar a IA que o canal escolheu para ela. */
+  etapa?: EtapaDeIa;
+  /** Quem ela escolheu: vem da `etapa`, e a tela não precisa passar. */
+  escolhida?: string;
   /** `legada` (padrão) é o desenho `--wb-*` das telas de hoje; `sala-escura` é o novo. */
   aparencia?: 'legada' | 'sala-escura';
   className?: string;
 }
 
-export function AcaoDeIa({
+/** Lê a escolha do canal e a passa pronta. Separada para a `AcaoDeIa` seguir sem hook. */
+function AcaoDaEtapa({ etapa, ...props }: AcaoDeIaProps) {
+  return <AcaoDeIa {...props} escolhida={useEscolhaDaEtapa(etapa)?.valor} />;
+}
+
+export function AcaoDeIa(props: AcaoDeIaProps) {
+  return props.etapa ? <AcaoDaEtapa {...props} /> : desenharAcao(props);
+}
+
+function desenharAcao({
   rotulo,
   descricao = rotulo,
   emVoo,
@@ -162,12 +186,16 @@ export function AcaoDeIa({
   apenasProvedores = false,
   comNome = false,
   asDuas,
+  escolhida,
   aparencia = 'legada',
   className,
 }: AcaoDeIaProps) {
   const sala = aparencia === 'sala-escura';
   const t = (sala ? TAMANHOS_SALA : TAMANHOS)[tamanho];
   const travado = desabilitado || emVoo !== null;
+  // "A que propôs" os trechos: no botão, sem proposta em jogo, é o Claude (RN-89).
+  const ehDaEtapa = (id: ProviderIA) =>
+    escolhida === id || (escolhida === 'quem_propos' && id === IA_DE_FABRICA);
 
   return (
     <div
@@ -203,7 +231,7 @@ export function AcaoDeIa({
           disabled={travado}
           aria-label={`${descricao} com o ${nome}`}
           aria-busy={emVoo === id}
-          title={`${descricao} com o ${nome}`}
+          title={dica(`${descricao} com o ${nome}`, ehDaEtapa(id))}
           className={classeDoProvedor({
             sala,
             t,
@@ -211,6 +239,7 @@ export function AcaoDeIa({
             apenasProvedores,
             comDivisoria: !apenasProvedores || indice > 0,
             esmaecido: travado && emVoo !== id,
+            daEtapa: ehDaEtapa(id),
           })}
           // Com o nome escrito, a marca fica só no ícone: o texto é neutro (D-871,
           // a cor do painel fica para estado). A cor da marca entra por variável CSS.
@@ -234,6 +263,7 @@ export function AcaoDeIa({
           travado={travado}
           tamanho={tamanho}
           sala={sala}
+          daEtapa={escolhida === 'as_duas'}
           {...asDuas}
         />
       )}
@@ -249,6 +279,7 @@ function BotaoDasDuas({
   emVoo,
   tamanho,
   sala,
+  daEtapa,
 }: {
   descricao: string;
   onGerar: () => void;
@@ -256,6 +287,7 @@ function BotaoDasDuas({
   emVoo: boolean;
   tamanho: keyof typeof TAMANHOS;
   sala: boolean;
+  daEtapa: boolean;
 }) {
   const t = (sala ? TAMANHOS_SALA : TAMANHOS)[tamanho];
   return (
@@ -265,7 +297,7 @@ function BotaoDasDuas({
       disabled={travado}
       aria-label={`${descricao} com o Claude e o Gemini`}
       aria-busy={emVoo}
-      title={`${descricao} com o Claude e depois com o Gemini`}
+      title={dica(`${descricao} com o Claude e depois com o Gemini`, daEtapa)}
       className={cn(
         'flex shrink-0 items-center gap-1 border-l px-2 font-medium transition-colors',
         sala
@@ -274,6 +306,7 @@ function BotaoDasDuas({
         t.texto,
         'disabled:cursor-not-allowed',
         travado && !emVoo && 'opacity-40',
+        daEtapa && DA_ETAPA,
       )}
     >
       {emVoo ? (
@@ -300,6 +333,8 @@ interface MenuDeIaProps {
   /** Ícone do gatilho, para barras só de ícones. */
   icone: IconName;
   onGerar: (provider: ProviderIA) => void;
+  /** RN-89: a etapa, para o menu dizer qual é a IA dela. */
+  etapa?: EtapaDeIa;
   /** Mostra o gatilho girando (a ação já foi disparada). */
   ocupado?: boolean;
   desabilitado?: boolean;
@@ -321,6 +356,7 @@ export function MenuDeIa({
   rotulo,
   icone,
   onGerar,
+  etapa,
   ocupado = false,
   desabilitado = false,
   alinhamento = 'esquerda',
@@ -328,6 +364,7 @@ export function MenuDeIa({
   className,
 }: MenuDeIaProps) {
   const [aberto, setAberto] = useState(false);
+  const daEtapa = useEscolhaDaEtapa(etapa)?.ia;
   const raiz = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -395,6 +432,7 @@ export function MenuDeIa({
                 <IconeProvedor size={14} />
               </span>
               com o {nome}
+              {daEtapa === id ? <span className="ml-auto text-micro text-iris">da etapa</span> : null}
             </button>
           ))}
         </div>

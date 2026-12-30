@@ -91,7 +91,7 @@ export const cortesApi = {
 
   // D-304: a mesma geração de trechos para TODOS os cortes do projeto, um a um,
   // em segundo plano. O backend não expõe o progresso.
-  analisarDesviosTodos: (projetoId: string, provider: ProviderIA = 'claude') =>
+  analisarDesviosTodos: (projetoId: string, provider?: ProviderIA) =>
     dados(
       api.POST('/api/cortes/projeto/{projeto_id}/analisar-desvios-todos', {
         params: { path: { projeto_id: projetoId }, query: { provider } },

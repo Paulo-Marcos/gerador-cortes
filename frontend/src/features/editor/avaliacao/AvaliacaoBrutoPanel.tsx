@@ -158,6 +158,7 @@ export function AvaliacaoBrutoPanel({ corteId, onIrAoPonto }: Props) {
         <AcaoDeIa
           rotulo="Reavaliar"
           descricao="Reavaliar o bruto sem regerar o vídeo"
+          etapa="avaliacao_do_bruto"
           rotuloEmVoo="avaliando…"
           emVoo={emVoo}
           onGerar={(provider) => reavaliar.mutate(provider)}

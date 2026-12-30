@@ -261,7 +261,7 @@ export const CenasPanel = forwardRef<CenasPanelHandle, Props>(function CenasPane
             Padrões moram no ⋯, com os mesmos disabled/tooltip/loading. */}
         <div className="mb-2 flex items-stretch gap-1.5">
           <AcaoDeIa
-            rotulo="Gerar cenas"
+            rotulo="Gerar cenas" etapa="cenas"
             tamanho="md"
             destaque
             emVoo={providerEmVoo}

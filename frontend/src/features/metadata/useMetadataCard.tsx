@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { providerEmVoo } from '@/lib/providerIa';
+import { providerEmVoo, type ProviderIA } from '@/lib/providerIa';
 import { geracaoIaApi, useUltimaGeracao } from '@/features/ia';
 import { estaCompleto, montarVersaoAnterior, pedirGeracao, rotuloDaGeracao } from './geracaoDoCard';
 import { copyTextToClipboard } from '@/lib/clipboard';
@@ -138,7 +138,7 @@ export function useMetadataCard({
 
   // F-038 - geracao automatica por IA: invalida na hora.
   const generateMetadataClaude = useMutation({
-    mutationFn: (provider: 'claude' | 'gemini' = 'claude') => pedirGeracao(cut.id, meta, provider),
+    mutationFn: (provider?: ProviderIA) => pedirGeracao(cut.id, meta, provider),
     onMutate: () => {
       versaoAntesDaIa.current =
         meta && estaCompleto(meta) ? montarVersaoAnterior(meta, textoNaoSalvo()) : null;
@@ -168,7 +168,7 @@ export function useMetadataCard({
 
   // F-038 - prompt de thumbnail por IA: invalida na hora.
   const generatePromptThumbnailClaude = useMutation({
-    mutationFn: (provider: 'claude' | 'gemini' = 'claude') => geracaoIaApi.gerarPromptThumbnailClaude(cut.id, provider),
+    mutationFn: (provider?: ProviderIA) => geracaoIaApi.gerarPromptThumbnailClaude(cut.id, provider),
     onSuccess: () => {
       notify('Prompt de thumbnail gerado por IA.', { tone: 'success' });
       invalidate();

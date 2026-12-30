@@ -138,7 +138,7 @@ export function useAnalisarComDiarizacao(projetoId: string) {
     mutationKey: analiseClaudeKey(projetoId),
     mutationFn: ({
       usarDiarizacao,
-      provider = 'claude',
+      provider,
     }: {
       usarDiarizacao: boolean;
       provider?: 'claude' | 'gemini';

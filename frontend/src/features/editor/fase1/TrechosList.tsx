@@ -3,6 +3,7 @@ import { AcaoDeIa } from '@/components/ui/acao-de-ia';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { Tooltip } from '@/components/ui/tooltip';
+import { useIaDaEtapa } from '@/lib/iaPorEtapa';
 import type { ProviderIA } from '@/lib/providerIa';
 import type { Desvio, TranscricaoLinha } from '@/types/models';
 import { Icon } from '@/upgrade/Icon';
@@ -95,6 +96,7 @@ function barraDosTrechos({ emVoo, adicionando, onGerarManual, onGerarTrechosIA, 
       <AcaoDeIa
         rotulo="Gerar (acrescenta)"
         descricao="Gerar trechos a remover"
+        etapa="trechos"
         emVoo={emVoo}
         onGerar={onGerarTrechosIA}
         comNome
@@ -234,6 +236,7 @@ export const TrechosList = memo(function TrechosList({
   onVoltarABordaDaIa,
   semOSilencioDoApp,
 }: TrechosListProps) {
+  const iaDaEtapa = useIaDaEtapa('trechos');
   // O índice `i` é o da lista inteira do corte: é por ele que se risca, mesmo filtrada.
   const sortedWithOriginalIdx = useMemo(
     () =>
@@ -296,7 +299,7 @@ export const TrechosList = memo(function TrechosList({
         ))}
       </div>
       {barraDosTrechos({
-        emVoo: pending.claude?.isPending ? ((pending.claude.provider as ProviderIA | undefined) ?? 'claude') : null,
+        emVoo: pending.claude?.isPending ? ((pending.claude.provider as ProviderIA | undefined) ?? iaDaEtapa) : null,
         adicionando: pending.adicionando,
         onGerarManual,
         onGerarTrechosIA,
