@@ -5726,6 +5726,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sincronia-por-parte/{corte_id}/conferencia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Obter Conferencia */
+        get: operations["obter_conferencia_api_sincronia_por_parte__corte_id__conferencia_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sincronia-por-parte/{corte_id}/conferencia/visto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marcar Conferencia Como Vista */
+        post: operations["marcar_conferencia_como_vista_api_sincronia_por_parte__corte_id__conferencia_visto_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sincronizacao": {
         parameters: {
             query?: never;
@@ -7262,6 +7296,27 @@ export interface components {
             /** Avisos */
             avisos: components["schemas"]["AvisoDeOrigemResponse"][];
         };
+        /**
+         * ConferenciaDoBruto
+         * @description A correção automática que o bruto trouxe, e se ele ficou no tempo (RN-56).
+         */
+        ConferenciaDoBruto: {
+            /** Aplicado Ms */
+            aplicado_ms: number;
+            /**
+             * Situacao
+             * @enum {string}
+             */
+            situacao: "conferindo" | "no_tempo" | "fora" | "nao_deu";
+            /** Sobra Ms */
+            sobra_ms: number;
+            /** Trecho Na Live Seg */
+            trecho_na_live_seg: number | null;
+            /** Trecho Seg */
+            trecho_seg: number;
+            /** Visto */
+            visto: boolean;
+        };
         /** ConferenciaDoShort */
         ConferenciaDoShort: {
             /** Comeca Em Seg */
@@ -7385,6 +7440,15 @@ export interface components {
             maximo_por_dia: number;
             /** Meta Dias */
             meta_dias: number;
+        };
+        /** CorrecaoDaWebcam */
+        CorrecaoDaWebcam: {
+            /** Atraso Ms */
+            atraso_ms: number;
+            /** Fim Seg */
+            fim_seg: number;
+            /** Inicio Seg */
+            inicio_seg: number;
         };
         /** CorteResponse */
         CorteResponse: {
@@ -11510,12 +11574,16 @@ export interface components {
         SincroniaDoCorteResponse: {
             /** Automaticas */
             automaticas: components["schemas"]["ParteAutomatica"][];
+            /** Bruto Corrigido */
+            bruto_corrigido?: boolean | null;
             caixas: components["schemas"]["CaixasDasCamadas"];
             /**
              * Medida
              * @enum {string}
              */
             medida: "sem_medida" | "sem_sinal" | "medida";
+            /** Proximo Bruto */
+            proximo_bruto?: components["schemas"]["CorrecaoDaWebcam"][] | null;
             /** Webcam Atrasada */
             webcam_atrasada?: components["schemas"]["WebcamAtrasada"][] | null;
         };
@@ -12474,7 +12542,8 @@ export interface components {
         };
         /**
          * WebcamAtrasada
-         * @description A live inteira com a webcam atrasada. O valor é aproximado, e o bruto não o corrige.
+         * @description A live inteira com a webcam atrasada. O valor é aproximado; se o próximo bruto o
+         *     corrige, está em `proximo_bruto`.
          */
         WebcamAtrasada: {
             /** Atraso Ms */
@@ -22379,6 +22448,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SincroniaDoCorteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    obter_conferencia_api_sincronia_por_parte__corte_id__conferencia_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                corte_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConferenciaDoBruto"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    marcar_conferencia_como_vista_api_sincronia_por_parte__corte_id__conferencia_visto_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                corte_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConferenciaDoBruto"] | null;
                 };
             };
             /** @description Validation Error */

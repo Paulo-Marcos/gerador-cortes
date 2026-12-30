@@ -4,11 +4,11 @@ import type { Corte } from '@/types/models';
 import { sincroniaPorParteApi } from '../api/sincroniaPorParte';
 import type { SincroniaPorParte } from './useSomDoCorte';
 import { useCorte } from '../useCortes';
-import { pedacosDaPrevia, type ParteDaSincronia, type SincroniaMedida } from './regrasDaParte';
+import { doProximoBruto, pedacosDaPrevia, type ParteDaSincronia, type SincroniaMedida } from './regrasDaParte';
 
 /** O que a pergunta do som precisa para ajustar uma parte (RN-64). */
 export interface PartesDoSom {
-  corte: Pick<Corte, 'inicio_seg' | 'fim_seg'>;
+  corte: Pick<Corte, 'inicio_seg' | 'fim_seg'> & Partial<Pick<Corte, 'arquivo_clip_path'>>;
   lista: ParteDaSincronia[];
   mudar: (partes: ParteDaSincronia[]) => void;
   medida?: SincroniaMedida;
@@ -42,7 +42,7 @@ export function usePartesDaSincronia({ corte, statusDoBruto, ajusteInteiroMs, cu
   const medida = consulta.data;
   const lista = corte.sincronia_por_parte ?? VAZIA;
   const pedacos = useMemo(
-    () => pedacosDaPrevia(lista, medida?.automaticas ?? [], ajusteInteiroMs),
+    () => pedacosDaPrevia(lista, doProximoBruto(medida), ajusteInteiroMs),
     [lista, medida, ajusteInteiroMs],
   );
   const partes: PartesDoSom = {
