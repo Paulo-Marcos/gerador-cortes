@@ -91,7 +91,7 @@ const EXCECOES: Record<string, number> = {
   "src/features/shorts/ListaDeSegmentos.tsx::ListaDeSegmentos": 142,
   "src/features/shorts/PainelPublicacao.tsx::PainelPublicacao": 104,
   "src/features/shorts/PalcoPrevia.tsx::PalcoPrevia": 120,
-  "src/features/shorts/PostModal.tsx::PostModal": 171,
+  "src/features/shorts/PostModal.tsx::PostModal": 160,
   "src/features/shorts/PresetDoGanchoModal.tsx::EditorDoPresetDeGancho": 260,
   "src/features/shorts/PresetDoPalcoModal.tsx::EditorDoPresetDePalco": 101,
   "src/features/shorts/PresetsDoPalco.tsx::PresetsDoPalco": 138,

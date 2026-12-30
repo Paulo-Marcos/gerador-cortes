@@ -411,9 +411,9 @@ async def gerar_prompt(short_id: str, provider: ProviderIA | None = None) -> str
     seria o rótulo provisório, RN-91) e `CapaShortError` (a skill não devolveu
     prompt utilizável).
     """
+    provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.CAPA_DO_SHORT, provider)
     if falta := await _impedimento(short_id):
         raise PedidoInvalido(falta)
-    provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.CAPA_DO_SHORT, provider)
     try:
         prompt = await _escrever_prompt_da_capa(short_id, provider)
     except LookupError:
