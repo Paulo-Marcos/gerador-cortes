@@ -71,8 +71,22 @@ class LinhaDaAgenda(RespostaApi):
     motivo: str
 
 
+class FilaDoDestino(RespostaApi):
+    """Como está a fila de uma rede, e se o ritmo subiu para baixá-la (RN-84)."""
+
+    plataforma: str
+    grande: bool
+    frase: str
+
+
 class AgendaPrevistaResponse(RespostaApi):
     itens: list[LinhaDaAgenda]
+    # Só vem quando a tela pede (`com_filas`).
+    filas: list[FilaDoDestino] = []
+
+
+class FilasResponse(RespostaApi):
+    filas: list[FilaDoDestino]
 
 
 class PendenciaDePublicacao(RespostaApi):

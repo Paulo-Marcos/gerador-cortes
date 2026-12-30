@@ -6,6 +6,8 @@ import type { EnvioAssistido } from './shortsApi';
 
 /** Um item do lote e a data que a janela do canal propôs para ele. */
 export type LinhaDaAgenda = Schema<'LinhaDaAgenda'>;
+/** RN-84: como está a fila de uma rede, com a frase pronta. */
+export type FilaDoDestino = Schema<'FilaDoDestino'>;
 /** RN-54: um envio que parou antes de "publicado", com a idade dele. */
 export type PendenciaDePublicacao = Schema<'PendenciaDePublicacao'>;
 export type PendenciasDaFila = Schema<'PendenciasResponse'>;
@@ -41,9 +43,17 @@ export const loteApi = {
       }),
     ),
 
+  /** RN-84: a situação de cada fila, contando os `entrando` itens ainda não agendados. */
+  verFilas: (plataformas: string[], entrando: number) =>
+    dados(api.GET('/api/shorts/lote/filas', { params: { query: { plataformas, entrando } } })),
+
   /** D-908: a data de cada item ANTES do clique, pela janela do canal. */
   preverAgenda: (alvos: string[], plataformas: string[]) =>
     dados(api.POST('/api/shorts/lote/agenda', { body: { alvos, plataformas } })),
+
+  /** RN-84: a mesma agenda e, no mesmo pedido, como fica a fila de cada rede. */
+  preverAgendaComFilas: (alvos: string[], plataformas: string[]) =>
+    dados(api.POST('/api/shorts/lote/agenda', { body: { alvos, plataformas, com_filas: true } })),
 
   // ─── RN-54: as pendências; os dois gestos devolvem a lista já mudada ─────
 

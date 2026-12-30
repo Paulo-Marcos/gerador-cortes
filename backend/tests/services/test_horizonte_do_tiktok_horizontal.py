@@ -34,8 +34,8 @@ def canal_sem_agenda(monkeypatch, tmp_path: Path):
 
 @pytest.mark.asyncio
 async def test_o_horizontal_que_passa_dos_dez_dias_fica_sem_data(canal_sem_agenda):
-    """Três por dia em dez dias: trinta cabem, e o resto diz por que ficou de fora."""
-    muitos = [("corte", f"c{n}") for n in range(33)]
+    """Fila grande, cinco por dia em dez dias (RN-84): cinquenta cabem, e o resto diz por quê."""
+    muitos = [("corte", f"c{n}") for n in range(53)]
 
     linhas = await escalonamento_do_lote.prever(
         muitos, [Plataforma.TIKTOK_HORIZONTAL], agora=SEGUNDA_10H

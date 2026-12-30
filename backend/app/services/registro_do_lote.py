@@ -18,7 +18,7 @@ from app.domain.publicacao.publicacao import ModoPublicacao, Plataforma
 from app.domain.publicacao.ritmo_publicacao import EstadoItem, publicados_no_dia
 from app.models import Corte, PublicacaoShort, YoutubeVideoStat
 from app.services.itens_do_lote import ItemDoLote, Lote
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 
 ALVO_SHORT = "short"
 ALVO_CORTE = "corte"
@@ -88,7 +88,7 @@ async def publicados_hoje(plataforma: Plataforma) -> int:
 
 
 # Estados que NÃO seguram a vaga: o item saiu da fila sem ir ao ar.
-_ESTADOS_SEM_VAGA = (EstadoItem.CANCELADO.value, EstadoItem.ERRO.value, EstadoItem.PULADO.value)
+ESTADOS_SEM_VAGA = (EstadoItem.CANCELADO.value, EstadoItem.ERRO.value, EstadoItem.PULADO.value)
 
 
 async def ultimo_agendado(plataformas: list[str]) -> datetime | None:
@@ -96,7 +96,8 @@ async def ultimo_agendado(plataformas: list[str]) -> datetime | None:
 
     É o ponto de partida do próximo lote: continuar depois dele é o que faz dois
     lotes seguidos preencherem os dias em vez de se empilharem no mesmo bloco.
-    Item cancelado, com erro ou pulado não segura a vaga. Devolve ciente do
+    Item cancelado, com erro, pulado ou dispensado (RN-54) não segura a vaga, mas o
+    publicado segura, ainda que alguém o tenha dispensado antes. Devolve ciente do
     fuso local, como o escalonamento espera; o banco guarda UTC sem fuso.
     """
     async with AsyncSessionLocal() as db:
@@ -104,7 +105,11 @@ async def ultimo_agendado(plataformas: list[str]) -> datetime | None:
             await db.execute(
                 select(PublicacaoShort.agendado_para, PublicacaoShort.publicado_em).where(
                     PublicacaoShort.plataforma.in_(plataformas),
-                    PublicacaoShort.estado.not_in(_ESTADOS_SEM_VAGA),
+                    PublicacaoShort.estado.not_in(ESTADOS_SEM_VAGA),
+                    or_(
+                        PublicacaoShort.dispensada_em.is_(None),
+                        PublicacaoShort.estado == EstadoItem.PUBLICADO.value,
+                    ),
                 )
             )
         ).all()

@@ -110,6 +110,14 @@
       },
       "AgendaPrevistaResponse": {
         "properties": {
+          "filas": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FilaDoDestino"
+            },
+            "title": "Filas",
+            "type": "array"
+          },
           "itens": {
             "items": {
               "$ref": "#/components/schemas/LinhaDaAgenda"
@@ -119,7 +127,8 @@
           }
         },
         "required": [
-          "itens"
+          "itens",
+          "filas"
         ],
         "title": "AgendaPrevistaResponse",
         "type": "object"
@@ -3731,6 +3740,35 @@
         "title": "ContagemDeShorts",
         "type": "object"
       },
+      "ControleDaFilaModel": {
+        "description": "Quanto a fila pode crescer e até onde o ritmo sobe para baixá-la (RN-84).",
+        "properties": {
+          "intervalo_extra_min": {
+            "title": "Intervalo Extra Min",
+            "type": "integer"
+          },
+          "ligado": {
+            "title": "Ligado",
+            "type": "boolean"
+          },
+          "maximo_por_dia": {
+            "title": "Maximo Por Dia",
+            "type": "integer"
+          },
+          "meta_dias": {
+            "title": "Meta Dias",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ligado",
+          "meta_dias",
+          "maximo_por_dia",
+          "intervalo_extra_min"
+        ],
+        "title": "ControleDaFilaModel",
+        "type": "object"
+      },
       "CorteResponse": {
         "properties": {
           "alertas_conferir": {
@@ -4585,6 +4623,26 @@
           "destino": {
             "title": "Destino",
             "type": "string"
+          },
+          "fila": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ControleDaFilaModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fila_padrao": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ControleDaFilaModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "padrao": {
             "$ref": "#/components/schemas/ParametrosDoDestinoModel"
@@ -6014,6 +6072,30 @@
         "title": "FilaDaPosProducao",
         "type": "object"
       },
+      "FilaDoDestino": {
+        "description": "Como está a fila de uma rede, e se o ritmo subiu para baixá-la (RN-84).",
+        "properties": {
+          "frase": {
+            "title": "Frase",
+            "type": "string"
+          },
+          "grande": {
+            "title": "Grande",
+            "type": "boolean"
+          },
+          "plataforma": {
+            "title": "Plataforma",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plataforma",
+          "grande",
+          "frase"
+        ],
+        "title": "FilaDoDestino",
+        "type": "object"
+      },
       "FilaDoYoutube": {
         "properties": {
           "ativo": {
@@ -6069,6 +6151,22 @@
           "jobs"
         ],
         "title": "FilaGlobalResponse",
+        "type": "object"
+      },
+      "FilasResponse": {
+        "properties": {
+          "filas": {
+            "items": {
+              "$ref": "#/components/schemas/FilaDoDestino"
+            },
+            "title": "Filas",
+            "type": "array"
+          }
+        },
+        "required": [
+          "filas"
+        ],
+        "title": "FilasResponse",
         "type": "object"
       },
       "FiltroExport": {
@@ -11245,6 +11343,17 @@
             },
             "title": "Alvos",
             "type": "array"
+          },
+          "com_filas": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Com Filas"
           },
           "plataformas": {
             "items": {
@@ -22669,6 +22778,58 @@
         ]
       }
     },
+    "/api/editorial-skills/escalonamento/destinos/{destino}/fila": {
+      "put": {
+        "operationId": "definir_fila_api_editorial_skills_escalonamento_destinos__destino__fila_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "destino",
+            "required": true,
+            "schema": {
+              "title": "Destino",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ControleDaFilaModel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EscalonamentoResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Definir Fila",
+        "tags": [
+          "Skills editoriais"
+        ]
+      }
+    },
     "/api/editorial-skills/escalonamento/destinos/{destino}/sugestao": {
       "get": {
         "description": "Os mesmos N blocos do destino, realinhados à janela forte do público.",
@@ -29256,6 +29417,64 @@
           }
         },
         "summary": "Ver Erros Do Robo",
+        "tags": [
+          "Shorts"
+        ]
+      }
+    },
+    "/api/shorts/lote/filas": {
+      "get": {
+        "description": "A situação de cada fila, contando os `entrando` itens ainda não agendados (RN-84).",
+        "operationId": "ver_filas_api_shorts_lote_filas_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "plataformas",
+            "required": true,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Plataformas",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entrando",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1000,
+              "minimum": 0,
+              "title": "Entrando",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilasResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ver Filas",
         "tags": [
           "Shorts"
         ]

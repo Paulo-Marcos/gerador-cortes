@@ -75,6 +75,7 @@ export function useQuandoDoLote({ alvos, plataformas, aberto, notas, modoInicial
       problemaDoAgendamento,
       notas,
       linhas: agenda.linhas,
+      filas: agenda.filas,
       carregandoAgenda: agenda.carregando,
       erroDaAgenda: agenda.erro,
       problemasDasLinhas: problemas,

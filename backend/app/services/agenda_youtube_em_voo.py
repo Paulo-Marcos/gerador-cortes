@@ -47,3 +47,8 @@ async def reservado(corte_id: str, agendado_para: str | None) -> AsyncIterator[N
 def ultima() -> datetime | None:
     """O horário prometido mais tarde, ciente do fuso local, ou `None`."""
     return max(_reservas.values()).astimezone() if _reservas else None
+
+
+def todas() -> list[datetime]:
+    """Todos os horários prometidos, cientes do fuso local (RN-84)."""
+    return [quando.astimezone() for quando in _reservas.values()]

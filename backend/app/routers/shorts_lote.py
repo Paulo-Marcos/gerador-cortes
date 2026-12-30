@@ -2,6 +2,7 @@
 
 Endpoints (montados sob `/api/shorts`, pelo router dos shorts):
   POST /lote/agenda   — a data de cada item ANTES do clique, pela janela do canal
+  GET  /lote/filas    — quantos na fila de cada rede, até quando, em que ritmo (RN-84)
   POST /lote          — publica vários, nas plataformas escolhidas
   GET  /lote          — o lote em andamento, raia por raia
   POST /lote/cancelar — interrompe o lote
@@ -18,6 +19,9 @@ sem registro novo em `main.py` (travado).
 
 from __future__ import annotations
 
+from dataclasses import asdict
+from typing import Annotated
+
 from app.domain.publicacao.agendamento import Agendamento, AgendamentoInvalido, validar
 from app.domain.publicacao.publicacao import Plataforma
 from app.routers import shorts_lote_schemas as esquemas
@@ -27,7 +31,7 @@ from app.services import (
     pendencias_de_publicacao,
     publicacao_lote,
 )
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
 router = APIRouter()
@@ -83,6 +87,8 @@ class ItemDaAgendaRequest(BaseModel):
 class PreverAgendaRequest(BaseModel):
     alvos: list[str]
     plataformas: list[str]
+    # RN-84: a tela do lote mostra a fila junto da agenda; a sugestão do avulso, não.
+    com_filas: bool | None = None
 
 
 class LoteRequest(BaseModel):
@@ -128,7 +134,25 @@ async def prever_agenda(body: PreverAgendaRequest):
     linhas = await escalonamento_do_lote.prever(alvos, plataformas)
     if youtube in body.plataformas:
         linhas += await escalonamento_do_lote.prever_youtube(alvos)
-    return {"itens": [linha.como_dict() for linha in linhas]}
+    filas = []
+    if body.com_filas:
+        filas = await escalonamento_do_lote.descrever_filas(
+            body.plataformas, len(alvos), refeitos={alvo for _, alvo in alvos}
+        )
+    return {
+        "itens": [linha.como_dict() for linha in linhas],
+        "filas": [asdict(fila) for fila in filas],
+    }
+
+
+@router.get("/lote/filas", response_model=esquemas.FilasResponse)
+async def ver_filas(
+    plataformas: Annotated[list[str], Query()], entrando: Annotated[int, Query(ge=0, le=1000)] = 0
+):
+    """A situação de cada fila, contando os `entrando` itens ainda não agendados (RN-84)."""
+    _ler_plataformas([p for p in plataformas if p != escalonamento_do_lote.YOUTUBE_LONGO])
+    filas = await escalonamento_do_lote.descrever_filas(plataformas, entrando)
+    return {"filas": [asdict(fila) for fila in filas]}
 
 
 def _ler_agenda(body: LoteRequest) -> publicacao_lote.AgendaDoLote | None:

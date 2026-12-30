@@ -2203,6 +2203,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/editorial-skills/escalonamento/destinos/{destino}/fila": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Definir Fila */
+        put: operations["definir_fila_api_editorial_skills_escalonamento_destinos__destino__fila_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/editorial-skills/escalonamento/destinos/{destino}/sugestao": {
         parameters: {
             query?: never;
@@ -5053,6 +5070,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shorts/lote/filas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ver Filas
+         * @description A situação de cada fila, contando os `entrando` itens ainda não agendados (RN-84).
+         */
+        get: operations["ver_filas_api_shorts_lote_filas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shorts/lote/pendencias": {
         parameters: {
             query?: never;
@@ -6039,6 +6076,11 @@ export interface components {
         };
         /** AgendaPrevistaResponse */
         AgendaPrevistaResponse: {
+            /**
+             * Filas
+             * @default []
+             */
+            filas: components["schemas"]["FilaDoDestino"][];
             /** Itens */
             itens: components["schemas"]["LinhaDaAgenda"][];
         };
@@ -7330,6 +7372,20 @@ export interface components {
             /** Total */
             total: number;
         };
+        /**
+         * ControleDaFilaModel
+         * @description Quanto a fila pode crescer e até onde o ritmo sobe para baixá-la (RN-84).
+         */
+        ControleDaFilaModel: {
+            /** Intervalo Extra Min */
+            intervalo_extra_min: number;
+            /** Ligado */
+            ligado: boolean;
+            /** Maximo Por Dia */
+            maximo_por_dia: number;
+            /** Meta Dias */
+            meta_dias: number;
+        };
         /** CorteResponse */
         CorteResponse: {
             /**
@@ -7705,6 +7761,8 @@ export interface components {
         DestinoEscalonadoResponse: {
             /** Destino */
             destino: string;
+            fila?: components["schemas"]["ControleDaFilaModel"] | null;
+            fila_padrao?: components["schemas"]["ControleDaFilaModel"] | null;
             padrao: components["schemas"]["ParametrosDoDestinoModel"];
             parametros: components["schemas"]["ParametrosDoDestinoModel"];
             /** Personalizado */
@@ -8282,6 +8340,18 @@ export interface components {
             /** Total */
             total: number;
         };
+        /**
+         * FilaDoDestino
+         * @description Como está a fila de uma rede, e se o ritmo subiu para baixá-la (RN-84).
+         */
+        FilaDoDestino: {
+            /** Frase */
+            frase: string;
+            /** Grande */
+            grande: boolean;
+            /** Plataforma */
+            plataforma: string;
+        };
         /** FilaDoYoutube */
         FilaDoYoutube: {
             /** Ativo */
@@ -8301,6 +8371,11 @@ export interface components {
             jobs: components["schemas"]["JobDaFila"][];
             pos_producao: components["schemas"]["FilaDaPosProducao"];
             upload_youtube: components["schemas"]["FilaDoYoutube"];
+        };
+        /** FilasResponse */
+        FilasResponse: {
+            /** Filas */
+            filas: components["schemas"]["FilaDoDestino"][];
         };
         /**
          * FiltroExport
@@ -10307,6 +10382,8 @@ export interface components {
         PreverAgendaRequest: {
             /** Alvos */
             alvos: string[];
+            /** Com Filas */
+            com_filas?: boolean | null;
             /** Plataformas */
             plataformas: string[];
         };
@@ -16491,6 +16568,41 @@ export interface operations {
             };
         };
     };
+    definir_fila_api_editorial_skills_escalonamento_destinos__destino__fila_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                destino: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ControleDaFilaModel"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EscalonamentoResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     sugerir_blocos_api_editorial_skills_escalonamento_destinos__destino__sugestao_get: {
         parameters: {
             query?: never;
@@ -21248,6 +21360,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrosDoRoboResponse"];
+                };
+            };
+        };
+    };
+    ver_filas_api_shorts_lote_filas_get: {
+        parameters: {
+            query: {
+                plataformas: string[];
+                entrando?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilasResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

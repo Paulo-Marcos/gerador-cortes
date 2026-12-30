@@ -6,6 +6,7 @@ import {
   type FaixaDoPublico,
   type ParametrosDoDestino,
 } from '@/features/channels/api/escalonamento';
+import { FILAS_KEY } from '@/features/shorts/FrasesDaFila';
 
 export const ESCALONAMENTO_KEY = ['escalonamento-publicacao'] as const;
 
@@ -21,7 +22,10 @@ export function useSalvarPublico() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (faixas: FaixaDoPublico[]) => escalonamentoApi.salvarPublico(faixas),
-    onSuccess: (dados) => qc.setQueryData(ESCALONAMENTO_KEY, dados),
+    onSuccess: (dados) => {
+      qc.setQueryData(ESCALONAMENTO_KEY, dados);
+      void qc.invalidateQueries({ queryKey: FILAS_KEY });
+    },
   });
 }
 
@@ -30,7 +34,10 @@ export function useSalvarDestino() {
   return useMutation({
     mutationFn: ({ destino, parametros }: { destino: string; parametros: ParametrosDoDestino }) =>
       escalonamentoApi.salvarDestino(destino, parametros),
-    onSuccess: (dados) => qc.setQueryData(ESCALONAMENTO_KEY, dados),
+    onSuccess: (dados) => {
+      qc.setQueryData(ESCALONAMENTO_KEY, dados);
+      void qc.invalidateQueries({ queryKey: FILAS_KEY });
+    },
   });
 }
 
@@ -38,6 +45,9 @@ export function useResetarEscalonamento() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (chave: string) => escalonamentoApi.resetar(chave),
-    onSuccess: (dados) => qc.setQueryData(ESCALONAMENTO_KEY, dados),
+    onSuccess: (dados) => {
+      qc.setQueryData(ESCALONAMENTO_KEY, dados);
+      void qc.invalidateQueries({ queryKey: FILAS_KEY });
+    },
   });
 }

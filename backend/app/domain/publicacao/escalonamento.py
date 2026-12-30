@@ -26,6 +26,8 @@ sustentaria" como sinal de conteúdo inautêntico. Um lote de doze shorts às 14
 
 Puro de propósito: sem banco, sem relógio, sem HTTP. Quem chama traz o "agora"
 e o último agendado; daqui sai a lista de `Agendamento` por posição. É a RN-29.
+Quando a fila passa da meta, quem distribui é o `ritmo_da_fila` (RN-84); os
+números de cada destino, os dois ritmos, moram todos em `PADRAO_POR_DESTINO`.
 """
 
 from __future__ import annotations
@@ -47,6 +49,10 @@ TODOS_OS_DIAS: frozenset[int] = frozenset(range(len(DIAS_DA_SEMANA)))
 # `weekday()` do sábado: a partir dele o público do canal chega mais cedo.
 PRIMEIRO_DIA_DO_FIM_DE_SEMANA = 5
 HORAS_DO_DIA = 24
+MINUTOS_DO_DIA = HORAS_DO_DIA * 60
+DIAS_DO_ANO = 365
+# Freio contra o número digitado errado, e não uma recomendação (RN-84).
+MAXIMO_POR_DIA = 50
 
 # Os destinos que o escalonamento conhece, na ordem da tela. O Instagram entrou
 # na D-1010: quem agenda é o criador de Reels do Meta Business Suite.
@@ -120,12 +126,26 @@ PADRAO_DO_PUBLICO: tuple[FaixaDoPublico, ...] = tuple(
 
 
 @dataclass(frozen=True)
+class RitmoDaFila:
+    """Quanto a fila pode crescer, e até onde o ritmo sobe para baixá-la (RN-84).
+
+    `meta_dias` conta dias de publicação (os ativos), a partir de hoje.
+    `intervalo_extra_min` separa um horário extra dos outros posts da mesma fila.
+    """
+
+    meta_dias: int
+    maximo_por_dia: int
+    intervalo_extra_min: int
+
+
+@dataclass(frozen=True)
 class ParametrosDoDestino:
     """Como um destino distribui os itens ao longo do dia.
 
     `blocos` são horas `HH:MM` em ordem crescente; dentro de um bloco os itens
     saem de `intervalo_minimo_min` em `intervalo_minimo_min`. `teto_por_dia`
-    vale sobre todos os blocos do dia.
+    vale sobre todos os blocos do dia. Sem `fila`, o ritmo é fixo: o controle da
+    fila está desligado.
     """
 
     blocos: tuple[str, ...]
@@ -133,20 +153,32 @@ class ParametrosDoDestino:
     teto_por_dia: int
     intervalo_minimo_min: int
     dias_ativos: frozenset[int] = TODOS_OS_DIAS
+    fila: RitmoDaFila | None = None
 
 
 PADRAO_POR_DESTINO: dict[str, ParametrosDoDestino] = {
-    # O hábito do operador: dois blocos, quatro cortes em cada, de 15 em 15.
-    "youtube": ParametrosDoDestino(("12:00", "18:00"), 4, 8, 15),
+    # O hábito do operador: dois blocos, quatro cortes em cada, de 15 em 15. O
+    # máximo é um bloco a mais (12), e só passa a valer com mais de 40 na fila. É
+    # a data de ir ao ar: a cota da API limita os envios, não isto. Os extras ficam a
+    # 60 min: mais de 3 vídeos num período curto suspende as notificações do canal.
+    "youtube": ParametrosDoDestino(("12:00", "18:00"), 4, 8, 15, fila=RitmoDaFila(5, 12, 60)),
     # A pesquisa (D-903): tarde/noite, dois a três por dia, três horas entre eles.
-    "youtube_shorts": ParametrosDoDestino(("16:00", "19:00", "22:00"), 1, 3, 180),
+    "youtube_shorts": ParametrosDoDestino(
+        ("16:00", "19:00", "22:00"), 1, 3, 180, fila=RitmoDaFila(5, 5, 60)
+    ),
     # Mesmo desenho; constância é o que o TikTok premia.
-    "tiktok": ParametrosDoDestino(("16:00", "19:00", "22:00"), 1, 3, 180),
+    "tiktok": ParametrosDoDestino(
+        ("16:00", "19:00", "22:00"), 1, 3, 180, fila=RitmoDaFila(5, 5, 60)
+    ),
     # A mesma conta do vertical, em outra fila (RN-29): as horas ficam no meio do
     # caminho entre as dele, para dois posts não disputarem o mesmo minuto.
-    "tiktok_horizontal": ParametrosDoDestino(("14:30", "17:30", "20:30"), 1, 3, 180),
+    "tiktok_horizontal": ParametrosDoDestino(
+        ("14:30", "17:30", "20:30"), 1, 3, 180, fila=RitmoDaFila(5, 5, 60)
+    ),
     # Mesmo desenho: o objetivo é não soltar cinco Reels de uma vez (D-1010).
-    "instagram_reels": ParametrosDoDestino(("16:00", "19:00", "22:00"), 1, 3, 180),
+    "instagram_reels": ParametrosDoDestino(
+        ("16:00", "19:00", "22:00"), 1, 3, 180, fila=RitmoDaFila(5, 5, 60)
+    ),
 }
 
 
@@ -276,6 +308,23 @@ def validar_parametros(parametros: ParametrosDoDestino, destino: str) -> None:
         _validar_grade_do_tiktok(parametros, horas)
 
 
+def validar_ritmo_da_fila(ritmo: RitmoDaFila) -> None:
+    """Recusa a meta, o máximo ou o intervalo que não fazem sentido (RN-84).
+
+    O máximo menor que o ritmo normal não é erro: o normal continua valendo.
+
+    >>> validar_ritmo_da_fila(RitmoDaFila(5, 5, 60))
+    """
+    if not 1 <= ritmo.meta_dias <= DIAS_DO_ANO:
+        raise EscalonamentoInvalido(f"a meta da fila vai de 1 a {DIAS_DO_ANO} dias")
+    if not 1 <= ritmo.maximo_por_dia <= MAXIMO_POR_DIA:
+        raise EscalonamentoInvalido(f"o máximo por dia vai de 1 a {MAXIMO_POR_DIA} itens")
+    if not 1 <= ritmo.intervalo_extra_min <= MINUTOS_DO_DIA:
+        raise EscalonamentoInvalido(
+            f"o intervalo dos extras vai de 1 a {MINUTOS_DO_DIA} minutos (um dia)"
+        )
+
+
 # --------------------------------------------------------------------------- #
 # Leitura da referência
 # --------------------------------------------------------------------------- #
@@ -355,7 +404,7 @@ class Vaga:
     motivo: str = ""
 
 
-def _candidatos_do_dia(dia: date, parametros: ParametrosDoDestino, fuso) -> list[datetime]:
+def candidatos_do_dia(dia: date, parametros: ParametrosDoDestino, fuso) -> list[datetime]:
     intervalo = timedelta(minutes=parametros.intervalo_minimo_min)
     return [
         datetime.combine(dia, _ler_hora(bloco), tzinfo=fuso) + k * intervalo
@@ -415,7 +464,7 @@ def escalonar(
             break
         if dia.weekday() in parametros.dias_ativos:
             no_dia = 0
-            for instante in _candidatos_do_dia(dia, parametros, fuso):
+            for instante in candidatos_do_dia(dia, parametros, fuso):
                 if len(vagas) >= quantidade or no_dia >= parametros.teto_por_dia:
                     break
                 if instante <= limite_inferior:
@@ -423,15 +472,15 @@ def escalonar(
                 if anterior is not None and instante < anterior + intervalo:
                     continue
                 if fim_da_janela is not None and instante > fim_da_janela:
-                    return _completar_sem_data(vagas, quantidade, horizonte_dias)
+                    return completar_sem_data(vagas, quantidade, horizonte_dias)
                 vagas.append(Vaga(len(vagas), Agendamento(instante)))
                 anterior = instante
                 no_dia += 1
         dia += timedelta(days=1)
-    return _completar_sem_data(vagas, quantidade, horizonte_dias)
+    return completar_sem_data(vagas, quantidade, horizonte_dias)
 
 
-def _completar_sem_data(
+def completar_sem_data(
     vagas: list[Vaga], quantidade: int, horizonte_dias: int | None
 ) -> list[Vaga]:
     motivo = (

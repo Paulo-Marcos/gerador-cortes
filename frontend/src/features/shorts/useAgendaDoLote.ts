@@ -17,7 +17,7 @@ export function agendaKey(alvos: string[], plataformas: string[]) {
 export function useAgendaDoLote(alvos: string[], plataformas: string[], ligado: boolean) {
   const query = useQuery({
     queryKey: agendaKey(alvos, plataformas),
-    queryFn: () => loteApi.preverAgenda(alvos, plataformas),
+    queryFn: () => loteApi.preverAgendaComFilas(alvos, plataformas),
     enabled: ligado && alvos.length > 0 && plataformas.length > 0,
     // A agenda parte do último já marcado: um lote disparado entre duas
     // aberturas do modal muda a resposta, então nada de servir do cache.
@@ -32,6 +32,8 @@ export function useAgendaDoLote(alvos: string[], plataformas: string[], ligado: 
 
   return {
     linhas: ligado && alvos.length > 0 ? linhas : [],
+    /** RN-84: a fila de cada rede já contando estes itens. */
+    filas: ligado && alvos.length > 0 ? (query.data?.filas ?? []) : [],
     carregando: query.isFetching,
     erro: query.isError ? motivoDoErro(query.error, 'não consegui calcular a agenda') : null,
     ajustar: (chave: string, agendarPara: string) =>

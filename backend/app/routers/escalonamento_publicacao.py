@@ -7,8 +7,9 @@ router novo exigiria tocar `main.py`, travado.
   GET  /                       — o do canal, o padrão e se há diferença
   PUT  /publico                — grava as faixas do público
   PUT  /destinos/{destino}     — grava os blocos de um destino
+  PUT  /destinos/{destino}/fila — grava o controle da fila de um destino (RN-84)
   GET  /destinos/{destino}/sugestao — blocos espalhados pela janela forte
-  POST /reset/{chave}          — volta `publico` ou um destino ao padrão
+  POST /reset/{chave}          — volta `publico`, um destino ou `fila:<destino>` ao padrão
 
 O router só traduz: a validação mora no domínio e sobe como `ErroDeDominio`
 (`EscalonamentoInvalido` → 400 pelo tratador global).
@@ -42,12 +43,23 @@ class ParametrosDoDestinoModel(BaseModel):
     dias_ativos: list[int]
 
 
+class ControleDaFilaModel(BaseModel):
+    """Quanto a fila pode crescer e até onde o ritmo sobe para baixá-la (RN-84)."""
+
+    ligado: bool
+    meta_dias: int
+    maximo_por_dia: int
+    intervalo_extra_min: int
+
+
 class DestinoEscalonadoResponse(BaseModel):
     destino: str
     rotulo: str
     parametros: ParametrosDoDestinoModel
     padrao: ParametrosDoDestinoModel
     personalizado: bool
+    fila: ControleDaFilaModel | None = None
+    fila_padrao: ControleDaFilaModel | None = None
 
 
 class EscalonamentoResponse(BaseModel):
@@ -79,6 +91,8 @@ def _para_response(descrito: escalonamento_settings.EscalonamentoDescrito) -> Es
                 parametros=ParametrosDoDestinoModel(**d.parametros),
                 padrao=ParametrosDoDestinoModel(**d.padrao),
                 personalizado=d.personalizado,
+                fila=ControleDaFilaModel(**d.fila),
+                fila_padrao=ControleDaFilaModel(**d.fila_padrao),
             )
             for d in descrito.destinos
         ],
@@ -99,6 +113,13 @@ async def definir_publico(body: ReferenciaDoPublicoRequest):
 @router.put("/destinos/{destino}", response_model=EscalonamentoResponse)
 async def definir_destino(destino: str, body: ParametrosDoDestinoModel):
     return _para_response(escalonamento_settings.definir_parametros(destino, body.model_dump()))
+
+
+@router.put("/destinos/{destino}/fila", response_model=EscalonamentoResponse)
+async def definir_fila(destino: str, body: ControleDaFilaModel):
+    return _para_response(
+        escalonamento_settings.definir_controle_da_fila(destino, body.model_dump())
+    )
 
 
 @router.get("/destinos/{destino}/sugestao", response_model=SugestaoDeBlocosResponse)
