@@ -28,6 +28,7 @@ geometria e navegação, nunca imagem.
 | O vídeo montado não oferece guardar passagem, e lembra que o crédito é à mão | Editor e Metadados |
 | O corte sem palco próprio herda o da live, senão o do canal, e nada do herdado é gravado nele | Fire |
 | A frase da sincronia do short, a prévia já no tempo da voz (no bruto e no palco) e o ajuste à mão, que fica depois de recarregar | Fire, com a medida da live simulada |
+| Os cartões da coluna do Fire já abrem no lugar final: o "ajustar" não anda depois de aparecer | Fire, com os padrões da live e do canal demorando |
 | A lista de assuntos da live abre no assunto do momento, e o clique leva o player até ele | Editor, com o mapa simulado |
 
 ## Rodar
@@ -69,6 +70,7 @@ acrescentar uma tela a `TELAS`, pede autorização do dono. Caso novo em arquivo
 | `dados.py` | o canal: uma live em cada status, um corte em cada passo, shorts com e sem publicação, um tema com vídeo em montagem |
 | `servidor.py` | o backend isolado, semeado com esses dados |
 | `sondas.py` | as medidas feitas na tela |
+| `rede.py` | a espera da tela assentar, que não conta o vídeo ainda baixando |
 | `test_telas.py` | a tabela de telas e as regras |
 | `test_lista_de_cortes.py` | a largura da linha do corte |
 | `test_assuntos_da_live.py` | o mapa de assuntos no editor |
