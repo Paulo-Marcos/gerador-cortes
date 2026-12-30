@@ -57,7 +57,6 @@ const VELOCIDADE_NORMAL = 1;
 const VELOCIDADE_TRABALHO_INICIAL = 0.75;
 
 export default function FireDetalhePage() {
-
   const { corteId = '' } = useParams();
   const navigate = useNavigate();
   const video = useRef<HTMLVideoElement>(null);
@@ -397,6 +396,7 @@ export default function FireDetalhePage() {
             duracaoRegua={duracaoRegua}
             shorts={shorts}
             emQuadro={emQuadro}
+            video={video}
             tempoAtual={tempoAtual}
             temBruto={fire?.tem_bruto}
             onSeek={irPara}

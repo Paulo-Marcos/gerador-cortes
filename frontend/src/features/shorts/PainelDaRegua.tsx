@@ -1,3 +1,4 @@
+import type { RefObject } from 'react';
 import type { Segmento } from './segmentosDoShort';
 import type { ShortSugerido } from './shortsApi';
 import type { Borda } from './linhaDoTempoShort';
@@ -5,12 +6,24 @@ import { LinhaDoTempo } from './LinhaDoTempo';
 import { ReguaDeOnda } from './ReguaDeOnda';
 import { useOndaDoBruto } from './useShortsDoCorte';
 
+// Cada lista de picos é uma onda. O react-query devolve a mesma lista enquanto o conteúdo não
+// muda, então a chave só troca quando o bruto foi refeito, e aí a régua se monta de novo.
+const chaves = new WeakMap<readonly number[], number>();
+let proxima = 0;
+
+function chaveDosPicos(picos: readonly number[]): number {
+  if (!chaves.has(picos)) chaves.set(picos, proxima++);
+  return chaves.get(picos)!;
+}
+
 interface Props {
   corteId: string;
   /** `duracaoVideo || fire.duracao_seg` — a duração que a TELA conhece. */
   duracaoRegua: number;
   shorts: ShortSugerido[];
   emQuadro: ShortSugerido | undefined;
+  /** O player do bruto, para a agulha da onda. */
+  video: RefObject<HTMLVideoElement | null>;
   tempoAtual: number;
   /** D-554: sem bruto em disco a queda para a régua lisa tem outra explicação. */
   temBruto: boolean | undefined;
@@ -34,15 +47,15 @@ interface Props {
  * de altura.
  *
  * A guarda de "há régua para desenhar?" mora AQUI dentro, e não no pai, para a
- * consulta da onda não nascer e morrer com ela: o cache é eterno por corte, e
- * montar o hook só depois que os candidatos chegam mudaria o instante do
- * pedido sem mudar nada na tela.
+ * consulta da onda não nascer e morrer com ela: montar o hook só depois que os
+ * candidatos chegam mudaria o instante do pedido sem mudar nada na tela.
  */
 export function PainelDaRegua({
   corteId,
   duracaoRegua,
   shorts,
   emQuadro,
+  video,
   tempoAtual,
   temBruto,
   onSeek,
@@ -68,6 +81,7 @@ export function PainelDaRegua({
           cai na regua lisa, que ainda serve para ver a distribuicao. */}
       {onda.data?.peaks?.length ? (
         <ReguaDeOnda
+          key={chaveDosPicos(onda.data.peaks)}
           corteId={corteId}
           // D-572: a duração dos PICOS, e não a da tela.
           //
@@ -92,6 +106,7 @@ export function PainelDaRegua({
           picos={onda.data.peaks}
           shorts={shorts}
           emFoco={emQuadro ?? null}
+          video={video}
           tempoAtual={tempoAtual}
           onSeek={onSeek}
           onBordas={onBordas}

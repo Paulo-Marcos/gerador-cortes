@@ -1,7 +1,7 @@
 import { useEffect, type RefObject } from 'react';
 import type WaveSurfer from 'wavesurfer.js';
 import { useUpgradeTheme } from '@/lib/tema';
-import { queryShadow } from './arrastoDaOnda';
+import { queryShadow } from '@/shared/onda/eixoDaOnda';
 import { desenharContornosDeDentro } from './contornoDeDentro';
 import type { ClasseDoTrecho } from './origemDaBorda';
 import type { RegionsInstance } from './regioesDaOnda';

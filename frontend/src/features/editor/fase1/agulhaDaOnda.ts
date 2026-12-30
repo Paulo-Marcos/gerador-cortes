@@ -43,6 +43,13 @@ export function criarRotuloDaAgulha(): HTMLElement {
   return rotulo;
 }
 
+/** Põe o rótulo no cursor que ainda não o tem: cada onda nova traz um cursor novo. */
+export function garantirRotuloDaAgulha(cursor: HTMLElement) {
+  if (cursor.querySelector(`[${ATRIBUTO_DA_AGULHA}]`)) return;
+  cursor.style.overflow = 'visible';
+  cursor.appendChild(criarRotuloDaAgulha());
+}
+
 /** O texto do rótulo: o tempo dentro do corte, em m:ss (nunca negativo). */
 export function textoDaAgulha(tempoSeg: number, inicioSeg: number): string {
   return segParaMmSs(Math.max(0, tempoSeg - inicioSeg));
