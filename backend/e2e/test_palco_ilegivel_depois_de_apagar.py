@@ -41,14 +41,42 @@ def test_a_leitura_que_falha_tira_o_palco_apagado_da_tela(
         pagina.get_by_role("button", name="Apagar Sete").click()
         expect(contorno).to_have_count(0)
         expect(pagina.get_by_text("Não consegui ler o palco deste corte.")).to_be_visible()
-        # Guardar agora faria um preset sem o nome, o @ e o contorno.
+        # Guardar agora faria um preset sem o nome, o @ e o contorno; aplicar não os traria.
+        aplicar = pagina.get_by_role("button", name="aplicar", exact=True)
         expect(regravar.first).to_be_disabled()
+        expect(aplicar.first).to_be_disabled()
 
         pagina.unroute("**/palco/do-escopo?**")
         pagina.get_by_role("button", name="Tentar de novo").click()
         expect(contorno).to_be_visible()
         expect(contorno).not_to_have_value("7")
+        expect(regravar.first).to_be_enabled()
+        expect(aplicar.first).to_be_enabled()
         pagina.wait_for_timeout(1200)  # a folga da gravação automática
         assert _pedir(f"{api}/shorts/corte/{FIRE}/palco-padrao")["ajustes_do_corte"] is False
     finally:
         _pedir(f"{api}/presets/layout/{ids['Outro']}", "DELETE")
+
+
+def test_o_editor_do_preset_nao_salva_sem_ter_lido_o_palco(
+    pagina: Page,  # noqa: F811
+    api: str,  # noqa: F811
+) -> None:
+    payload = {"palco": {"contorno_short": 7}}
+    novo = {"nome": "Lápis", "tipo": "palco_short", "payload": payload}
+    preset = _pedir(f"{api}/presets/layout", "POST", novo)["id"]
+    _pedir(f"{api}/presets/palco/padrao-do-canal", "PUT", {"preset_id": preset})
+    try:
+        pagina.route("**/palco/do-escopo?**", lambda rota: rota.abort())
+        _abrir(pagina, TELAS["fire"])
+        pagina.get_by_role("button", name="Editar o palco padrão").click()
+        editor = pagina.get_by_role("dialog")
+        expect(editor.get_by_text("Não consegui ler o palco deste corte.")).to_be_visible()
+        salvar = editor.get_by_role("button", name="Salvar alterações")
+        expect(salvar).to_be_disabled()
+        pagina.unroute("**/palco/do-escopo?**")
+        editor.get_by_role("button", name="Tentar de novo").click()
+        expect(salvar).to_be_enabled()
+        expect(editor.locator("#palco-contorno")).to_have_value("7")
+    finally:
+        _pedir(f"{api}/presets/layout/{preset}", "DELETE")

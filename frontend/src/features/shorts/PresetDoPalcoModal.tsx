@@ -194,7 +194,7 @@ function EditorDoPresetDePalco({
   // D-960: o palco do estilo (nome, @, cabeçalho, legenda) também é do preset.
   const palco = usePalcoDoPresetEmEdicao(corteId, origem?.payload);
   const { gravando, erro, apagando, salvar, apagar } = useGuardarPresetDePalco({ corteId, editando, jaEhPadrao, onClose });
-  const fotoPronta = janelasConhecidas(rascunho, plano);
+  const fotoPronta = janelasConhecidas(rascunho, plano) && !palco.semLeitura;
   const guardar = () => {
     const foto = fotoDoPalco(rascunho, undefined, plano.data?.regioes);
     if (confirmarSemJanela(foto, { plano: plano.data, anterior: editando?.payload }))
