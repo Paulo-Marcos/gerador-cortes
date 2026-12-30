@@ -67,7 +67,7 @@ const EXCECOES: Record<string, number> = {
   "src/features/metadata/ThumbnailAvaliacaoPanel.tsx::ThumbnailAvaliacaoPanel": 138,
   "src/features/metadata/useMetadataCard.tsx::useMetadataCard": 303,
   "src/features/post-production/RenderStepsModal.tsx::RenderStepsModal": 149,
-  "src/features/post-production/ScenesPostProductionPage.tsx::ScenesPostProductionPage": 435,
+  "src/features/post-production/ScenesPostProductionPage.tsx::ScenesPostProductionPage": 425,
   "src/features/projeto-detalhe/AnaliseIaModal.tsx::AnaliseIaModalDaLive": 313,
   "src/features/projeto-detalhe/CorteLinhaAp.tsx::CorteLinhaAp": 181,
   "src/features/projeto-detalhe/DiarizacaoPanel.tsx::DiarizacaoPanel": 121,

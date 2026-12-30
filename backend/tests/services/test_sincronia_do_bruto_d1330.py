@@ -226,10 +226,11 @@ async def test_brutos_em_lote_da_mesma_live_medem_uma_vez(live):
 
 
 @pytest.mark.asyncio
-async def test_live_atrasada_a_live_toda_nao_se_diz_sincronizada(live, monkeypatch):
+async def test_live_atrasada_a_live_toda_sai_corrigida_e_nao_se_diz_sincronizada(live, monkeypatch):
     caso = live()
     monkeypatch.setattr(da_live, "medir_janela", lambda *_a: _curva(-25))
-    assert await caso.preparar(DENTRO) is None
+    remendo = await caso.preparar(DENTRO)
+    assert abs(remendo.atrasos_ms[0] - 833) <= 34
     webcam = json.loads(caso.projeto.sincronia_da_live)["camadas"]["webcam"]
     assert abs(webcam["atraso_normal_ms"] - 833) <= 34
     resumo = da_live._resumo({"camadas": {"webcam": webcam}})
