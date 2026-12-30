@@ -182,9 +182,9 @@ class CenasRemotionService:
             return resultado
 
     @staticmethod
-    async def _gerar_cenas(corte_id: str, provider: ProviderIA | None = None) -> dict:
+    @ia_por_etapa.com_troca(ia_por_etapa.Etapa.CENAS)
+    async def _gerar_cenas(corte_id: str, provider: ProviderIA) -> dict:
         """Corpo da geração de cenas — ver `gerar_cenas_via_claude`."""
-        provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.CENAS, provider)
         logger.info("[ClaudeIA/cenas] iniciando corte %s", corte_id[:8])
         t_mp = time.perf_counter()
         info = await CenasRemotionService.montar_prompt(corte_id)

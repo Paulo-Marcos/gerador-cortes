@@ -18,6 +18,8 @@ A interface da ferramenta é `gerar_json` e `gerar_texto` (mais `registrar_skill
 
 **A IA de cada etapa (RN-89):** `services/canal/ia_por_etapa.py`. Rota e service recebem `provider: ProviderIA | None = None`; quando ninguém escolheu, `ia_por_etapa.escolher(Etapa.X, provider)` devolve a do canal. É o único lugar que decide, e `tests/test_ia_por_etapa.py` reprova quem escrever o nome de uma IA como valor padrão. A escolha se lê e se grava em `GET` e `PUT /api/editorial-skills/ias-por-etapa`.
 
+**A outra de reserva (RN-90):** o que roda sozinho passa para a outra IA quando a da etapa está fora. O service que pode ser disparado sem IA leva o decorador `@ia_por_etapa.com_troca(Etapa.X)`, que lhe entrega o `provider` já resolvido; a rota que devolve quem atendeu usa `ia_por_etapa.atender`. Só decore a função que grava depois da última resposta da IA, porque a troca a roda inteira de novo.
+
 | Etapa | Chave | De fábrica | Dispara sozinha |
 |---|---|---|---|
 | Análise da live | `analise` | as duas | ao baixar a live |

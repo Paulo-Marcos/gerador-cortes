@@ -684,7 +684,8 @@ class CorteService:
                 operational_error("AnalisarDesvios", f"Erro no corte {cid}: {e}")
 
     @staticmethod
-    async def gerar_trechos_via_claude(corte_id: str, provider: ProviderIA | None = None) -> dict:
+    @ia_por_etapa.com_troca(ia_por_etapa.Etapa.TRECHOS)
+    async def gerar_trechos_via_claude(corte_id: str, provider: ProviderIA) -> dict:
         """Regenera os trechos a remover (desvios) de um corte via Claude e
         ressincroniza a transcrição final. Usa a skill `trechos-expert`.
 
@@ -697,8 +698,7 @@ class CorteService:
         ([CANAL]/[OUTRO]) para a regra "pausa por troca de falante não é
         enrolação" funcionar.
         """
-        # RN-89: antes de tudo, porque a IA escolhida também vira a `origem` de cada trecho.
-        provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.TRECHOS, provider)
+        # RN-89, RN-90: a `provider` é a que atende, e vira a `origem` de cada trecho.
         async with AsyncSessionLocal() as db:
             corte = await db.get(Corte, corte_id)
             if not corte:

@@ -10,6 +10,7 @@ from app.core.channel_paths import projetos_dir, resolver_do_projeto
 from app.infrastructure import causa_da_falha, disjuntor_ia
 from app.models import Corte, Projeto, StatusCorte, StatusProjeto
 from app.services import cadeia_da_analise, corte, encerramento, retomada_da_cadeia, tasks
+from app.services.canal import ia_por_etapa
 from app.services.registro_da_cadeia import pedir_a_cadeia
 from sqlalchemy import event, update
 
@@ -299,6 +300,9 @@ async def test_cancelar_pela_fila_para_de_vez_e_o_repetir_retoma(banco, ias):
 @pytest.mark.asyncio
 async def test_ia_suspensa_nos_trechos_espera_o_retomar(banco, ias, monkeypatch):
     """RN-52: o lote dos trechos espera; a live seguinte não fica presa atrás dele."""
+    # Com a troca ligada, a outra IA faria o corte (RN-90, `test_troca_de_ia.py`).
+    sem_troca = ia_por_etapa.IasPorEtapa(ia_por_etapa.PADRAO, troca_sozinha=False)
+    monkeypatch.setattr(ia_por_etapa, "ler", lambda: sem_troca)
     ias.segurar = ("claude", "CORTE-A")
     async with cliente() as http:
         projeto_id = await criar_live(http)

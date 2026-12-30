@@ -857,7 +857,8 @@ async def elegibilidade(corte_id: str) -> dict:
         }
 
 
-async def sugerir_shorts(corte_id: str, provider: ProviderIA | None = None) -> dict:
+@ia_por_etapa.com_troca(ia_por_etapa.Etapa.SHORTS)
+async def sugerir_shorts(corte_id: str, provider: ProviderIA) -> dict:
     """Propõe os trechos verticais do bruto recém-gerado e os persiste (D-454).
 
     Roda sobre a fala do bruto em disco, sem os desvios e com os tempos **na timeline do
@@ -870,7 +871,6 @@ async def sugerir_shorts(corte_id: str, provider: ProviderIA | None = None) -> d
     from app.domain.short.shorts import normalizar_sugestoes
     from app.services.canal.faixa_do_short import faixa_do_canal
 
-    provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.SHORTS, provider)
     contexto = await montar_contexto(corte_id)
     # D-997: a duração vem do canal (tela de Canais); a quantidade, do config.
     faixa = faixa_do_canal(

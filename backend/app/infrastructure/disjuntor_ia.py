@@ -16,7 +16,8 @@ O estado vive na memória, como a fila que ele segura (RN-44), e por event loop.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Coroutine
+from collections.abc import Coroutine, Iterator
+from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -34,6 +35,10 @@ T = TypeVar("T")
 # O lote em segundo plano espera o "Retomar" e continua de onde parou. Quem tem alguém
 # (ou um render) esperando a resposta é recusado na hora, com o motivo.
 _espera_a_retomada: ContextVar[bool] = ContextVar("espera_a_retomada", default=False)
+
+# A IA chamada no lugar da outra (RN-90) pode ser uma que o operador nem usa.
+_como_reserva: ContextVar[bool] = ContextVar("como_reserva", default=False)
+_NAO_E_USADA = (causa_da_falha.CONFIGURACAO, causa_da_falha.SEM_LOGIN)
 
 
 class IaSuspensa(causa_da_falha.ErroDoCli):
@@ -118,6 +123,9 @@ class Chamada:
         )
 
     def falhou(self, erro: Exception) -> None:
+        # Sem isto, quem só tem o Claude veria "Gemini suspenso" a cada três trocas.
+        if _como_reserva.get() and causa_da_falha.descrever(erro).causa in _NAO_E_USADA:
+            return
         self._disjuntor.contar_falha(self, erro)
 
     def acertou(self) -> None:
@@ -138,6 +146,35 @@ def nova_chamada(
 
 def suspensoes() -> list[Suspensao]:
     return [d.suspensao for d in _disjuntores.obter().values() if d.suspensao is not None]
+
+
+def esta_suspensa(provider: ProviderIA) -> bool:
+    return _disjuntores.obter()[provider].suspensao is not None
+
+
+def espera_a_retomada() -> bool:
+    """Quem está rodando agora é um lote, que espera em vez de ser recusado?"""
+    return _espera_a_retomada.get()
+
+
+@contextmanager
+def sem_esperar() -> Iterator[None]:
+    """Dentro do lote, a chamada volta a ser recusada na hora: há outra IA para tentar (RN-90)."""
+    antes = _espera_a_retomada.set(False)
+    try:
+        yield
+    finally:
+        _espera_a_retomada.reset(antes)
+
+
+@contextmanager
+def como_reserva() -> Iterator[None]:
+    """Dentro dele, a IA não instalada ou sem login não conta para a suspensão (RN-90)."""
+    antes = _como_reserva.set(True)
+    try:
+        yield
+    finally:
+        _como_reserva.reset(antes)
 
 
 def retomar(provider: ProviderIA) -> None:

@@ -8,4 +8,7 @@ export const filaDeIaApi = {
   suspensoes: () => dados(api.GET('/api/fila-de-ia/suspensoes')),
   retomar: (provider: SuspensaoDaIa['provider']) =>
     dados(api.POST('/api/fila-de-ia/{provider}/retomar', { params: { path: { provider } } })),
+  /** RN-90: o que a outra IA fez no lugar da escolhida. */
+  trocas: () => dados(api.GET('/api/fila-de-ia/trocas')),
+  dispensarTrocas: () => dados(api.DELETE('/api/fila-de-ia/trocas')),
 };

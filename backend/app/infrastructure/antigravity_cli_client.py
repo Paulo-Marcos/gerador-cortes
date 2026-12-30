@@ -225,6 +225,7 @@ def _erro_da_saida(
             f"stderr: {causa_da_falha.sem_segredos(stderr)[:500] or '<vazio>'}"
         )
         causa, transient = causa_da_falha.CODIGO_DE_SAIDA, True
+        stderr = causa_da_falha.fim_das_saidas(stderr, stdout)
     else:
         status = resultado.get("status")
         dito = str(resultado.get("error") or stderr or "")

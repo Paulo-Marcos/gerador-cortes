@@ -8157,10 +8157,15 @@
             },
             "title": "Etapas",
             "type": "array"
+          },
+          "troca_sozinha": {
+            "title": "Troca Sozinha",
+            "type": "boolean"
           }
         },
         "required": [
-          "etapas"
+          "etapas",
+          "troca_sozinha"
         ],
         "title": "ListaIasPorEtapaResponse",
         "type": "object"
@@ -16460,6 +16465,22 @@
         "title": "TrechosGeradosResponse",
         "type": "object"
       },
+      "TrocasResponse": {
+        "properties": {
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Avisos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "avisos"
+        ],
+        "title": "TrocasResponse",
+        "type": "object"
+      },
       "UltimaAvaliacaoBrutoResponse": {
         "description": "`avaliacao` None = o corte nunca foi avaliado.",
         "properties": {
@@ -16639,13 +16660,22 @@
             "additionalProperties": {
               "type": "string"
             },
+            "default": {},
             "title": "Escolhas",
             "type": "object"
+          },
+          "troca_sozinha": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Troca Sozinha"
           }
         },
-        "required": [
-          "escolhas"
-        ],
         "title": "UpdateIasPorEtapaRequest",
         "type": "object"
       },
@@ -24596,6 +24626,47 @@
           }
         },
         "summary": "Listar Suspensoes",
+        "tags": [
+          "Fila de IA"
+        ]
+      }
+    },
+    "/api/fila-de-ia/trocas": {
+      "delete": {
+        "operationId": "dispensar_trocas_api_fila_de_ia_trocas_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrocasResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Dispensar Trocas",
+        "tags": [
+          "Fila de IA"
+        ]
+      },
+      "get": {
+        "description": "RN-90: o que a outra IA fez no lugar da escolhida, desde o último \"Entendi\".",
+        "operationId": "listar_trocas_api_fila_de_ia_trocas_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrocasResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Listar Trocas",
         "tags": [
           "Fila de IA"
         ]

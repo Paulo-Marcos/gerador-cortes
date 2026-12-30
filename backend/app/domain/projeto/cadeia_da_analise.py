@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import Literal, get_args
 
 from app.domain.compartilhado.ia_por_etapa import IAS
@@ -133,6 +133,11 @@ class Cadeia:
     def concluir(self, ia: ProviderIA) -> None:
         self.faltam = [f for f in self.faltam if f != ia]
         self.falhas.pop(ia, None)
+
+    def trocar(self, de: ProviderIA, para: ProviderIA) -> None:
+        """RN-90: `para` fez a análise no lugar de `de`, a única do plano."""
+        self.plano = replace(self.plano, analise=(para,))
+        self.concluir(de)
 
     def falhar(self, etapa: str, motivo: str) -> None:
         self.falhas[etapa] = motivo
