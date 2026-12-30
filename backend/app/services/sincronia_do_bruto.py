@@ -2,8 +2,8 @@
 
 O computador do streamer fica lento e a câmera passa a chegar atrasada em relação à
 voz, enquanto a tela segue certa. A medida é da live (`sincronia_da_live`); aqui ela
-vira um atraso por trecho do corte, que o bruto usa ao cortar cada part. Render, grade
-e shorts partem do bruto e herdam a correção.
+vira um atraso por trecho do corte, dividido onde a câmera engasga no meio dele, que o
+bruto usa ao cortar cada part. Render, grade e shorts partem do bruto e herdam a correção.
 
 Decidido em 22/12/2026: o sistema aplica sozinho. Só a WEBCAM: o degrau
 medido na tela pode ser da própria entrevista exibida, e quem decide sobre ele é o
@@ -23,12 +23,14 @@ from app.core.logging import operational_error, operational_info
 from app.domain.corte.sincronia_por_parte import (
     Alvo,
     ParteDaSincronia,
+    Pedaco,
     ler_partes,
     planejar_trecho,
     recortar_nos_trechos,
     recortar_partes,
 )
 from app.domain.corte.youtube_layout import resolver_layout_em_cascata
+from app.domain.projeto.correcao_da_webcam import PedacoDaCorrecao, dividir_na_virada
 from app.domain.projeto.sincronia_da_live import (
     converter_caixa_em_pixels,
     ler_degraus,
@@ -83,10 +85,11 @@ async def _montar(
     partes: list[ParteDaSincronia],
 ) -> RemendoDaWebcam | None:
     ajuste_inteiro_ms = int(corte.audio_offset_ms or 0)
-    atrasos = (0,) * len(segmentos)
+    automatica = _sem_correcao(segmentos)
     if ajuste_inteiro_ms == 0:
-        atrasos = await _obter_atrasos_medidos(corte, video, segmentos, tolerar=bool(partes))
-    if not any(atrasos) and not partes:
+        automatica = await _obter_correcao_medida(corte, video, segmentos, tolerar=bool(partes))
+    corrigidos = [p.atraso_ms for pedacos in automatica for p in pedacos if p.atraso_ms]
+    if not corrigidos and not partes:
         return None
     resolucao = await probe_resolucao(video)
     if not resolucao:
@@ -100,29 +103,38 @@ async def _montar(
     }
     remendo = RemendoDaWebcam(
         converter_caixa_em_pixels(recortes["webcam"], *resolucao),
-        atrasos,
-        _compor_por_parte(segmentos, atrasos, partes, ajuste_inteiro_ms, caixas),
+        tuple(_obter_o_do_meio(pedacos) for pedacos in automatica),
+        _compor_por_parte(automatica, partes, ajuste_inteiro_ms, caixas),
+        automatica if any(len(pedacos) > 1 for pedacos in automatica) else (),
     )
     if partes:
         operational_info(
             "SINCRONIA", f"corte {corte.id[:8]}: {len(partes)} parte(s) ajustada(s) à mão"
         )
-    corrigidos = [a for a in atrasos if a]
     if corrigidos:
+        trechos = sum(any(p.atraso_ms for p in pedacos) for pedacos in automatica)
         operational_info(
             "SINCRONIA",
-            f"corte {corte.id[:8]}: webcam corrigida em {len(corrigidos)} de {len(atrasos)} "
+            f"corte {corte.id[:8]}: webcam corrigida em {trechos} de {len(segmentos)} "
             f"trechos ({min(corrigidos):+d} a {max(corrigidos):+d} ms)",
         )
     return remendo
 
 
-async def _obter_atrasos_medidos(
+def _sem_correcao(segmentos: list[tuple[float, float]]) -> tuple[tuple[PedacoDaCorrecao, ...], ...]:
+    return tuple((PedacoDaCorrecao(ini, fim, 0),) for ini, fim in segmentos)
+
+
+def _obter_o_do_meio(pedacos: tuple[PedacoDaCorrecao, ...]) -> int:
+    meio = (pedacos[0].inicio_seg + pedacos[-1].fim_seg) / 2
+    return next(p.atraso_ms for p in pedacos if meio < p.fim_seg)
+
+
+async def _obter_correcao_medida(
     corte: Corte, video: Path, segmentos: list[tuple[float, float]], *, tolerar: bool
-) -> tuple[int, ...]:
-    """O atraso da webcam em cada trecho. `tolerar`: a medição que falha não leva junto
+) -> tuple[tuple[PedacoDaCorrecao, ...], ...]:
+    """A correção automática de cada trecho. `tolerar`: a medição que falha não leva junto
     a parte que o operador ajustou à mão."""
-    nenhum = (0,) * len(segmentos)
     try:
         medida = await obter_medida_em_dia(
             corte.projeto_id,
@@ -133,15 +145,33 @@ async def _obter_atrasos_medidos(
         if not tolerar:
             raise
         operational_error("SINCRONIA", f"corte {corte.id[:8]} só com o ajuste à mão: {exc}")
-        return nenhum
+        return _sem_correcao(segmentos)
     if medida is None:
-        return nenhum
-    return listar_atrasos_da_webcam(medida, segmentos)
+        return _sem_correcao(segmentos)
+    return listar_correcao_da_webcam(medida, segmentos)
+
+
+def listar_correcao_da_webcam(
+    medida: dict[str, Any], segmentos: list[tuple[float, float]], *, com_a_live_inteira: bool = True
+) -> tuple[tuple[PedacoDaCorrecao, ...], ...]:
+    """O que o bruto corrige sozinho em cada trecho (RN-56), em pedaços que o cobrem todo.
+
+    `com_a_live_inteira=False`: só os degraus. É o que fica se o operador recusa a correção da
+    live inteira.
+    """
+    webcam = medida["camadas"]["webcam"]
+    degraus = ler_degraus(webcam["degraus"]) if webcam["conclusiva"] else []
+    inteira = int(webcam.get("atraso_da_live_ms") or 0) if com_a_live_inteira else 0
+    return tuple(dividir_na_virada(segmento, degraus, inteira) for segmento in segmentos)
 
 
 def listar_atrasos_da_webcam(
     medida: dict[str, Any], segmentos: list[tuple[float, float]]
 ) -> tuple[int, ...]:
+    """O que o bruto de antes de 30/12/2026 corrigia: só o degrau, e um valor por trecho.
+
+    O registro dele não guarda quanto a imagem andou, e o short (RN-88) precisa saber.
+    """
     webcam = medida["camadas"]["webcam"]
     degraus = ler_degraus(webcam["degraus"]) if webcam["conclusiva"] else []
     # O meio do trecho decide: a part inteira anda junto.
@@ -166,27 +196,52 @@ def obter_recortes_das_camadas(corte: Corte, projeto: Projeto) -> dict[str, dict
 
 
 def _compor_por_parte(
-    segmentos: list[tuple[float, float]],
-    atrasos: tuple[int, ...],
+    automatica: tuple[tuple[PedacoDaCorrecao, ...], ...],
     partes: list[ParteDaSincronia],
     ajuste_inteiro_ms: int,
     caixas: dict[Alvo, Caixa | None],
 ) -> tuple[tuple[ImagemAdiantada, ...] | None, ...]:
-    """O que colar em cada trecho tocado por uma parte; vazio no corte sem parte nenhuma."""
-    if not partes:
-        return ()
+    """O que colar em cada trecho tocado por uma parte ou dividido pela virada do atraso;
+    vazio quando todos andam inteiros."""
 
-    def compor(segmento: tuple[float, float], atraso: int) -> tuple[ImagemAdiantada, ...] | None:
-        if not recortar_partes(partes, *segmento):
+    def compor(do_trecho: tuple[PedacoDaCorrecao, ...]) -> tuple[ImagemAdiantada, ...] | None:
+        inteiro = do_trecho[0].inicio_seg, do_trecho[-1].fim_seg
+        if len(do_trecho) == 1 and not recortar_partes(partes, *inteiro):
             return None
-        pedacos = planejar_trecho(
-            segmento, partes, atraso_automatico_ms=atraso, ajuste_inteiro_ms=ajuste_inteiro_ms
-        )
+        pedacos = [
+            p
+            for automatico in do_trecho
+            for p in planejar_trecho(
+                (automatico.inicio_seg, automatico.fim_seg),
+                partes,
+                atraso_automatico_ms=automatico.atraso_ms,
+                ajuste_inteiro_ms=ajuste_inteiro_ms,
+            )
+        ]
         return tuple(
-            ImagemAdiantada(p.inicio_seg, p.fim_seg, p.atraso_ms, caixas[p.alvo]) for p in pedacos
+            ImagemAdiantada(p.inicio_seg, p.fim_seg, p.atraso_ms, caixas[p.alvo])
+            for p in _emendar(pedacos)
         )
 
-    return tuple(compor(s, a) for s, a in zip(segmentos, atrasos, strict=True))
+    compostos = tuple(compor(do_trecho) for do_trecho in automatica)
+    return compostos if partes or any(c is not None for c in compostos) else ()
+
+
+def _emendar(pedacos: list[Pedaco]) -> list[Pedaco]:
+    """A parte à mão que atravessa a virada volta a ser uma só: cada pedaço é mais uma
+    leitura da fonte no ffmpeg."""
+    emendados: list[Pedaco] = []
+    for p in pedacos:
+        antes = emendados[-1] if emendados else None
+        if antes and (antes.fim_seg, antes.atraso_ms, antes.alvo) == (
+            p.inicio_seg,
+            p.atraso_ms,
+            p.alvo,
+        ):
+            emendados[-1] = replace(antes, fim_seg=p.fim_seg)
+        else:
+            emendados.append(p)
+    return emendados
 
 
 def registrar_o_bruto(
@@ -208,23 +263,31 @@ def _descrever_o_aplicado(
     if remendo is None:
         return SincroniaAplicada([], [])
     partes = ler_partes_do_corte(corte)
+    automatica = remendo.automatica or tuple(
+        (PedacoDaCorrecao(ini, fim, atraso_ms),)
+        for (ini, fim), atraso_ms in zip(segmentos, remendo.atrasos_ms, strict=True)
+    )
+    onde = listar_onde_a_automatica_vale(automatica, partes)
     return SincroniaAplicada(
         [asdict(p) for p in recortar_nos_trechos(partes, segmentos)],
-        listar_onde_a_automatica_vale(segmentos, remendo.atrasos_ms, partes),
+        [[p.inicio_seg, p.fim_seg] for p in onde],
+        [p.atraso_ms for p in onde],
     )
 
 
 def listar_onde_a_automatica_vale(
-    segmentos: list[tuple[float, float]],
-    atrasos: tuple[int, ...],
-    partes: list[ParteDaSincronia],
-) -> list[list[float]]:
-    """Os pedaços dos trechos em que a correção automática da webcam entra."""
+    automatica: tuple[tuple[PedacoDaCorrecao, ...], ...], partes: list[ParteDaSincronia]
+) -> list[PedacoDaCorrecao]:
+    """Os pedaços em que a correção automática da webcam entra, fora das partes à mão."""
     desligadas = [replace(p, atraso_ms=0) for p in partes]
     return [
-        [p.inicio_seg, p.fim_seg]
-        for segmento, atraso in zip(segmentos, atrasos, strict=True)
+        PedacoDaCorrecao(p.inicio_seg, p.fim_seg, p.atraso_ms)
+        for do_trecho in automatica
+        for automatico in do_trecho
         for p in planejar_trecho(
-            segmento, desligadas, atraso_automatico_ms=atraso, ajuste_inteiro_ms=0
+            (automatico.inicio_seg, automatico.fim_seg),
+            desligadas,
+            atraso_automatico_ms=automatico.atraso_ms,
+            ajuste_inteiro_ms=0,
         )
     ]

@@ -273,13 +273,13 @@ async def test_a_tela_ve_o_que_a_medida_achou_dentro_do_corte(banco):
     lido = await da_tela.obter_sincronia_do_corte("c1")
     assert lido["medida"] == "medida"
     tela, webcam = lido["automaticas"]
-    # O corte começa 20 s antes do degrau; o meio do trecho está dentro, e o bruto o corrige.
+    # O corte começa 20 s antes do degrau: o bruto corrige só dali em diante.
     assert webcam == {
         "camada": "webcam",
         "inicio_seg": 5520.0,
         "fim_seg": 5700.0,
         "atraso_ms": 733,
-        "trechos": [{"inicio_seg": 5500.0, "fim_seg": 5700.0}],
+        "trechos": [{"inicio_seg": 5520.0, "fim_seg": 5700.0}],
         "no_bruto": False,
     }
     # A tela é mostrada, e nunca corrigida sozinha.

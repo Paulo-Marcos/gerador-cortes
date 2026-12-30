@@ -183,6 +183,9 @@ class Corte(Base):
     # RN-64: as partes do corte com sincronia própria, em tempo de LIVE: lista JSON de
     # {inicio_seg, fim_seg, atraso_ms, alvo}. Vencem o ajuste acima e a correção automática.
     sincronia_por_parte: Mapped[str] = mapped_column(Text, default="[]")
+    # RN-56: a correção automática do último bruto que saiu com ela, e se ficou no tempo.
+    # JSON de `services/conferencia_do_bruto`; nulo = nenhum bruto corrigido sozinho.
+    conferencia_do_bruto: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
     youtube_video_id: Mapped[str] = mapped_column(String(50), default="")
     youtube_url_publicado: Mapped[str] = mapped_column(String(200), default="")
     youtube_scheduled_at: Mapped[str] = mapped_column(String(30), default="")

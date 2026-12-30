@@ -2,19 +2,15 @@
 //
 // Positivo é a boca aparecer DEPOIS da voz; corrigir é adiantar a imagem.
 import type { Schema } from '@/shared/api';
-import type { PedacoDaPrevia } from '@/features/editor/fase1/regrasDaParte';
+import { cercaDe, ladoDaVoz, type PedacoDaPrevia } from '@/features/editor/fase1/regrasDaParte';
 import { efetivos } from './segmentosDoShort';
 
 export type SincroniaDoShort = Schema<'SincroniaDoShortResponse'>;
 export type AlvoDaSincronia = SincroniaDoShort['alvo'];
 type Situacao = SincroniaDoShort['automatico']['situacao'];
 
-const lado = (ms: number) => `${ms > 0 ? 'depois' : 'antes'} da voz`;
-/** O medido leva até uns 130 ms de erro: dizer os milissegundos prometeria demais. */
-const cercaDe = (ms: number) => `cerca de ${(Math.abs(ms) / 1000).toFixed(1).replace('.', ',')} s`;
-
 const O_QUE_O_AUTOMATICO_FEZ: Record<Situacao, (ms: number) => string> = {
-  corrige: (ms) => `Automático: a boca aparece ${cercaDe(ms)} ${lado(ms)}. O short corrige.`,
+  corrige: (ms) => `Automático: a boca aparece ${cercaDe(ms)} ${ladoDaVoz(ms)}. O short corrige.`,
   no_tempo: () => 'Automático: a live está no tempo neste trecho.',
   ja_no_bruto: () => 'Não mexi, porque o bruto já sai corrigido aqui.',
   pouco: (ms) =>
@@ -31,7 +27,7 @@ const O_QUE_O_AUTOMATICO_FEZ: Record<Situacao, (ms: number) => string> = {
 export function dizerSincronia(s: SincroniaDoShort): string {
   if (s.modo === 'automatico') return O_QUE_O_AUTOMATICO_FEZ[s.automatico.situacao](s.automatico.atraso_ms);
   if (s.modo === 'como_esta') return 'Por escolha sua, o short sai como o bruto.';
-  return `À mão: corrige a boca que aparece ${Math.abs(s.atraso_ms ?? 0)} ms ${lado(s.atraso_ms ?? 0)} (soma ao que o bruto já fez).`;
+  return `À mão: corrige a boca que aparece ${Math.abs(s.atraso_ms ?? 0)} ms ${ladoDaVoz(s.atraso_ms ?? 0)} (soma ao que o bruto já fez).`;
 }
 
 export interface AvisoDaSincronia {

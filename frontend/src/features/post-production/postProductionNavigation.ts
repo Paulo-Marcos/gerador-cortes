@@ -15,6 +15,11 @@ export function rawEditorPath(projetoId: string, corteId: string, pontoSeg?: num
   return `/projetos/${projetoId}/cortes/${corteId}?fase=1${ponto}`;
 }
 
+/** RN-56: a fase 1 aberta na pergunta do som, onde se acerta a webcam à mão. */
+export function somDoCortePath(projetoId: string, corteId: string, pontoSeg?: number): string {
+  return `${rawEditorPath(projetoId, corteId, pontoSeg)}&pergunta=som`;
+}
+
 export function postProductionPath(
   projetoId: string,
   corteId: string,

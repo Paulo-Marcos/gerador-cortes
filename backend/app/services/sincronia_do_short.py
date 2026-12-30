@@ -162,6 +162,7 @@ def _planejar(
         [TrechoDoBruto(i, f, *m) for (i, f), m in zip(trechos, medidos, strict=True)],
         degraus=degraus,
         corrigidos=[(i, f) for i, f in aplicada.webcam] if aplicada else None,
+        corrigidos_ms=aplicada.webcam_ms if aplicada else None,
         do_operador=partes,
     )
 

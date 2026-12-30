@@ -9,6 +9,7 @@ export type ParteDaSincronia = Schema<'ParteDaSincroniaSchema'>;
 export type AlvoDaParte = ParteDaSincronia['alvo'];
 export type SincroniaMedida = Schema<'SincroniaDoCorteResponse'>;
 export type ParteAutomatica = Schema<'ParteAutomatica'>;
+type AutomaticaDaPrevia = Pick<ParteAutomatica, 'camada' | 'atraso_ms' | 'trechos'>;
 type Intervalo = Pick<ParteDaSincronia, 'inicio_seg' | 'fim_seg'>;
 
 export const ATRASO_MAXIMO_MS = 10_000;
@@ -72,10 +73,14 @@ export interface PedacoDaPrevia extends Intervalo {
   alvo: AlvoDaParte;
 }
 
+/** O que o próximo bruto corrige sozinho, na forma que a prévia lê: os degraus e a live inteira. */
+export const doProximoBruto = (medida?: SincroniaMedida): AutomaticaDaPrevia[] =>
+  medida?.proximo_bruto?.map((p) => ({ camada: 'webcam', atraso_ms: p.atraso_ms, trechos: [p] })) ?? [];
+
 /** O mesmo que `planejar_trecho` no backend: a parte vence, e o resto é da automática. */
 export function pedacosDaPrevia(
   partes: ParteDaSincronia[],
-  automaticas: ParteAutomatica[],
+  automaticas: AutomaticaDaPrevia[],
   ajusteInteiroMs: number,
 ): PedacoDaPrevia[] {
   const aMao = partes.map((p) => ({
@@ -133,7 +138,7 @@ export function situacaoDaAutomatica(
     return semCorrecao(
       antesDaLive
         ? 'O bruto não corrige: não há imagem de antes do começo da live.'
-        : 'O bruto não corrige: o trecho cai quase todo fora dela.',
+        : 'O bruto não corrige: o que falta ali é pouco, ou o trecho saiu do corte.',
     );
   }
   return {
@@ -209,7 +214,7 @@ export function rascunhoDiz(r: Rascunho, parte: ParteDaSincronia): boolean {
 export type WebcamAtrasada = Schema<'WebcamAtrasada'>;
 
 /**
- * Onde a webcam atrasou a live inteira e ninguém disse o que fazer. Ajustar ou deixar como
+ * Onde a webcam atrasou a live inteira e o operador não respondeu. Ajustar ou deixar como
  * está cria uma parte, e o que ela cobre sai daqui; o ajuste do corte inteiro também responde.
  */
 export function webcamSemResposta(
@@ -223,7 +228,7 @@ export function webcamSemResposta(
     .filter((a) => a.fim_seg - a.inicio_seg >= DURACAO_MINIMA_SEG);
 }
 
-/** As partes da resposta: com o atraso corrigido, ou com o que o bruto já faz hoje. */
+/** As partes da resposta: com o atraso corrigido, ou só com o degrau, que o bruto tira de todo jeito. */
 export const partesDaWebcam = (atrasadas: WebcamAtrasada[], corrigir: boolean): ParteDaSincronia[] =>
   atrasadas.map((a) => ({
     inicio_seg: arredondar(a.inicio_seg),
@@ -232,8 +237,25 @@ export const partesDaWebcam = (atrasadas: WebcamAtrasada[], corrigir: boolean): 
     alvo: 'webcam',
   }));
 
-/** "cerca de 0,7 s atrasada": o décimo é o que a medida aguenta dizer. */
-export function dizerAtrasoDaWebcam(ms: number): string {
-  const segundos = (Math.abs(ms) / 1000).toFixed(1).replace('.', ',');
-  return `cerca de ${segundos} s ${ms > 0 ? 'atrasada' : 'adiantada'}`;
+/** O medido leva até uns 130 ms de erro: o décimo é o que ele aguenta dizer. */
+export const cercaDe = (ms: number) => `cerca de ${(Math.abs(ms) / 1000).toFixed(1).replace('.', ',')} s`;
+export const ladoDaVoz = (ms: number) => `${ms > 0 ? 'depois' : 'antes'} da voz`;
+export const dizerAtrasoDaWebcam = (ms: number) => `${cercaDe(ms)} ${ms > 0 ? 'atrasada' : 'adiantada'}`;
+
+/** O mesmo mínimo do backend (`domain/compartilhado/atraso_da_webcam.py`). */
+const LIVE_INTEIRA_MINIMO_MS = 300;
+
+export type RespostaDoApp = 'ja_corrigiu' | 'corrige' | 'pouco' | 'nao_corrige';
+
+/** O que o app faz com a live inteira atrasada (RN-56). Quem decide é o backend, em `proximo_bruto`. */
+export function respostaDoApp(
+  medida: Pick<SincroniaMedida, 'proximo_bruto' | 'bruto_corrigido'> | undefined,
+  atrasadas: WebcamAtrasada[],
+): RespostaDoApp {
+  const corrige = atrasadas.some((a) =>
+    medida?.proximo_bruto?.some((p) => cruzam(p, a) && p.atraso_ms === a.atraso_ms + a.ja_corrige_ms),
+  );
+  if (corrige) return medida?.bruto_corrigido ? 'ja_corrigiu' : 'corrige';
+  // No vídeo montado o atraso pode ser grande, e a emenda não o corrige (RN-69).
+  return atrasadas.every((a) => Math.abs(a.atraso_ms) < LIVE_INTEIRA_MINIMO_MS) ? 'pouco' : 'nao_corrige';
 }

@@ -267,8 +267,5 @@ def _descrever_sem_degrau(camada: dict) -> str:
     if not camada["conclusiva"]:
         return "sem sinal para medir"
     if passa_do_vies(camada["atraso_normal_ms"]):
-        return (
-            f"{camada['atraso_normal_ms']:+d} ms na live toda, sem trecho bom para comparar "
-            "(não corrijo sozinho)"
-        )
+        return f"{camada['atraso_normal_ms']:+d} ms na live toda, sem trecho bom para comparar"
     return "sincronizada"
