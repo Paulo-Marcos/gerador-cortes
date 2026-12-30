@@ -12,8 +12,9 @@ from __future__ import annotations
 
 import logging
 
-from app.domain.compartilhado.erros import PedidoInvalido
+from app.domain.compartilhado.erros import PedidoInvalido, ServicoExternoFalhou
 from app.domain.compartilhado.provider_ia import ProviderIA
+from app.infrastructure.causa_da_falha import ErroDoCli
 from app.services import metadados_short
 from app.services.tasks import fire_and_forget
 
@@ -51,13 +52,16 @@ async def _escrever(short_id: str) -> None:
 async def escrever_a_pedido(short_id: str, provider: ProviderIA | None) -> dict:
     """O botão "Escrever o post": reescreve, mas nunca ao mesmo tempo que o automático.
 
-    Levanta o que `gerar_post` levanta, e `PedidoInvalido` com um texto já em voo.
+    Levanta o que `gerar_post` levanta, `PedidoInvalido` com um texto já em voo e
+    `ServicoExternoFalhou` quando a IA não respondeu, para a tela dizer o motivo.
     """
     if short_id in _escrevendo:
         raise PedidoInvalido("A IA já está escrevendo o texto deste short. Espere ela terminar.")
     _comecar(short_id)
     try:
         return await metadados_short.gerar_post(short_id, provider)
+    except ErroDoCli as erro:
+        raise ServicoExternoFalhou(str(erro)) from erro
     finally:
         _escrevendo.discard(short_id)
 

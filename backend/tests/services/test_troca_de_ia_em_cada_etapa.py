@@ -20,13 +20,14 @@ from app.infrastructure import (
     disjuntor_ia,
 )
 from app.infrastructure.claude_cli_erros import ClaudeCliError, LimiteDoClaude
-from app.models import AvaliacaoBruto, Corte, MetadadoCorte, Projeto, Short
+from app.models import AvaliacaoBruto, Corte, MetadadoCorte, MetadadoShort, Projeto, Short
 from app.services import (
     avaliacao_bruto,
     capa_tiktok,
     depois_da_analise,
     metadados,
     novidades,
+    post_do_render,
     refazer_capitulos,
     shorts,
 )
@@ -293,6 +294,41 @@ async def test_a_capa_do_tiktok_com_as_duas_fora_diz_os_dois_motivos(banco, clis
     assert resposta.status_code == 502, resposta.text
     motivo = resposta.json()["detail"]
     assert "hit your limit" in motivo and "agy nao instalado" in motivo
+
+
+async def _um_short(banco) -> None:  # noqa: F811
+    await _um_corte(banco)
+    await banco.gravar(
+        Short(id="s1", corte_id="c1", numero=1, titulo_sugerido="Trecho manual #1", fim_seg=60.0),
+        MetadadoShort(id="ms1", short_id="s1", descricao_youtube="Escrita pelo operador"),
+    )
+
+
+@pytest.mark.asyncio
+async def test_o_texto_escrito_no_render_vem_da_outra_e_so_completa_o_que_falta(banco, clis):  # noqa: F811
+    """RN-91 com a RN-90: a reserva também não passa por cima do que o operador escreveu."""
+    await _um_short(banco)
+    clis.resposta = {"titulo": "Da outra IA", "descricao": "Da outra também"}
+
+    post_do_render.escrever_se_faltar("s1")
+    await esperar_o_fundo()
+
+    assert clis.chamadas == ["claude", "gemini"]
+    post = await post_do_render.ler("s1")
+    assert (post["titulo"], post["descricao"]) == ("Da outra IA", "Escrita pelo operador")
+
+
+@pytest.mark.asyncio
+async def test_o_post_pedido_no_botao_que_a_ia_nao_fez_diz_o_motivo(banco, clis):  # noqa: F811
+    """Sem tratamento, a tela dizia "O app não conseguiu falar com o backend"."""
+    await _um_short(banco)
+
+    async with cliente() as http:
+        resposta = await http.post("/api/shorts/s1/post/gerar", params={"provider": "claude"})
+
+    assert resposta.status_code == 502, resposta.text
+    assert "hit your limit" in resposta.json()["detail"]
+    assert clis.chamadas == ["claude"]
 
 
 # ─── os lotes de trechos: nenhum corte se perde ───────────────────────────────
