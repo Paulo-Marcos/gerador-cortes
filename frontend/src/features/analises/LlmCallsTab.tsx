@@ -152,7 +152,7 @@ export function LlmCallsTab() {
       <EstadoVazio
         icone="brain"
         titulo="Nenhuma chamada de IA registrada ainda"
-        descricao="A telemetria nasce quando você roda uma geração via Claude: análise, trechos, cenas, metadados ou capa."
+        descricao="A telemetria nasce quando você roda uma geração por IA: análise, trechos, cenas, metadados ou capa."
       />
     );
   }

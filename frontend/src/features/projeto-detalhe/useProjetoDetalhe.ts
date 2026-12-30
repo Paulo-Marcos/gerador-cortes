@@ -110,7 +110,7 @@ export function useAnalisarViaClaude(projetoId: string) {
   return useMutation({
     mutationFn: () => geracaoIaApi.analisarViaClaude(projetoId),
     onSuccess: (data) => {
-      notify(`Análise via Claude concluída: ${data.total_cortes ?? 0} corte(s).`, {
+      notify(`Análise concluída: ${data.total_cortes ?? 0} corte(s).`, {
         tone: 'success',
       });
       qc.invalidateQueries({ queryKey: exportStatusKey(projetoId) });
@@ -119,7 +119,7 @@ export function useAnalisarViaClaude(projetoId: string) {
       void esquecerLegendasDosCortes(qc);
     },
     onError: (error) => {
-      notify(mensagemErro(error, 'Erro na análise via Claude.'), {
+      notify(mensagemErro(error, 'Erro na análise por IA.'), {
         tone: 'error',
       });
     },

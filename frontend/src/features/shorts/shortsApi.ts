@@ -151,7 +151,7 @@ const paraOCorpoDoShort = (body: AtualizarShortBody) => body as Schema<'Atualiza
 
 const doCorte = (corteId: string) => ({ params: { path: { corte_id: corteId } } });
 const doShort = (shortId: string) => ({ params: { path: { short_id: shortId } } });
-const doShortComProvider = (shortId: string, provider: ProviderIA) => ({
+const doShortComProvider = (shortId: string, provider?: ProviderIA) => ({
   params: { path: { short_id: shortId }, query: { provider } },
 });
 
@@ -282,14 +282,14 @@ export const shortsApi = {
    * PATCH normal. O gancho e a promessa do short, e escolher por ele seria a
    * decisao mais editorial da tela tomada pela maquina.
    */
-  sugerirGanchos: (shortId: string, provider: ProviderIA = 'claude') =>
+  sugerirGanchos: (shortId: string, provider?: ProviderIA) =>
     dados(api.POST('/api/shorts/{short_id}/ganchos', doShortComProvider(shortId, provider))),
 
   /** D-565 (onda 3): o texto de publicacao gravado deste short. */
   obterPost: (shortId: string) => dados(api.GET('/api/shorts/{short_id}/post', doShort(shortId))),
 
   /** A IA escreve titulo, descricao e hashtags para o feed — e GRAVA. */
-  gerarPost: (shortId: string, provider: ProviderIA = 'claude') =>
+  gerarPost: (shortId: string, provider?: ProviderIA) =>
     dados(api.POST('/api/shorts/{short_id}/post/gerar', doShortComProvider(shortId, provider))),
 
   /** A ultima palavra sobre o texto e do operador. "" apaga o campo. */
@@ -307,7 +307,7 @@ export const shortsApi = {
   obterPromptDaCapa: (shortId: string) => dados(api.GET('/api/shorts/{short_id}/capa/prompt', doShort(shortId))),
 
   /** D-581: pede o prompt da arte ao capista. Leva minutos — e uma chamada de IA. */
-  gerarPromptDaCapa: (shortId: string, provider: ProviderIA = 'claude') =>
+  gerarPromptDaCapa: (shortId: string, provider?: ProviderIA) =>
     dados(api.POST('/api/shorts/{short_id}/capa/prompt', doShortComProvider(shortId, provider))),
 
   /** D-581: sobe a imagem desenhada como a capa deste short. */
@@ -393,7 +393,7 @@ export const shortsApi = {
     ),
 
   // D-524: o app escreve o prompt; quem desenha e o operador, no agente capista.
-  gerarPromptCapaTiktok: (corteId: string, provider: ProviderIA = 'claude') =>
+  gerarPromptCapaTiktok: (corteId: string, provider?: ProviderIA) =>
     dados(
       api.POST('/api/shorts/corte/{corte_id}/capa-tiktok/prompt', {
         params: { path: { corte_id: corteId }, query: { provider } },
@@ -445,7 +445,7 @@ export const shortsApi = {
   publicacoesDoCorte: (corteId: string) =>
     dados(api.GET('/api/shorts/corte/{corte_id}/publicacoes', doCorte(corteId))),
 
-  sugerirAgora: (corteId: string, provider: ProviderIA = 'claude') =>
+  sugerirAgora: (corteId: string, provider?: ProviderIA) =>
     dados(
       api.POST('/api/shorts/corte/{corte_id}/sugerir', {
         params: { path: { corte_id: corteId }, query: { provider } },

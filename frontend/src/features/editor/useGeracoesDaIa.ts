@@ -9,6 +9,7 @@ import { useToast } from '@/components/ui/toaster';
 import { geracaoIaApi } from '@/features/ia';
 import { invalidaCorte } from './useCortes';
 import { atualizarLegendasDoCorte } from '@/features/shorts/legendasDoCorte';
+import { useIaDaEtapa } from '@/lib/iaPorEtapa';
 import type { ProviderIA } from '@/lib/providerIa';
 import { mensagemErro } from '@/lib/mensagemErro';
 import { ErroDaApi } from '@/shared/api';
@@ -52,7 +53,7 @@ export function useStatusMetadadosClaude(
 export function useTrechosClaudeEmAndamento(corteId: string) {
   const mutations = useMutationState({
     filters: { mutationKey: trechosClaudeKey(corteId), exact: true, status: 'pending' },
-    select: (mutation) => mutation.state.variables as 'claude' | 'gemini',
+    select: (mutation) => mutation.state.variables as ProviderIA | undefined,
   });
   return { isPending: mutations.length > 0, provider: mutations[0] };
 }
@@ -80,7 +81,7 @@ export function useGerarTrechosClaude(corteId: string, projetoId?: string) {
   const { notify } = useToast();
   return useMutation({
     mutationKey: trechosClaudeKey(corteId),
-    mutationFn: (provider: 'claude' | 'gemini' = 'claude') => geracaoIaApi.gerarTrechosClaude(corteId, provider),
+    mutationFn: (provider?: ProviderIA) => geracaoIaApi.gerarTrechosClaude(corteId, provider),
     onSuccess: (data) => {
       notify(mensagemDosTrechosGerados(data), { tone: 'success' });
       invalidaCorte(qc, corteId, projetoId);
@@ -101,7 +102,7 @@ export function useGerarCenasClaude(corteId: string, projetoId?: string) {
   const { notify } = useToast();
   return useMutation({
     mutationKey: cenasClaudeKey(corteId),
-    mutationFn: (provider: 'claude' | 'gemini' = 'claude') => geracaoIaApi.gerarCenasClaude(corteId, provider),
+    mutationFn: (provider?: ProviderIA) => geracaoIaApi.gerarCenasClaude(corteId, provider),
     onSuccess: (data) => {
       notify(`${data.total_cenas} cena(s) gerada(s) via IA.`, { tone: 'success' });
       invalidaCorte(qc, corteId, projetoId);
@@ -131,7 +132,7 @@ const INTERVALO_LIVRE_MS = 5_000;
  * D-1037: as cenas deste corte estão sendo geradas? Duas fontes, porque cada uma
  * vê o que a outra não vê: a mutação responde no instante do clique e sabe o
  * provedor; o servidor é o único que vê a cadeia do bruto e sobrevive a recarregar
- * a página. A cadeia é sempre do Claude, daí o padrão.
+ * a página. A cadeia usa a IA da etapa (RN-89), daí o padrão.
  */
 export function useCenasEmGeracao(corteId: string, projetoId?: string) {
   const qc = useQueryClient();
@@ -147,8 +148,9 @@ export function useCenasEmGeracao(corteId: string, projetoId?: string) {
     refetchInterval: (query) =>
       query.state.data?.em_geracao ? INTERVALO_GERANDO_MS : INTERVALO_LIVRE_MS,
   });
+  const iaDaEtapa = useIaDaEtapa('cenas');
   const emGeracao = noClique.length > 0 || Boolean(noServidor.data?.em_geracao);
-  const provider: ProviderIA | null = emGeracao ? (noClique[0] ?? 'claude') : null;
+  const provider: ProviderIA | null = emGeracao ? (noClique[0] ?? iaDaEtapa) : null;
   return { emGeracao, provider };
 }
 
@@ -159,10 +161,10 @@ export function useGerarMetadadosClaude(corteId: string) {
   return useMutation({
     mutationKey: metadadosClaudeKey(corteId),
     // D-1043: o gesto do bruto preenche o que falta; "Também refazer" pede `substituir`.
-    mutationFn: (pedido: 'claude' | 'gemini' | { substituir: true } = 'claude') =>
-      typeof pedido === 'string'
-        ? geracaoIaApi.gerarMetadadosClaude(corteId, pedido)
-        : geracaoIaApi.regerarMetadadosClaude(corteId),
+    mutationFn: (pedido?: ProviderIA | { substituir: true }) =>
+      typeof pedido === 'object'
+        ? geracaoIaApi.regerarMetadadosClaude(corteId)
+        : geracaoIaApi.gerarMetadadosClaude(corteId, pedido),
     onSuccess: () => {
       notify('Metadados gerados via IA.', { tone: 'success' });
       qc.invalidateQueries({ queryKey: ['metadado', corteId] });

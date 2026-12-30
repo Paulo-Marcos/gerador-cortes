@@ -130,7 +130,7 @@ export function ThumbnailPadroesPage() {
           icone: 'brain',
           texto: 'Analisar padrões',
           forte: true,
-          ia: { emVoo, onGerar: (provider) => analise.mutate(provider) },
+          ia: { emVoo, etapa: 'padroes_de_thumbnail', onGerar: (provider) => analise.mutate(provider) },
         },
       ],
     },

@@ -58,7 +58,7 @@ export function useHistoricoAvaliacaoBruto(corteId: string | undefined, habilita
 export function useReavaliarBruto(corteId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (provider: ProviderIA = 'claude') =>
+    mutationFn: (provider?: ProviderIA) =>
       avaliacaoBrutoApi.reavaliar(corteId, provider),
     onSuccess: (avaliacao: AvaliacaoBruto) => {
       qc.setQueryData(avaliacaoBrutoKey(corteId), avaliacao);

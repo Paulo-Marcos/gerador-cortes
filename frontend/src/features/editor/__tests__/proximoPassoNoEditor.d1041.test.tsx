@@ -126,7 +126,7 @@ describe('D-1041 · o principal do editor, com o hook real', () => {
     tela.handleGerarBrutoPrincipal();
     await assentar();
     expect(h.gerarBruto).toHaveBeenCalledOnce();
-    expect(h.gerarMetadados).toHaveBeenCalledWith('claude');
+    expect(h.gerarMetadados).toHaveBeenCalledWith(undefined);
   });
 
   it.each<[string, () => void]>([

@@ -24,6 +24,7 @@ export function BotaoAnalisarLive({
   return (
     <AcaoDeIa
       rotulo="Analisar a live"
+      etapa="analise"
       icone="brain"
       rotuloEmVoo="analisando…"
       tamanho="md"

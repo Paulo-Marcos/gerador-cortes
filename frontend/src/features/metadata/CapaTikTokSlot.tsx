@@ -105,7 +105,7 @@ export function CapaTikTokSlot({
   };
 
   const escreverPrompt = useMutation({
-    mutationFn: (provider: ProviderIA = 'claude') =>
+    mutationFn: (provider?: ProviderIA) =>
       shortsApi.gerarPromptCapaTiktok(corteId, provider),
     onSuccess: aoTerminar,
     onError: (e) => setErro(mensagemErro(e, 'erro desconhecido')),
@@ -222,7 +222,7 @@ export function CapaTikTokSlot({
               </span>
               <AcaoDeIa
                 rotulo="Gerar prompt"
-                descricao="Gerar o prompt da arte da capa"
+                descricao="Gerar o prompt da arte da capa" etapa="capa_tiktok"
                 emVoo={promptEmVoo}
                 desabilitado={ocupado}
                 onGerar={(provider) => escreverPrompt.mutate(provider)}
