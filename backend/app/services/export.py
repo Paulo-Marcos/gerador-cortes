@@ -41,6 +41,7 @@ from app.services.bruto_progress import BrutoProgress
 from app.services.cenas_da_cadeia import gerar_cenas_da_cadeia
 from app.services.cenas_em_geracao import ReservaDeCenas, recusa_ao_bruto, reservar
 from app.services.ciclo_de_vida import marcar_corte
+from app.services.conferencia_do_bruto import conferir_o_bruto
 from app.services.export_bruto import _ExportBrutoMixin
 from app.services.export_bulk_queue import _ExportBulkQueueMixin
 from app.services.export_processamento import _ExportProcessamentoMixin
@@ -187,6 +188,7 @@ class ExportService(
                 _gravar_bruto_no_corte(corte, out_path, duracao_real, segmentos, remendo)
                 await db.commit()
                 _apagar_brutos_antigos(out_dir, out_path)
+            await conferir_o_bruto(corte, out_path)  # RN-56: em segundo plano
             BrutoProgress.marcar(corte_id, "render", "concluido")
 
             await _etapas_derivadas(
@@ -481,10 +483,8 @@ async def _etapas_derivadas(
 
 
 def _disparar_deteccao_de_segmentos(corte_id: str, out_path: Path) -> None:
-    # F-054: dispara detecção de mudanças de cena no bruto recém-gerado.
-    # Fire-and-forget — o usuário vê as sugestões aparecerem no painel de
-    # YT layout assim que o React Query refetch ler `segmentos_detectados`
-    # do banco. Falha é não-fatal: o botão manual ainda permite re-rodar.
+    # F-054: detecta as mudanças de cena do bruto em segundo plano. As sugestões aparecem no
+    # painel de layout quando a tela reler `segmentos_detectados`; se falhar, há o botão manual.
     try:
         from app.services.deteccao_segmentos import executar_deteccao_segmentos
 

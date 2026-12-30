@@ -73,8 +73,8 @@ async def test_muitos_trechos_com_a_mesma_correcao_sao_uma_parte_so(banco):
     antes, dentro = await _ler_com(banco, medida)
     assert (antes["inicio_seg"], antes["ja_corrige_ms"]) == (5500.0, 0)
     assert (dentro["fim_seg"], dentro["ja_corrige_ms"]) == (5700.0, 300)
-    # Entre os dois sobra só o trecho que sai do bruto.
-    assert dentro["inicio_seg"] - antes["fim_seg"] == 2.0
+    # A correção muda onde o atraso começa, e não na emenda do trecho.
+    assert antes["fim_seg"] == dentro["inicio_seg"] == 5600.0
 
 
 # ─── de onde vem o número ────────────────────────────────────────────────────

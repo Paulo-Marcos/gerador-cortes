@@ -63,7 +63,13 @@ export function PartesDaSincronia(props: Props) {
 
   return (
     <div className="mt-1 flex flex-col gap-2 border-t border-fio pt-2.5">
-      <AvisoDaWebcam medida={medida} partes={lista} ajusteInteiroMs={ajusteInteiroMs} onAcrescentar={acrescentar} />
+      <AvisoDaWebcam
+        medida={medida}
+        partes={lista}
+        ajusteInteiroMs={ajusteInteiroMs}
+        temBruto={Boolean(corte.arquivo_clip_path)}
+        onAcrescentar={acrescentar}
+      />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="m-0 text-pequeno font-semibold text-fg">Só uma parte está fora?</h4>
         <button

@@ -14,7 +14,6 @@ import { mensagemDaFalhaDoBruto } from '@/features/editor/editorEditState';
 import { finalVideoUrl, gradedVideoUrl, rawVideoBustedUrl } from '@/lib/api';
 import { mensagemErro } from '@/lib/mensagemErro';
 import { useToast } from '@/components/ui/toaster';
-import { Button } from '@/components/ui/button';
 import { ConfirmDialog, useConfirmacao } from '@/components/ui/confirm-dialog';
 import type { CenaRemotion } from '@/types/models';
 import type { PlayerHandle } from '@/features/editor/fase1/PlayerPanel';
@@ -22,16 +21,13 @@ import { EditorFase2 } from '@/features/editor/fase2/EditorFase2';
 import { criarRelogioDoPlayer } from '@/features/editor/fase2/relogioDoPlayer';
 import { useShortcuts, type ShortcutBinding } from '@/shared/atalhos/shortcuts';
 import { shortcutFromRegistry } from '@/shared/atalhos/shortcutsRegistry';
-import { Icon } from '@/upgrade/Icon';
-import { montarTira } from '@/upgrade/tiraDoCorte';
 import { BancadaChrome } from '@/features/editor/BancadaChrome';
-import { NotaDoBruto } from '@/features/editor/avaliacao/NotaDoBruto';
 import { brutoEmAndamento } from '@/features/editor/statusDoBruto';
 import { MetadadosDoCorteModal, statusMinimo } from '@/features/metadata/MetadadosDoCorteModal';
-import { TiraDoCorteAp } from '@/upgrade/TiraDoCorteAp';
 import { useWorkbenchQueueOptional } from '@/shared/filaGlobal/useWorkbenchQueue';
 import { rotuloCurtoProjeto } from '@/shared/filaGlobal/rotulo';
 import { RenderStepsModal } from './RenderStepsModal';
+import { TopoDaPos } from './TopoDaPos';
 import { CarregandoCenas, FalhaDaPos } from './esperaDaPos';
 
 // D-599: com a casca nova quem desenha a lista de cortes, a trilha e a barra
@@ -443,27 +439,17 @@ export function ScenesPostProductionPage() {
 
       <div className="flex h-full min-h-0 flex-col overflow-hidden">
 
-        {exportEntry && !foco ? (
-          // D-746: a mesma tira da lista de Cortes — o operador não precisa
-          // voltar à lista para saber se o corte tem capa e metadados. O
-          // painel de fases do render continua: ele diz o que ESTA execução
-          // roda; a tira diz o estado do corte.
-          <div className="flex flex-wrap items-center gap-2.5 px-0.5 pb-2">
-            <TiraDoCorteAp tira={montarTira(exportEntry, corte.status)} />
-            <span className="flex-1" />
-            <NotaDoBruto projetoId={projetoId} corteId={corte.id} brutoPronto={!brutoAusente} />
-            <Button
-              type="button"
-              variant="secundario"
-              size="pq"
-              onClick={() => setMetadataOpen(true)}
-              title="Metadados do corte — abre aqui, sem sair da Pós"
-            >
-              <Icon name="tags" />
-              Metadados
-            </Button>
-          </div>
-        ) : null}
+        {foco ? null : (
+          <TopoDaPos
+            projetoId={projetoId}
+            corte={corte}
+            status={exportEntry}
+            brutoPronto={!brutoAusente}
+            statusDoBruto={statusBruto.data?.status}
+            playerRef={playerRef}
+            onAbrirMetadados={() => setMetadataOpen(true)}
+          />
+        )}
 
         <div className="min-h-0 flex-1">
           <EditorFase2

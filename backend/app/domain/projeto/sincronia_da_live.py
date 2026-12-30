@@ -163,7 +163,7 @@ def medir_atraso_da_live_inteira(
     """O atraso da camada que nunca esteve certa, na convenção do `Degrau`; 0 se não se sustenta.
 
     É aproximado: sem trecho bom com que comparar, o viés do método não se desconta. Por
-    isso a RN-56 não o corrige, e a tela só avisa.
+    isso a RN-56 só o corrige a partir de 300 ms (`domain/compartilhado/atraso_da_webcam`).
 
     Um bloco forte sozinho aparece ao acaso numa live em que a webcam quase não fala. O nível
     precisa da maioria dos blocos fortes e de dois sem janela em comum: vizinhos repetem dois

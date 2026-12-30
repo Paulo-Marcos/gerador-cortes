@@ -34,6 +34,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.domain.compartilhado.time_convert import seg_to_hms
+from app.domain.projeto.correcao_da_webcam import PedacoDaCorrecao
 from app.infrastructure.render.imagem_adiantada import (
     FOLGA_MS,
     RECUO_MS,
@@ -70,15 +71,21 @@ class RemendoDaWebcam:
 
     - ``caixa_px``: (x, y, largura, altura) da webcam no quadro da fonte, em pixels pares.
     - ``atrasos_ms``: um por segmento, na mesma ordem. Positivo: imagem atrasada, e a
-      webcam vem do quadro de ``t + atraso``. Zero: a part sai como sempre saiu.
-    - ``por_parte``: um por segmento, só no corte com parte ajustada à mão (RN-64). ``None``:
-      a parte não toca o segmento, e vale o ``atrasos_ms``. Senão, é tudo o que muda nele,
-      com a correção automática já composta; vazio é "sai como está na live".
+      webcam vem do quadro de ``t + atraso``. Zero: a part sai como sempre saiu. É o do meio
+      do segmento, e vale para ele todo quando ``por_parte`` não diz outra coisa.
+    - ``por_parte``: um por segmento, só no corte com parte ajustada à mão (RN-64) ou com o
+      atraso mudando no meio de um segmento (RN-56). ``None``: vale o ``atrasos_ms``. Senão,
+      é tudo o que muda nele, com a correção automática já composta; vazio é "sai como está
+      na live".
+    - ``automatica``: a correção automática de cada segmento em pedaços, antes das partes à
+      mão, só quando ela muda no meio de algum. É para o registro do bruto: o corte usa o
+      ``por_parte``.
     """
 
     caixa_px: tuple[int, int, int, int]
     atrasos_ms: tuple[int, ...]
     por_parte: tuple[tuple[ImagemAdiantada, ...] | None, ...] = ()
+    automatica: tuple[tuple[PedacoDaCorrecao, ...], ...] = ()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
