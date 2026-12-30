@@ -20,7 +20,7 @@ import { PalcoComponentesSection } from './EdicaoDoPalco';
 import { ChannelForm, type ChannelFormValues } from './ChannelForm';
 import { EditorialScaffoldsSection } from './EditorialScaffoldsSection';
 import { EditorialSkillsSection } from './EditorialSkillsSection';
-import { EscalonamentoSection } from './EscalonamentoSection';
+import { HorariosComSugestoes } from './HorariosComSugestoes';
 import { FaixaDoShortSection } from './FaixaDoShortSection';
 import { MotivosDeExclusaoSection } from './MotivosDeExclusaoSection';
 import { PreRequisitosSection } from './PreRequisitosSection';
@@ -304,7 +304,7 @@ export function ChannelsPage() {
               {secao === 'scaffolds' && <EditorialScaffoldsSection />}
               {secao === 'prompts' && <PromptsUtilitariosSection />}
               {secao === 'pesos' && <RankingPesosSection />}
-              {secao === 'horarios' && <EscalonamentoSection />}
+              {secao === 'horarios' && <HorariosComSugestoes />}
             </>
           )}
 
