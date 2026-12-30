@@ -116,7 +116,7 @@ export function usePalcoDoModal({
     semLeitura: !rascunho,
     /** Não há palco para mostrar porque a leitura dele falhou. */
     ilegivel: !doCanal && !vigente && leitura.isError,
-    reler: () => void leitura.refetch(),
+    reler: (): void => void leitura.refetch(),
     /** Larga o rascunho: ele nasce de novo do que vale, quando houver leitura. */
     refazer: () => setRascunho(null),
     /** Esquece o que o corte (ou o projeto) ajustou: volta a valer o nível de cima. */
