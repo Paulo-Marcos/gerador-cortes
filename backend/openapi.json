@@ -9211,6 +9211,10 @@
             ],
             "title": "Id"
           },
+          "impedimento_da_capa": {
+            "title": "Impedimento Da Capa",
+            "type": "string"
+          },
           "is_fire": {
             "title": "Is Fire",
             "type": "boolean"
@@ -9270,6 +9274,10 @@
           "thumbnail_tiktok_path": {
             "title": "Thumbnail Tiktok Path",
             "type": "string"
+          },
+          "titulo_provisorio": {
+            "title": "Titulo Provisorio",
+            "type": "boolean"
           },
           "titulo_youtube": {
             "title": "Titulo Youtube",

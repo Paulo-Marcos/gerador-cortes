@@ -42,6 +42,10 @@ class MetadadoDoCorteResponse(RespostaComCamposOpcionais):
     avisos_dos_capitulos: list[str] | SkipJsonSchema[None] = None
     # RN-74: lista antiga ou torta, que o app acerta sozinho quando o corte é aberto.
     capitulos_a_consertar: bool | SkipJsonSchema[None] = None
+    # RN-33: o título é só a cópia do rótulo do corte, que o Fire faz antes da geração.
+    titulo_provisorio: bool | SkipJsonSchema[None] = None
+    # RN-33: por que o prompt da capa não pode ser gerado agora; vazio quando pode.
+    impedimento_da_capa: str | SkipJsonSchema[None] = None
     # Por que o app não conseguiu; vazio quando não tentou ou quando acertou.
     conserto_que_nao_deu: str | SkipJsonSchema[None] = None
     numero_serie: int | SkipJsonSchema[None] = None

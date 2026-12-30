@@ -2,17 +2,19 @@ import { geracaoIaApi } from '@/features/ia';
 import type { MetadadoCorte } from '@/types/models';
 import type { MetadadoPatch } from './api/metadados';
 
-type Textos = Pick<MetadadoCorte, 'titulo_youtube' | 'descricao_youtube'>;
+type Textos = Pick<MetadadoCorte, 'titulo_youtube' | 'descricao_youtube' | 'titulo_provisorio'>;
 
 /**
  * D-1043: com título e sem descrição, a IA completa e o título fica. Só com os dois
  * preenchidos há o que regerar, e regerar reescreve tudo: só aí há o que desfazer (D-746).
+ * RN-33: o nome provisório não é título, e completar já o troca.
  */
 export function estaCompleto(meta: Partial<Textos> | undefined): boolean {
-  return Boolean(meta?.titulo_youtube && meta?.descricao_youtube);
+  return Boolean(meta?.titulo_youtube && !meta.titulo_provisorio && meta.descricao_youtube);
 }
 
 export function rotuloDaGeracao(meta: Partial<Textos> | undefined): string {
+  if (meta?.titulo_provisorio) return 'Gerar metadados';
   return estaCompleto(meta) ? 'Regerar metadados' : 'Completar metadados';
 }
 

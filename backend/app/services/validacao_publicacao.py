@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from app.core.channel_paths import projetos_dir, resolver_do_projeto
 from app.database import AsyncSessionLocal
 from app.domain.corte.corte_mapper import cenas_fora_do_corte, extrair_cenas_remotion
+from app.domain.corte.metadado_corte import titulo_de_publicacao
 from app.infrastructure.ffmpeg_runner import probe_duracao
 from app.models import Corte, MetadadoCorte
 from app.services import capa_do_envio
@@ -36,6 +37,10 @@ from sqlalchemy import select
 
 # Mais de um minuto além do fim é tempo absoluto da live, não erro de borda.
 _EXCEDENTE_DE_TEMPO_ABSOLUTO_SEG = 60
+
+# O bloqueio do envio mostra só o rótulo da checagem: ele tem de dizer o que fazer.
+SEM_TITULO = "Título (o corte só tem o nome provisório: gere os metadados)"
+GERE_OS_METADADOS = "só há o nome provisório: gere os metadados antes de publicar"
 
 
 @dataclass
@@ -134,6 +139,8 @@ def _checar_cenas(cenas_raw: str | list | None) -> Checagem:
 
 def _checar_titulo(titulo: str | None) -> Checagem:
     t = (titulo or "").strip()
+    if t and not titulo_de_publicacao(t, ""):  # RN-33: "Corte manual #3" iria ao ar
+        return Checagem("titulo", SEM_TITULO, ok=False, detalhe=GERE_OS_METADADOS)
     return Checagem("titulo", "Título", ok=bool(t), detalhe="" if t else "título vazio")
 
 
