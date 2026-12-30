@@ -9,6 +9,7 @@ import {
 import { FILAS_KEY } from '@/features/shorts/FrasesDaFila';
 
 export const ESCALONAMENTO_KEY = ['escalonamento-publicacao'] as const;
+export const SUGESTOES_KEY = ['sugestoes-de-horario'] as const;
 
 export function useEscalonamento() {
   return useQuery({
@@ -25,6 +26,7 @@ export function useSalvarPublico() {
     onSuccess: (dados) => {
       qc.setQueryData(ESCALONAMENTO_KEY, dados);
       void qc.invalidateQueries({ queryKey: FILAS_KEY });
+      void qc.invalidateQueries({ queryKey: SUGESTOES_KEY });
     },
   });
 }
@@ -37,6 +39,7 @@ export function useSalvarDestino() {
     onSuccess: (dados) => {
       qc.setQueryData(ESCALONAMENTO_KEY, dados);
       void qc.invalidateQueries({ queryKey: FILAS_KEY });
+      void qc.invalidateQueries({ queryKey: SUGESTOES_KEY });
     },
   });
 }
@@ -48,6 +51,7 @@ export function useResetarEscalonamento() {
     onSuccess: (dados) => {
       qc.setQueryData(ESCALONAMENTO_KEY, dados);
       void qc.invalidateQueries({ queryKey: FILAS_KEY });
+      void qc.invalidateQueries({ queryKey: SUGESTOES_KEY });
     },
   });
 }

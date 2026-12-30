@@ -112,10 +112,18 @@ def resolver_referencia(
     *, db_path: Path | None = None, channel_id: str | None = None
 ) -> tuple[FaixaDoPublico, ...]:
     """As faixas do canal ativo — as gravadas, ou o padrão quando ele nunca mexeu."""
+    gravada = referencia_gravada(db_path=db_path, channel_id=channel_id)
+    return PADRAO_DO_PUBLICO if gravada is None else gravada
+
+
+def referencia_gravada(
+    *, db_path: Path | None = None, channel_id: str | None = None
+) -> tuple[FaixaDoPublico, ...] | None:
+    """As faixas que o canal gravou, ou `None` quando ele segue o padrão."""
     db, cid = _banco_e_canal(db_path, channel_id)
     gravado = escalonamento_store.ler(db, cid, CHAVE_PUBLICO)
     if gravado is None:
-        return PADRAO_DO_PUBLICO
+        return None
     return tuple(dict_para_faixa(f) for f in gravado.get("faixas", []))
 
 

@@ -2,7 +2,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { escalonamentoApi, type ControleDaFila } from '@/features/channels/api/escalonamento';
 import { FILAS_KEY } from '@/features/shorts/FrasesDaFila';
-import { ESCALONAMENTO_KEY } from './useEscalonamento';
+import { ESCALONAMENTO_KEY, SUGESTOES_KEY } from './useEscalonamento';
 
 export function useSalvarFila() {
   const qc = useQueryClient();
@@ -12,6 +12,7 @@ export function useSalvarFila() {
     onSuccess: (dados) => {
       qc.setQueryData(ESCALONAMENTO_KEY, dados);
       void qc.invalidateQueries({ queryKey: FILAS_KEY });
+      void qc.invalidateQueries({ queryKey: SUGESTOES_KEY });
     },
   });
 }

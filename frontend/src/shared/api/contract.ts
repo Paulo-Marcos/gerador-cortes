@@ -2274,6 +2274,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/editorial-skills/escalonamento/sugestoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ver Sugestoes
+         * @description Os horários sugeridos para cada rede, com a origem e o que a sustenta (RN-86).
+         */
+        get: operations["ver_sugestoes_api_editorial_skills_escalonamento_sugestoes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/editorial-skills/modelos-ia": {
         parameters: {
             query?: never;
@@ -7734,6 +7754,40 @@ export interface components {
             /** Nome */
             nome: string;
         };
+        /** DesempenhoDaHora */
+        DesempenhoDaHora: {
+            /** Fim */
+            fim: number;
+            /** Horas Usadas */
+            horas_usadas: number[];
+            /** Inicio */
+            inicio: number;
+            resultado: components["schemas"]["ResultadoDaFaixa"];
+        };
+        /**
+         * DesempenhoDoCanal
+         * @description `sem_base` e `hora_incerta` são vídeos medidos que ficaram fora da conta.
+         */
+        DesempenhoDoCanal: {
+            /** Dias */
+            dias: components["schemas"]["DesempenhoDosDias"][];
+            /** Dias Da Medida */
+            dias_da_medida: number;
+            /** Hora Incerta */
+            hora_incerta: number;
+            /** Horas */
+            horas: components["schemas"]["DesempenhoDaHora"][];
+            /** Sem Base */
+            sem_base: number;
+            /** Videos */
+            videos: number;
+        };
+        /** DesempenhoDosDias */
+        DesempenhoDosDias: {
+            /** Dias Da Semana */
+            dias_da_semana: number[];
+            resultado: components["schemas"]["ResultadoDaFaixa"];
+        };
         /** DesempenhoDosReels */
         DesempenhoDosReels: {
             /** Aguardando */
@@ -7748,7 +7802,7 @@ export interface components {
             mensagem: string;
             /** Sem Medida */
             sem_medida: number;
-            situacao: components["schemas"]["Situacao"];
+            situacao: components["schemas"]["app__services__desempenho_dos_reels__Situacao"];
             /** Ultima Leitura Em */
             ultima_leitura_em: string | null;
         };
@@ -8193,6 +8247,22 @@ export interface components {
             visiveis: {
                 [key: string]: boolean;
             };
+        };
+        /** EstudoExterno */
+        EstudoExterno: {
+            /** Fonte */
+            fonte: string;
+            /** Frequencia */
+            frequencia: string;
+            /**
+             * Lido Em
+             * Format: date
+             */
+            lido_em: string;
+            /** Resumo */
+            resumo: string;
+            /** Url */
+            url: string;
         };
         /** EtapaDaCadeiaResponse */
         EtapaDaCadeiaResponse: {
@@ -9648,6 +9718,11 @@ export interface components {
             /** Valor */
             valor: string;
         };
+        /**
+         * Origem
+         * @enum {string}
+         */
+        Origem: "canal" | "grade" | "grade_padrao" | "estudos";
         /** OutrosShorts */
         OutrosShorts: {
             /** Mantidos */
@@ -10903,6 +10978,23 @@ export interface components {
             riscado_index: number;
         };
         /**
+         * ResultadoDaFaixa
+         * @description `diferenca`, `minimo` e `maximo` em % sobre o conjunto; nulos sem amostra que baste.
+         */
+        ResultadoDaFaixa: {
+            /** Dias */
+            dias: number;
+            /** Diferenca */
+            diferenca: number | null;
+            /** Maximo */
+            maximo: number | null;
+            /** Minimo */
+            minimo: number | null;
+            situacao: components["schemas"]["app__domain__publicacao__desempenho_por_horario__Situacao"];
+            /** Videos */
+            videos: number;
+        };
+        /**
          * ResultadoDaPublicacao
          * @description Varia com o destino: a API do YouTube devolve o vídeo e a URL; o pacote
          *     manual, a pasta e os textos; os robôs assistidos somam o relatório deles.
@@ -11591,11 +11683,6 @@ export interface components {
              */
             status: "ok" | "nada_a_fazer";
         };
-        /**
-         * Situacao
-         * @enum {string}
-         */
-        Situacao: "sem_token" | "sem_conta" | "canal_trocado" | "conta_divergente" | "falta_permissao" | "token_recusado" | "limite_de_uso" | "falhou" | "ok";
         /** SituacaoDaCadeiaResponse */
         SituacaoDaCadeiaResponse: {
             /** Aguardando A Vez */
@@ -11864,6 +11951,21 @@ export interface components {
             /** Blocos */
             blocos: string[];
         };
+        /** SugestaoDoDestino */
+        SugestaoDoDestino: {
+            canal: components["schemas"]["DesempenhoDoCanal"] | null;
+            /** Destino */
+            destino: string;
+            estudo: components["schemas"]["EstudoExterno"];
+            /** Grade Aproximada */
+            grade_aproximada: boolean;
+            /** Maximo Hoje */
+            maximo_hoje: number | null;
+            /** Maximo Sugerido */
+            maximo_sugerido: number | null;
+            origem: components["schemas"]["Origem"];
+            parametros: components["schemas"]["ParametrosDoDestinoModel"];
+        };
         /**
          * SugestoesDeShortsResponse
          * @description Os candidatos que a IA propôs e, em `descartes`, por que recusou o resto.
@@ -11873,6 +11975,11 @@ export interface components {
             descartes: string[];
             /** Shorts */
             shorts: components["schemas"]["ShortResponse"][];
+        };
+        /** SugestoesResponse */
+        SugestoesResponse: {
+            /** Destinos */
+            destinos: components["schemas"]["SugestaoDoDestino"][];
         };
         /** SuspensaoResponse */
         SuspensaoResponse: {
@@ -12616,6 +12723,16 @@ export interface components {
             /** Views */
             views: number | null;
         };
+        /**
+         * Situacao
+         * @enum {string}
+         */
+        app__domain__publicacao__desempenho_por_horario__Situacao: "sem_dado" | "poucos_dados" | "sem_diferenca" | "acima" | "abaixo";
+        /**
+         * Situacao
+         * @enum {string}
+         */
+        app__services__desempenho_dos_reels__Situacao: "sem_token" | "sem_conta" | "canal_trocado" | "conta_divergente" | "falta_permissao" | "token_recusado" | "limite_de_uso" | "falhou" | "ok";
     };
     responses: never;
     parameters: never;
@@ -16694,6 +16811,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ver_sugestoes_api_editorial_skills_escalonamento_sugestoes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SugestoesResponse"];
                 };
             };
         };

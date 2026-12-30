@@ -9,6 +9,7 @@ router novo exigiria tocar `main.py`, travado.
   PUT  /destinos/{destino}     — grava os blocos de um destino
   PUT  /destinos/{destino}/fila — grava o controle da fila de um destino (RN-84)
   GET  /destinos/{destino}/sugestao — blocos espalhados pela janela forte
+  GET  /sugestoes              — os horários sugeridos por rede e a origem (RN-86)
   POST /reset/{chave}          — volta `publico`, um destino ou `fila:<destino>` ao padrão
 
 O router só traduz: a validação mora no domínio e sobe como `ErroDeDominio`
@@ -17,9 +18,14 @@ O router só traduz: a validação mora no domínio e sobe como `ErroDeDominio`
 
 from __future__ import annotations
 
+from datetime import date
+
+from app.domain.publicacao.desempenho_por_horario import Situacao
+from app.domain.publicacao.sugestao_de_horarios import Origem
+from app.services import sugestao_de_horarios
 from app.services.canal import escalonamento_settings
 from fastapi import APIRouter
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 router = APIRouter()
 
@@ -78,6 +84,75 @@ class SugestaoDeBlocosResponse(BaseModel):
     blocos: list[str]
 
 
+class ResultadoDaFaixa(BaseModel):
+    """`diferenca`, `minimo` e `maximo` em % sobre o conjunto; nulos sem amostra que baste."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    situacao: Situacao
+    videos: int
+    dias: int
+    diferenca: float | None
+    minimo: float | None
+    maximo: float | None
+
+
+class DesempenhoDaHora(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    inicio: int
+    fim: int
+    resultado: ResultadoDaFaixa
+    # Na faixa de várias horas, as que tiveram vídeo; das outras não se sabe nada.
+    horas_usadas: list[int]
+
+
+class DesempenhoDosDias(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    dias_da_semana: list[int]
+    resultado: ResultadoDaFaixa
+
+
+class DesempenhoDoCanal(BaseModel):
+    """`sem_base` e `hora_incerta` são vídeos medidos que ficaram fora da conta."""
+
+    videos: int
+    sem_base: int
+    hora_incerta: int
+    dias_da_medida: int
+    horas: list[DesempenhoDaHora]
+    dias: list[DesempenhoDosDias]
+
+
+class EstudoExterno(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    fonte: str
+    url: str
+    lido_em: date
+    resumo: str
+    frequencia: str
+
+
+class SugestaoDoDestino(BaseModel):
+    destino: str
+    parametros: ParametrosDoDestinoModel
+    origem: Origem
+    # A grade é a do YouTube: para as outras redes, só aproxima.
+    grade_aproximada: bool
+    # Nulo nas redes de que o app não lê desempenho.
+    canal: DesempenhoDoCanal | None
+    estudo: EstudoExterno
+    # RN-84: até quantos por dia com a fila grande; nulos com o controle da fila desligado.
+    maximo_hoje: int | None
+    maximo_sugerido: int | None
+
+
+class SugestoesResponse(BaseModel):
+    destinos: list[SugestaoDoDestino]
+
+
 def _para_response(descrito: escalonamento_settings.EscalonamentoDescrito) -> EscalonamentoResponse:
     return EscalonamentoResponse(
         faixas=[FaixaDoPublicoModel(**f) for f in descrito.faixas],
@@ -126,6 +201,37 @@ async def definir_fila(destino: str, body: ControleDaFilaModel):
 async def sugerir_blocos(destino: str):
     """Os mesmos N blocos do destino, realinhados à janela forte do público."""
     return {"blocos": escalonamento_settings.sugerir_blocos_do_canal(destino)}
+
+
+@router.get("/sugestoes", response_model=SugestoesResponse)
+async def ver_sugestoes():
+    """Os horários sugeridos para cada rede, com a origem e o que a sustenta (RN-86)."""
+    return SugestoesResponse(
+        destinos=[
+            SugestaoDoDestino(
+                destino=s.destino,
+                parametros=ParametrosDoDestinoModel(
+                    **escalonamento_settings.parametros_para_dict(s.parametros)
+                ),
+                origem=s.origem,
+                grade_aproximada=s.grade_aproximada,
+                canal=DesempenhoDoCanal(
+                    videos=s.canal.desempenho.videos,
+                    sem_base=s.canal.desempenho.sem_base,
+                    hora_incerta=s.canal.hora_incerta,
+                    dias_da_medida=s.canal.dias_da_medida,
+                    horas=[DesempenhoDaHora.model_validate(h) for h in s.canal.desempenho.horas],
+                    dias=[DesempenhoDosDias.model_validate(d) for d in s.canal.desempenho.dias],
+                )
+                if s.canal
+                else None,
+                estudo=EstudoExterno.model_validate(s.estudo),
+                maximo_hoje=s.maximo_hoje,
+                maximo_sugerido=s.maximo_sugerido,
+            )
+            for s in await sugestao_de_horarios.sugerir_por_rede()
+        ]
+    )
 
 
 @router.post("/reset/{chave}", response_model=EscalonamentoResponse)

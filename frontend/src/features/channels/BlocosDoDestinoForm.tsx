@@ -13,11 +13,15 @@ import type {
   DestinoEscalonado,
   ParametrosDoDestino,
 } from '@/features/channels/api/escalonamento';
+import type { SugestaoDoDestino } from '@/features/channels/api/sugestoes';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/upgrade/Icon';
+import { SugestaoDeHorarios } from './SugestaoDeHorarios';
 
 interface Props {
   destino: DestinoEscalonado;
+  /** RN-86: os horários sugeridos para esta rede, quando já se sabe. */
+  sugestao?: SugestaoDoDestino;
   diasDaSemana: string[];
   pending: boolean;
   onSave: (parametros: ParametrosDoDestino) => void;
@@ -43,6 +47,7 @@ export function parametrosValidos(p: ParametrosDoDestino): boolean {
 
 export function BlocosDoDestinoForm({
   destino,
+  sugestao,
   diasDaSemana,
   pending,
   onSave,
@@ -79,6 +84,17 @@ export function BlocosDoDestinoForm({
           padrão: {resumoDosParametros(destino.padrao)}
         </span>
       </div>
+
+      {sugestao && (
+        <SugestaoDeHorarios
+          rotulo={destino.rotulo}
+          atual={destino.parametros}
+          noFormulario={valores}
+          sugestao={sugestao}
+          diasDaSemana={diasDaSemana}
+          onUsar={setValores}
+        />
+      )}
 
       <BlocosDoDia
         blocos={valores.blocos}
@@ -119,21 +135,37 @@ export function BlocosDoDestinoForm({
         próximo dia ativo. "N em X horas e depois amanhã" é um bloco só com N itens e intervalo X/N.
       </p>
 
-      <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={onReset}
-          disabled={pending || !destino.personalizado}
-          className="inline-flex items-center gap-1 text-xs text-fg-2 hover:text-fg disabled:opacity-40"
-        >
-          <Icon name="rotate-ccw" />
-          Voltar ao padrão
-        </button>
-        <Button variant="secundario" type="submit" size="pq" disabled={pending || !valido}>
-          Salvar {destino.rotulo}
-        </Button>
-      </div>
+      <RodapeDoDestino
+        destino={destino}
+        pending={pending}
+        podeSalvar={valido}
+        onReset={onReset}
+      />
     </form>
+  );
+}
+
+function RodapeDoDestino({
+  destino,
+  pending,
+  podeSalvar,
+  onReset,
+}: Pick<Props, 'destino' | 'pending' | 'onReset'> & { podeSalvar: boolean }) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <button
+        type="button"
+        onClick={onReset}
+        disabled={pending || !destino.personalizado}
+        className="inline-flex items-center gap-1 text-xs text-fg-2 hover:text-fg disabled:opacity-40"
+      >
+        <Icon name="rotate-ccw" />
+        Voltar ao padrão
+      </button>
+      <Button variant="secundario" type="submit" size="pq" disabled={pending || !podeSalvar}>
+        Salvar {destino.rotulo}
+      </Button>
+    </div>
   );
 }
 
