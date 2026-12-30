@@ -326,6 +326,8 @@ async def gerar_prompt_thumbnail_via_claude(
             "provider": provider,
             **resultado,
         }
+    except ErroDeDominio:
+        raise  # a mensagem inteira, pelo tratador global
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:  # noqa: BLE001

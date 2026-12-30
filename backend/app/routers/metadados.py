@@ -2,7 +2,12 @@ import json
 
 from app.database import get_db
 from app.domain.compartilhado.provider_ia import ProviderIA
-from app.domain.corte.metadado_corte import lista_de_textos
+from app.domain.corte.metadado_corte import (
+    impedimento_da_capa,
+    lista_de_textos,
+    titulo_de_publicacao,
+    titulo_para_a_capa,
+)
 from app.models import Corte, MetadadoCorte
 from app.routers import metadados_schemas as esquemas
 from app.routers.errors import erro_interno
@@ -86,6 +91,11 @@ async def obter_metadado(corte_id: str, db: AsyncSession = Depends(get_db)):
         "avisos_dos_capitulos": avisos_da_tela(meta, corte),
         "conserto_que_nao_deu": conserto_que_nao_deu(meta),
         "capitulos_a_consertar": bool(corte and a_consertar(meta, corte)),
+        "titulo_provisorio": bool(meta.titulo_youtube)
+        and not titulo_de_publicacao(meta.titulo_youtube, ""),
+        "impedimento_da_capa": impedimento_da_capa(titulo_para_a_capa(corte, meta), meta.texto_capa)
+        if corte
+        else "",
         "capa_tiktok_fora_do_video": capa_tiktok_fora_do_video(meta, corte),
     }
 
@@ -161,6 +171,7 @@ async def toggle_fire(corte_id: str, db: AsyncSession = Depends(get_db)):
 @router.post("/corte/{corte_id}/gerar-thumbnail", response_model=MensagemDoCorteResponse)
 async def gerar_thumbnail(corte_id: str, db: AsyncSession = Depends(get_db)):
     """Gera thumbnail via Gemini Imagen a partir do prompt."""
+    await ThumbnailService.recusar_o_nome_provisorio(corte_id)
     fire_and_forget(ThumbnailService.gerar(corte_id), name=f"thumbnail-{corte_id[:8]}")
     return {"message": "Geração de thumbnail iniciada", "corte_id": corte_id}
 

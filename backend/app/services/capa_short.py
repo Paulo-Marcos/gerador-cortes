@@ -38,6 +38,7 @@ from app.database import AsyncSessionLocal
 from app.domain.compartilhado.erros import PedidoInvalido
 from app.domain.compartilhado.provider_ia import ProviderIA
 from app.domain.compartilhado.time_convert import seg_to_mmss
+from app.domain.corte.metadado_corte import prompt_da_capa_gravado
 from app.domain.short import segmentos_short
 from app.domain.short.capa_short import (
     encaixar_instante,
@@ -286,7 +287,7 @@ async def montar_contexto_da_capa(short_id: str) -> ContextoDaCapa:
             gancho_da_curadoria=short.gancho or "",
             duracao_humana=seg_to_mmss(duracao_da_janela(short)),
             texto_transcricao=_falas_em_texto(janela),
-            prompt_thumbnail=(meta_corte.prompt_thumbnail if meta_corte else "") or "",
+            prompt_thumbnail=prompt_da_capa_gravado(corte, meta_corte),
         )
 
 
@@ -309,22 +310,20 @@ async def obter_prompt(short_id: str) -> str:
 
 
 async def ler_prompt(short_id: str) -> dict:
-    """O prompt guardado e o que impede um novo, para a tela explicar no próprio botão.
-
-    O prompt que já saiu com o rótulo provisório dentro conta como não escrito (RN-91).
-    """
+    """O prompt guardado e o que impede um novo; o que leva o rótulo conta como não escrito."""
     prompt = await obter_prompt(short_id)
-    falta = await _impedimento(short_id)
-    return {"prompt": "" if cita_o_rotulo(prompt) else prompt, "impedimento": falta}
+    falta, nome = await _impedimento_e_nome(short_id)
+    return {"prompt": "" if cita_o_rotulo(prompt, nome) else prompt, "impedimento": falta}
 
 
-async def _impedimento(short_id: str) -> str:
+async def _impedimento_e_nome(short_id: str) -> tuple[str, str]:
     async with AsyncSessionLocal() as db:
         short = await db.get(Short, short_id)
         corte = await db.get(Corte, short.corte_id) if short else None
     if not short or not corte:
-        return ""
-    return impedimento_da_capa(short.gancho_tela, short.titulo_sugerido or corte.titulo_proposto)
+        return "", ""
+    nome = short.titulo_sugerido or corte.titulo_proposto or ""
+    return impedimento_da_capa(short.gancho_tela, nome), nome
 
 
 async def _escrever_prompt_da_capa(short_id: str, provider: ProviderIA) -> str:
@@ -412,7 +411,7 @@ async def gerar_prompt(short_id: str, provider: ProviderIA | None = None) -> str
     prompt utilizável).
     """
     provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.CAPA_DO_SHORT, provider)
-    if falta := await _impedimento(short_id):
+    if falta := (await _impedimento_e_nome(short_id))[0]:
         raise PedidoInvalido(falta)
     try:
         prompt = await _escrever_prompt_da_capa(short_id, provider)

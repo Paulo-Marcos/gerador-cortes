@@ -18,6 +18,7 @@ from app.core.logging import operational_error, operational_info
 from app.database import AsyncSessionLocal
 from app.domain.canal.variacao_prompt import strip_variation_tags
 from app.domain.compartilhado.erros import PedidoInvalido
+from app.domain.corte.metadado_corte import leva_o_rotulo
 from app.domain.corte.moldura_thumbnail import arquivos_da_moldura, nomes_das_molduras
 from app.infrastructure import gemini_client
 from app.infrastructure.imagem.moldura import emoldurar
@@ -348,6 +349,15 @@ class ThumbnailService:
 
         novo_tamanho = os.path.getsize(thumb_path)
         return {"message": f"Capa comprimida ({nota}). Novo tamanho: {novo_tamanho} bytes."}
+
+    @staticmethod
+    async def recusar_o_nome_provisorio(corte_id: str) -> None:
+        """Antes de pôr a imagem na fila: o prompt antigo pode ter saído com o rótulo (RN-33)."""
+        async with AsyncSessionLocal() as db:
+            corte = await db.get(Corte, corte_id)
+            meta = await db.scalar(select(MetadadoCorte).where(MetadadoCorte.corte_id == corte_id))
+        if corte and meta and leva_o_rotulo(meta.prompt_thumbnail, corte, meta):
+            raise PedidoInvalido("Este prompt leva um nome provisório. Gere o prompt de novo.")
 
     @staticmethod
     async def gerar(corte_id: str):

@@ -26,7 +26,7 @@ from pathlib import Path
 
 from app.core.channel_paths import projetos_dir, resolver_do_projeto
 from app.database import AsyncSessionLocal
-from app.domain.corte.metadado_corte import titulo_de_publicacao
+from app.domain.corte.metadado_corte import resumo_do_corte, titulo_de_publicacao
 from app.domain.publicacao.envio import EnvioIncerto, EnvioNaoLiberado
 from app.domain.publicacao.publicacao import (
     LIMITES,
@@ -414,7 +414,7 @@ async def montar_contexto_do_corte(corte_id: str) -> ContextoPublicacao:
             capa=await _capa_do_corte(db, corte),
             base=MetadadosBase(
                 titulo=await _titulo_do_corte(db, corte),
-                descricao=corte.resumo or "",
+                descricao=resumo_do_corte(corte),
                 hashtags=await _hashtags_do_corte(db, corte),
                 # O corte E o video longo: repetir o proprio link como CTA seria
                 # mandar o espectador de volta para onde ele ja esta.

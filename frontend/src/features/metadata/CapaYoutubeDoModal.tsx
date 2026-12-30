@@ -10,6 +10,7 @@ import { cortesApi } from '@/features/editor/api/cortes';
 import type { Corte } from '@/types/models';
 import { MODAL_ASIDE_BUTTON, ModalActionButton, ModalActionRow } from './modalPecas';
 import { ThumbnailAvaliacaoPanel } from './ThumbnailAvaliacaoPanel';
+import { CapaSemTituloDoCorte } from './TituloProvisorio';
 import type { EstadoDoCard } from './useMetadataCard';
 import { ICONE_DO_CONCEITO } from '@/upgrade/Icon';
 
@@ -46,18 +47,7 @@ export function CapaYoutubeDoModal({ card, cut }: { card: EstadoDoCard; cut: Cor
       <AvisoDeClaridade corteId={cut.id} capaUrl={thumbnailUrl ?? undefined} />
 
       <Passo titulo="1 · Prompt">
-        <ModalActionRow>
-          <AcaoDeIa
-            rotulo={promptReady ? 'Regerar prompt da capa' : 'Gerar prompt da capa'}
-            etapa="thumbnail"
-            emVoo={card.promptCapaEmVoo}
-            onGerar={(provider) => card.generatePromptThumbnailClaude.mutate(provider)}
-            aparencia="sala-escura"
-          />
-          <ModalActionButton icon="palette" onClick={() => card.setManualKind('thumbnail-agent-livre')}>
-            Manual
-          </ModalActionButton>
-        </ModalActionRow>
+        <GerarOPrompt card={card} />
         {/* F-058: influência manual do editor no prompt desta capa. */}
         <ThumbnailHintsEditor
           corteId={cut.id}
@@ -114,6 +104,24 @@ export function CapaYoutubeDoModal({ card, cut }: { card: EstadoDoCard; cut: Cor
       {/* D-066: avaliação do par prompt+imagem (histórico de qualidade). */}
       {promptReady && <ThumbnailAvaliacaoPanel corteId={cut.id} />}
     </div>
+  );
+}
+
+function GerarOPrompt({ card }: { card: EstadoDoCard }) {
+  if (card.meta?.impedimento_da_capa) return <CapaSemTituloDoCorte card={card} />;
+  return (
+    <ModalActionRow>
+      <AcaoDeIa
+        rotulo={card.promptReady ? 'Regerar prompt da capa' : 'Gerar prompt da capa'}
+        etapa="thumbnail"
+        emVoo={card.promptCapaEmVoo}
+        onGerar={(provider) => card.generatePromptThumbnailClaude.mutate(provider)}
+        aparencia="sala-escura"
+      />
+      <ModalActionButton icon="palette" onClick={() => card.setManualKind('thumbnail-agent-livre')}>
+        Manual
+      </ModalActionButton>
+    </ModalActionRow>
   );
 }
 

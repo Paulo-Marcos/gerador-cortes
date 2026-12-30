@@ -31,6 +31,7 @@ from app.database import AsyncSessionLocal
 from app.domain.compartilhado.erros import NaoEncontrado
 from app.domain.compartilhado.provider_ia import ProviderIA
 from app.domain.compartilhado.time_convert import seg_to_hms_short, seg_to_mmss
+from app.domain.corte.metadado_corte import titulo_do_corte
 from app.domain.short import gancho_short, legenda_short, segmentos_short
 from app.domain.short.arranjo_short import de_chave as arranjo_de_chave
 from app.domain.short.cenas_short_ia import recortar_transcricao_varios
@@ -77,8 +78,7 @@ async def montar_contexto(corte_id: str) -> ContextoShorts:
     """Reúne o que o garimpeiro precisa ver: a transcrição do bruto com `[MM:SS]`.
 
     Levanta `LookupError` quando o corte não existe e `ValueError` quando não há
-    transcrição final — sem ela não há bruto de onde recortar, e mandar prompt
-    vazio só produziria candidatos inventados.
+    transcrição final: prompt vazio só produziria candidatos inventados.
 
     A fala e o `bruto` do contexto são lidos na mesma sessão: a resposta da IA vem
     no tempo daquele bruto, e é dele que a janela é convertida se ele for trocado.
@@ -97,7 +97,7 @@ async def montar_contexto(corte_id: str) -> ContextoShorts:
         return ContextoShorts(
             corte_id=corte.id,
             projeto_id=corte.projeto_id,
-            titulo=corte.titulo_proposto or "",
+            titulo=titulo_do_corte(corte),
             tema_central=corte.tema_central or "",
             duracao_seg=round(_duracao_do_bruto(corte, transcricao), 2),
             texto_transcricao=montar_texto_transcricao(transcricao),
