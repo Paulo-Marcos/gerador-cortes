@@ -5,7 +5,8 @@ Só lê e devolve; quem aceita a sugestão é o operador, na tela de Canais.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import datetime
 
 from app.domain.compartilhado.plataforma import Plataforma
 from app.domain.publicacao.escalonamento import (
@@ -15,6 +16,7 @@ from app.domain.publicacao.escalonamento import (
 )
 from app.domain.publicacao.estudos_de_horario import ESTUDOS, Estudo
 from app.domain.publicacao.frente_ao_canal import TipoDeVideo
+from app.domain.publicacao.ritmo_da_fila import FilaVizinha, ritmo_possivel
 from app.domain.publicacao.sugestao_de_horarios import Origem, sugerir_horarios
 from app.services import desempenho_por_horario
 from app.services.canal import escalonamento_settings
@@ -34,6 +36,24 @@ class SugestaoDaRede:
     grade_aproximada: bool
     canal: LeituraDoCanal | None
     estudo: Estudo
+    # Com a fila grande (RN-84), até quantos por dia cabem; nulos com o controle desligado.
+    maximo_hoje: int | None
+    maximo_sugerido: int | None
+
+
+def _maximo_com_a_fila_grande(
+    ritmo: ParametrosDoDestino, atual: ParametrosDoDestino, outra: ParametrosDoDestino | None
+) -> int | None:
+    """Até onde o ritmo sobe com estes blocos: blocos próximos não deixam vaga para os extras."""
+    if atual.fila is None:
+        return None
+    return ritmo_possivel(
+        atual.fila.maximo_por_dia,
+        replace(ritmo, fila=atual.fila),
+        escalonamento_settings.resolver_referencia(),
+        agora=datetime.now().astimezone(),
+        vizinha=FilaVizinha(parametros=outra),
+    )
 
 
 async def _ler_o_canal(destino: str) -> LeituraDoCanal | None:
@@ -49,15 +69,17 @@ async def sugerir_por_rede() -> list[SugestaoDaRede]:
     sugestoes = []
     for destino in DESTINOS_ESCALONADOS:
         canal = await _ler_o_canal(destino)
-        outra = _OUTRA_FILA_DA_CONTA.get(destino)
+        atual = escalonamento_settings.resolver_parametros(destino)
+        par = _OUTRA_FILA_DA_CONTA.get(destino)
+        outra = escalonamento_settings.resolver_parametros(par) if par else None
         sugestao = sugerir_horarios(
-            escalonamento_settings.resolver_parametros(destino),
+            atual,
             estudo=ESTUDOS[destino].faixas,
             grade=grade,
             # Lida no YouTube: nas outras redes, o estudo da própria rede diz mais.
             grade_padrao=PADRAO_DO_PUBLICO if destino in _FORMATO_NO_YOUTUBE else None,
             desempenho=canal.desempenho if canal else None,
-            outra_fila=escalonamento_settings.resolver_parametros(outra) if outra else None,
+            outra_fila=outra,
         )
         sugestoes.append(
             SugestaoDaRede(
@@ -67,6 +89,8 @@ async def sugerir_por_rede() -> list[SugestaoDaRede]:
                 grade_aproximada=destino not in _FORMATO_NO_YOUTUBE,
                 canal=canal,
                 estudo=ESTUDOS[destino],
+                maximo_hoje=_maximo_com_a_fila_grande(atual, atual, outra),
+                maximo_sugerido=_maximo_com_a_fila_grande(sugestao.parametros, atual, outra),
             )
         )
     return sugestoes

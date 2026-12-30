@@ -15038,6 +15038,28 @@
             "title": "Grade Aproximada",
             "type": "boolean"
           },
+          "maximo_hoje": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximo Hoje"
+          },
+          "maximo_sugerido": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximo Sugerido"
+          },
           "origem": {
             "$ref": "#/components/schemas/Origem"
           },
@@ -15051,7 +15073,9 @@
           "origem",
           "grade_aproximada",
           "canal",
-          "estudo"
+          "estudo",
+          "maximo_hoje",
+          "maximo_sugerido"
         ],
         "title": "SugestaoDoDestino",
         "type": "object"

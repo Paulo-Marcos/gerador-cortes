@@ -11957,6 +11957,10 @@ export interface components {
             estudo: components["schemas"]["EstudoExterno"];
             /** Grade Aproximada */
             grade_aproximada: boolean;
+            /** Maximo Hoje */
+            maximo_hoje: number | null;
+            /** Maximo Sugerido */
+            maximo_sugerido: number | null;
             origem: components["schemas"]["Origem"];
             parametros: components["schemas"]["ParametrosDoDestinoModel"];
         };

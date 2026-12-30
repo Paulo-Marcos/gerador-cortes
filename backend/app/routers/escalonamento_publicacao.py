@@ -142,6 +142,9 @@ class SugestaoDoDestino(BaseModel):
     # Nulo nas redes de que o app não lê desempenho.
     canal: DesempenhoDoCanal | None
     estudo: EstudoExterno
+    # RN-84: até quantos por dia com a fila grande; nulos com o controle da fila desligado.
+    maximo_hoje: int | None
+    maximo_sugerido: int | None
 
 
 class SugestoesResponse(BaseModel):
@@ -221,6 +224,8 @@ async def ver_sugestoes():
                 if s.canal
                 else None,
                 estudo=EstudoExterno.model_validate(s.estudo),
+                maximo_hoje=s.maximo_hoje,
+                maximo_sugerido=s.maximo_sugerido,
             )
             for s in await sugestao_de_horarios.sugerir_por_rede()
         ]

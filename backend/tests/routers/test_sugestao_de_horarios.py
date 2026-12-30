@@ -177,3 +177,20 @@ async def test_os_reels_medidos_mandam_na_sugestao_do_instagram(client, fabrica,
     assert (rede["canal"]["videos"], rede["canal"]["dias_da_medida"]) == (140, 7)
     # A grade do público continua sendo a do YouTube.
     assert rede["grade_aproximada"] is True
+
+
+@pytest.mark.asyncio
+async def test_diz_ate_onde_a_fila_grande_sobe_hoje_e_com_a_sugestao(client):
+    redes = await _sugestoes(client)
+    # Blocos dos longos a cada 90 min não deixam vaga para extras a 60 (RN-84).
+    assert {n: (r["maximo_hoje"], r["maximo_sugerido"]) for n, r in redes.items()} == {
+        "youtube": (12, 8),
+        "youtube_shorts": (5, 5),
+        "tiktok": (5, 5),
+        "tiktok_horizontal": (5, 5),
+        "instagram_reels": (5, 5),
+    }
+    fila = (await client.get(RAIZ)).json()["destinos"][0]["fila"]
+    await client.put(f"{RAIZ}/destinos/youtube/fila", json={**fila, "ligado": False})
+    longos = (await _sugestoes(client))["youtube"]
+    assert (longos["maximo_hoje"], longos["maximo_sugerido"]) == (None, None)
