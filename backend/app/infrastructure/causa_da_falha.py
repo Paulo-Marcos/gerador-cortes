@@ -75,7 +75,8 @@ _PADROES_DE_SEGREDO: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\b(?:gh[pousr]_|github_pat_)\w{16,}"), OCULTO),
     (re.compile(r"\beyJ[\w-]{8,}\.[\w-]+(?:\.[\w-]*)?"), OCULTO),
     # O e-mail da conta. O fim em letras poupa a versão de um pacote (`claude-code@2.1.330`).
-    (re.compile(r"[\w.+-]{1,64}(?:@|%40)(?:[\w-]{1,63}\.){1,5}[A-Za-z]{2,}"), OCULTO),
+    # Uma busca por palavra (`(?<!` e `++`): recomeçar a cada letra pesava na saída enorme.
+    (re.compile(r"(?<![\w.+-])[\w.+-]++(?:@|%40)(?:[\w-]{1,63}\.){1,5}[A-Za-z]{2,}"), OCULTO),
 )
 _PARECE_SEGREDO = re.compile(
     r"token|secret|senha|password|api_?key|auth_|credential", re.IGNORECASE

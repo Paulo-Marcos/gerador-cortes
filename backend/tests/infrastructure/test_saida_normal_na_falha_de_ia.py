@@ -65,6 +65,10 @@ def test_com_as_duas_saidas_nenhuma_empurra_a_outra_para_fora(modulo, tmp_path, 
     [
         ("Conta fulano.de+tal@exemplo.com.br sem cota", "Conta [oculto] sem cota"),
         ("login?hint", "login?hint"),
+        # A palavra inteira de uma vez: sobrar o começo é sinal de busca recomeçada letra a letra.
+        ("a" * 100 + "@exemplo.com", "[oculto]"),
+        ("https://x.com/?conta=fulano@exemplo.com", "https://x.com/?[oculto]"),
+        ("<fulano@exemplo.com>,beltrano@exemplo.com", "<[oculto]>,[oculto]"),
         ("conta fulano%40exemplo.com", "conta [oculto]"),
         ("pacote claude-code@2.1.330 instalado", "pacote claude-code@2.1.330 instalado"),
     ],
