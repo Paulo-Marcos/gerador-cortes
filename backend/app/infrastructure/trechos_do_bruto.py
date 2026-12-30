@@ -28,10 +28,13 @@ class SincroniaAplicada:
 
     - ``partes``: as ajustadas à mão, recortadas nos trechos do bruto.
     - ``webcam``: os trechos em que a correção automática da webcam entrou.
+    - ``webcam_ms``: quanto ela andou em cada um deles, na mesma ordem. ``None`` no bruto de
+      antes deste campo, que corrigia só o degrau do meio de cada trecho.
     """
 
     partes: list[dict[str, Any]]
     webcam: list[list[float]]
+    webcam_ms: list[int] | None = None
 
 
 def arquivo_do_registro(bruto: Path) -> Path:
@@ -100,6 +103,11 @@ def ler_sincronia(bruto: Path) -> SincroniaAplicada | None:
     try:
         dados = json.loads(arquivo_do_registro(bruto).read_text(encoding="utf-8"))
         aplicada = dados["sincronia"]
-        return SincroniaAplicada(list(aplicada["partes"]), list(aplicada["webcam"]))
+        ms = aplicada.get("webcam_ms")
+        return SincroniaAplicada(
+            list(aplicada["partes"]),
+            list(aplicada["webcam"]),
+            None if ms is None else [int(m) for m in ms],
+        )
     except (OSError, ValueError, KeyError, TypeError):
         return None

@@ -8,7 +8,8 @@ operador vê: onde a câmera ou a tela saiu de sincronia e o que o bruto faz a r
 from __future__ import annotations
 
 import json
-from itertools import groupby
+from dataclasses import asdict
+from itertools import chain, groupby
 from pathlib import Path
 from typing import Any
 
@@ -16,8 +17,10 @@ from app.core.channel_paths import resolver_do_projeto
 from app.database import AsyncSessionLocal
 from app.domain.compartilhado.erros import NaoEncontrado
 from app.domain.corte.segment_calculator import mesclar_desvios_sobrepostos
+from app.domain.projeto.correcao_da_webcam import PedacoDaCorrecao
 from app.domain.projeto.sincronia_da_live import ler_degraus
 from app.infrastructure import trechos_do_bruto
+from app.infrastructure.trechos_do_bruto import SincroniaAplicada
 from app.models import Corte, Projeto
 from app.services.export import (
     _desvios_do_corte,
@@ -25,7 +28,12 @@ from app.services.export import (
     _segmentos_do_bruto,
 )
 from app.services.sincronia_da_live import VERSAO
-from app.services.sincronia_do_bruto import listar_atrasos_da_webcam, obter_recortes_das_camadas
+from app.services.sincronia_do_bruto import (
+    ler_partes_do_corte,
+    listar_correcao_da_webcam,
+    listar_onde_a_automatica_vale,
+    obter_recortes_das_camadas,
+)
 
 _CANVAS = (1920, 1080)
 
@@ -41,15 +49,47 @@ async def obter_sincronia_do_corte(corte_id: str) -> dict[str, Any]:
         if corte is None or projeto is None:
             raise NaoEncontrado("Corte não encontrado")
         medida = _ler_medida(projeto)
+        automatica = _listar_correcao(corte, projeto, medida)
         return {
             "medida": _descrever_medida(medida),
             "caixas": {
                 nome: _em_fracoes(recorte)
                 for nome, recorte in obter_recortes_das_camadas(corte, projeto).items()
             },
-            "automaticas": _listar_automaticas(corte, projeto, medida) if medida else [],
+            "automaticas": _listar_automaticas(corte, projeto, medida, automatica)
+            if medida
+            else [],
             "webcam_atrasada": _listar_webcam_atrasada(corte, projeto, medida),
+            "proximo_bruto": [asdict(p) for do_trecho in automatica for p in do_trecho],
+            "bruto_corrigido": _ja_saiu_corrigido(corte, automatica),
         }
+
+
+def _listar_segmentos(corte: Corte, projeto: Projeto) -> list[tuple[float, float]]:
+    inicio, fim = _intervalo_dentro_do_video(corte, projeto)
+    desvios = mesclar_desvios_sobrepostos(_desvios_do_corte(corte, corte.id))
+    return _segmentos_do_bruto(corte, inicio, fim, desvios)
+
+
+def _listar_correcao(
+    corte: Corte, projeto: Projeto, medida: dict[str, Any] | None
+) -> tuple[tuple[PedacoDaCorrecao, ...], ...]:
+    """O que o próximo bruto corrige sozinho, sem contar as partes à mão, que a tela desconta."""
+    if medida is None or projeto.video_montado:
+        return ()
+    por_trecho = listar_correcao_da_webcam(medida, _listar_segmentos(corte, projeto))
+    return tuple(tuple(p for p in do_trecho if p.atraso_ms) for do_trecho in por_trecho)
+
+
+def _ja_saiu_corrigido(corte: Corte, automatica: tuple[tuple[PedacoDaCorrecao, ...], ...]) -> bool:
+    """Se o bruto no disco já traz esta mesma correção: refazê-lo não mudaria a webcam."""
+    aplicada = _ler_o_aplicado(corte)
+    vale = listar_onde_a_automatica_vale(automatica, ler_partes_do_corte(corte))
+    if aplicada is None or not vale:
+        return False
+    return [[p.inicio_seg, p.fim_seg] for p in vale] == aplicada.webcam and [
+        p.atraso_ms for p in vale
+    ] == aplicada.webcam_ms
 
 
 def _listar_webcam_atrasada(
@@ -58,7 +98,8 @@ def _listar_webcam_atrasada(
     """Onde o corte vem de uma live com a webcam atrasada do começo ao fim (RN-56).
 
     No vídeo montado, uma por passagem: cada live tem o seu atraso, e a emenda já gravou a
-    correção dos degraus. Na live, uma por correção: `ja_corrige_ms` é o que o bruto faz ali.
+    correção dos degraus. Na live, uma por correção: `ja_corrige_ms` é o que o bruto faz ali
+    se o operador recusar a correção da live inteira.
     """
     inicio, fim = _intervalo_dentro_do_video(corte, projeto)
     if projeto.video_montado:
@@ -69,16 +110,15 @@ def _listar_webcam_atrasada(
         ]
     if medida is None or not (atraso_ms := medida["camadas"]["webcam"].get("atraso_da_live_ms")):
         return []
-    desvios = mesclar_desvios_sobrepostos(_desvios_do_corte(corte, corte.id))
-    segmentos = sorted(_segmentos_do_bruto(corte, inicio, fim, desvios))
-    corrigidos = zip(segmentos, listar_atrasos_da_webcam(medida, segmentos), strict=True)
+    segmentos = sorted(_listar_segmentos(corte, projeto))
+    por_trecho = listar_correcao_da_webcam(medida, segmentos, com_a_live_inteira=False)
     # Os trechos vizinhos com a mesma correção são um só: o que sai do bruto entre eles não
     # precisa de parte, e um corte aceita poucas.
     vizinhos = [
-        (ja_corrige_ms, [segmento for segmento, _ in grupo])
-        for ja_corrige_ms, grupo in groupby(corrigidos, key=lambda par: par[1])
+        (ja_corrige_ms, list(grupo))
+        for ja_corrige_ms, grupo in groupby(chain(*por_trecho), key=lambda p: p.atraso_ms)
     ]
-    return [_atrasada(g[0][0], g[-1][1], atraso_ms, ja) for ja, g in vizinhos]
+    return [_atrasada(g[0].inicio_seg, g[-1].fim_seg, atraso_ms, ja) for ja, g in vizinhos]
 
 
 def _atrasada(inicio: float, fim: float, atraso_ms: int, ja_corrige_ms: int) -> dict[str, Any]:
@@ -115,13 +155,14 @@ def _em_fracoes(recorte: dict[str, Any]) -> dict[str, float]:
 
 
 def _listar_automaticas(
-    corte: Corte, projeto: Projeto, medida: dict[str, Any]
+    corte: Corte,
+    projeto: Projeto,
+    medida: dict[str, Any],
+    automatica: tuple[tuple[PedacoDaCorrecao, ...], ...],
 ) -> list[dict[str, Any]]:
     inicio, fim = _intervalo_dentro_do_video(corte, projeto)
-    desvios = mesclar_desvios_sobrepostos(_desvios_do_corte(corte, corte.id))
-    segmentos = _segmentos_do_bruto(corte, inicio, fim, desvios)
-    atrasos = listar_atrasos_da_webcam(medida, segmentos)
-    no_bruto = _ler_webcam_do_bruto(corte)
+    aplicada = _ler_o_aplicado(corte)
+    no_bruto = aplicada.webcam if aplicada else []
     achadas = []
     for camada, medido in medida["camadas"].items():
         if not medido["conclusiva"]:
@@ -131,32 +172,34 @@ def _listar_automaticas(
             if ate <= de:
                 continue
             corrigidos = [
-                segmento
-                for segmento, atraso in zip(segmentos, atrasos, strict=True)
+                p
+                for p in chain(*automatica)
                 if camada == "webcam"
-                and atraso
-                and degrau.inicio_seg <= sum(segmento) / 2 < degrau.fim_seg
+                and degrau.inicio_seg <= (p.inicio_seg + p.fim_seg) / 2 < degrau.fim_seg
             ]
             achadas.append(
                 {
                     "camada": camada,
                     "inicio_seg": de,
                     "fim_seg": ate,
-                    "atraso_ms": degrau.atraso_ms,
-                    "trechos": [{"inicio_seg": i, "fim_seg": f} for i, f in corrigidos],
+                    # Com a live inteira atrasada, o total ali: é quanto o bruto anda, e é
+                    # o que a parte à mão tem de repor.
+                    "atraso_ms": corrigidos[0].atraso_ms if corrigidos else degrau.atraso_ms,
+                    "trechos": [
+                        {"inicio_seg": p.inicio_seg, "fim_seg": p.fim_seg} for p in corrigidos
+                    ],
                     "no_bruto": camada == "webcam" and _cruza(no_bruto, de, ate),
                 }
             )
     return sorted(achadas, key=lambda a: (a["inicio_seg"], a["camada"]))
 
 
-def _ler_webcam_do_bruto(corte: Corte) -> list[list[float]]:
-    """Os pedaços que o bruto no disco já traz corrigidos; vazio sem bruto ou sem registro."""
+def _ler_o_aplicado(corte: Corte) -> SincroniaAplicada | None:
+    """O que o bruto no disco já traz corrigido; `None` sem bruto ou sem registro."""
     if not corte.arquivo_clip_path:
-        return []
+        return None
     bruto = Path(resolver_do_projeto(corte.arquivo_clip_path, corte.projeto_id))
-    aplicada = trechos_do_bruto.ler_sincronia(bruto) if bruto.is_file() else None
-    return aplicada.webcam if aplicada else []
+    return trechos_do_bruto.ler_sincronia(bruto) if bruto.is_file() else None
 
 
 def _cruza(pedacos: list[list[float]], inicio: float, fim: float) -> bool:

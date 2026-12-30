@@ -3481,6 +3481,58 @@
         "title": "ConferenciaDasCenasResponse",
         "type": "object"
       },
+      "ConferenciaDoBruto": {
+        "description": "A correção automática que o bruto trouxe, e se ele ficou no tempo (RN-56).",
+        "properties": {
+          "aplicado_ms": {
+            "title": "Aplicado Ms",
+            "type": "integer"
+          },
+          "situacao": {
+            "enum": [
+              "conferindo",
+              "no_tempo",
+              "fora",
+              "nao_deu"
+            ],
+            "title": "Situacao",
+            "type": "string"
+          },
+          "sobra_ms": {
+            "title": "Sobra Ms",
+            "type": "integer"
+          },
+          "trecho_na_live_seg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trecho Na Live Seg"
+          },
+          "trecho_seg": {
+            "title": "Trecho Seg",
+            "type": "number"
+          },
+          "visto": {
+            "title": "Visto",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "situacao",
+          "aplicado_ms",
+          "sobra_ms",
+          "trecho_seg",
+          "trecho_na_live_seg",
+          "visto"
+        ],
+        "title": "ConferenciaDoBruto",
+        "type": "object"
+      },
       "ConferenciaDoShort": {
         "properties": {
           "comeca_em_seg": {
@@ -3767,6 +3819,29 @@
           "intervalo_extra_min"
         ],
         "title": "ControleDaFilaModel",
+        "type": "object"
+      },
+      "CorrecaoDaWebcam": {
+        "properties": {
+          "atraso_ms": {
+            "title": "Atraso Ms",
+            "type": "integer"
+          },
+          "fim_seg": {
+            "title": "Fim Seg",
+            "type": "number"
+          },
+          "inicio_seg": {
+            "title": "Inicio Seg",
+            "type": "number"
+          }
+        },
+        "required": [
+          "inicio_seg",
+          "fim_seg",
+          "atraso_ms"
+        ],
+        "title": "CorrecaoDaWebcam",
         "type": "object"
       },
       "CorteResponse": {
@@ -14004,6 +14079,17 @@
             "title": "Automaticas",
             "type": "array"
           },
+          "bruto_corrigido": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bruto Corrigido"
+          },
           "caixas": {
             "$ref": "#/components/schemas/CaixasDasCamadas"
           },
@@ -14015,6 +14101,20 @@
             ],
             "title": "Medida",
             "type": "string"
+          },
+          "proximo_bruto": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CorrecaoDaWebcam"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proximo Bruto"
           },
           "webcam_atrasada": {
             "anyOf": [
@@ -16573,7 +16673,7 @@
         "type": "object"
       },
       "WebcamAtrasada": {
-        "description": "A live inteira com a webcam atrasada. O valor é aproximado, e o bruto não o corrige.",
+        "description": "A live inteira com a webcam atrasada. O valor é aproximado; se o próximo bruto o\ncorrige, está em `proximo_bruto`.",
         "properties": {
           "atraso_ms": {
             "title": "Atraso Ms",
@@ -30914,6 +31014,106 @@
           }
         },
         "summary": "Obter Sincronia",
+        "tags": [
+          "Sincronia por parte"
+        ]
+      }
+    },
+    "/api/sincronia-por-parte/{corte_id}/conferencia": {
+      "get": {
+        "operationId": "obter_conferencia_api_sincronia_por_parte__corte_id__conferencia_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "corte_id",
+            "required": true,
+            "schema": {
+              "title": "Corte Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ConferenciaDoBruto"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Obter Conferencia Api Sincronia Por Parte  Corte Id  Conferencia Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Obter Conferencia",
+        "tags": [
+          "Sincronia por parte"
+        ]
+      }
+    },
+    "/api/sincronia-por-parte/{corte_id}/conferencia/visto": {
+      "post": {
+        "operationId": "marcar_conferencia_como_vista_api_sincronia_por_parte__corte_id__conferencia_visto_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "corte_id",
+            "required": true,
+            "schema": {
+              "title": "Corte Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ConferenciaDoBruto"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Marcar Conferencia Como Vista Api Sincronia Por Parte  Corte Id  Conferencia Visto Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Marcar Conferencia Como Vista",
         "tags": [
           "Sincronia por parte"
         ]
