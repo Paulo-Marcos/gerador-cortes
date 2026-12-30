@@ -210,3 +210,47 @@ async def test_o_banco_ocupado_ao_anotar_nao_derruba_o_bruto_nem_a_sessao(confer
     assert depois == ["c1"]
     assert (await conferidor.b.corte()).arquivo_clip_path
     assert conferidor.tarefas == []
+    assert do_bruto._em_voo == set()
+
+
+async def test_a_conferencia_que_acaba_durante_o_bruto_seguinte_nao_se_perde(conferidor):
+    """Gerar leva minutos, com o corte lido no começo: o que vale é o que está no banco."""
+    conferidor.janelas = _live(-9, 1, quantas=12)
+    await conferidor.gerar(700)
+    parte = {"inicio_seg": 1000.0, "fim_seg": 1100.0, "atraso_ms": 950, "alvo": "webcam"}
+    await conferidor.b.editar(sincronia_por_parte=[parte])
+
+    async def preparar(*_a, **_k):
+        await conferidor.conferir()
+        return RemendoDaWebcam(CAIXA, (700,))
+
+    conferidor.monkeypatch.setattr(export_module, "preparar_remendo_da_webcam", preparar)
+    await conferidor.b.gerar_bruto()
+
+    gravado = await conferidor.gravado()
+    assert (gravado["situacao"], gravado["a_mao_ms"]) == ("fora", 950)
+    assert abs(gravado["sobra_ms"] - 300) <= 34
+
+
+async def test_a_tela_que_pergunta_logo_apos_gravar_ja_espera_a_conferencia(
+    conferidor, monkeypatch
+):
+    lidas = []
+    sessoes = conferidor.b.sessoes
+
+    class Gravando:
+        """A sessão da anotação; a tela pergunta assim que ela grava."""
+
+        async def __aenter__(self):
+            self.db = await sessoes().__aenter__()
+            return self.db
+
+        async def __aexit__(self, *erro):
+            await self.db.__aexit__(*erro)
+            monkeypatch.setattr(do_bruto, "AsyncSessionLocal", sessoes)
+            lidas.append(await do_bruto.obter_conferencia("c1"))
+
+    monkeypatch.setattr(do_bruto, "AsyncSessionLocal", Gravando)
+    await conferidor.gerar(700)
+    assert [lido["situacao"] for lido in lidas] == ["conferindo"]
+    await conferidor.conferir()

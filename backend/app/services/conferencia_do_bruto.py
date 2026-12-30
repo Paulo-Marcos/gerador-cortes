@@ -44,20 +44,25 @@ async def conferir_o_bruto(corte: Corte, bruto: Path) -> None:
     Grava em sessão própria: a de quem gerou o bruto segue para a transcrição e as cenas, e uma
     falha aqui a deixaria quebrada.
     """
+    # Marcada antes de gravar: a tela que perguntar logo depois já encontra a conferência.
+    em_voo = (corte.id, bruto.name)
+    _em_voo.add(em_voo)
     try:
         aplicada = trechos_do_bruto.ler_sincronia(bruto)
-        antes = getattr(corte, "conferencia_do_bruto", None)
-        anotado = _anotar(corte, _ler(antes), bruto, aplicada)
-        if anotado != antes:
-            async with AsyncSessionLocal() as db, db.begin():
-                (await db.get_one(Corte, corte.id)).conferencia_do_bruto = anotado
-        if aplicada and aplicada.webcam_ms:
-            _em_voo.add((corte.id, bruto.name))
-            fire_and_forget(
-                _conferir_e_soltar(corte.id, bruto.name), name=f"sincronia-bruto-{corte.id[:8]}"
-            )
+        async with AsyncSessionLocal() as db, db.begin():
+            # O corte de quem gerou foi lido minutos antes, e a conferência do bruto anterior
+            # pode ter acabado nesse meio-tempo.
+            gravado = await db.get_one(Corte, corte.id)
+            antes = _ler(gravado.conferencia_do_bruto)
+            gravado.conferencia_do_bruto = _anotar(corte, antes, bruto, aplicada)
+        confere = bool(aplicada and aplicada.webcam_ms)
     except Exception as exc:  # noqa: BLE001 — o bruto já está pronto e gravado
-        operational_error("SINCRONIA", f"corte {corte.id[:8]}: bruto sem conferência: {exc}")
+        operational_error("SINCRONIA", f"corte {em_voo[0][:8]}: bruto sem conferência: {exc}")
+        confere = False
+    if confere:
+        fire_and_forget(_conferir_e_soltar(*em_voo), name=f"sincronia-bruto-{em_voo[0][:8]}")
+    else:
+        _em_voo.discard(em_voo)
 
 
 def _anotar(
