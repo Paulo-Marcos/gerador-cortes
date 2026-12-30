@@ -39,7 +39,7 @@ export const avaliacaoBrutoApi = {
     ).then((r) => r.avaliacoes),
 
   /** Reavalia o bruto atual sem regerar o vídeo (o normal é rodar sozinha). */
-  reavaliar: (corteId: string, provider: ProviderIA = 'claude') =>
+  reavaliar: (corteId: string, provider?: ProviderIA) =>
     dados(
       api.POST('/api/avaliacao-bruto/corte/{corte_id}', {
         params: { path: { corte_id: corteId }, query: { provider } },

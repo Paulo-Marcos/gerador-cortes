@@ -34,12 +34,11 @@ describe('geracaoIaApi sobre o cliente gerado', () => {
     expect(Object.fromEntries(url.searchParams)).toEqual({ usar_diarizacao: 'false', provider: 'gemini' });
   });
 
-  it('sem argumentos, usa a diarização e o Claude', async () => {
+  it('sem argumentos, usa a diarização e deixa a IA com a etapa', async () => {
     await (await geracao()).analisarViaClaude('p1');
 
     expect(Object.fromEntries(new URL(chamadas[0].url).searchParams)).toEqual({
       usar_diarizacao: 'true',
-      provider: 'claude',
     });
   });
 

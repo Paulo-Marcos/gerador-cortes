@@ -49,6 +49,7 @@ export function CapaYoutubeDoModal({ card, cut }: { card: EstadoDoCard; cut: Cor
         <ModalActionRow>
           <AcaoDeIa
             rotulo={promptReady ? 'Regerar prompt da capa' : 'Gerar prompt da capa'}
+            etapa="thumbnail"
             emVoo={card.promptCapaEmVoo}
             onGerar={(provider) => card.generatePromptThumbnailClaude.mutate(provider)}
             aparencia="sala-escura"

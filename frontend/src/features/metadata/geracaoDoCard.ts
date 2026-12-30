@@ -19,7 +19,7 @@ export function rotuloDaGeracao(meta: Partial<Textos> | undefined): string {
 export function pedirGeracao(
   corteId: string,
   meta: Partial<Textos> | undefined,
-  provider: 'claude' | 'gemini',
+  provider?: 'claude' | 'gemini',
 ) {
   return estaCompleto(meta)
     ? geracaoIaApi.regerarMetadadosClaude(corteId, provider)

@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useState, type RefObject } from 'react';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
+import { IA_DE_FABRICA } from '@/lib/providerIa';
 import { cn } from '@/lib/utils';
 import {
   contarPalavras, ganchoMudou,
@@ -12,8 +13,7 @@ import {
   DURACAO_PASSO_SEG,
   duracaoEfetiva,
   PALAVRAS_MAX, PALAVRAS_MIN,
-  LARGURA_MAX,
-  LARGURA_MIN,
+  LARGURA_MAX, LARGURA_MIN,
   LARGURA_PASSO,
   lugarEfetivo,
   recadoDoTom,
@@ -174,7 +174,7 @@ export function GanchoModal({
 
   const gerar = useSugerirGanchos();
   // Só gira o provider que está gerando; o outro sai do caminho.
-  const emVoo = gerar.isPending ? (gerar.variables?.provider ?? 'claude') : null;
+  const emVoo = gerar.isPending ? (gerar.variables?.provider ?? IA_DE_FABRICA) : null;
   const ultima = useUltimaGeracao('gancho-short-expert', { shortId: short.id }, open);
   const geradoPor = gerar.variables?.provider ?? ultima.data?.provider ?? null;
   // D-573: as da geração de agora, ou as que ficaram gravadas deste short.
@@ -314,7 +314,7 @@ export function GanchoModal({
                 rotulo={
                   variacoes.length > 0 ? 'Gerar outras' : `Gerar ${MAX_VARIACOES} variações`
                 }
-                descricao="Gerar variações do gancho"
+                descricao="Gerar variações do gancho" etapa="gancho"
                 rotuloEmVoo="escrevendo…"
                 emVoo={emVoo}
                 desabilitado={ocupado}

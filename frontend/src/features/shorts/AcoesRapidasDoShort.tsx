@@ -100,7 +100,7 @@ export function GerarCapaComIA({
         disabled={ocupado}
         onClick={(e) => {
           e.stopPropagation();
-          escrever.mutate('claude');
+          escrever.mutate(undefined);
         }}
         title={
           robo

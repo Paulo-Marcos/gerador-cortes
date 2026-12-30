@@ -8,6 +8,7 @@ import {
 import { overlayAberto } from '@/shared/atalhos/shortcuts';
 import { AvisoDeSincroniaDoApp } from './AvisoDeSincronia';
 import { useAvisosDasNovidades } from '@/features/novidades/useNovidades';
+import { useReleituraDasIas } from '@/features/settings/useReleituraDasIas';
 import { useUpgradeTheme } from '@/lib/tema';
 import { cn } from '@/lib/utils';
 import { ActionBar } from './ActionBar';
@@ -299,6 +300,7 @@ function Casca({ children, fila }: CascaProps) {
 }
 
 export function UpgradeShell({ children, fila }: CascaProps) {
+  useReleituraDasIas();
   return (
     // A fila e o provider mais externo: o item do trilho e a tela de Fila
     // precisam da MESMA lista, e um job disparado em qualquer tela tem de

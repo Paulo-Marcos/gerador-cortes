@@ -3,6 +3,10 @@
 
 export type ProviderIA = 'claude' | 'gemini';
 
+/** Quem atende quando o canal ainda não disse a IA da etapa (RN-89). Só para mostrar: o
+ * pedido sem `provider` quem resolve é o backend. */
+export const IA_DE_FABRICA: ProviderIA = 'claude';
+
 /**
  * O provider que está gerando agora, ou `null` quando nada está em voo.
  *
@@ -13,7 +17,7 @@ export function providerEmVoo(mutation: {
   isPending: boolean;
   variables?: ProviderIA | void;
 }): ProviderIA | null {
-  return mutation.isPending ? ((mutation.variables as ProviderIA) ?? 'claude') : null;
+  return mutation.isPending ? ((mutation.variables as ProviderIA) ?? IA_DE_FABRICA) : null;
 }
 
 /**

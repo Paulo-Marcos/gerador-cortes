@@ -119,7 +119,7 @@ export default function WorkspaceProjetoPage() {
               do Paulo, D-870) e o TikTok. */}
           <span className="inline-flex items-center gap-0.5">
             <MenuDeIa
-              rotulo="Gerar trechos de todos os cortes"
+              rotulo="Gerar trechos de todos os cortes" etapa="trechos"
               icone={ICONE_DO_CONCEITO.iaGera}
               ocupado={analisarDesviosTodos.disparado}
               desabilitado={cortes.length === 0}

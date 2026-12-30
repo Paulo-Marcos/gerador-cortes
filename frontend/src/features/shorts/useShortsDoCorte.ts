@@ -529,7 +529,7 @@ export function useGerarPost(shortId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationKey: gerarPostKey(shortId),
-    mutationFn: (provider: ProviderIA = 'claude') => shortsApi.gerarPost(shortId, provider),
+    mutationFn: (provider?: ProviderIA) => shortsApi.gerarPost(shortId, provider),
     onSuccess: (post) => qc.setQueryData(postDoShortKey(shortId), post),
   });
 }
@@ -594,7 +594,7 @@ export function usePromptDaCapa(shortId: string, habilitado = true) {
 export function useGerarPromptDaCapa(shortId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (provider: ProviderIA = 'claude') =>
+    mutationFn: (provider?: ProviderIA) =>
       shortsApi.gerarPromptDaCapa(shortId, provider),
     onSuccess: (dados) => qc.setQueryData(promptDaCapaKey(shortId), dados),
   });

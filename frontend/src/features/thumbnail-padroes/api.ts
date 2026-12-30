@@ -12,6 +12,6 @@ export type PadroaoEixoOcorrencia = Schema<'OcorrenciaDoEixo'>;
 export type AnalisePadroesAgente = Schema<'AnalisePadroesAgente'>;
 
 export const padroesThumbnailApi = {
-  analisar: (provider: ProviderIA = 'claude') =>
+  analisar: (provider?: ProviderIA) =>
     dados(api.POST('/api/avaliacoes-thumbnail/padroes', { params: { query: { provider } } })),
 };
