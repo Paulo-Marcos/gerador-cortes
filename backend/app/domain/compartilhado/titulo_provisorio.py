@@ -14,10 +14,21 @@ import re
 # sozinho ("Trecho manual"), ou sem nenhum, é rótulo; com motivo escrito, é título.
 _DESVIO = r"\[Desvio #\d+\]"
 _MANUAL = r"(?:Trecho manual(?: #\d+)?|Corte manual #\d+)"
-# Dividir um corte soma " (2)" ao nome: "Corte manual #2 (2) (2)" existe na PROD.
-_PROVISORIO = re.compile(rf"(?:{_DESVIO}|(?:{_DESVIO} )?{_MANUAL})(?: \(\d+\))*", re.IGNORECASE)
+# Dividir um corte soma " (2)" ao nome: "Corte manual #2 (2) (2)" existe na PROD. Sem título
+# nenhum, a metade nova nasce "Corte #3 (2)".
+_DIVIDIDO = r"Corte #\d+(?= \(\d)"
+_PROVISORIO = re.compile(
+    rf"(?:{_DESVIO}|{_DIVIDIDO}|(?:{_DESVIO} )?{_MANUAL})(?: \(\d+\))*", re.IGNORECASE
+)
 # "Corte manual" sem número é português comum, e pode ser o assunto do prompt.
-_CITACAO = re.compile(r"\b(?:trecho manual\b|corte manual #\d)", re.IGNORECASE)
+_CITACAO = re.compile(r"\b(?:trecho|corte) manual #\d", re.IGNORECASE)
+_CITACAO_SEM_NUMERO = re.compile(r"\btrecho manual\b", re.IGNORECASE)
+# O corte do trecho removido copia o motivo também para o resumo. Mesclar cortes emenda os
+# resumos em parágrafos, por isso a frase se procura linha a linha.
+_RESUMO_AUTOMATICO = re.compile(
+    rf"^Criado a partir do desvio do Corte #\d+:[ \t]*(?:{_MANUAL})?[ \t]*$",
+    re.IGNORECASE | re.MULTILINE,
+)
 
 
 def e_provisorio(titulo: str | None) -> bool:
@@ -40,10 +51,30 @@ def titulo_de_verdade(titulo: str | None) -> str:
     return "" if e_provisorio(titulo) else (titulo or "").strip()
 
 
-def cita_o_rotulo(texto: str | None) -> bool:
+def cita_o_rotulo(texto: str | None, titulo: str | None = "") -> bool:
     """Se um prompt já escrito leva o rótulo dentro: a arte sairia com ele estampado.
+
+    `titulo` é o nome do item. Quando o título de verdade fala em "trecho manual", a
+    manchete tirada dele não é o rótulo.
 
     >>> cita_o_rotulo('headline "TRECHO MANUAL #3" in yellow')
     True
+    >>> cita_o_rotulo('headline "TRECHO MANUAL DO CARRO"', "Trecho manual do carro")
+    False
     """
-    return bool(_CITACAO.search(texto or ""))
+    if _CITACAO.search(texto or ""):
+        return True
+    return bool(_CITACAO_SEM_NUMERO.search(texto or "")) and not _CITACAO_SEM_NUMERO.search(
+        titulo_de_verdade(titulo)
+    )
+
+
+def resumo_de_verdade(resumo: str | None) -> str:
+    """O resumo sem a frase automática de quem nasceu de um trecho removido sem motivo.
+
+    >>> resumo_de_verdade("Criado a partir do desvio do Corte #3: Trecho manual")
+    ''
+    >>> resumo_de_verdade("Criado a partir do desvio do Corte #3: A tangente")
+    'Criado a partir do desvio do Corte #3: A tangente'
+    """
+    return _RESUMO_AUTOMATICO.sub("", resumo or "").strip()

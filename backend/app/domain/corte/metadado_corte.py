@@ -12,7 +12,12 @@ E o que a geração pode gravar sem pedido de substituir (D-1043): só o que fal
 
 import json
 
-from app.domain.compartilhado.titulo_provisorio import e_provisorio, titulo_de_verdade
+from app.domain.compartilhado.titulo_provisorio import (
+    cita_o_rotulo,
+    e_provisorio,
+    resumo_de_verdade,
+    titulo_de_verdade,
+)
 from app.domain.corte.capitulos import (
     MINIMO_DE_CAPITULOS,
     segundos_do_tempo,
@@ -75,6 +80,27 @@ def titulo_do_corte(corte) -> str:
     return titulo_de_verdade(corte.titulo_proposto) or titulo_de_publicacao(
         metadado.titulo_youtube if metadado else "", ""
     )
+
+
+def resumo_do_corte(corte) -> str:
+    """O resumo que a IA e a legenda do TikTok leem: sem a frase automática (RN-33)."""
+    return resumo_de_verdade(corte.resumo)
+
+
+def leva_o_rotulo(prompt: str | None, corte, metadado) -> bool:
+    """Se o prompt da capa cita o nome provisório, e não o título ou o texto de capa (RN-33)."""
+    nomes = (
+        corte.titulo_proposto,
+        metadado and metadado.titulo_youtube,
+        metadado and metadado.texto_capa,
+    )
+    return all(cita_o_rotulo(prompt, nome) for nome in nomes)
+
+
+def prompt_da_capa_gravado(corte, metadado) -> str:
+    """O prompt da capa do YouTube, ou vazio se foi escrito em cima do nome provisório."""
+    prompt = (metadado and metadado.prompt_thumbnail) or ""
+    return "" if leva_o_rotulo(prompt, corte, metadado) else prompt
 
 
 def titulo_para_a_capa(corte, metadado) -> str:

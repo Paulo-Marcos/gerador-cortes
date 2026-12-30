@@ -25,6 +25,7 @@ from typing import Literal, cast
 
 from app.database import AsyncSessionLocal
 from app.domain.compartilhado.erros import ErroDeDominio, NaoEncontrado, PedidoInvalido
+from app.domain.corte.metadado_corte import leva_o_rotulo
 from app.domain.short.capa_short import impedimento_da_capa
 from app.domain.short.titulo_short import cita_o_rotulo
 from app.models import Corte, MetadadoCorte, Short, UltimoPedidoDeCapa
@@ -244,7 +245,7 @@ async def enfileirar(
     # `await` no meio, senão dois pedidos da mesma capa passam juntos pela
     # conferência e o robô desenha duas vezes (achado da pr-audit do #153).
     corte_id = await _corte_do_alvo(destino, alvo_id)
-    if cita_o_rotulo(prompt):  # RN-33 e RN-91
+    if await _leva_o_rotulo(destino, alvo_id, prompt):  # RN-33 e RN-91
         raise PedidoInvalido("Este prompt leva um nome provisório. Gere o prompt de novo.")
     em_voo = pedido_da_capa(destino, alvo_id)
     if em_voo and em_voo.ativo:
@@ -317,6 +318,19 @@ async def _corte_do_alvo(destino: Destino, alvo_id: str) -> str:
     if falta:
         raise PedidoInvalido(falta)
     return short.corte_id
+
+
+async def _leva_o_rotulo(destino: Destino, alvo_id: str, prompt: str) -> bool:
+    """Se a arte sairia com o nome provisório; a manchete tirada do título de verdade passa."""
+    if not cita_o_rotulo(prompt):
+        return False
+    async with AsyncSessionLocal() as db:
+        short = await db.get(Short, alvo_id) if destino == "short" else None
+        corte = await db.get(Corte, short.corte_id if short else alvo_id)
+        meta = await db.scalar(select(MetadadoCorte).where(MetadadoCorte.corte_id == alvo_id))
+    if short and short.titulo_sugerido:
+        return cita_o_rotulo(prompt, short.titulo_sugerido)
+    return corte is None or leva_o_rotulo(prompt, corte, meta)
 
 
 def cancelar(pedido_id: str) -> EstadoDoPedido | None:

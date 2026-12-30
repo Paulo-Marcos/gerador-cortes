@@ -171,6 +171,7 @@ async def toggle_fire(corte_id: str, db: AsyncSession = Depends(get_db)):
 @router.post("/corte/{corte_id}/gerar-thumbnail", response_model=MensagemDoCorteResponse)
 async def gerar_thumbnail(corte_id: str, db: AsyncSession = Depends(get_db)):
     """Gera thumbnail via Gemini Imagen a partir do prompt."""
+    await ThumbnailService.recusar_o_nome_provisorio(corte_id)
     fire_and_forget(ThumbnailService.gerar(corte_id), name=f"thumbnail-{corte_id[:8]}")
     return {"message": "Geração de thumbnail iniciada", "corte_id": corte_id}
 

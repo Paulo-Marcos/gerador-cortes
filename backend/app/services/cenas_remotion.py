@@ -16,7 +16,7 @@ from app.domain.corte.corte_mapper import (
     coalescer_chaves_mascote,
     extrair_cenas_remotion,
 )
-from app.domain.corte.metadado_corte import titulo_do_corte
+from app.domain.corte.metadado_corte import resumo_do_corte, titulo_do_corte
 from app.domain.corte.origem_da_cena import CONTRATO_DA_ORIGEM
 from app.domain.corte.rodada_das_cenas import OrigemDasCenas
 from app.domain.projeto.diarizacao_align import mapa_falantes_para_meta, prefixo_falante
@@ -102,7 +102,7 @@ def _texto_da_parte(
     return cabecalho + (scaffold + CONTRATO_DA_ORIGEM).format(
         titulo=titulo_do_corte(corte),
         tema_central=corte.tema_central,
-        resumo=corte.resumo,
+        resumo=resumo_do_corte(corte),
         duracao_estimada=duracao_estimada,
         legendas_numeradas=CenasRemotionService._montar_legendas_numeradas(chunk, mapa_falantes),
         max_cenas=limites["max_cenas"],

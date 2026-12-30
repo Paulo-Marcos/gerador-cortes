@@ -20,6 +20,7 @@ from app.domain.corte.hashtag_do_canal import trocar_marcador_do_canal
 from app.domain.corte.metadado_corte import (
     formatar_bloco_capitulos,
     impedimento_da_capa,
+    resumo_do_corte,
     so_o_que_falta,
     titulo_de_publicacao,
     titulo_do_corte,
@@ -313,7 +314,7 @@ class MetadadosService:
         return {
             "titulo_proposto": titulo_de_verdade(corte.titulo_proposto),
             "tema": corte.tema_central or "",
-            "resumo": corte.resumo or "",
+            "resumo": resumo_do_corte(corte),
             "numero_corte": corte.numero,
             "transcricao": transcricao
             or "(transcrição indisponível — sincronize o corte primeiro)",
@@ -331,8 +332,7 @@ class MetadadosService:
     async def gerar_metadados(corte_id: str):
         """Gera metadados YouTube via Claude (skill metadados-expert) e salva.
 
-        Delega ao caminho Claude (`gerar_metadados_via_claude`). Mantém a semântica
-        de background task: em falha apenas loga, sem derrubar a task.
+        Delega a `gerar_metadados_via_claude`. Em segundo plano: em falha, apenas loga.
         """
         try:
             await MetadadosService.gerar_metadados_via_claude(corte_id)
@@ -514,7 +514,7 @@ class MetadadosService:
 
         prompt = PROMPT_GERAR_METADADOS.format(
             titulo=titulo_de_verdade(corte.titulo_proposto),
-            resumo=corte.resumo or "(não disponível)",
+            resumo=resumo_do_corte(corte) or "(não disponível)",
             tema=corte.tema_central or "(não disponível)",
             numero=corte.numero,
             transcricao=fala
@@ -645,7 +645,7 @@ class MetadadosService:
         prompt = PROMPT_GERAR_THUMBNAIL.format(
             titulo=titulo_do_corte(corte),
             tema=corte.tema_central or "",
-            resumo=corte.resumo or "",
+            resumo=resumo_do_corte(corte),
             transcricao=transcricao_final or "(transcrição indisponível)",
             texto_capa=texto_capa,
             historico_visual=historico_visual,
@@ -703,7 +703,7 @@ class MetadadosService:
         prompt = template.format(
             titulo_youtube=titulo_para_a_capa(corte, meta),
             tema=corte.tema_central or "",
-            resumo=corte.resumo or "",
+            resumo=resumo_do_corte(corte),
             transcricao=transcricao_final or "(transcricao indisponivel)",
             texto_capa=texto_capa or "(defina o texto de capa antes de gerar)",
             historico_visual=MetadadosService._formatar_historico_visual(historico),
@@ -747,7 +747,7 @@ class MetadadosService:
             "tema": corte.tema_central or "",
             "titulo_youtube": titulo,
             "texto_capa": texto_capa or "",
-            "resumo": corte.resumo or "",
+            "resumo": resumo_do_corte(corte),
             "transcricao": transcricao_final or "(transcricao indisponivel)",
             "historico_visual": MetadadosService._formatar_historico_visual(historico),
             # F-058: sugestões manuais do editor (vazio = sem influência).

@@ -40,7 +40,7 @@ from app.domain.compartilhado.provider_ia import ProviderIA
 from app.domain.corte import capa_tiktok as layout_capa
 from app.domain.corte.capa_tiktok import etiqueta_da_resposta, etiqueta_herdada, prompt_da_arte
 from app.domain.corte.marcas_do_corte import marcas_para_renderer
-from app.domain.corte.metadado_corte import titulo_do_corte
+from app.domain.corte.metadado_corte import prompt_da_capa_gravado, resumo_do_corte, titulo_do_corte
 from app.domain.corte.youtube_layout import FUNDO_PADRAO
 from app.infrastructure.ffmpeg_runner import probe_duracao, run_ffmpeg_simple
 from app.models import Corte, MetadadoCorte
@@ -214,9 +214,9 @@ async def montar_contexto_da_etiqueta(corte_id: str) -> ContextoDaEtiqueta:
             projeto_id=corte.projeto_id,
             titulo=titulo_do_corte(corte),
             tema_central=corte.tema_central or "",
-            resumo=(corte.resumo or "")[:_RESUMO_NO_PROMPT],
+            resumo=resumo_do_corte(corte)[:_RESUMO_NO_PROMPT],
             etiquetas_recentes="\n".join(f"- {etiqueta}" for etiqueta in recentes),
-            prompt_thumbnail=(meta_do_corte.prompt_thumbnail if meta_do_corte else "") or "",
+            prompt_thumbnail=prompt_da_capa_gravado(corte, meta_do_corte),
         )
 
 
@@ -299,7 +299,7 @@ async def _contexto(corte_id: str, *, exigir_video: bool = True) -> dict:
         "thumb_dir": projetos_dir() / projeto_id / "thumbnails",
         "selo": selo,
         "texto_capa": etiqueta_herdada((meta.texto_capa if meta else "") or ""),  # D-909
-        "prompt_thumbnail": (meta.prompt_thumbnail if meta else "") or "",
+        "prompt_thumbnail": prompt_da_capa_gravado(corte, meta),
         "marcas": marcas_para_renderer(corte.is_fire, corte.is_leitura),
     }
 
