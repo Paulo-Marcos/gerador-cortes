@@ -1,4 +1,4 @@
-"""RN-61: a live baixada segue sozinha até os trechos: Claude, Gemini e trechos.
+"""RN-61: a live baixada segue sozinha até os trechos: as análises e os trechos.
 
 Aqui mora o que a live guarda sobre a cadeia: o pedido (quais IAs), o que falta e o
 que falhou, com o motivo. Não é um segundo status: o ciclo da live continua sendo o do
@@ -16,11 +16,12 @@ from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from typing import Literal, get_args
 
+from app.domain.compartilhado.ia_por_etapa import IAS
 from app.domain.compartilhado.provider_ia import ProviderIA
 
 # Em fila, não em paralelo: a segunda precisa ver os cortes da primeira para juntar os
 # que se sobrepõem (RN-53).
-IAS_DA_CADEIA: tuple[ProviderIA, ...] = ("claude", "gemini")
+IAS_DA_CADEIA = IAS
 TRECHOS = "trechos"
 # RN-75: fora das `etapas` que a tela lista, porque a falha dele não deixa a análise incompleta.
 ASSUNTOS = "assuntos"
@@ -44,6 +45,19 @@ class CorteDaCadeia:
         return ia in self.modelos
 
 
+@dataclass(frozen=True)
+class PlanoDaCadeia:
+    """RN-89: as IAs que o canal tinha escolhido quando a live pediu a cadeia. Fica gravado
+    nela: mudar a configuração vale para a próxima live, e a que está em andamento termina
+    com o que começou. O padrão é o de fábrica, o da cadeia gravada antes da escolha."""
+
+    analise: tuple[ProviderIA, ...] = IAS_DA_CADEIA
+    # None: os trechos de cada corte são da IA que o propôs.
+    trechos: ProviderIA | None = None
+    # A segunda só entra se a primeira falhar (RN-75).
+    assuntos: tuple[ProviderIA, ...] = IAS_DA_CADEIA
+
+
 @dataclass
 class Cadeia:
     faltam: list[ProviderIA] = field(default_factory=lambda: list(IAS_DA_CADEIA))
@@ -57,6 +71,7 @@ class Cadeia:
     # ela já atendeu, com as bordas e a contagem de então. None: a cadeia não começou.
     resolvidos: dict[str, list[float]] | None = None
     usar_diarizacao: bool = True
+    plano: PlanoDaCadeia = PlanoDaCadeia()
 
     @property
     def a_analisar(self) -> list[ProviderIA]:
@@ -89,8 +104,9 @@ class Cadeia:
         return [*trechos, *([ASSUNTOS] if self.faltam_assuntos else [])]
 
     @property
-    def ias_sem_falha(self) -> list[ProviderIA]:
-        return [ia for ia in IAS_DA_CADEIA if ia not in self.falhas]
+    def ias_dos_assuntos(self) -> list[ProviderIA]:
+        """Na ordem do plano, sem a que já falhou na análise."""
+        return [ia for ia in self.plano.assuntos if ia not in self.falhas]
 
     def situacao_dos_assuntos(self, *, rodando: bool) -> Situacao | None:
         """None: nada a dizer, porque o mapa já saiu ou a live não o pediu."""
@@ -110,7 +126,7 @@ class Cadeia:
         if etapa in self.falhas:
             return "falhou"
         # Sem nenhuma análise não há corte: a etapa dos trechos não chegou a acontecer.
-        sem_cortes = len(self.faltam) == len(IAS_DA_CADEIA)
+        sem_cortes = len(self.faltam) == len(self.plano.analise)
         falta = self.falta_trechos or sem_cortes if etapa == TRECHOS else etapa in self.faltam
         return "pendente" if falta else "feita"
 
@@ -167,7 +183,9 @@ class Cadeia:
         )
 
     def ia_dos_trechos(self, corte: CorteDaCadeia) -> ProviderIA:
-        """Quem propôs o corte marca os trechos dele; no corte das duas, a que não falhou."""
+        """A do plano; sem ela, quem propôs o corte e, no corte das duas, a que não falhou."""
+        if self.plano.trechos is not None:
+            return self.plano.trechos
         propuseram: list[ProviderIA] = [ia for ia in IAS_DA_CADEIA if corte.veio_da(ia)]
         sem_falha: list[ProviderIA] = [ia for ia in propuseram if ia not in self.falhas]
         return (sem_falha or propuseram)[0]
@@ -180,21 +198,28 @@ class Cadeia:
         return " ".join(f"{NOME_DA_IA[ia]}: {motivo}" for ia, motivo in motivos.items())
 
 
-def pedir_de_novo(anterior: Cadeia | None, *, usar_diarizacao: bool = True) -> Cadeia:
-    """As duas IAs outra vez. O corte que ficou sem trechos na rodada anterior segue devendo."""
-    nova = Cadeia(
-        usar_diarizacao=usar_diarizacao,
-        faltam_assuntos=anterior is not None and anterior.faltam_assuntos,
-    )
+def nova_cadeia(plano: PlanoDaCadeia, *, usar_diarizacao: bool = True) -> Cadeia:
+    return Cadeia(faltam=list(plano.analise), usar_diarizacao=usar_diarizacao, plano=plano)
+
+
+def pedir_de_novo(
+    anterior: Cadeia | None,
+    *,
+    usar_diarizacao: bool = True,
+    plano: PlanoDaCadeia = PlanoDaCadeia(),
+) -> Cadeia:
+    """A análise outra vez. O corte que ficou sem trechos na rodada anterior segue devendo."""
+    nova = nova_cadeia(plano, usar_diarizacao=usar_diarizacao)
+    nova.faltam_assuntos = anterior is not None and anterior.faltam_assuntos
     if anterior is not None and anterior.falta_trechos:
         nova.resolvidos = anterior.resolvidos
     return nova
 
 
-def retomar(anterior: Cadeia | None) -> Cadeia:
+def retomar(anterior: Cadeia | None, plano: PlanoDaCadeia = PlanoDaCadeia()) -> Cadeia:
     """O "Reiniciar" da live em erro: só o que faltou, ou a cadeia inteira se nada faltava."""
     if anterior is None or not anterior.faltam:
-        return pedir_de_novo(anterior)
+        return pedir_de_novo(anterior, plano=plano)
     anterior.repetir()
     return anterior
 
@@ -216,4 +241,16 @@ def ler(texto: str | None) -> Cadeia | None:
         falhas=dict(dados.get("falhas") or {}),
         resolvidos=dados.get("resolvidos"),
         usar_diarizacao=bool(dados.get("usar_diarizacao", True)),
+        plano=_ler_o_plano(dados.get("plano")),
+    )
+
+
+def _ler_o_plano(dados: dict | None) -> PlanoDaCadeia:
+    """Sem plano, a cadeia é de antes da escolha: vale o de fábrica, com que ela começou."""
+    if not dados:
+        return PlanoDaCadeia()
+    return PlanoDaCadeia(
+        analise=tuple(dados["analise"]),
+        trechos=dados["trechos"],
+        assuntos=tuple(dados["assuntos"]),
     )

@@ -28,6 +28,8 @@ class PedidoIA:
     projeto_id: str | None = None
     corte_id: str | None = None
     short_id: str | None = None
+    # Trabalho de fundo cede a vez a quem está na tela, na fila do Claude.
+    em_segundo_plano: bool = False
 
 
 class GeradorIA(Protocol):

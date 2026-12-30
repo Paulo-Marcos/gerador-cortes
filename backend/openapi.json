@@ -6853,6 +6853,61 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "IaDaEtapaResponse": {
+        "properties": {
+          "descricao": {
+            "title": "Descricao",
+            "type": "string"
+          },
+          "grupo": {
+            "title": "Grupo",
+            "type": "string"
+          },
+          "ia_do_clique": {
+            "enum": [
+              "claude",
+              "gemini"
+            ],
+            "title": "Ia Do Clique",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "opcoes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Opcoes",
+            "type": "array"
+          },
+          "padrao": {
+            "title": "Padrao",
+            "type": "string"
+          },
+          "rotulo": {
+            "title": "Rotulo",
+            "type": "string"
+          },
+          "valor": {
+            "title": "Valor",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "grupo",
+          "rotulo",
+          "descricao",
+          "valor",
+          "padrao",
+          "opcoes",
+          "ia_do_clique"
+        ],
+        "title": "IaDaEtapaResponse",
+        "type": "object"
+      },
       "IdentidadeModel": {
         "description": "Campos editáveis da identidade de um canal. Todos opcionais (merge raso).",
         "properties": {
@@ -8012,6 +8067,22 @@
           "canais"
         ],
         "title": "ListaCanaisResponse",
+        "type": "object"
+      },
+      "ListaIasPorEtapaResponse": {
+        "properties": {
+          "etapas": {
+            "items": {
+              "$ref": "#/components/schemas/IaDaEtapaResponse"
+            },
+            "title": "Etapas",
+            "type": "array"
+          }
+        },
+        "required": [
+          "etapas"
+        ],
+        "title": "ListaIasPorEtapaResponse",
         "type": "object"
       },
       "ListaLlmCallsResponse": {
@@ -16412,6 +16483,23 @@
         "title": "UpdateAppSettingsRequest",
         "type": "object"
       },
+      "UpdateIasPorEtapaRequest": {
+        "description": "Etapa → IA; só as informadas mudam. Vazio volta ao padrão de fábrica.",
+        "properties": {
+          "escolhas": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Escolhas",
+            "type": "object"
+          }
+        },
+        "required": [
+          "escolhas"
+        ],
+        "title": "UpdateIasPorEtapaRequest",
+        "type": "object"
+      },
       "UpdateModelosIaRequest": {
         "description": "Papel → modelo; só os informados mudam. Vazio volta ao padrão.",
         "properties": {
@@ -17444,13 +17532,19 @@
             "name": "provider",
             "required": false,
             "schema": {
-              "default": "claude",
-              "enum": [
-                "claude",
-                "gemini"
+              "anyOf": [
+                {
+                  "enum": [
+                    "claude",
+                    "gemini"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "Provider",
-              "type": "string"
+              "title": "Provider"
             }
           }
         ],
@@ -17778,13 +17872,19 @@
             "name": "provider",
             "required": false,
             "schema": {
-              "default": "claude",
-              "enum": [
-                "claude",
-                "gemini"
+              "anyOf": [
+                {
+                  "enum": [
+                    "claude",
+                    "gemini"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "Provider",
-              "type": "string"
+              "title": "Provider"
             }
           }
         ],
@@ -19815,13 +19915,19 @@
             "name": "provider",
             "required": false,
             "schema": {
-              "default": "claude",
-              "enum": [
-                "claude",
-                "gemini"
+              "anyOf": [
+                {
+                  "enum": [
+                    "claude",
+                    "gemini"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "Provider",
-              "type": "string"
+              "title": "Provider"
             }
           }
         ],
@@ -19872,13 +19978,19 @@
             "name": "provider",
             "required": false,
             "schema": {
-              "default": "claude",
-              "enum": [
-                "claude",
-                "gemini"
+              "anyOf": [
+                {
+                  "enum": [
+                    "claude",
+                    "gemini"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "Provider",
-              "type": "string"
+              "title": "Provider"
             }
           },
           {
@@ -19939,13 +20051,19 @@
             "name": "provider",
             "required": false,
             "schema": {
-              "default": "claude",
-              "enum": [
-                "claude",
-                "gemini"
+              "anyOf": [
+                {
+                  "enum": [
+                    "claude",
+                    "gemini"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "Provider",
-              "type": "string"
+              "title": "Provider"
             }
           }
         ],
@@ -19996,13 +20114,19 @@
             "name": "provider",
             "required": false,
             "schema": {
-              "default": "claude",
-              "enum": [
-                "claude",
-                "gemini"
+              "anyOf": [
+                {
+                  "enum": [
+                    "claude",
+                    "gemini"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "Provider",
-              "type": "string"
+              "title": "Provider"
             }
           }
         ],
@@ -20036,7 +20160,7 @@
     },
     "/api/claude/projeto/{projeto_id}/analisar": {
       "post": {
-        "description": "Analisa a transcrição via Claude (SÍNCRONO).\n\nGera os cortes primeiro e só então substitui os existentes (uma falha não\napaga os cortes atuais), e encadeia o refazer-transcrição. Síncrono para dar\nfeedback direto no front (spinner enquanto roda; erro visível). Em lives\nlongas pode levar alguns minutos. Recusada enquanto a cadeia automática roda na\nmesma live (RN-61): as duas juntas pagariam a análise em dobro.\n\nD-286: `usar_diarizacao` (default True) injeta o rótulo de falante quando o\nprojeto já foi diarizado; passe False para analisar ignorando os falantes.",
+        "description": "Analisa a transcrição com uma IA só (SÍNCRONO); sem `provider`, a da etapa (RN-89).\n\nGera os cortes primeiro e só então substitui os existentes (uma falha não\napaga os cortes atuais), e encadeia o refazer-transcrição. Síncrono para dar\nfeedback direto no front (spinner enquanto roda; erro visível). Em lives\nlongas pode levar alguns minutos. Recusada enquanto a cadeia automática roda na\nmesma live (RN-61): as duas juntas pagariam a análise em dobro.\n\nD-286: `usar_diarizacao` (default True) injeta o rótulo de falante quando o\nprojeto já foi diarizado; passe False para analisar ignorando os falantes.",
         "operationId": "analisar_via_claude_api_claude_projeto__projeto_id__analisar_post",
         "parameters": [
           {
@@ -20063,13 +20187,19 @@
             "name": "provider",
             "required": false,
             "schema": {
-              "default": "claude",
-              "enum": [
-                "claude",
-                "gemini"
+              "anyOf": [
+                {
+                  "enum": [
+                    "claude",
+                    "gemini"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "Provider",
-              "type": "string"
+              "title": "Provider"
             }
           }
         ],
@@ -20349,13 +20479,19 @@
             "name": "provider",
             "required": false,
             "schema": {
-              "default": "claude",
-              "enum": [
-                "claude",
-                "gemini"
+              "anyOf": [
+                {
+                  "enum": [
+                    "claude",
+                    "gemini"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "Provider",
-              "type": "string"
+              "title": "Provider"
             }
           }
         ],
@@ -23268,6 +23404,66 @@
         ]
       }
     },
+    "/api/editorial-skills/ias-por-etapa": {
+      "get": {
+        "operationId": "listar_ias_por_etapa_api_editorial_skills_ias_por_etapa_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaIasPorEtapaResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Listar Ias Por Etapa",
+        "tags": [
+          "Skills editoriais"
+        ]
+      },
+      "put": {
+        "operationId": "editar_ias_por_etapa_api_editorial_skills_ias_por_etapa_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateIasPorEtapaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaIasPorEtapaResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Editar Ias Por Etapa",
+        "tags": [
+          "Skills editoriais"
+        ]
+      }
+    },
     "/api/editorial-skills/modelos-ia": {
       "get": {
         "operationId": "listar_modelos_ia_api_editorial_skills_modelos_ia_get",
@@ -24805,13 +25001,19 @@
             "name": "provider",
             "required": false,
             "schema": {
-              "default": "claude",
-              "enum": [
-                "claude",
-                "gemini"
+              "anyOf": [
+                {
+                  "enum": [
+                    "claude",
+                    "gemini"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "Provider",
-              "type": "string"
+              "title": "Provider"
             }
           }
         ],
@@ -27031,7 +27233,7 @@
         ]
       },
       "post": {
-        "description": "Analisa a live com as duas IAs e gera os trechos, em segundo plano. Aditiva (D-298).",
+        "description": "Analisa a live e gera os trechos, em segundo plano. Aditiva (D-298).\n\nCom as IAs que o canal escolheu para a análise (RN-89); `as_duas` é o botão que pede as\nduas nesta live, seja qual for a escolha.",
         "operationId": "pedir_cadeia_api_projetos__projeto_id__cadeia_post",
         "parameters": [
           {
@@ -27050,6 +27252,16 @@
             "schema": {
               "default": true,
               "title": "Usar Diarizacao",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "as_duas",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "As Duas",
               "type": "boolean"
             }
           }
@@ -28265,13 +28477,19 @@
             "name": "provider",
             "required": false,
             "schema": {
-              "default": "claude",
-              "enum": [
-                "claude",
-                "gemini"
+              "anyOf": [
+                {
+                  "enum": [
+                    "claude",
+                    "gemini"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "Provider",
-              "type": "string"
+              "title": "Provider"
             }
           }
         ],
@@ -28385,13 +28603,19 @@
             "name": "provider",
             "required": false,
             "schema": {
-              "default": "claude",
-              "enum": [
-                "claude",
-                "gemini"
+              "anyOf": [
+                {
+                  "enum": [
+                    "claude",
+                    "gemini"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "Provider",
-              "type": "string"
+              "title": "Provider"
             }
           }
         ],
@@ -29307,13 +29531,19 @@
             "name": "provider",
             "required": false,
             "schema": {
-              "default": "claude",
-              "enum": [
-                "claude",
-                "gemini"
+              "anyOf": [
+                {
+                  "enum": [
+                    "claude",
+                    "gemini"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "Provider",
-              "type": "string"
+              "title": "Provider"
             }
           }
         ],
@@ -30287,13 +30517,19 @@
             "name": "provider",
             "required": false,
             "schema": {
-              "default": "claude",
-              "enum": [
-                "claude",
-                "gemini"
+              "anyOf": [
+                {
+                  "enum": [
+                    "claude",
+                    "gemini"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "Provider",
-              "type": "string"
+              "title": "Provider"
             }
           }
         ],
@@ -30387,13 +30623,19 @@
             "name": "provider",
             "required": false,
             "schema": {
-              "default": "claude",
-              "enum": [
-                "claude",
-                "gemini"
+              "anyOf": [
+                {
+                  "enum": [
+                    "claude",
+                    "gemini"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "Provider",
-              "type": "string"
+              "title": "Provider"
             }
           }
         ],
@@ -30677,13 +30919,19 @@
             "name": "provider",
             "required": false,
             "schema": {
-              "default": "claude",
-              "enum": [
-                "claude",
-                "gemini"
+              "anyOf": [
+                {
+                  "enum": [
+                    "claude",
+                    "gemini"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ],
-              "title": "Provider",
-              "type": "string"
+              "title": "Provider"
             }
           }
         ],

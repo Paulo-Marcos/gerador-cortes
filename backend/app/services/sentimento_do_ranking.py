@@ -1,8 +1,9 @@
 """O sentimento dos comentários no ranking de lives, em lote (F-052, D-1270).
 
-A nota vem do Claude, uma chamada por live, e só se refaz quando likes ou comentários
-mudaram de forma relevante desde ela (RN-45). O lote para no primeiro aviso de limite
-da assinatura, e a live cuja chamada falha fica com a nota que já tinha.
+A nota vem da IA que o canal escolheu para o ranking (RN-89), uma chamada por live, e só
+se refaz quando likes ou comentários mudaram de forma relevante desde ela (RN-45). O lote
+para no primeiro aviso de limite da assinatura, ou com a IA suspensa (RN-52), e a live
+cuja chamada falha fica com a nota que já tinha.
 """
 
 from __future__ import annotations
@@ -15,22 +16,31 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 
 from app.config import settings
+from app.domain.compartilhado.erros import ConfiguracaoAusente, ServicoExternoFalhou
+from app.domain.compartilhado.gerador_ia import PedidoIA
 from app.domain.live_candidata.ranking_lives import (
     SENTIMENTO_NEUTRO,
     mudou_de_forma_relevante,
 )
-from app.infrastructure import claude_cli_client
+from app.infrastructure.causa_da_falha import ErroDoCli
+from app.infrastructure.claude_cli_erros import LimiteDoClaude
+from app.infrastructure.disjuntor_ia import IaSuspensa
+from app.infrastructure.gerador_ia import gerador_para
 from app.infrastructure.youtube_data_api import (
     ComentarioTopo,
     VideoStats,
     buscar_top_comentarios,
 )
 from app.models import LiveCandidata
-from app.services.canal import prompts_utilitarios
+from app.services.canal import ia_por_etapa, prompts_utilitarios
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
+
+_ETAPA = "sentimento-ranking"
+# O Claude diz que o limite acabou; o Gemini só o mostra falhando, até o disjuntor suspender.
+_LIMITE = (LimiteDoClaude, IaSuspensa)
 
 
 @dataclass(frozen=True)
@@ -43,7 +53,7 @@ class NotaDeSentimento:
     # Os números da live no momento da nota, para medir a mudança desde ela (RN-45).
     likes: int | None = None
     comentarios: int | None = None
-    # O lote parou no limite do Claude antes de chegar nesta live.
+    # O lote parou no limite da IA antes de chegar nesta live.
     pendente: bool = False
 
     def gravar_em(self, candidata: LiveCandidata) -> None:
@@ -71,7 +81,7 @@ SEM_SINAL = NotaDeSentimento()
 
 
 async def notas_gravadas(db: AsyncSession, video_ids: list[str]) -> dict[str, NotaDeSentimento]:
-    """As notas que o Claude já deu a estas lives; a neutra por falta de sinal não entra."""
+    """As notas que a IA já deu a estas lives; a neutra por falta de sinal não entra."""
     res = await db.execute(
         select(LiveCandidata).where(
             LiveCandidata.video_id.in_(video_ids),
@@ -93,10 +103,10 @@ async def notas_gravadas(db: AsyncSession, video_ids: list[str]) -> dict[str, No
 async def avaliar_sentimento_dos_comentarios(
     comentarios: list[ComentarioTopo],
 ) -> tuple[float | None, list[str]]:
-    """Manda os comentários para o Claude e devolve (score 0-10, destaques).
+    """Manda os comentários para a IA e devolve (score 0-10, destaques).
 
-    Sem comentários, ou com o Claude falhando, devolve `None`: sem sinal (D-1000).
-    O limite da assinatura sobe como `LimiteDoClaude`, para o lote parar (D-1270)."""
+    Sem comentários, ou com a IA falhando, devolve `None`: sem sinal (D-1000).
+    O limite da assinatura sobe como veio, para o lote parar (D-1270)."""
     if not comentarios:
         return None, []
 
@@ -109,33 +119,27 @@ async def avaliar_sentimento_dos_comentarios(
     if not linhas:
         return None, []
 
-    prompt = prompts_utilitarios.resolver_prompt("sentimento-ranking").format(
-        comentarios="\n".join(linhas)
-    )
+    prompt = prompts_utilitarios.resolver_prompt(_ETAPA).format(comentarios="\n".join(linhas))
 
+    ia = ia_por_etapa.escolher(ia_por_etapa.Etapa.SENTIMENTO)
+    modelos = prompts_utilitarios.modelos_do_prompt(_ETAPA)  # (Claude, Gemini)
+    # Varredura de fundo: cede a vez para o editor na fila do CLI. Sem isso o lote inteiro
+    # (25 chamadas no mesmo segundo, medido em 29/08) entra na frente de quem está
+    # trabalhando.
+    pedido = PedidoIA(_ETAPA, modelos[0], modelos[-1], em_segundo_plano=True)
     try:
-        bruto = await claude_cli_client.generate_json(
-            prompt,
-            model=prompts_utilitarios.modelos_do_prompt("sentimento-ranking")[0],
-            contexto=claude_cli_client.LlmCallContext(
-                etapa="sentimento-ranking",
-                # Varredura de fundo: cede a vez para o editor na fila do CLI.
-                # Sem isso o lote inteiro (25 chamadas no mesmo segundo, medido
-                # em 29/08) entra na frente de quem esta trabalhando.
-                background=True,
-            ),
-        )
-        return _nota_da_resposta(bruto)
-    except claude_cli_client.LimiteDoClaude:
+        return _nota_da_resposta(await gerador_para(ia).gerar_json(prompt, pedido))
+    except _LIMITE:
         raise
     # ValueError: a resposta veio sem JSON (`RespostaSemJson`) ou sem nota válida.
-    except (claude_cli_client.ClaudeCliError, ValueError) as exc:
-        logger.warning("[Ranking] Sentimento via Claude falhou (%s) — sem sinal", exc)
+    # Os dois do meio são os da API da Anthropic, para quem a usa no lugar do CLI (D-720).
+    except (ErroDoCli, ServicoExternoFalhou, ConfiguracaoAusente, ValueError) as exc:
+        logger.warning("[Ranking] Sentimento pela IA falhou (%s) — sem sinal", exc)
         return None, []
 
 
 def _nota_da_resposta(bruto: dict) -> tuple[float, list[str]]:
-    """(score 0-10, destaques) da resposta do Claude; `ValueError` sem nota válida."""
+    """(score 0-10, destaques) da resposta da IA; `ValueError` sem nota válida."""
     try:
         score = float(bruto["score"])
         destaques = [str(d).strip() for d in (bruto.get("destaques") or []) if str(d).strip()]
@@ -186,7 +190,7 @@ class LoteDeSentimentos:
         try:
             return await self._refazer(video_id, gravada, stats)
         # Qualquer erro (rede inclusive) fica nesta live: o `gather` não cancela as
-        # outras, que seguiriam chamando o Claude para um lote que já morreu.
+        # outras, que seguiriam chamando a IA para um lote que já morreu.
         except Exception as exc:  # noqa: BLE001
             logger.warning("[Ranking] falha ao avaliar %s: %r", video_id, exc)
             return gravada
@@ -205,9 +209,9 @@ class LoteDeSentimentos:
                 return replace(gravada, pendente=True)
             try:
                 score, destaques = await avaliar_sentimento_dos_comentarios(comentarios)
-            except claude_cli_client.LimiteDoClaude as exc:
+            except _LIMITE as exc:
                 self.parou_no_limite = True
-                logger.warning("[Ranking] lote parado no limite do Claude: %s", exc)
+                logger.warning("[Ranking] lote parado no limite da IA: %s", exc)
                 return replace(gravada, pendente=True)
         if score is None:
             return gravada

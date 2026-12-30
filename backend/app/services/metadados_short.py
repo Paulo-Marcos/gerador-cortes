@@ -33,7 +33,7 @@ from app.domain.short.metadados_short import (
     post_da_resposta,
 )
 from app.models import Corte, MetadadoShort, Short
-from app.services.canal import editorial_scaffolds, editorial_skills
+from app.services.canal import editorial_scaffolds, editorial_skills, ia_por_etapa
 from app.services.claude_ia import gerar_texto, registrar_skill_usada
 from app.services.fala_do_bruto import ler_fala
 from sqlalchemy import select
@@ -159,7 +159,7 @@ async def gravar(short_id: str, post: PostDoShort) -> dict:
         return _serializar(meta)
 
 
-async def gerar_post(short_id: str, provider: ProviderIA = "claude") -> dict:
+async def gerar_post(short_id: str, provider: ProviderIA | None = None) -> dict:
     """O titulo, a descricao e as hashtags que acompanham o short no feed.
 
     Skill separada dos `metadados-expert` do corte, e nao um parametro deles,
@@ -179,6 +179,7 @@ async def gerar_post(short_id: str, provider: ProviderIA = "claude") -> dict:
     titulo. Levanta `LookupError` (short inexistente) e `ValueError` (trecho
     sem fala).
     """
+    provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.POST_DO_SHORT, provider)
     contexto = await montar_contexto(short_id)
 
     skill = editorial_skills.resolver_skill(_SKILL_METADADOS_SHORT)

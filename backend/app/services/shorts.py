@@ -44,7 +44,7 @@ from app.services import (
     resumo_dos_fires,
     shorts_do_bruto,
 )
-from app.services.canal import editorial_scaffolds, editorial_skills
+from app.services.canal import editorial_scaffolds, editorial_skills, ia_por_etapa
 from app.services.claude_ia import gerar_json, gerar_texto, registrar_skill_usada
 from app.services.fala_do_bruto import ler_fala
 from sqlalchemy import func, or_, select
@@ -855,12 +855,11 @@ async def elegibilidade(corte_id: str) -> dict:
         }
 
 
-async def sugerir_shorts(corte_id: str, provider: ProviderIA = "claude") -> dict:
+async def sugerir_shorts(corte_id: str, provider: ProviderIA | None = None) -> dict:
     """Propõe os trechos verticais do bruto recém-gerado e os persiste (D-454).
 
-    Roda sobre a fala do bruto em disco — a transcrição já sem os desvios e
-    com os tempos **rebaseados na timeline do bruto**. É desse arquivo que o
-    short será recortado, então é nesse relógio que os candidatos nascem.
+    Roda sobre a fala do bruto em disco, sem os desvios e com os tempos **na timeline do
+    bruto**: é desse arquivo que o short será recortado.
 
     Levanta `LookupError` (corte inexistente) ou `ValueError` (sem transcrição
     final). Quem chama no fluxo automático trata a falha como não-fatal: a
@@ -869,6 +868,7 @@ async def sugerir_shorts(corte_id: str, provider: ProviderIA = "claude") -> dict
     from app.domain.short.shorts import normalizar_sugestoes
     from app.services.canal.faixa_do_short import faixa_do_canal
 
+    provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.SHORTS, provider)
     contexto = await montar_contexto(corte_id)
     # D-997: a duração vem do canal (tela de Canais); a quantidade, do config.
     faixa = faixa_do_canal(
@@ -901,7 +901,7 @@ async def sugerir_shorts(corte_id: str, provider: ProviderIA = "claude") -> dict
     return {"shorts": shorts, "descartes": resultado.descartes}
 
 
-async def sugerir_ganchos(short_id: str, provider: ProviderIA = "claude") -> list[str]:
+async def sugerir_ganchos(short_id: str, provider: ProviderIA | None = None) -> list[str]:
     """As variacoes do texto que abre o short (D-565).
 
     Skill separada da capa do TikTok, e nao um parametro dela, porque as duas
@@ -922,8 +922,8 @@ async def sugerir_ganchos(short_id: str, provider: ProviderIA = "claude") -> lis
     """
     from app.domain.short.gancho_short import MAX_VARIACOES, ganchos_da_resposta
 
+    provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.GANCHO, provider)
     contexto = await montar_contexto_do_gancho(short_id)
-
     skill = editorial_skills.resolver_skill(_SKILL_GANCHO_SHORT)
     scaffold = editorial_scaffolds.resolver_scaffold("gancho-short")
     prompt = scaffold.format(

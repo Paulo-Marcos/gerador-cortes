@@ -14,10 +14,11 @@ from app.core.tarefas_ativas import NOME_DOS_ASSUNTOS
 from app.database import AsyncSessionLocal
 from app.domain.compartilhado.erros import NaoEncontrado
 from app.domain.projeto import cadeia_da_analise as dominio_da_cadeia
-from app.domain.projeto.cadeia_da_analise import ASSUNTOS, IAS_DA_CADEIA
+from app.domain.projeto.cadeia_da_analise import ASSUNTOS
 from app.domain.projeto.retomada_da_live import tem_transcricao_gravada
 from app.models import AssuntoDaLive, Projeto
 from app.services import assuntos_da_live, cadeia_da_analise
+from app.services.canal import ia_por_etapa
 from app.services.ciclo_de_vida import live_a_analisar
 from app.services.tasks import fire_and_forget
 from sqlalchemy import func, select
@@ -99,7 +100,7 @@ async def pedir(projeto_id: str) -> None:
 
 async def _gerar(projeto_id: str) -> None:
     try:
-        await assuntos_da_live.gerar(projeto_id, IAS_DA_CADEIA)
+        await assuntos_da_live.gerar(projeto_id, ia_por_etapa.ler().dos_assuntos)
     except Exception as erro:
         _falhas[projeto_id] = str(erro) or type(erro).__name__
         raise

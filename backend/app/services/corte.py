@@ -59,10 +59,8 @@ from app.infrastructure.render.ffmpeg_basic import (
 from app.models import Corte, MetadadoCorte, Projeto, Short, StatusCorte
 from app.services import abrir_no_sistema, origem_das_cenas, shorts_do_bruto, volta_do_riscado
 from app.services.alertas_conferir import dividir_alertas, juntar_alertas_dos_cortes
-from app.services.claude_ia import (
-    ClaudeIaService,
-    _carregar_transcricao_raw,
-)
+from app.services.canal import ia_por_etapa
+from app.services.claude_ia import ClaudeIaService, _carregar_transcricao_raw
 from app.services.juncao_recusada import recusar_juncao_invalida
 from app.services.marca_do_riscado import marcar_riscado, soltar_midia_do_riscado
 from app.services.palco_padrao import juntar_os_palcos
@@ -667,7 +665,7 @@ class CorteService:
         return corte
 
     @staticmethod
-    async def analisar_desvios_todos_impl(projeto_id: str, provider: str = "claude"):
+    async def analisar_desvios_todos_impl(projeto_id: str, provider: str | None = None):
         """Gera os trechos de todos os cortes da live, um a um (RN-05, D-1096).
 
         Pula os riscados: o riscado guarda a proposta, mas o lote não gasta IA nele.
@@ -686,7 +684,7 @@ class CorteService:
                 operational_error("AnalisarDesvios", f"Erro no corte {cid}: {e}")
 
     @staticmethod
-    async def gerar_trechos_via_claude(corte_id: str, provider: ProviderIA = "claude") -> dict:
+    async def gerar_trechos_via_claude(corte_id: str, provider: ProviderIA | None = None) -> dict:
         """Regenera os trechos a remover (desvios) de um corte via Claude e
         ressincroniza a transcrição final. Usa a skill `trechos-expert`.
 
@@ -699,6 +697,8 @@ class CorteService:
         ([CANAL]/[OUTRO]) para a regra "pausa por troca de falante não é
         enrolação" funcionar.
         """
+        # RN-89: antes de tudo, porque a IA escolhida também vira a `origem` de cada trecho.
+        provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.TRECHOS, provider)
         async with AsyncSessionLocal() as db:
             corte = await db.get(Corte, corte_id)
             if not corte:

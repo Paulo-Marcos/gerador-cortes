@@ -15,7 +15,7 @@ from __future__ import annotations
 import asyncio
 
 from app.domain.compartilhado.modelos_ia import Faixa
-from app.routers import escalonamento_publicacao
+from app.routers import escalonamento_publicacao, ias_por_etapa
 from app.services.canal import (
     editorial_scaffolds,
     editorial_skills,
@@ -170,6 +170,10 @@ async def listar_modelos_disponiveis():
             for provedor, modelos in por_provedor.items()
         }
     )
+
+
+# A IA de cada etapa (RN-89), aqui e não no fim: também ANTES de `PUT /{skill_key}`.
+router.include_router(ias_por_etapa.router)
 
 
 # --------------------------------------------------------------------------- #

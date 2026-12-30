@@ -14,8 +14,9 @@ from collections.abc import Awaitable, Callable
 from app.database import AsyncSessionLocal
 from app.domain.compartilhado.provider_ia import ProviderIA
 from app.domain.projeto import cadeia_da_analise as dominio
-from app.domain.projeto.cadeia_da_analise import Cadeia
+from app.domain.projeto.cadeia_da_analise import Cadeia, PlanoDaCadeia
 from app.models import Projeto
+from app.services.canal import ia_por_etapa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
@@ -27,15 +28,25 @@ def ligar_executor(continuar: Callable[[str], Awaitable[bool]]) -> None:
     _executores[:] = [continuar]
 
 
+def plano_de_agora() -> PlanoDaCadeia:
+    """RN-89: as IAs que o canal escolheu, para a cadeia que está sendo pedida agora."""
+    ias = ia_por_etapa.ler()
+    return PlanoDaCadeia(
+        analise=ias.da_analise, trechos=ias.fixa_dos_trechos, assuntos=ias.dos_assuntos
+    )
+
+
 def pedir_a_cadeia() -> str:
     """O valor da coluna para a live que nasce pedindo a cadeia inteira, com o mapa (RN-75)."""
-    return dominio.gravar(Cadeia(faltam_assuntos=True))
+    cadeia = dominio.nova_cadeia(plano_de_agora())
+    cadeia.faltam_assuntos = True
+    return dominio.gravar(cadeia)
 
 
 def retomar_a_cadeia(projeto: Projeto) -> None:
     """O operador mandou reiniciar a live em erro: ela segue até os trechos. Quem chama grava."""
     projeto.cadeia_da_analise = dominio.gravar(
-        dominio.retomar(dominio.ler(projeto.cadeia_da_analise))
+        dominio.retomar(dominio.ler(projeto.cadeia_da_analise), plano_de_agora())
     )
 
 

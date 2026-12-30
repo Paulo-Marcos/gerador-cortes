@@ -22,7 +22,7 @@ from app.domain.projeto.diarizacao_align import mapa_falantes_para_meta, prefixo
 from app.infrastructure import fila_ia
 from app.models import Corte, Projeto
 from app.services import abertura_do_corte, origem_das_cenas, retrato_wikipedia
-from app.services.canal import editorial_scaffolds, editorial_skills, ritmo_das_cenas
+from app.services.canal import editorial_scaffolds, editorial_skills, ia_por_etapa, ritmo_das_cenas
 from app.services.cenas_em_geracao import ReservaDeCenas, reservar_ou_recusar
 from app.services.claude_ia import gerar_json, registrar_skill_usada
 from sqlalchemy import select
@@ -160,13 +160,12 @@ class CenasRemotionService:
 
     @staticmethod
     async def gerar_cenas_via_claude(
-        corte_id: str, provider: ProviderIA = "claude", reserva: ReservaDeCenas | None = None
+        corte_id: str, provider: ProviderIA | None = None, reserva: ReservaDeCenas | None = None
     ) -> dict:
         """Gera as cenas Remotion de um corte via Claude (skill cenas-expert).
 
-        Reaproveita o prompt detalhado (que carrega o schema) e o importador de
-        cenas já existentes. Se o corte for longo, o prompt vem particionado —
-        geramos por parte e concatenamos as cenas antes de importar.
+        Reaproveita o prompt detalhado (que carrega o schema) e o importador de cenas. Se o
+        corte for longo, geramos por parte e concatenamos as cenas antes de importar.
         """
         # D-1037: a marca vem antes de tudo: a recusa não pode tocar o item da fila do outro.
         # D-435: anunciamos a fase inteira sob a MESMA chave das chamadas internas, que só
@@ -183,8 +182,9 @@ class CenasRemotionService:
             return resultado
 
     @staticmethod
-    async def _gerar_cenas(corte_id: str, provider: ProviderIA = "claude") -> dict:
+    async def _gerar_cenas(corte_id: str, provider: ProviderIA | None = None) -> dict:
         """Corpo da geração de cenas — ver `gerar_cenas_via_claude`."""
+        provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.CENAS, provider)
         logger.info("[ClaudeIA/cenas] iniciando corte %s", corte_id[:8])
         t_mp = time.perf_counter()
         info = await CenasRemotionService.montar_prompt(corte_id)

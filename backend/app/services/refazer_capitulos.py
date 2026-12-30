@@ -35,7 +35,7 @@ from app.domain.corte.capitulos_por_ponto import (
 from app.domain.corte.pontos_da_fala import Ponto
 from app.models import Corte, MetadadoCorte, Projeto
 from app.services import capitulos_do_corte
-from app.services.canal import editorial_skills
+from app.services.canal import editorial_skills, ia_por_etapa
 from app.services.capitulos_do_roteiro import presos_do_roteiro
 from app.services.capitulos_por_ponto import (
     a_consertar,
@@ -107,8 +107,9 @@ async def _consertar(corte_id: str) -> bool:
             return False
 
 
-async def refazer(corte_id: str, provider: ProviderIA = "claude") -> None:
+async def refazer(corte_id: str, provider: ProviderIA | None = None) -> None:
     """Troca a lista por uma nova; se a nova não serve, a de antes fica e o motivo sobe."""
+    provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.METADADOS, provider)
     with reservar_ou_recusar(corte_id):
         lido = await _ler(corte_id)
         presos = await presos_do_roteiro(lido.corte, lido.projeto)
@@ -186,7 +187,8 @@ async def _perguntar_os_lugares(lido: _Lido) -> dict[int, float]:
         '{"capitulo": 2, "ponto": 14}]}'
     )
     skill = editorial_skills.resolver_skill(SKILL_METADADOS)
-    resposta = await gerar_json("claude", prompt, skill, SKILL_METADADOS, corte_id=lido.corte.id)
+    ia = ia_por_etapa.escolher(ia_por_etapa.Etapa.METADADOS)
+    resposta = await gerar_json(ia, prompt, skill, SKILL_METADADOS, corte_id=lido.corte.id)
     return ler_lugares(resposta, len(lido.linhas), lido.pontos)
 
 

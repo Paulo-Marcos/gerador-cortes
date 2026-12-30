@@ -8,7 +8,7 @@ from dataclasses import asdict
 from typing import Literal
 
 from app.domain.compartilhado.provider_ia import ProviderIA
-from app.domain.projeto.cadeia_da_analise import Situacao
+from app.domain.projeto.cadeia_da_analise import IAS_DA_CADEIA, NOME_DA_IA, Situacao
 from app.routers.resposta_api import (
     MensagemResponse,
     RespostaApi,
@@ -56,10 +56,19 @@ async def situacao_da_cadeia(projeto_id: str):
 
 
 @router.post("/{projeto_id}/cadeia", response_model=MensagemResponse, status_code=202)
-async def pedir_cadeia(projeto_id: str, usar_diarizacao: bool = True):
-    """Analisa a live com as duas IAs e gera os trechos, em segundo plano. Aditiva (D-298)."""
-    await cadeia_da_analise.pedir(projeto_id, usar_diarizacao=usar_diarizacao)
-    return {"message": "Comecei a análise com o Claude e o Gemini. Pode fechar a tela."}
+async def pedir_cadeia(projeto_id: str, usar_diarizacao: bool = True, as_duas: bool = False):
+    """Analisa a live e gera os trechos, em segundo plano. Aditiva (D-298).
+
+    Com as IAs que o canal escolheu para a análise (RN-89); `as_duas` é o botão que pede as
+    duas nesta live, seja qual for a escolha.
+    """
+    ias = await cadeia_da_analise.pedir(
+        projeto_id,
+        usar_diarizacao=usar_diarizacao,
+        ias=IAS_DA_CADEIA if as_duas else None,
+    )
+    quais = " e ".join(f"o {NOME_DA_IA[ia]}" for ia in ias)
+    return {"message": f"Comecei a análise com {quais}. Pode fechar a tela."}
 
 
 @router.post("/{projeto_id}/cadeia/repetir", response_model=MensagemResponse, status_code=202)
