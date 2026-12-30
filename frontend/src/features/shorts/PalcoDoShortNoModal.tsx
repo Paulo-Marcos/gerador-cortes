@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { PalcoDoTipoNoModal } from '@/features/channels/PalcoDoTipoNoModal';
+import { useCanais } from '@/features/channels/useChannels';
 import { usePalcoDoModal } from '@/features/channels/usePalcoDoModal';
 import { useCorte } from '@/features/editor/useCortes';
 
@@ -13,10 +14,19 @@ const FOLGA_MS = 700;
 
 /** O palco do short do corte em rascunho, enquanto o modal está aberto. */
 export function usePalcoDoShort(corteId: string, aberto: boolean) {
-  const projetoId = useCorte(corteId).data?.projeto_id;
+  const corte = useCorte(corteId);
+  const canais = useCanais();
+  const projetoId = corte.data?.projeto_id;
   const palco = usePalcoDoModal({ tipo: 'short', projetoId, corteId, alvo: 'corte', aberto });
   return {
     ...palco,
+    /** Sem o corte (a live) e o canal ativo, a leitura do palco nem começa: a falha deles também conta. */
+    ilegivel: palco.ilegivel || (!palco.efetivo && [corte, canais].some((antes) => !antes.data && antes.isError)),
+    /** Refaz as que falharam; a do palco começa sozinha quando as outras chegam. */
+    reler: () => {
+      for (const antes of [corte, canais]) if (antes.isError) void antes.refetch();
+      if (palco.ilegivel) palco.reler();
+    },
     /** Aplicar um preset traz também o palco que ele leva (o preset antigo não muda nada). */
     comPalcoDoPreset: <T,>(payload: T): T => {
       palco.dePreset((payload as { palco?: unknown }).palco);

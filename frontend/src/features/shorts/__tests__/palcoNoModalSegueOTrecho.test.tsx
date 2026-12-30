@@ -31,6 +31,10 @@ const h = vi.hoisted(() => {
     leituras: [] as string[],
     legenda: null as unknown,
   };
+  const PALCO = {
+    canal_id: 'k1', estilo: 'atual', contorno_short: 32, fundo: 'grade', fundo_short: 'palco', estilo_da_legenda: 'contorno',
+    cabecalho: { nome: 'Canal', handle: '@canal' }, placa: {}, cards: { ocultos: [] },
+  };
   const plano = () => ({
     arranjo: 'pessoa_em_janela', arranjos: [], recortes: [], ajustados: [],
     regioes: { pessoa: { x: 600, y: 200, w: 600, h: 600 }, ...(estado.banco.recortes_palco as object) },
@@ -65,6 +69,10 @@ const h = vi.hoisted(() => {
       if (!estado.planosPresos) return resposta;
       return new Promise<Response>((pronto) => estado.planosPresos?.push(() => pronto(resposta)));
     }
+    // O palco do corte: guardar ou aplicar um preset espera por ele.
+    if (caminho === '/channels') return json({ canais: [{ id: 'k1', ativo: true }] });
+    if (caminho === '/cortes/c1') return json({ id: 'c1', projeto_id: 'live1' });
+    if (caminho === '/channels/k1/palco/do-escopo') return json({ origem: 'canal', efetivo: PALCO });
     return new Promise<Response>(() => {});
   }) as typeof fetch;
   return estado;
