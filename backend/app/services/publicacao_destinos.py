@@ -37,6 +37,7 @@ from app.domain.publicacao.publicacao import (
     adaptar,
     validar,
 )
+from app.domain.short.titulo_short import e_provisorio, titulo_de_verdade
 from app.infrastructure.ffmpeg_runner import probe_duracao
 from app.models import Corte, MetadadoCorte, MetadadoShort, Short
 from app.services import envio_unico, erros_do_robo, registro_do_lote, trava_de_capa
@@ -44,6 +45,9 @@ from app.services.depois_do_envio import gravar_o_link
 from app.services.shorts_do_bruto import duracao_do_video
 
 logger = logging.getLogger(__name__)
+
+# RN-91: no ar, o rótulo provisório seria visto por todo mundo.
+SHORT_SEM_TITULO = "Este short ainda não tem título. Escreva o post dele antes de publicar."
 
 
 @dataclass(frozen=True)
@@ -63,6 +67,8 @@ class ContextoPublicacao:
     # O caminho gravado, mesmo que o arquivo já não exista: é o que separa "nunca teve
     # capa" de "a capa sumiu".
     capa_gravada: Path | None = None
+    # RN-91: o short só tem o rótulo provisório. A prévia avisa, o envio recusa.
+    sem_titulo: bool = False
     # RN-67: a senha do pedido, tirada antes de ler o banco.
     senha: int = field(default_factory=envio_unico.pedido)
 
@@ -121,11 +127,14 @@ class Destino:
             metadados=adaptar(contexto.base, self.plataforma),
             url_video_longo=contexto.base.url_video_longo,
             alvo_id=contexto.short_id,
-            avisos=validar(
-                self.plataforma,
-                duracao_seg=contexto.duracao_seg,
-                vertical=contexto.vertical,
-            ),
+            avisos=[
+                *([SHORT_SEM_TITULO] if contexto.sem_titulo else []),
+                *validar(
+                    self.plataforma,
+                    duracao_seg=contexto.duracao_seg,
+                    vertical=contexto.vertical,
+                ),
+            ],
         )
 
     async def publicar(self, pacote: PacotePublicacao) -> dict:
@@ -190,6 +199,8 @@ async def preparar_envio(
 
     Quem publica chama esta, e não `destino.preparar`, que a prévia usa sem travar.
     """
+    if contexto.sem_titulo:
+        raise ValueError(SHORT_SEM_TITULO)
     ilegivel = await asyncio.to_thread(destino.capa_ilegivel, contexto)
     if ilegivel:
         contexto = replace(contexto, capa=None)
@@ -279,9 +290,11 @@ async def montar_contexto(short_id: str) -> ContextoPublicacao:
             raise ValueError("O arquivo do short nao esta mais em disco.")
 
         gravada = await _capa_gravada_do_short(db, short, corte)
+        base = await _texto_do_short(db, short, corte)
         return ContextoPublicacao(
             short_id=short.id,
             senha=senha,
+            sem_titulo=not base.titulo and e_provisorio(_nome_do_short(short, corte)),
             arquivo=arquivo,
             # A do ARQUIVO (RN-73): e ela que vai para o cartao da plataforma e para o
             # gate de duracao do Shorts/Reels, e a janela muda na troca do bruto sem o
@@ -292,7 +305,7 @@ async def montar_contexto(short_id: str) -> ContextoPublicacao:
             vertical=True,
             capa=await _capa_do_short(db, short, corte),
             capa_gravada=gravada,
-            base=await _texto_do_short(db, short, corte),
+            base=base,
         )
 
 
@@ -322,6 +335,10 @@ async def _capa_gravada_do_short(db, short: Short, corte: Corte) -> Path | None:
     return resolver_do_projeto(meta.capa_path, corte.projeto_id)
 
 
+def _nome_do_short(short: Short, corte: Corte) -> str:
+    return short.titulo_sugerido or corte.titulo_proposto or ""
+
+
 async def _texto_do_short(db, short: Short, corte: Corte) -> MetadadosBase:
     """O texto de publicacao do short: o escrito, ou o de antes (D-565, onda 3).
 
@@ -342,10 +359,10 @@ async def _texto_do_short(db, short: Short, corte: Corte) -> MetadadosBase:
     from sqlalchemy import select
 
     meta = await db.scalar(select(MetadadoShort).where(MetadadoShort.short_id == short.id))
-    proprio = meta.titulo_youtube if meta else ""
+    proprio = titulo_de_verdade(meta.titulo_youtube) if meta else ""
 
     return MetadadosBase(
-        titulo=proprio or short.titulo_sugerido or corte.titulo_proposto or "",
+        titulo=proprio or titulo_de_verdade(_nome_do_short(short, corte)),
         descricao=(meta.descricao_youtube if meta and proprio else "") or short.gancho or "",
         hashtags=_hashtags_do_post(meta) or await _hashtags_do_corte(db, corte),
         url_video_longo=corte.youtube_url_publicado or "",

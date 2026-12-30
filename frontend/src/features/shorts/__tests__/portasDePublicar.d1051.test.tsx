@@ -9,7 +9,8 @@ import type { ShortSugerido } from '../shortsApi';
 
 // D-1051: a jornada nova não tira nenhuma das portas de publicar: curadoria, Prateleira e
 // Prontos. Nenhum teste as segurava, e cada uma podia sumir com o CI verde. O gesto da
-// Prateleira também fica aqui: o botão renderiza E manda a IA escrever o post.
+// Prateleira também fica aqui: o botão renderiza, e quem manda a IA escrever o post que falta é
+// o servidor (RN-91), para valer em todo botão de renderizar.
 
 const h = vi.hoisted(() => ({
   abrirPainel: false,
@@ -18,7 +19,6 @@ const h = vi.hoisted(() => ({
   prontos: [] as unknown[],
   botoes: [] as { children?: unknown; onClick?: () => void }[],
   renderizar: vi.fn(),
-  escrever: vi.fn(),
 }));
 
 vi.mock('react', async (original) => {
@@ -75,10 +75,6 @@ vi.mock('../useFechoDoShort', () => ({
   useFechoDoShort: () => ({
     abrirPost: vi.fn(),
     abrirCapa: vi.fn(),
-    finalizar: (disparar: () => void) => {
-      h.escrever();
-      disparar();
-    },
     modais: null,
   }),
 }));
@@ -160,7 +156,6 @@ beforeEach(() => {
   h.prontos = [];
   h.botoes = [];
   h.renderizar.mockClear();
-  h.escrever.mockClear();
 });
 
 describe('D-1051 · as três portas de publicar continuam', () => {
@@ -216,7 +211,7 @@ describe('D-1051 · os textos que sobravam com "finalizar"', () => {
 });
 
 describe('D-1051 · o gesto do "Renderizar" da Prateleira', () => {
-  it('renderiza e manda a IA escrever o post', () => {
+  it('renderiza o short, uma vez só', () => {
     h.shorts = [short({ status: 'aprovado', arquivo_short_path: '' })];
     comProvedores(<WorkspaceDoFirePage />);
     const botao = h.botoes.find((b) => [b.children].flat().includes('Renderizar'));
@@ -224,7 +219,7 @@ describe('D-1051 · o gesto do "Renderizar" da Prateleira', () => {
 
     botao!.onClick!();
 
-    expect(h.escrever).toHaveBeenCalledOnce();
+    expect(h.renderizar).toHaveBeenCalledOnce();
     expect(h.renderizar).toHaveBeenCalledWith('s1');
   });
 });

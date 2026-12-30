@@ -35,17 +35,20 @@ from pathlib import Path
 
 from app.core.channel_paths import para_relativo_ao_projeto, resolver_do_projeto
 from app.database import AsyncSessionLocal
+from app.domain.compartilhado.erros import PedidoInvalido
 from app.domain.compartilhado.provider_ia import ProviderIA
 from app.domain.compartilhado.time_convert import seg_to_mmss
 from app.domain.short import segmentos_short
 from app.domain.short.capa_short import (
     encaixar_instante,
+    impedimento_da_capa,
     instante_padrao,
     prompt_da_capa,
     texto_da_capa,
 )
 from app.domain.short.cenas_short_ia import recortar_transcricao_varios
 from app.domain.short.destaque_do_gancho import sem_marcas
+from app.domain.short.titulo_short import cita_o_rotulo, titulo_de_verdade
 from app.infrastructure.ffmpeg_runner import run_ffmpeg_simple
 from app.models import Corte, MetadadoCorte, MetadadoShort, Short
 from app.services.canal import capa_do_canal, editorial_scaffolds, editorial_skills, ia_por_etapa
@@ -276,7 +279,8 @@ async def montar_contexto_da_capa(short_id: str) -> ContextoDaCapa:
             short_id=short.id,
             projeto_id=corte.projeto_id,
             corte_id=corte.id,
-            titulo=short.titulo_sugerido or corte.titulo_proposto or "",
+            titulo=titulo_de_verdade(short.titulo_sugerido)
+            or titulo_de_verdade(corte.titulo_proposto),
             tema_central=corte.tema_central or "",
             gancho_tela=sem_marcas(short.gancho_tela or ""),
             gancho_da_curadoria=short.gancho or "",
@@ -302,6 +306,25 @@ async def obter_prompt(short_id: str) -> str:
     async with AsyncSessionLocal() as db:
         meta = await db.scalar(select(MetadadoShort).where(MetadadoShort.short_id == short_id))
         return (meta.prompt_capa if meta else "") or ""
+
+
+async def ler_prompt(short_id: str) -> dict:
+    """O prompt guardado e o que impede um novo, para a tela explicar no próprio botão.
+
+    O prompt que já saiu com o rótulo provisório dentro conta como não escrito (RN-91).
+    """
+    prompt = await obter_prompt(short_id)
+    falta = await _impedimento(short_id)
+    return {"prompt": "" if cita_o_rotulo(prompt) else prompt, "impedimento": falta}
+
+
+async def _impedimento(short_id: str) -> str:
+    async with AsyncSessionLocal() as db:
+        short = await db.get(Short, short_id)
+        corte = await db.get(Corte, short.corte_id) if short else None
+    if not short or not corte:
+        return ""
+    return impedimento_da_capa(short.gancho_tela, short.titulo_sugerido or corte.titulo_proposto)
 
 
 async def _escrever_prompt_da_capa(short_id: str, provider: ProviderIA) -> str:
@@ -384,10 +407,13 @@ async def gerar_prompt(short_id: str, provider: ProviderIA | None = None) -> str
     dele e volta minutos depois — sem gravar, o prompt morreria no fechar do
     modal, como as variações do gancho morriam antes da D-573.
 
-    Levanta `LookupError` (short inexistente) e `CapaShortError` (a skill não
-    devolveu prompt utilizável).
+    Levanta `LookupError` (short inexistente), `PedidoInvalido` (a frase da capa
+    seria o rótulo provisório, RN-91) e `CapaShortError` (a skill não devolveu
+    prompt utilizável).
     """
     provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.CAPA_DO_SHORT, provider)
+    if falta := await _impedimento(short_id):
+        raise PedidoInvalido(falta)
     try:
         prompt = await _escrever_prompt_da_capa(short_id, provider)
     except LookupError:

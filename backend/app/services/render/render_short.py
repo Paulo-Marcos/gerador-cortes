@@ -56,6 +56,7 @@ from app.services.app_settings import AppSettingsService
 from app.services.cancelamento_jobs import TrabalhoEmVoo
 from app.services.conferencia_da_sincronia import conferir_a_sincronia
 from app.services.fala_do_bruto import bruto_em_disco
+from app.services.post_do_render import escrever_se_faltar
 from app.services.render.camada_short import props_da_camada
 from app.services.render.palco_do_short import (
     fundo_do_quadro,
@@ -101,11 +102,10 @@ class ResultadoRender:
 async def renderizar_previa(short_id: str) -> dict:
     """Produz a PRÉVIA do short: vertical com legenda e gancho, SEM o filtro (D-483).
 
-    Existe para o operador julgar enquadramento, legenda e gancho antes de gastar
-    a passada boa. O que ela NÃO é: um passo intermediário do final. O filtro
-    roda junto com o recorte e antes do overlay de propósito — aplicado depois,
-    mexeria na cor da legenda já desenhada. Então finalizar reprocessa do zero,
-    e este arquivo é descartável.
+    Para julgar enquadramento, legenda e gancho antes da passada boa. NÃO é um passo do
+    final: o filtro roda junto com o recorte e antes do overlay de propósito — aplicado
+    depois, mexeria na cor da legenda já desenhada. Então finalizar reprocessa do zero, e
+    este arquivo é descartável.
 
     Não mexe no `status`: prévia não é decisão de curadoria, é rascunho.
     """
@@ -144,9 +144,8 @@ def disparar(short_id: str, *, final: bool) -> dict:
     ficava presa, e uma queda de conexão perdia o retorno mesmo com o arquivo
     já pronto em disco. Agora quem acompanha é `GET /{id}/progresso`.
 
-    Recusa disparar por cima de um render em curso. Dois renders do mesmo short
-    escreveriam no mesmo arquivo ao mesmo tempo — e o segundo ainda sobrescreveria
-    os passos do primeiro, deixando a tela mentindo sobre qual deles está rodando.
+    Recusa disparar por cima de um render em curso: os dois escreveriam no mesmo
+    arquivo, e a tela mentiria sobre qual deles está rodando.
     """
     if ShortsProgress.em_curso(short_id):
         raise ValueError("Este short ja tem um render em andamento.")
@@ -158,14 +157,15 @@ def disparar(short_id: str, *, final: bool) -> dict:
     # D-844: a fila global publica `short:<id>`; o dono dos jobs do worker é o
     # que `fire_and_forget` define para a task — o mesmo arranjo do bruto.
     TrabalhoEmVoo.registrar(f"short:{short_id}", task, owner=f"task:{nome}")
+    if final:  # RN-91: em paralelo, sem segurar nem derrubar o vídeo
+        escrever_se_faltar(short_id)
     return {"status": "iniciado", "short_id": short_id, "estagio": estagio}
 
 
 async def _renderizar_em_background(short_id: str, *, final: bool) -> None:
     """Roda o render e garante que a falha chegue ao store.
 
-    Sem o `except`, um erro morreria no log do worker e a tela ficaria em
-    "rodando" para sempre — pior que o silêncio que esta demanda veio resolver.
+    Sem o `except`, um erro morreria no log e a tela ficaria em "rodando" para sempre.
     """
     try:
         lugar = await localizar_short(short_id)
