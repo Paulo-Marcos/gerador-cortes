@@ -431,6 +431,20 @@ async def test_short_sem_titulo_nao_vai_ao_ar_e_a_previa_avisa(banco):
 
 
 @pytest.mark.asyncio
+async def test_short_sem_nome_num_corte_provisorio_avisa_o_mesmo_que_a_publicacao(banco):
+    """Sem nome próprio, o short herda o do corte: a tela e a publicação leem o mesmo nome."""
+    async with banco() as db:
+        (await db.get(Short, "s1")).titulo_sugerido = ""
+        (await db.get(Corte, "c1")).titulo_proposto = PROVISORIO
+        await db.commit()
+
+    contexto = await publicacao_destinos.montar_contexto("s1")
+
+    assert contexto.sem_titulo is True
+    assert (await post_do_render.ler("s1"))["sem_titulo"] is True
+
+
+@pytest.mark.asyncio
 async def test_com_o_post_escrito_publica_com_ele(banco, ia):
     await metadados_short.gerar_post("s1")
 

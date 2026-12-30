@@ -22,11 +22,12 @@ const camposDe = (post: Pick<PostDoShortApi, 'titulo' | 'descricao' | 'hashtags'
  * O texto do render chega sozinho, com o modal aberto (RN-91): ele entra nos campos que
  * ninguém tocou, e nunca por cima do que o operador está digitando.
  */
-export function camposDepoisDaLeitura(naTela: CamposDoPost, antes: CamposDoPost | null, lidos: CamposDoPost) {
-  const digitou =
-    antes !== null &&
-    (naTela.titulo !== antes.titulo || naTela.descricao !== antes.descricao || naTela.tags !== antes.tags);
-  return digitou ? naTela : lidos;
+export function camposDepoisDaLeitura(naTela: CamposDoPost, antes: CamposDoPost | null, lidos: CamposDoPost): CamposDoPost {
+  // Campo a campo: segurar o formulário inteiro por causa de um deles deixaria os outros
+  // vazios na tela, e "Gravar o post" os gravaria vazios por cima do que a IA escreveu.
+  const campo = (nome: keyof CamposDoPost) =>
+    antes !== null && naTela[nome] !== antes[nome] ? naTela[nome] : lidos[nome];
+  return { titulo: campo('titulo'), descricao: campo('descricao'), tags: campo('tags') };
 }
 
 /** Os campos do modal do post, abastecidos pelo que está gravado. */

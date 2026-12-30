@@ -30,6 +30,7 @@ const { FaltaOTexto } = await import('../FaltaOTexto');
 const { PainelPublicacao } = await import('../PainelPublicacao');
 const { PostModal } = await import('../PostModal');
 const { shortsApi } = await import('../shortsApi');
+const { api } = await import('@/shared/api/client');
 const { guardarPost, lerPost } = await import('../releituraDoPost');
 const { camposDepoisDaLeitura } = await import('../useCamposDoPost');
 const { postDoShortKey, promptDaCapaKey, useRenderizarShort } = await import('../useShortsDoCorte');
@@ -82,6 +83,16 @@ describe('RN-91 · o texto que o render escreve', () => {
     clicar('Tentar de novo');
     await vi.waitFor(() => expect(gerar).toHaveBeenCalledOnce());
     expect(gerar.mock.calls[0]![0]).toBe('s1');
+  });
+
+  it('"Tentar de novo" não escolhe IA na requisição: quem decide é a etapa do canal (RN-89)', async () => {
+    const post = vi.spyOn(api, 'POST').mockResolvedValue({ data: ESCRITO, response: new Response() } as never);
+    aviso({ erro: 'caiu' });
+    clicar('Tentar de novo');
+    await vi.waitFor(() => expect(post).toHaveBeenCalledOnce());
+    const [rota, opcoes] = post.mock.calls[0]! as unknown as [string, { params: { query: { provider?: string } } }];
+    expect(rota).toBe('/api/shorts/{short_id}/post/gerar');
+    expect(opcoes.params.query.provider).toBeUndefined();
   });
 
   it('short renderizado antes desta regra, sem post, também avisa', () => {
@@ -148,12 +159,18 @@ describe('RN-91 · quando o texto chega', () => {
     expect(qc.getQueryState(promptDaCapaKey('s1'))?.isInvalidated).toBe(true);
   });
 
+  it('apagar um campo também é tocar nele: a leitura seguinte não o traz de volta', () => {
+    const antes = { titulo: 'velho', descricao: 'd0', tags: 't0' };
+    const lidos = { titulo: 'novo', descricao: 'd1', tags: 't1' };
+    expect(camposDepoisDaLeitura({ ...antes, descricao: '' }, antes, lidos)).toEqual({ ...lidos, descricao: '' });
+  });
+
   it('entra nos campos que ninguém tocou, e nunca por cima do que se está digitando', () => {
     const vazio = { titulo: '', descricao: '', tags: '' };
     const daIa = { titulo: 'da IA', descricao: 'd', tags: 't' };
     const digitando = { ...vazio, titulo: 'o meu' };
     expect(camposDepoisDaLeitura(vazio, vazio, daIa)).toEqual(daIa);
-    expect(camposDepoisDaLeitura(digitando, vazio, daIa)).toEqual(digitando);
+    expect(camposDepoisDaLeitura(digitando, vazio, daIa)).toEqual({ ...daIa, titulo: 'o meu' });
     expect(camposDepoisDaLeitura(digitando, null, daIa)).toEqual(daIa);
   });
 });
