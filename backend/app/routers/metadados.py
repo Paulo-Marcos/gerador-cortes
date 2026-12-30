@@ -140,7 +140,7 @@ async def consertar_capitulos(corte_id: str):
 
 
 @router.post("/corte/{corte_id}/capitulos/refazer", response_model=MensagemResponse)
-async def refazer_os_capitulos(corte_id: str, provider: ProviderIA = "claude"):
+async def refazer_os_capitulos(corte_id: str, provider: ProviderIA | None = None):
     """Troca a lista de capítulos por uma nova, e só ela (RN-74)."""
     await refazer_capitulos.refazer(corte_id, provider)
     return {"message": "Capítulos refeitos"}

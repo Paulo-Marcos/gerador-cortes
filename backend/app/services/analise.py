@@ -23,7 +23,7 @@ from app.domain.projeto.diarizacao_align import mapa_falantes_para_meta
 from app.domain.projeto.transcricao_utils import motivo_transcricao_inutilizavel
 from app.models import Corte, CorteSnapshot, Projeto, StatusProjeto
 from app.services import depois_da_analise, juncao_das_analises, registro_da_cadeia
-from app.services.canal import editorial_skills
+from app.services.canal import editorial_skills, ia_por_etapa
 from app.services.ciclo_de_vida import exigir_a_live, live_a_analisar, mudar_projeto
 from app.services.claude_ia import SKILL_CORTES, ClaudeIaService, _carregar_transcricao_raw
 from app.services.pedidos_por_fora import como_analise
@@ -532,11 +532,11 @@ class AnaliseService:
         """Análise em segundo plano: a falha e o aviso da legenda sem fala (RN-47, D-1284)
         vão para o status da live, ERRO com o motivo, que é o que a tela lê."""
         try:
-            resultado = await AnaliseService.analisar_via_claude(projeto_id)
-            # RN-61: na reanálise, o Claude respondeu. A baixa sai em outra sessão porque a
-            # análise já fechou a dela.
+            ia = ia_por_etapa.escolher(ia_por_etapa.Etapa.ANALISE)
+            resultado = await AnaliseService.analisar_via_claude(projeto_id, provider=ia)
+            # RN-61: a baixa sai em outra sessão porque a análise já fechou a dela.
             async with AsyncSessionLocal() as db:
-                await registro_da_cadeia.dar_baixa(db, projeto_id, "claude")
+                await registro_da_cadeia.dar_baixa(db, projeto_id, ia)
             motivo = (resultado or {}).get("aviso_transcricao")
         except Exception as e:  # noqa: BLE001 — tarefa de fundo: a falha vai para o status do projeto
             motivo = str(e)
@@ -594,11 +594,10 @@ class AnaliseService:
             "duracao_segundos": projeto.duracao_segundos or 0,
             "falantes_map": mapa_falantes_para_meta(projeto.falantes_map),
         }
-        resultado = await ClaudeIaService.gerar_cortes(transcricao_intervalo, meta)
-
-        cortes_data = resultado.get("cortes", [])
-        if not cortes_data:
-            raise ValueError("Claude não retornou cortes para o intervalo informado")
+        ia = ia_por_etapa.escolher(ia_por_etapa.Etapa.ANALISE)
+        payload = await ClaudeIaService.gerar_cortes(transcricao_intervalo, meta, ia)
+        if not (cortes_data := payload.get("cortes", [])):
+            raise ValueError("A IA não retornou cortes para o intervalo informado")
 
         # D-355: palavras word-level do intervalo já carregado (fonte da âncora).
         palavras_flat = achatar_palavras(transcricao_completa)
@@ -607,7 +606,7 @@ class AnaliseService:
         async with AsyncSessionLocal() as db:
             for i, corte_data in enumerate(cortes_data):
                 desvios_normalizados = [
-                    _normalizar_desvio(_com_origem_de_analise(d, "claude"))
+                    _normalizar_desvio(_com_origem_de_analise(d, ia))
                     for d in corte_data.get("desvios", [])
                 ]
 
@@ -650,8 +649,8 @@ class AnaliseService:
                     **_campos_v2_da_proposta(corte_data),
                 )
                 db.add(corte)
-                # D-303: intervalo também é proposta de IA (via Claude) — congela.
-                db.add(_snapshot_da_proposta(corte, origem="claude"))
+                # D-303: intervalo também é proposta de IA — congela.
+                db.add(_snapshot_da_proposta(corte, origem=ia))
             # Removida enquanto a IA respondia, a live deixaria os cortes sem dono.
             await exigir_a_live(db, projeto_id)
             await db.commit()
@@ -690,10 +689,10 @@ class AnaliseService:
         *,
         encadear_transcricao: bool = True,
         usar_diarizacao: bool = True,
-        provider: ProviderIA = "claude",
+        provider: ProviderIA | None = None,
     ) -> dict:
-        """Analisa a transcrição via Claude e ADICIONA os cortes gerados aos que
-        já existem no projeto, encadeando (opcional) o refazer-transcrição.
+        """Analisa a transcrição e ADICIONA os cortes gerados aos do projeto, encadeando
+        (opcional) o refazer-transcrição.
 
         D-298 — modo aditivo: a análise nunca apaga cortes; tirar um corte é
         riscar, gesto do editor (D-1088). Os cortes novos seguem a numeração a partir do maior
@@ -708,6 +707,8 @@ class AnaliseService:
         rótulo de falante ([CANAL]/[OUTRO]) na transcrição enviada à IA. Sem
         diarização (ou com o toggle desligado) o prompt sai idêntico ao de antes.
         """
+        # RN-89: sem pedido, a preferida da etapa; quem quer as duas é a cadeia (RN-61).
+        provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.ANALISE, provider)
         async with AsyncSessionLocal() as db:
             projeto = await db.get(Projeto, projeto_id)
             if not projeto:
@@ -748,9 +749,8 @@ class AnaliseService:
             # Gera PRIMEIRO; só persiste depois de ter o resultado. Assim uma
             # falha (ou reload que mate a task) NUNCA deixa o projeto sem cortes.
             payload = await ClaudeIaService.gerar_cortes(transcricao, meta, provider)
-            cortes_data = payload.get("cortes", [])
             descartados = payload.get("descartados", [])
-            if not cortes_data:
+            if not (cortes_data := payload.get("cortes", [])):
                 raise ValueError(AnaliseService._motivo_de_zero_cortes(descartados))
 
             # Modo aditivo (D-298): lê os cortes e a auditoria que já existem

@@ -388,7 +388,7 @@ async def analisar_desvios_corte(
 
 @router.post("/projeto/{projeto_id}/analisar-desvios-todos", response_model=MensagemResponse)
 async def analisar_desvios_todos(
-    projeto_id: str, provider: ProviderIA = "claude", db: AsyncSession = Depends(get_db)
+    projeto_id: str, provider: ProviderIA | None = None, db: AsyncSession = Depends(get_db)
 ):
     """Dispara análise de desvios via IA para todos os cortes do projeto (em background)."""
     await iniciar_trechos_de_todos(db, projeto_id, provider)  # D-1283: confere a legenda antes

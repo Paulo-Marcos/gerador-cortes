@@ -959,7 +959,7 @@ export interface paths {
         put?: never;
         /**
          * Analisar Via Claude
-         * @description Analisa a transcrição via Claude (SÍNCRONO).
+         * @description Analisa a transcrição com uma IA só (SÍNCRONO); sem `provider`, a da etapa (RN-89).
          *
          *     Gera os cortes primeiro e só então substitui os existentes (uma falha não
          *     apaga os cortes atuais), e encadeia o refazer-transcrição. Síncrono para dar
@@ -2268,6 +2268,24 @@ export interface paths {
         put?: never;
         /** Resetar */
         post: operations["resetar_api_editorial_skills_escalonamento_reset__chave__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/editorial-skills/ias-por-etapa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar Ias Por Etapa */
+        get: operations["listar_ias_por_etapa_api_editorial_skills_ias_por_etapa_get"];
+        /** Editar Ias Por Etapa */
+        put: operations["editar_ias_por_etapa_api_editorial_skills_ias_por_etapa_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3895,7 +3913,10 @@ export interface paths {
         put?: never;
         /**
          * Pedir Cadeia
-         * @description Analisa a live com as duas IAs e gera os trechos, em segundo plano. Aditiva (D-298).
+         * @description Analisa a live e gera os trechos, em segundo plano. Aditiva (D-298).
+         *
+         *     Com as IAs que o canal escolheu para a análise (RN-89); `as_duas` é o botão que pede as
+         *     duas nesta live, seja qual for a escolha.
          */
         post: operations["pedir_cadeia_api_projetos__projeto_id__cadeia_post"];
         delete?: never;
@@ -8611,6 +8632,28 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** IaDaEtapaResponse */
+        IaDaEtapaResponse: {
+            /** Descricao */
+            descricao: string;
+            /** Grupo */
+            grupo: string;
+            /**
+             * Ia Do Clique
+             * @enum {string}
+             */
+            ia_do_clique: "claude" | "gemini";
+            /** Key */
+            key: string;
+            /** Opcoes */
+            opcoes: string[];
+            /** Padrao */
+            padrao: string;
+            /** Rotulo */
+            rotulo: string;
+            /** Valor */
+            valor: string;
+        };
         /**
          * IdentidadeModel
          * @description Campos editáveis da identidade de um canal. Todos opcionais (merge raso).
@@ -9090,6 +9133,11 @@ export interface components {
             ativo?: string | null;
             /** Canais */
             canais: components["schemas"]["CanalResponse"][];
+        };
+        /** ListaIasPorEtapaResponse */
+        ListaIasPorEtapaResponse: {
+            /** Etapas */
+            etapas: components["schemas"]["IaDaEtapaResponse"][];
         };
         /** ListaLlmCallsResponse */
         ListaLlmCallsResponse: {
@@ -12317,6 +12365,16 @@ export interface components {
             youtube_layout_padrao_global?: string | null;
         };
         /**
+         * UpdateIasPorEtapaRequest
+         * @description Etapa → IA; só as informadas mudam. Vazio volta ao padrão de fábrica.
+         */
+        UpdateIasPorEtapaRequest: {
+            /** Escolhas */
+            escolhas: {
+                [key: string]: string;
+            };
+        };
+        /**
          * UpdateModelosIaRequest
          * @description Papel → modelo; só os informados mudam. Vazio volta ao padrão.
          */
@@ -12691,7 +12749,7 @@ export interface operations {
     avaliar_agora_api_avaliacao_bruto_corte__corte_id__post: {
         parameters: {
             query?: {
-                provider?: "claude" | "gemini";
+                provider?: ("claude" | "gemini") | null;
             };
             header?: never;
             path: {
@@ -12934,7 +12992,7 @@ export interface operations {
     analisar_padroes_api_avaliacoes_thumbnail_padroes_post: {
         parameters: {
             query?: {
-                provider?: "claude" | "gemini";
+                provider?: ("claude" | "gemini") | null;
             };
             header?: never;
             path?: never;
@@ -14454,7 +14512,7 @@ export interface operations {
     gerar_cenas_via_claude_api_claude_corte__corte_id__gerar_cenas_post: {
         parameters: {
             query?: {
-                provider?: "claude" | "gemini";
+                provider?: ("claude" | "gemini") | null;
             };
             header?: never;
             path: {
@@ -14487,7 +14545,7 @@ export interface operations {
     gerar_metadados_via_claude_api_claude_corte__corte_id__gerar_metadados_post: {
         parameters: {
             query?: {
-                provider?: "claude" | "gemini";
+                provider?: ("claude" | "gemini") | null;
                 substituir?: boolean;
             };
             header?: never;
@@ -14521,7 +14579,7 @@ export interface operations {
     gerar_prompt_thumbnail_via_claude_api_claude_corte__corte_id__gerar_prompt_thumbnail_post: {
         parameters: {
             query?: {
-                provider?: "claude" | "gemini";
+                provider?: ("claude" | "gemini") | null;
             };
             header?: never;
             path: {
@@ -14554,7 +14612,7 @@ export interface operations {
     gerar_trechos_via_claude_api_claude_corte__corte_id__gerar_trechos_post: {
         parameters: {
             query?: {
-                provider?: "claude" | "gemini";
+                provider?: ("claude" | "gemini") | null;
             };
             header?: never;
             path: {
@@ -14588,7 +14646,7 @@ export interface operations {
         parameters: {
             query?: {
                 usar_diarizacao?: boolean;
-                provider?: "claude" | "gemini";
+                provider?: ("claude" | "gemini") | null;
             };
             header?: never;
             path: {
@@ -14720,7 +14778,7 @@ export interface operations {
     analisar_desvios_todos_api_cortes_projeto__projeto_id__analisar_desvios_todos_post: {
         parameters: {
             query?: {
-                provider?: "claude" | "gemini";
+                provider?: ("claude" | "gemini") | null;
             };
             header?: never;
             path: {
@@ -16698,6 +16756,59 @@ export interface operations {
             };
         };
     };
+    listar_ias_por_etapa_api_editorial_skills_ias_por_etapa_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListaIasPorEtapaResponse"];
+                };
+            };
+        };
+    };
+    editar_ias_por_etapa_api_editorial_skills_ias_por_etapa_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateIasPorEtapaRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListaIasPorEtapaResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listar_modelos_ia_api_editorial_skills_modelos_ia_get: {
         parameters: {
             query?: never;
@@ -17838,7 +17949,7 @@ export interface operations {
     refazer_os_capitulos_api_metadados_corte__corte_id__capitulos_refazer_post: {
         parameters: {
             query?: {
-                provider?: "claude" | "gemini";
+                provider?: ("claude" | "gemini") | null;
             };
             header?: never;
             path: {
@@ -19456,6 +19567,7 @@ export interface operations {
         parameters: {
             query?: {
                 usar_diarizacao?: boolean;
+                as_duas?: boolean;
             };
             header?: never;
             path: {
@@ -20342,7 +20454,7 @@ export interface operations {
     gerar_capa_tiktok_api_shorts_corte__corte_id__capa_tiktok_post: {
         parameters: {
             query?: {
-                provider?: "claude" | "gemini";
+                provider?: ("claude" | "gemini") | null;
             };
             header?: never;
             path: {
@@ -20414,7 +20526,7 @@ export interface operations {
     gerar_prompt_da_capa_tiktok_api_shorts_corte__corte_id__capa_tiktok_prompt_post: {
         parameters: {
             query?: {
-                provider?: "claude" | "gemini";
+                provider?: ("claude" | "gemini") | null;
             };
             header?: never;
             path: {
@@ -21039,7 +21151,7 @@ export interface operations {
     sugerir_agora_api_shorts_corte__corte_id__sugerir_post: {
         parameters: {
             query?: {
-                provider?: "claude" | "gemini";
+                provider?: ("claude" | "gemini") | null;
             };
             header?: never;
             path: {
@@ -21750,7 +21862,7 @@ export interface operations {
     gerar_prompt_da_capa_api_shorts__short_id__capa_prompt_post: {
         parameters: {
             query?: {
-                provider?: "claude" | "gemini";
+                provider?: ("claude" | "gemini") | null;
             };
             header?: never;
             path: {
@@ -21814,7 +21926,7 @@ export interface operations {
     sugerir_ganchos_api_shorts__short_id__ganchos_post: {
         parameters: {
             query?: {
-                provider?: "claude" | "gemini";
+                provider?: ("claude" | "gemini") | null;
             };
             header?: never;
             path: {
@@ -22010,7 +22122,7 @@ export interface operations {
     gerar_post_api_shorts__short_id__post_gerar_post: {
         parameters: {
             query?: {
-                provider?: "claude" | "gemini";
+                provider?: ("claude" | "gemini") | null;
             };
             header?: never;
             path: {

@@ -17,6 +17,7 @@ def _contexto(pedido: PedidoIA) -> claude_cli_client.LlmCallContext:
         projeto_id=pedido.projeto_id,
         corte_id=pedido.corte_id,
         short_id=pedido.short_id,
+        background=pedido.em_segundo_plano,
     )
 
 

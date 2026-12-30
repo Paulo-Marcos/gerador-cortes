@@ -20,6 +20,7 @@ from app.domain.compartilhado.provider_ia import ProviderIA
 from app.domain.projeto.transcricao_utils import TranscricaoIndisponivelError
 from app.infrastructure.disjuntor_ia import como_lote
 from app.models import Corte, Projeto
+from app.services.canal import ia_por_etapa
 from app.services.corte import CorteService
 from app.services.ingestao import IngestaoService
 from app.services.tasks import esperar_as_tarefas, fire_and_forget
@@ -39,7 +40,8 @@ async def encadear_trechos(
     Devolve o aviso para a tela, ou None. A legenda baixada de novo sem fala (RN-47)
     não derruba a análise, que já criou os cortes: o motivo vira aviso, a legenda
     gravada fica e os trechos esperam o "Refazer transcrição" (D-1284). `refazer` é
-    o da análise (`AnaliseService._refazer_transcricao`); None pula a etapa.
+    o da análise (`AnaliseService._refazer_transcricao`); None pula a etapa. Os trechos vão
+    com a IA que o canal fixou para eles; sem ela, com a desta análise (RN-89).
     """
     if refazer is None:
         return None
@@ -49,7 +51,8 @@ async def encadear_trechos(
         logger.info("[ClaudeIA] Legenda nova sem fala; cortes sem refazer (%s)", projeto_id[:8])
         return str(exc)
     if refez:
-        disparar_trechos_dos_cortes_novos(projeto_id, criados, provider)
+        ia = ia_por_etapa.ler().fixa_dos_trechos or provider
+        disparar_trechos_dos_cortes_novos(projeto_id, criados, ia)
     return None
 
 

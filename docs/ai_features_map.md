@@ -2,7 +2,7 @@
 
 Este documento descreve quais áreas do **CutCut** fazem requisições de IA, para facilitar a manutenção e o entendimento de como as chamadas a LLMs são roteadas.
 
-As funcionalidades abaixo aceitam **Claude** (via Claude CLI, assinatura do Claude) ou **Gemini** (via Antigravity CLI, assinatura do Google) como provedor, escolhido na interface. Nenhum dos dois usa chave de API: cada um roda o CLI oficial já logado na máquina. Isso reduz a chance de ficar parado por limite de uso de um deles.
+As funcionalidades abaixo aceitam **Claude** (via Claude CLI, assinatura do Claude) ou **Gemini** (via Antigravity CLI, assinatura do Google) como provedor. Quem atende cada etapa é escolha do canal (RN-89), e a interface oferece a outra num clique. Nenhum dos dois usa chave de API: cada um roda o CLI oficial já logado na máquina. Isso reduz a chance de ficar parado por limite de uso de um deles.
 
 ## 1. Visão Geral da Arquitetura de IA
 
@@ -16,13 +16,35 @@ A interface da ferramenta é `gerar_json` e `gerar_texto` (mais `registrar_skill
 
 **Termos do Antigravity:** usar o login dele em ferramenta de terceiros dá banimento. O backend só executa o binário oficial `agy`; nunca extrair o token nem chamar os servidores do Google por fora.
 
+**A IA de cada etapa (RN-89):** `services/canal/ia_por_etapa.py`. Rota e service recebem `provider: ProviderIA | None = None`; quando ninguém escolheu, `ia_por_etapa.escolher(Etapa.X, provider)` devolve a do canal. É o único lugar que decide, e `tests/test_ia_por_etapa.py` reprova quem escrever o nome de uma IA como valor padrão. A escolha se lê e se grava em `GET` e `PUT /api/editorial-skills/ias-por-etapa`.
+
+| Etapa | Chave | De fábrica | Dispara sozinha |
+|---|---|---|---|
+| Análise da live | `analise` | as duas | ao baixar a live |
+| Trechos a remover | `trechos` | a que propôs o corte | depois da análise |
+| Assuntos da live | `assuntos` | Claude, com o Gemini de reserva | no fim da análise |
+| Nota do bruto | `avaliacao_do_bruto` | Claude | ao fim do bruto |
+| Cenas | `cenas` | Claude | ao fim do bruto |
+| Metadados e capítulos | `metadados` | Claude | junto com o primeiro bruto |
+| Prompt da thumbnail | `thumbnail` | Claude | não |
+| Capa do TikTok | `capa_tiktok` | Claude | depois do prompt da thumbnail |
+| Propor shorts | `shorts` | Claude | ao fim do bruto do Fire |
+| Gancho do short | `gancho` | Claude | não |
+| Post do short | `post_do_short` | Claude | no Finalizar |
+| Prompt da capa do short | `capa_do_short` | Claude | não |
+| Padrões de thumbnail | `padroes_de_thumbnail` | Claude | não |
+| Sentimento do ranking | `sentimento` | Claude | uma vez por dia |
+| Tradução das novidades | `novidades` | Claude | não |
+
+Fora da escolha: o ajuste de uma cena, que segue a IA que gerou o plano (RN-40), e a imagem da capa, que só a API do Gemini desenha.
+
 O router (`backend/app/routers/claude_ia.py`, montado em `/api/claude`) valida `provider` como `Literal`: um valor desconhecido devolve 422 em vez de cair em silêncio no Claude.
 
 ## 2. Mapa de Funcionalidades
 
 ### 2.1 Análise da live (cortes)
-- **Descrição**: analisa a transcrição da live inteira e propõe os cortes (início/fim, título, tema), encadeando o refazer-transcrição e, em segundo plano, a geração de trechos a remover dos cortes novos com o mesmo provedor (D-976, `services/depois_da_analise.py`).
-- **Dispara sozinha** no fim da transcrição, com o Claude, o Gemini e os trechos em seguida (RN-61): `services/cadeia_da_analise.py`; na tela, `features/cadeia-da-analise/`. Acompanhar e repetir: `/api/projetos/{projeto_id}/cadeia`
+- **Descrição**: analisa a transcrição da live inteira e propõe os cortes (início/fim, título, tema), encadeando o refazer-transcrição e, em segundo plano, a geração de trechos a remover dos cortes novos com o mesmo provedor, ou com o que o canal fixou para os trechos (D-976, RN-89, `services/depois_da_analise.py`).
+- **Dispara sozinha** no fim da transcrição, com as IAs da etapa e os trechos em seguida (RN-61): `services/cadeia_da_analise.py`; na tela, `features/cadeia-da-analise/`. Acompanhar e repetir: `/api/projetos/{projeto_id}/cadeia`
 - **Rota** (uma IA, a pedido): `POST /api/claude/projeto/{projeto_id}/analisar?usar_diarizacao=&provider=`
 - **Service**: `AnaliseService.analisar_via_claude` → `ClaudeIaService.gerar_cortes` / `_gerar_cortes_em_lote`
 - **Hook**: `useAnalisarComDiarizacao` (`frontend/src/hooks/useDiarizacao.ts`)
@@ -57,7 +79,7 @@ O router (`backend/app/routers/claude_ia.py`, montado em `/api/claude`) valida `
 - **UI**: `MetadataCard.tsx`
 
 ### 2.6 Avaliar o bruto
-- **Descrição**: lê o bruto com as emendas marcadas e devolve nota, veredito e apontamentos. Roda sozinha ao fim de cada geração de bruto (sempre pelo Claude) e sob demanda no painel.
+- **Descrição**: lê o bruto com as emendas marcadas e devolve nota, veredito e apontamentos. Roda sozinha ao fim de cada geração de bruto e sob demanda no painel.
 - **Rota**: `POST /api/avaliacao-bruto/corte/{corte_id}?provider=`
 - **Service**: `ClaudeIaService.avaliar_bruto_via_claude`
 - **UI**: `AvaliacaoBrutoPanel.tsx` (editor)
@@ -66,7 +88,7 @@ O router (`backend/app/routers/claude_ia.py`, montado em `/api/claude`) valida `
 - **Descrição**: lê a transcrição do bruto de um Fire e propõe os trechos verticais.
 - **Rota**: `POST /api/shorts/corte/{corte_id}/sugerir?provider=`
 - **Service**: `shorts.sugerir_shorts` (`services/shorts.py`)
-- **UI**: sem botão hoje — dispara no fim do bruto (Claude). O `sugerirAgora` do `shortsApi` não tem tela.
+- **UI**: sem botão hoje — dispara no fim do bruto. O `sugerirAgora` do `shortsApi` não tem tela.
 
 ### 2.8 Gancho da abertura do short
 - **Rota**: `POST /api/shorts/{short_id}/ganchos?provider=`
@@ -76,7 +98,7 @@ O router (`backend/app/routers/claude_ia.py`, montado em `/api/claude`) valida `
 ### 2.9 Post do short (título, descrição, hashtags)
 - **Rota**: `POST /api/shorts/{short_id}/post/gerar?provider=`
 - **Service**: `metadados_short.gerar_post`
-- **UI**: `PostModal.tsx`. O Finalizar escreve sozinho, pelo Claude — ali não há botão.
+- **UI**: `PostModal.tsx`. O Finalizar escreve sozinho, pela IA da etapa: ali não há botão.
 
 ### 2.10 Prompt da capa do short
 - **Rota**: `POST /api/shorts/{short_id}/capa/prompt?provider=`
@@ -107,8 +129,8 @@ O router (`backend/app/routers/claude_ia.py`, montado em `/api/claude`) valida `
 - **Service**: `services/assuntos_da_live.py` (`gerar`); skill e scaffold `assuntos-expert` e `assuntos`, editáveis em Canais
 - **UI**: `features/editor/assuntos/AssuntosDaLive.tsx`
 
-### Fora da escolha
-O **sentimento do ranking de lives** (`services/sentimento_do_ranking.py`) roda em lote, no fundo, sem tela onde escolher — segue no Claude.
+### 2.15 Sentimento do ranking e novidades
+- **Descrição**: a nota dos comentários no ranking de lives (`services/sentimento_do_ranking.py`, em lote, no fundo) e a tradução do que mudou no app (`services/novidades.py`). Sem botão de IA: usam sempre a da etapa.
 
 ---
 
@@ -126,8 +148,8 @@ A telemetria grava `short_id` desde a D-608: sem ele, dois trechos do mesmo cort
 
 ## 4. Como adicionar uma nova chamada de IA
 
-1. Crie a rota em `backend/app/routers/claude_ia.py` com o query param `provider: ProviderIA = "claude"` e o `response_model` da resposta (D-722: o `response_model` filtra — campo fora dele não chega à tela).
-2. No service do agregado dono do caso de uso (e não no `claude_ia`), monte o prompt e chame `gerar_json` ou `gerar_texto` do `claude_ia`, **repassando `provider` por todos os métodos intermediários**. O `claude_ia` é a ferramenta: ele não importa service nenhum. Métodos estáticos não enxergam variáveis do método que os chamou (rode `ruff check`: o F821 pega o esquecimento).
+1. Crie a rota em `backend/app/routers/claude_ia.py` com o query param `provider: ProviderIA | None = None` e o `response_model` da resposta (D-722: o `response_model` filtra — campo fora dele não chega à tela).
+2. No service do agregado dono do caso de uso (e não no `claude_ia`), monte o prompt e chame `gerar_json` ou `gerar_texto` do `claude_ia`, resolvendo a IA logo na entrada com `ia_por_etapa.escolher(Etapa.X, provider)` (etapa nova: declare-a em `domain/compartilhado/ia_por_etapa.py` e dê nome e descrição em `services/canal/ia_por_etapa.py`) e **repassando `provider` por todos os métodos intermediários**. O `claude_ia` é a ferramenta: ele não importa service nenhum. Métodos estáticos não enxergam variáveis do método que os chamou (rode `ruff check`: o F821 pega o esquecimento).
 3. Rode `npm run gen:api` (em `frontend/`) e adicione a chamada no cliente da feature — as gerações de IA moram em `frontend/src/features/ia/api/geracao.ts` —, sobre o cliente gerado (`@/shared/api`). O `lib/api.ts` não recebe mais chamadas (D-722).
 4. Crie a mutation passando o `provider` como `variables`, e derive o provedor em voo com `providerEmVoo` (`frontend/src/lib/providerIa.ts`).
 5. Na tela, use `<AcaoDeIa />` (`frontend/src/components/ui/acao-de-ia.tsx`): a ação é dita uma vez ("Regerar metadados") e o provedor é escolhido por ícone, Claude ou Gemini. Nunca repita o verbo em dois botões.

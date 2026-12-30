@@ -44,7 +44,7 @@ from app.domain.corte.youtube_layout import FUNDO_PADRAO
 from app.infrastructure.ffmpeg_runner import probe_duracao, run_ffmpeg_simple
 from app.models import Corte, MetadadoCorte
 from app.services import estilo_da_capa, remotion_still
-from app.services.canal import capa_do_canal, editorial_scaffolds, editorial_skills
+from app.services.canal import capa_do_canal, editorial_scaffolds, editorial_skills, ia_por_etapa
 from app.services.capa_fora_do_video import situar_quadro
 from app.services.channels import identidade_do_canal_ativo
 from app.services.claude_ia import gerar_texto, registrar_skill_usada
@@ -219,7 +219,7 @@ async def montar_contexto_da_etiqueta(corte_id: str) -> ContextoDaEtiqueta:
         )
 
 
-async def sugerir_etiqueta(corte_id: str, provider: ProviderIA = "claude") -> str:
+async def sugerir_etiqueta(corte_id: str, provider: ProviderIA | None = None) -> str:
     """As 2-3 palavras que vão no alto da capa vertical do TikTok (D-520).
 
     Skill separada da do YouTube, e não um parâmetro dela, porque as duas
@@ -236,8 +236,8 @@ async def sugerir_etiqueta(corte_id: str, provider: ProviderIA = "claude") -> st
     normalizada; string vazia quando o modelo não produziu nada aproveitável,
     e nesse caso a capa sai sem texto em vez de não sair.
     """
+    provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.CAPA_TIKTOK, provider)
     contexto = await montar_contexto_da_etiqueta(corte_id)
-
     skill = editorial_skills.resolver_skill(_SKILL_CAPA_TIKTOK)
     scaffold = editorial_scaffolds.resolver_scaffold("capa-tiktok")
     prompt = scaffold.format(
@@ -364,18 +364,18 @@ async def _escrever_prompt_da_arte(corte_id: str, texto_capa: str, provider: Pro
     return prompt_da_arte(bruto)
 
 
-async def gerar_prompt_da_arte(corte_id: str, provider: ProviderIA = "claude") -> str:
+async def gerar_prompt_da_arte(corte_id: str, provider: ProviderIA | None = None) -> str:
     """Escreve o prompt da arte e o guarda no metadado (D-524).
 
     O app para aqui: quem desenha é o operador, no agente capista dele. Guardar
     o prompt — em vez de só devolvê-lo — é o que torna o fluxo retomável: ele
     fecha a tela, gera a imagem com calma e volta para subir a arte.
     """
+    provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.CAPA_TIKTOK, provider)
     contexto = await _contexto(corte_id, exigir_video=False)
     if not contexto["prompt_thumbnail"]:
         # A arte HERDA o estilo do prompt do YouTube: mascote, paleta, luz. Sem ele sai
-        # uma cena bonita de outro canal, que parece certa na miniatura e so destoa
-        # quando a grade e vista inteira.
+        # uma cena bonita de outro canal, que so destoa quando a grade e vista inteira.
         raise CapaTikTokError(
             "Gere antes o prompt da thumbnail do YouTube: e dele que a arte herda "
             "o personagem, a paleta e a luz do canal."

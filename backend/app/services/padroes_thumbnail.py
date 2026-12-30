@@ -24,7 +24,7 @@ from app.domain.corte.padroes_thumbnail import (
 )
 from app.infrastructure.gerador_ia import gerador_para
 from app.services.avaliacao_thumbnail import AvaliacaoThumbnailService
-from app.services.canal import prompts_utilitarios
+from app.services.canal import ia_por_etapa, prompts_utilitarios
 
 logger = logging.getLogger(__name__)
 
@@ -99,7 +99,7 @@ async def _ler_padroes(prompt: str, provider: ProviderIA) -> dict:
 class PadroesThumbnailService:
     @staticmethod
     async def analisar(
-        *, limite_historico: int = _LIMITE_HISTORICO, provider: ProviderIA = "claude"
+        *, limite_historico: int = _LIMITE_HISTORICO, provider: ProviderIA | None = None
     ) -> dict:
         """Analisa os padrões dos melhores prompts e propõe ajuste na skill.
 
@@ -107,6 +107,7 @@ class PadroesThumbnailService:
         eixos e delega ao agente Claude a leitura semântica. Quando há poucos
         bons exemplos, devolve `status=dados_insuficientes` sem chamar o agente.
         """
+        provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.PADROES_DE_THUMBNAIL, provider)
         historico = await AvaliacaoThumbnailService.listar_recentes(limite_historico)
         avaliacoes = historico.get("avaliacoes", [])
         melhores = selecionar_melhores(avaliacoes)

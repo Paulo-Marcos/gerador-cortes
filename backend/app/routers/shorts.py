@@ -301,7 +301,7 @@ async def transcricao_do_bruto(corte_id: str):
 
 
 @router.post("/corte/{corte_id}/sugerir", response_model=esquemas.SugestoesDeShortsResponse)
-async def sugerir_agora(corte_id: str, provider: ProviderIA = "claude"):
+async def sugerir_agora(corte_id: str, provider: ProviderIA | None = None):
     """Propõe os shorts do bruto atual, de forma síncrona (o caller espera)."""
     from app.services import shorts as shorts_store
 
@@ -409,7 +409,7 @@ async def enquadrar(short_id: str):
 
 
 @router.post("/{short_id}/ganchos", response_model=esquemas.VariacoesDeGanchoResponse)
-async def sugerir_ganchos(short_id: str, provider: ProviderIA = "claude"):
+async def sugerir_ganchos(short_id: str, provider: ProviderIA | None = None):
     """A IA propoe variacoes do gancho da abertura — e NAO grava (D-565).
 
     O retorno e uma lista para o operador comparar: as variacoes so viram gancho quando ele
@@ -460,7 +460,7 @@ async def obter_post(short_id: str):
 
 
 @router.post("/{short_id}/post/gerar", response_model=esquemas.PostDoShortResponse)
-async def gerar_post(short_id: str, provider: ProviderIA = "claude"):
+async def gerar_post(short_id: str, provider: ProviderIA | None = None):
     """A IA escreve titulo, descricao e hashtags para o feed — e GRAVA.
 
     Diferente do `/ganchos`, que so propoe. O gancho vira PIXEL no video e a
@@ -599,7 +599,7 @@ async def obter_prompt_da_capa(short_id: str):
 
 
 @router.post("/{short_id}/capa/prompt", response_model=esquemas.PromptDaCapaResponse)
-async def gerar_prompt_da_capa(short_id: str, provider: ProviderIA = "claude"):
+async def gerar_prompt_da_capa(short_id: str, provider: ProviderIA | None = None):
     """Escreve o prompt de imagem da capa deste short (D-581).
 
     D-899: e o gesto que ja pede a imagem ao robo do ChatGPT (quieto se a
@@ -890,7 +890,7 @@ class CapaTikTokRequest(BaseModel):
 
 @router.post("/corte/{corte_id}/capa-tiktok", response_model=esquemas.CapaTiktokMontadaResponse)
 async def gerar_capa_tiktok(
-    corte_id: str, body: CapaTikTokRequest, provider: ProviderIA = "claude"
+    corte_id: str, body: CapaTikTokRequest, provider: ProviderIA | None = None
 ):
     """Monta a capa VERTICAL do corte para o TikTok (D-519).
 
@@ -929,7 +929,7 @@ async def gerar_capa_tiktok(
 
 
 @router.post("/corte/{corte_id}/capa-tiktok/prompt", response_model=esquemas.PromptDaCapaResponse)
-async def gerar_prompt_da_capa_tiktok(corte_id: str, provider: ProviderIA = "claude"):
+async def gerar_prompt_da_capa_tiktok(corte_id: str, provider: ProviderIA | None = None):
     """Escreve o prompt da ARTE da capa e o guarda no metadado (D-524).
 
     D-899: e o gesto que ja pede a arte ao robo do ChatGPT, como no horizontal.
