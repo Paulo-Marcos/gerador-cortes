@@ -60,7 +60,8 @@ export function usePalcoDoModal({
   // os cards no canal; antes só a geometria ia para o global e os cards do
   // preset sumiam, com o selo do preset dizendo que ele estava em uso.
   const doCanal = alvo === 'canal' || alvo === 'global';
-  const vigente = usePalcoDoEscopo(tipo, doCanal ? undefined : projetoId, alvo === 'corte' ? corteId : undefined).data;
+  const leitura = usePalcoDoEscopo(tipo, doCanal ? undefined : projetoId, alvo === 'corte' ? corteId : undefined);
+  const vigente = leitura.data;
   const doPalcoDoCanal = usePalcoDoCanalAtivo().data;
   const gravar = useGravarPalcoDoEscopo();
   const gravarNoCanal = useGravarNoCanal();
@@ -103,7 +104,10 @@ export function usePalcoDoModal({
       const corpo = { escopo: alvo, tipo, projeto_id: projetoId, corte_id: corteId ?? null };
       await gravar.mutateAsync({ ...corpo, componentes: edicaoDe(rascunho) });
     },
-    /** Larga o rascunho e recomeça do que vale agora, já relido. */
+    /** Não há palco para mostrar porque a leitura dele falhou. */
+    ilegivel: !doCanal && !vigente && leitura.isError,
+    reler: () => void leitura.refetch(),
+    /** Larga o rascunho: ele nasce de novo do que vale, quando houver leitura. */
     refazer: () => setRascunho(null),
     /** Esquece o que o corte (ou o projeto) ajustou: volta a valer o nível de cima. */
     herdar: () => {

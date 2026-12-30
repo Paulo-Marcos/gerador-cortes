@@ -630,7 +630,7 @@ export function DefinirPalcoModal({
               comoEstaHoje={() => ({ ...foto.tirar(), estilo: palco.estilo, palco: palco.paraPreset() })}
               estilo={palco.estilo}
               onAplicar={aplicarPreset}
-              ocupado={ocupado} fotoPronta={foto.pronta} palcoAberto={palco} antesDeGuardar={(aGuardar, anterior) => confirmarSemJanela(aGuardar, { plano, anterior })}
+              ocupado={ocupado} fotoPronta={foto.pronta && !palco.ilegivel} palcoAberto={palco} antesDeGuardar={(aGuardar, anterior) => confirmarSemJanela(aGuardar, { plano, anterior })}
             />
           </Secao>
           )}

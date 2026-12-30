@@ -66,9 +66,11 @@ export function useApagarPalco({ soPerguntaSeUsado = false, aberto }: Opcoes = {
     if (!confirm(perguntaDeApagar(nome, quem))) return;
     await remover.mutateAsync(id);
     aoApagar?.();
-    // Quem seguia o preset perdeu o nome, o @ e o contorno dele.
-    await qc.invalidateQueries({ queryKey: PALCO_DO_ESCOPO_KEY });
+    // Quem seguia o preset perdeu o nome, o @ e o contorno dele. Zerar, e não só reler: até a
+    // leitura nova chegar, ou se ela falhar, o palco apagado continuaria editável na tela.
+    const relendo = qc.resetQueries({ queryKey: PALCO_DO_ESCOPO_KEY });
     aberto?.refazer?.();
+    await relendo;
   };
   const apagar = async (preset: Preset, aoApagar?: () => void) => {
     setConferindo(true);
