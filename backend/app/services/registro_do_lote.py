@@ -295,6 +295,26 @@ async def gravar_no_ar(
         await db.commit()
 
 
+def _o_deste_clique(registros: list[PublicacaoShort]) -> PublicacaoShort | None:
+    """De qual envio o "publiquei" fala, do mais novo para o mais antigo.
+
+    O que falhou só vale se começou depois da última publicação (o "Republicar" que o
+    operador terminou à mão): o de antes dela, reaberto, contaria dois posts para um vídeo.
+    """
+    # O "publiquei" dado durante o envio deixa a data mesmo se o robô falhar depois.
+    no_ar = next((r for r in registros if r.publicado_em or r.estado not in ESTADOS_SEM_VAGA), None)
+    if no_ar is not None and no_ar.publicado_em is None:
+        return no_ar
+    saiu_em = max((r.publicado_em for r in registros if r.publicado_em), default=None)
+    falhou = (
+        r
+        for r in registros
+        if r.publicado_em is None
+        and (saiu_em is None or (r.criado_em > saiu_em and r.estado != EstadoItem.PULADO.value))
+    )
+    return next(falhou, no_ar)
+
+
 async def gravar_confirmacao(
     alvo_id: str, plataforma: Plataforma, alvo_tipo: str, url: str
 ) -> str | None:
@@ -303,22 +323,17 @@ async def gravar_confirmacao(
     `None` quando ele já estava publicado: não há o que marcar de novo.
     """
     async with AsyncSessionLocal() as db:
-        registro = (
-            (
-                await db.execute(
+        registro = _o_deste_clique(
+            list(
+                await db.scalars(
                     select(PublicacaoShort)
                     .where(
                         PublicacaoShort.alvo_id == alvo_id,
                         PublicacaoShort.plataforma == plataforma.value,
                     )
-                    .order_by(
-                        PublicacaoShort.publicado_em.is_(None).desc(),
-                        PublicacaoShort.criado_em.desc(),
-                    )
+                    .order_by(PublicacaoShort.criado_em.desc())
                 )
             )
-            .scalars()
-            .first()
         )
         if registro is not None and registro.publicado_em is not None:
             if url and not registro.url:
