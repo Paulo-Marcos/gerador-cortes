@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Coroutine
 from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
@@ -38,7 +38,7 @@ from app.services.tasks import fire_and_forget
 
 logger = logging.getLogger(__name__)
 
-# D-893: os cortes com uma aba vigiada agora. Um segundo envio abriria outra aba
+# D-893: os vídeos (corte ou short) com uma aba vigiada agora. Um segundo envio abriria outra aba
 # de upload do MESMO vídeo — e, com o "publicar sozinho", outro post. A tela
 # esquece o erro ao fechar o modal; quem recusa é o servidor.
 _VIGIADOS: set[str] = set()
@@ -62,19 +62,21 @@ async def publicar_assistido(
     D-834: `publicar_sozinho` é o interruptor do lote no botão de cada corte, e
     o robô segue a RN-26 — sem a capa confirmada, ele para e a aba fica vigiada.
 
-    `short_id` só diz de quem é o erro, se houver (RN-55): o short não tem a marca de
-    publicado que `corte_id` liga.
+    O short passa pelos mesmos passos do corte (RN-84), menos um: a marca de publicado
+    dele é o próprio registro na fila, e não um campo do corte.
     """
-    if corte_id in _VIGIADOS:
+    alvo_id = corte_id or short_id
+    if alvo_id in _VIGIADOS:
+        tipo = "corte" if corte_id else "short"
         raise PedidoInvalido(
-            "Este corte já está numa aba do robô, esperando a publicação. Publique ou "
-            "feche aquela aba — o app marca o corte sozinho quando o post aparecer."
+            f"Este {tipo} já está numa aba do robô, esperando a publicação. Publique ou "
+            f"feche aquela aba — o app marca o {tipo} sozinho quando o post aparecer."
         )
     # 2ª pr-audit: em curso desde JÁ — o upload leva minutos, e fechar e reabrir
     # o modal no meio dele não pode abrir outra aba do mesmo vídeo. Solta no fim
     # se nenhuma aba foi entregue; entregue, quem solta é a vigília.
-    if corte_id:
-        _VIGIADOS.add(corte_id)
+    if alvo_id:
+        _VIGIADOS.add(alvo_id)
     entregue = False
     try:
         resultado, entregue = await _subir_e_entregar(
@@ -85,7 +87,7 @@ async def publicar_assistido(
         raise
     finally:
         if not entregue:
-            _VIGIADOS.discard(corte_id)
+            _VIGIADOS.discard(alvo_id)
     return resultado
 
 
@@ -113,13 +115,15 @@ async def _subir_e_entregar(
             publicar_sozinho=sozinho,
         )
 
+    alvo_id = corte_id or short_id
+    rede = Plataforma.TIKTOK_HORIZONTAL if corte_id else Plataforma.TIKTOK
     envio = erros_do_robo.Envio(
         "corte" if corte_id else "short",
-        corte_id or short_id,
+        alvo_id,
         pacote.get("plataforma", ""),
         ModoPublicacao.ASSISTIDO.value,
     )
-    registro_id = await avulso_na_fila.reservar(corte_id, agendamento) if corte_id else ""
+    registro_id = await avulso_na_fila.reservar(alvo_id, agendamento, rede) if alvo_id else ""
     try:
         relatorio = await _subir_contando_os_erros(envio, subir)
     except Exception as exc:
@@ -130,12 +134,12 @@ async def _subir_e_entregar(
         if registro_id and depois_do_clique:
             recado = avulso_na_fila.CONFERIR_NA_ABA
             await avulso_na_fila.concluir(
-                registro_id, corte_id, EstadoItem.CONFERIR, agendamento, recado
+                registro_id, alvo_id, EstadoItem.CONFERIR, agendamento, recado, rede
             )
         elif registro_id:
             await avulso_na_fila.soltar(registro_id)
         if depois_do_clique:
-            await _entregar_a_aba_ao_operador(corte_id, marca)
+            await _entregar_a_aba_ao_operador(alvo_id, marca, rede)
         raise
     finally:
         avulso_na_fila.o_robo_parou(registro_id)
@@ -146,16 +150,19 @@ async def _subir_e_entregar(
         # mostrar, e a marca vem já — como o lote faz com o mesmo veredito.
         if corte_id:
             await marcar_corte_publicado(corte_id)
-            await avulso_na_fila.concluir(registro_id, corte_id, EstadoItem.PUBLICADO, agendamento)
+        if alvo_id:
+            await avulso_na_fila.concluir(
+                registro_id, alvo_id, EstadoItem.PUBLICADO, agendamento, plataforma=rede
+            )
         return {**pacote, **relatorio, "legenda": legenda, "vigiando": False}, False
 
-    if corte_id:
+    if alvo_id:
         recado = avulso_na_fila.ESPERA_NA_ABA
         await avulso_na_fila.concluir(
-            registro_id, corte_id, EstadoItem.SUA_VEZ, agendamento, recado
+            registro_id, alvo_id, EstadoItem.SUA_VEZ, agendamento, recado, rede
         )
-    await _entregar_a_aba_ao_operador(corte_id, marca)
-    return {**pacote, **relatorio, "legenda": legenda, "vigiando": bool(corte_id)}, True
+    await _entregar_a_aba_ao_operador(alvo_id, marca, rede)
+    return {**pacote, **relatorio, "legenda": legenda, "vigiando": bool(alvo_id)}, True
 
 
 async def _subir_contando_os_erros(
@@ -175,11 +182,11 @@ async def _subir_contando_os_erros(
         raise
 
 
-async def _entregar_a_aba_ao_operador(corte_id: str, marca: str) -> None:
+async def _entregar_a_aba_ao_operador(alvo_id: str, marca: str, rede: Plataforma) -> None:
     """A aba é a vez do operador: fica vigiada e a janela volta para a tela.
 
     D-546: a partir daqui o app FICA DE OLHO na aba. Quando o operador
-    publicar, o corte se marca sozinho — ele nao precisa voltar aqui para
+    publicar, o vídeo se marca sozinho — ele nao precisa voltar aqui para
     clicar em "publiquei". Fire-and-forget porque a espera e de minutos e a
     requisicao ja tem o que devolver: prender o HTTP ate ele decidir publicar
     seguraria uma conexao por meia hora para nao entregar nada de novo.
@@ -187,8 +194,10 @@ async def _entregar_a_aba_ao_operador(corte_id: str, marca: str) -> None:
     D-799: o Chrome do robô trabalha fora da tela; a janela volta para a tela
     — sem pular na frente dele.
     """
-    if corte_id:
-        vigiar_publicacao(corte_id, marca)
+    if alvo_id and rede is Plataforma.TIKTOK_HORIZONTAL:
+        vigiar_publicacao(alvo_id, marca)
+    elif alvo_id:
+        vigiar_short(alvo_id, marca)
     conexao = sessao_no_chrome(tiktok_studio.perfil_do_chrome())
     await asyncio.to_thread(janela_do_robo.mostrar, conexao)
 
@@ -231,10 +240,21 @@ def vigiar_publicacao(corte_id: str, marca: str = "") -> asyncio.Task:
     O nome não casa com nenhum prefixo da fila global de propósito: esperar o
     operador clicar em "Publicar" não é trabalho pesado para anunciar na tela.
     """
-    _VIGIADOS.add(corte_id)
-    return fire_and_forget(
-        _marcar_quando_publicar(corte_id, marca), name=f"tiktok-vigilia-{corte_id[:8]}"
-    )
+    return _vigiar(corte_id, _marcar_quando_publicar(corte_id, marca))
+
+
+def vigiar_short(short_id: str, marca: str = "") -> asyncio.Task:
+    """O mesmo para o short, que não tem marca no corte: só o registro dele fecha."""
+
+    async def fechar() -> None:
+        await avulso_na_fila.encerrar_pela_vigilia(short_id, Plataforma.TIKTOK)
+
+    return _vigiar(short_id, _quando_publicar(short_id, marca, fechar))
+
+
+def _vigiar(alvo_id: str, vigilia: Coroutine[None, None, None]) -> asyncio.Task:
+    _VIGIADOS.add(alvo_id)
+    return fire_and_forget(vigilia, name=f"tiktok-vigilia-{alvo_id[:8]}")
 
 
 async def _marcar_quando_publicar(corte_id: str, marca: str = "") -> None:
@@ -246,16 +266,24 @@ async def _marcar_quando_publicar(corte_id: str, marca: str = "") -> None:
     falso positivo apaga o arquivo e a volta e render novo. Errar para menos
     custa um clique no "publiquei".
     """
+
+    async def marcar() -> None:
+        await marcar_corte_publicado(corte_id)
+        await avulso_na_fila.encerrar_pela_vigilia(corte_id)
+
+    await _quando_publicar(corte_id, marca, marcar)
+
+
+async def _quando_publicar(alvo_id: str, marca: str, marcar: Callable[[], Awaitable[None]]) -> None:
     try:
         if not await tiktok_studio.aguardar_publicacao(marca=marca):
             return
-        await marcar_corte_publicado(corte_id)
-        await avulso_na_fila.encerrar_pela_vigilia(corte_id)
-        logger.info("[TikTokStudio] corte %s marcado como publicado", corte_id[:8])
+        await marcar()
+        logger.info("[TikTokStudio] %s marcado como publicado", alvo_id[:8])
     except Exception as exc:  # noqa: BLE001 — tarefa de fundo nao derruba nada
-        logger.warning("[TikTokStudio] nao consegui marcar %s: %s", corte_id[:8], exc)
+        logger.warning("[TikTokStudio] nao consegui marcar %s: %s", alvo_id[:8], exc)
     finally:
-        _VIGIADOS.discard(corte_id)
+        _VIGIADOS.discard(alvo_id)
 
 
 async def marcar_corte_do_lote(alvo_tipo: str, alvo_id: str, plataforma: Plataforma) -> None:
