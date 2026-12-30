@@ -27,6 +27,7 @@ from pathlib import Path
 import numpy as np
 from app.domain.projeto.sincronia_da_live import DURACAO_DA_JANELA_SEG, FPS, LAG_MAX_QUADROS
 from app.infrastructure.detector_rosto import criar_cascata_de_rosto
+from app.infrastructure.render.ffmpeg_basic import FILTRO_AUDIO_SEM_LACUNAS
 
 logger = logging.getLogger(__name__)
 
@@ -206,12 +207,15 @@ def _recorte_da_boca(quadros: np.ndarray) -> np.ndarray | None:
 
 
 def _energia_da_voz(video: Path, inicio_seg: float) -> np.ndarray:
-    """RMS da banda de voz (300-3400 Hz) por quadro."""
+    """RMS da banda de voz (300-3400 Hz) por quadro, no instante em que toca.
+
+    O bruto tem um buraco de som em cada emenda (D-1312); a live é contínua.
+    """
+    filtro = f"{FILTRO_AUDIO_SEM_LACUNAS},highpass=f=300,lowpass=f=3400"
     bruto = _ffmpeg(
         video,
         inicio_seg,
-        ["-vn", "-af", "highpass=f=300,lowpass=f=3400", "-ac", "1", "-ar", str(_TAXA_DA_VOZ)]
-        + ["-f", "s16le"],
+        ["-vn", "-af", filtro, "-ac", "1", "-ar", str(_TAXA_DA_VOZ)] + ["-f", "s16le"],
     )
     pcm = np.frombuffer(bruto, dtype=np.int16).astype(np.float32)
     passo = _TAXA_DA_VOZ // FPS
