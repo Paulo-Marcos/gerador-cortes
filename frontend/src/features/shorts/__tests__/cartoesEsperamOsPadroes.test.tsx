@@ -30,9 +30,9 @@ async function responderTudo(status = 200, menos?: string) {
 
 const nada = () => undefined;
 const short = { id: 's1', titulo: 'Trecho um', status: 'sugerido', score: 9, inicio_seg: 0, fim_seg: 30, duracao_seg: 30, segmentos: [], ajustes_palco: {}, recortes_palco: {} } as unknown as ShortSugerido;
-const coluna = (carregando: boolean) => (
+const coluna = (carregando: boolean, falhaDaLista: Error | null = null) => (
   <ColunaDeDecisoes
-    corteId="c1" shorts={[short]} emFocoId="s1" carregando={carregando} falhaDaLista={null} onTentarLista={nada}
+    corteId="c1" shorts={[short]} emFocoId="s1" carregando={carregando} falhaDaLista={falhaDaLista} onTentarLista={nada}
     edicao={{ gravar: nada, ocupado: false } as unknown as Parameters<typeof ColunaDeDecisoes>[0]['edicao']}
     tempoAtual={0} duracaoRegua={60} onSelecionar={nada} onTocar={nada} onBorda={nada} onIr={nada}
     onDefinirPalco={nada} onEscreverGancho={nada} onEditarPalcoPadrao={nada} onEditarGanchoPadrao={nada}
@@ -71,6 +71,12 @@ describe('os cartões esperam os padrões', () => {
     tela = await montarDialogo(coluna(true), qc);
     expect(tela.texto()).toContain('Carregando candidatos…');
     expect(tela.texto()).not.toContain('Trecho um');
+  });
+
+  it('a lista que falhou diz só isso, mesmo com os padrões por ler', async () => {
+    tela = await montarDialogo(coluna(false, new Error('caiu')), qc);
+    expect(tela.texto()).toContain('Não consegui carregar os candidatos');
+    expect(tela.texto()).not.toContain('Carregando candidatos…');
   });
 
   it('falta ler enquanto uma das leituras não respondeu', async () => {

@@ -411,7 +411,7 @@ export default function FireDetalhePage() {
           corteId={corteId}
           shorts={shorts}
           emFocoId={emQuadro?.id}
-          carregando={isLoading || fires.isLoading}
+          carregando={isLoading || (fires.isPending && !fires.failureCount)}
           falhaDaLista={data ? null : error}
           onTentarLista={() => void refetch()}
           edicao={edicao}

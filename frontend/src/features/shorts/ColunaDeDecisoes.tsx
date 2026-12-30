@@ -212,7 +212,7 @@ export function ColunaDeDecisoes({
         </div>
       </div>
 
-      {esperando && <CarregandoCandidatos />}
+      {esperando && !falhaDaLista && <CarregandoCandidatos />}
 
       {/* Falha de rede NÃO pode se parecer com "não há candidatos": a
           primeira pede para tentar de novo, a segunda pede para gerar. */}

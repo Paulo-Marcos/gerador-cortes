@@ -36,6 +36,7 @@ _TOPOS_DO_AJUSTAR = """window.topos = [];
     if (botao && window.topos.at(-1) !== topo) window.topos.push(topo);
     requestAnimationFrame(medir);
 })()"""
+_LISTA_DE_FIRES = re.compile(r"/api/shorts/fires$")
 
 
 def test_o_botao_ajustar_aparece_uma_vez_e_nao_sai_do_lugar(
@@ -68,3 +69,36 @@ def test_padrao_que_nao_se_le_nao_esconde_os_cartoes(pagina: Page) -> None:  # n
     expect(pagina.get_by_role("button", name="ajustar").first).to_be_visible()
     expect(pagina.get_by_text("Não consegui carregar os padrões.")).to_be_visible()
     expect(pagina.get_by_role("button", name="ajustar").first).to_be_visible()
+
+
+def test_a_lista_de_fires_demorando_nao_move_o_ajustar(pagina: Page) -> None:  # noqa: F811
+    """Só ela demora: o cabeçalho que ela preenche também fica acima dos cartões."""
+    presos: list[Route] = []
+    pagina.add_init_script(_TOPOS_DO_AJUSTAR)
+    pagina.route(_LISTA_DE_FIRES, presos.append)
+    pagina.goto(TELAS["fire"])
+    # O tempo de os cartões aparecerem antes da hora, se não esperassem.
+    pagina.wait_for_timeout(1500)
+    assert presos, "a tela tinha de ter pedido a lista de Fires"
+    for rota in presos:
+        rota.continue_()
+
+    expect(pagina.get_by_role("button", name="ajustar").first).to_be_visible()
+    pagina.wait_for_timeout(1000)
+
+    assert len(pagina.evaluate("window.topos")) == 1
+
+
+def test_a_lista_de_fires_que_falha_nao_segura_os_cartoes(pagina: Page) -> None:  # noqa: F811
+    pedidos: list[Route] = []
+
+    def falhar_e_prender_a_nova_tentativa(rota: Route) -> None:
+        pedidos.append(rota)
+        if len(pedidos) == 1:
+            rota.fulfill(status=500, json={"detail": "ocupado"})
+
+    pagina.route(_LISTA_DE_FIRES, falhar_e_prender_a_nova_tentativa)
+    pagina.goto(TELAS["fire"])
+
+    expect(pagina.get_by_role("button", name="ajustar").first).to_be_visible()
+    pagina.unroute_all(behavior="ignoreErrors")
