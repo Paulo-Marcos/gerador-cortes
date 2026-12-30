@@ -31,10 +31,14 @@ _POR_QUE: dict[str, str] = {
     causa_da_falha.CONFIGURACAO: "não está configurado neste computador",
 }
 _SUSPENSA = "está suspenso"
+_FALHAS_DA_IA = (causa_da_falha.ErroDoCli, ServicoExternoFalhou, ConfiguracaoAusente)
 
 
-class NenhumaIaAtendeu(causa_da_falha.ErroDoCli):
-    """A da etapa está fora e a outra também falhou: a mensagem leva os dois motivos."""
+class NenhumaIaAtendeu(causa_da_falha.ErroDoCli, ServicoExternoFalhou):
+    """A da etapa está fora e a outra também falhou: a mensagem leva os dois motivos.
+
+    É também erro de domínio: a rota que não o conhece o deixa chegar inteiro à tela.
+    """
 
 
 @dataclass(frozen=True)
@@ -65,16 +69,27 @@ def dispensar_avisos() -> None:
     _trocas.clear()
 
 
+def _na_origem(erro: BaseException, tipos: tuple[type[BaseException], ...]) -> BaseException | None:
+    """Alguns services embrulham a falha da IA num erro próprio; a origem segue no `__cause__`."""
+    atual: BaseException | None = erro
+    while atual is not None and not isinstance(atual, tipos):
+        atual = atual.__cause__
+    return atual
+
+
 def por_que_esta_fora(erro: BaseException) -> str | None:
     """Por que a IA está fora, ou None se a falha é de outra natureza e não pede troca."""
-    atual: BaseException | None = erro
-    # Alguns services embrulham a falha do CLI num erro próprio; a origem segue no `__cause__`.
-    while atual is not None:
-        if isinstance(atual, (causa_da_falha.ErroDoCli, ConfiguracaoAusente)):
-            motivo = _POR_QUE.get(causa_da_falha.descrever(atual).causa)
-            return motivo or (_SUSPENSA if isinstance(atual, disjuntor_ia.IaSuspensa) else None)
-        atual = atual.__cause__
-    return None
+    origem = _na_origem(erro, (causa_da_falha.ErroDoCli, ConfiguracaoAusente))
+    if origem is None:
+        return None
+    motivo = _POR_QUE.get(causa_da_falha.descrever(origem).causa)
+    return motivo or (_SUSPENSA if isinstance(origem, disjuntor_ia.IaSuspensa) else None)
+
+
+def _parou_entre_tentativas(ia: ProviderIA, erro: BaseException) -> bool:
+    """A suspensão recusou a nova tentativa, e a falha que sobe é a da tentativa de antes."""
+    da_ia = _na_origem(erro, (causa_da_falha.ErroDoCli,))
+    return getattr(da_ia, "transient", False) and disjuntor_ia.esta_suspensa(ia)
 
 
 async def com_a_outra_de_reserva(
@@ -94,21 +109,25 @@ async def com_a_outra_de_reserva(
                 return await gerar(ia), ia
         except Exception as erro:
             fora = por_que_esta_fora(erro)
-            if fora is None:
+            if fora is None and not _parou_entre_tentativas(ia, erro):
                 raise
-            motivo, detalhe = fora, str(erro)
+            motivo = fora or _SUSPENSA
+            detalhe = str(_na_origem(erro, _FALHAS_DA_IA))
     logger.warning("[IA] %s: %s %s; vai com %s", etapa, ia, motivo, outra)
     try:
         with disjuntor_ia.como_reserva():
             resultado = await gerar(outra)
-    except (causa_da_falha.ErroDoCli, ServicoExternoFalhou, ConfiguracaoAusente) as erro:
+    except Exception as erro:
+        da_outra = _na_origem(erro, _FALHAS_DA_IA)
+        if da_outra is None:
+            raise
         duas_fora = por_que_esta_fora(erro) and disjuntor_ia.esta_suspensa(ia)
         if duas_fora and disjuntor_ia.espera_a_retomada():
             # O lote espera o "Retomar" da sua, como sem a troca (RN-52).
             return await gerar(ia), ia
         raise NenhumaIaAtendeu(
-            f"{NOME_NA_TELA[ia]}: {detalhe} {NOME_NA_TELA[outra]}: {erro}",
-            causa=causa_da_falha.descrever(erro).causa,
+            f"{NOME_NA_TELA[ia]}: {detalhe} {NOME_NA_TELA[outra]}: {da_outra}",
+            causa=causa_da_falha.descrever(da_outra).causa,
         ) from erro
     _trocas[Troca(ia, outra, motivo, etapa)] += 1
     return resultado, outra
