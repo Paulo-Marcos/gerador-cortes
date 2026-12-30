@@ -47,6 +47,7 @@ from app.migrations import (
     migration_011_marca_da_nota_de_sentimento,
     migration_012_titulo_da_live_na_passagem,
     migration_013_sem_o_marcador_do_canal,
+    migration_014_nome_do_trecho_manual,
     reconciliacao,
 )
 from app.models import Base
@@ -130,6 +131,11 @@ MIGRATIONS: tuple[Migration, ...] = (
         version=13,
         description="RN-78 — tira o marcador `#seucanal` das descrições e das tags já gravadas",
         upgrade=migration_013_sem_o_marcador_do_canal.upgrade,
+    ),
+    Migration(
+        version=14,
+        description="RN-91 — o short manual com post passa a se chamar pelo título dele",
+        upgrade=migration_014_nome_do_trecho_manual.upgrade,
     ),
 )
 

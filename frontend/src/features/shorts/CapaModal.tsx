@@ -19,6 +19,7 @@ import {
   recadoDoInstante,
 } from './capaDoShort';
 import { alvoEditavel, imagemDoColar } from './imagemDaAreaDeTransferencia';
+import { CapaSemTitulo } from './CapaSemTitulo';
 import { PassoDesenharCapa } from './PassoDesenharCapa';
 import { CUSTO_DE_FICAR_SEM_CAPA } from './semCapa';
 import {
@@ -78,9 +79,11 @@ interface Props {
   open: boolean;
   onClose: () => void;
   short: ShortIdentificado;
+  /** RN-91: a saída quando o short ainda só tem o nome provisório. */
+  onEscreverTitulo?: () => void;
 }
 
-export function CapaModal({ open, onClose, short }: Props) {
+export function CapaModal({ open, onClose, short, onEscreverTitulo }: Props) {
   const capa = useCapaDoShort(short.id, open);
   const gerar = useGerarCapa(short.id);
   // Mora aqui, e não no `ArteDaCapa`: o Ctrl+V vale nas duas abas, e o
@@ -199,7 +202,7 @@ export function CapaModal({ open, onClose, short }: Props) {
         </div>
 
         <div className="space-y-4">
-          {origem === 'arte' && <ArteDaCapa short={short} subir={subir} />}
+          {origem === 'arte' && <ArteDaCapa short={short} subir={subir} onEscreverTitulo={onEscreverTitulo} />}
 
           {origem === 'quadro' && (
           <section className="space-y-2">
@@ -342,11 +345,9 @@ export function CapaModal({ open, onClose, short }: Props) {
  * O prompt fica gravado no short justamente por causa dessa viagem — fechar o
  * modal não pode custar a chamada de IA de novo.
  */
-function ArteDaCapa({
-  short,
-  subir,
-}: {
+function ArteDaCapa({ short, subir, onEscreverTitulo }: {
   short: ShortIdentificado;
+  onEscreverTitulo?: () => void;
   subir: ReturnType<typeof useSubirArteDaCapa>;
 }) {
   const prompt = usePromptDaCapa(short.id);
@@ -357,6 +358,7 @@ function ArteDaCapa({
   const seletor = useRef<HTMLInputElement>(null);
   const [copiado, setCopiado] = useState(false);
 
+  const impedimento = prompt.data?.impedimento ?? '';
   const texto = gerarPrompt.data?.prompt ?? prompt.data?.prompt ?? '';
 
   const copiar = async () => {
@@ -388,6 +390,7 @@ function ArteDaCapa({
             descricao={texto ? 'Refazer o prompt da capa' : 'Gerar o prompt da capa'} etapa="capa_do_short"
             rotuloEmVoo="escrevendo…"
             emVoo={promptEmVoo}
+            desabilitado={Boolean(impedimento)}
             onGerar={(provider) => gerarPrompt.mutate(provider)}
           />
           {!promptEmVoo && texto && (
@@ -400,15 +403,15 @@ function ArteDaCapa({
             </Button>
           )}
           {gerarPrompt.isPending && (
-            // Uma chamada real leva minutos. Sem dizer isso, o spinner vira a
-            // mesma escuridão do render antes da D-568 — e aqui a tentação é
-            // fechar a janela, que é justamente o que não custa mais nada
-            // porque o prompt fica gravado.
+            // Uma chamada real leva minutos. Sem dizer isso, a tentação é fechar a
+            // janela, que não custa mais nada porque o prompt fica gravado.
             <span className="text-micro text-fg-2">
               lendo o trecho — costuma levar alguns minutos. Pode fechar: o prompt fica guardado.
             </span>
           )}
         </div>
+
+        <CapaSemTitulo shortId={short.id} impedimento={impedimento} onEscreverTitulo={onEscreverTitulo} />
 
         {gerarPrompt.isError && (
           <p className="text-micro leading-relaxed text-fg-3">
@@ -427,7 +430,7 @@ function ArteDaCapa({
         )}
       </section>
 
-      <PassoDesenharCapa shortId={short.id} prompt={texto} ocupado={subir.isPending} />
+      <PassoDesenharCapa shortId={short.id} prompt={texto} ocupado={subir.isPending || Boolean(impedimento)} />
 
       {/* Passo 3 — a volta. */}
       <section className="space-y-2 border-t border-fio pt-3">

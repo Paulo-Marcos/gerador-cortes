@@ -44,6 +44,7 @@ import {
   useRenderizarShort,
   useShortsDoCorte,
 } from './useShortsDoCorte';
+import { FaltaOTexto } from './FaltaOTexto';
 import { usePublicacoesDoCorte } from './useLotePublicacao';
 import { useFechoDoShort } from './useFechoDoShort';
 import type { PublicacaoRegistrada } from './shortsApi';
@@ -104,9 +105,8 @@ function CartaoDoPronto({
             src={shortVideoUrl(short.id, 'final')}
             controls
             preload="metadata"
-            // A capa escolhida vira o poster: é ela que a plataforma vai
-            // mostrar, e ver o mesmo quadro aqui é a única conferência barata
-            // de que a escolha ficou boa.
+            // A capa escolhida vira o poster: é ela que a plataforma vai mostrar, e
+            // vê-la aqui é a única conferência barata de que a escolha ficou boa.
             poster={capa.data?.tem_capa ? capaImagemUrl(short.id, capa.data.instante_seg) : undefined}
             className="absolute inset-0 h-full w-full"
           />
@@ -125,7 +125,7 @@ function CartaoDoPronto({
                 size="pq"
                 className="mt-2"
                 disabled={renderizando || renderizar.isPending}
-                onClick={() => fecho.finalizar(() => renderizar.mutate(short.id))}
+                onClick={() => renderizar.mutate(short.id)}
               >
                 {renderizando || renderizar.isPending ? (
                   <Icon name="loader-2" className="animate-spin" />
@@ -181,6 +181,7 @@ function CartaoDoPronto({
           )}
         </div>
 
+        <FaltaOTexto shortId={short.id} renderizado={pronto} />
         {pronto && (
           <Button variant="secundario" size="pq" onClick={onAlternar}>
             <Icon name={ICONE_DO_CONCEITO.publicar} />

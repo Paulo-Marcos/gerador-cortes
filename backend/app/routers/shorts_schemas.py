@@ -355,6 +355,11 @@ class PostDoShortResponse(RespostaApi):
     hashtags: list[str]
     # Falso = "ainda não escrevi", em vez de três campos vazios que parecem defeito.
     gerado: bool
+    # RN-91: a escrita que o render dispara, por que ela falhou, e se o short só tem o
+    # nome provisório ("Trecho manual"), que não vai para a capa nem ao ar.
+    escrevendo: bool = False
+    erro: str = ""
+    sem_titulo: bool = False
 
 
 class CapaGeradaResponse(RespostaApi):
@@ -373,6 +378,11 @@ class CapaDoShortResponse(CapaGeradaResponse):
 
 class PromptDaCapaResponse(RespostaApi):
     prompt: str
+
+
+class PromptGravadoDaCapaResponse(PromptDaCapaResponse):
+    # RN-91: por que a capa com texto não pode ser gerada agora; vazio = pode.
+    impedimento: str
 
 
 class CapaTiktokDoCorteResponse(RespostaApi):

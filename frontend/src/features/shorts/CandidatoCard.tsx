@@ -126,16 +126,15 @@ export function CandidatoCard({
     // D-746: o verbo do RESULTADO — "gerar" não diz o que sai do clique.
     previa: { rotulo: 'Renderizar prévia', icone: <Icon name="eye" />, ao: onPrevia },
     refazerPrevia: { rotulo: 'Renderizar prévia de novo', icone: <Icon name="eye" />, ao: onPrevia },
-    // D-585: finalizar dispara o render E a IA escreve o post, sem modal. O
-    // texto não depende do arquivo, então esses minutos de render são
-    // justamente o tempo em que ele se escreve — revisar fica no painel.
+    // RN-91: nos dois, o render escreve o post que faltar, no servidor;
+    // o texto que já existe fica.
+    // Ele não depende do arquivo, então os minutos do render são justamente
+    // o tempo em que ele se escreve — revisar fica no painel.
     finalizar: {
       rotulo: 'Renderizar short',
       icone: <Icon name="clapperboard" />,
-      ao: () => fecho.finalizar(onRenderizar),
+      ao: onRenderizar,
     },
-    // Refazer NÃO mexe no post: o texto já existe, e o que se está refazendo é
-    // o arquivo.
     refazerFinal: { rotulo: 'Renderizar short de novo', icone: <Icon name="clapperboard" />, ao: onRenderizar },
   };
 
@@ -494,6 +493,7 @@ export function CandidatoCard({
         corteId={corteId}
         faltaCapa={temArquivo && capa.data?.tem_capa === false}
         onAbrirCapa={fecho.abrirCapa}
+        onEscreverTitulo={fecho.abrirPost}
       />
 
       {fecho.modais}

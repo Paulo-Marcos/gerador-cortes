@@ -31,6 +31,9 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from app.domain.short.destaque_do_gancho import sem_marcas
+from app.domain.short.titulo_short import e_provisorio
+
 # A faixa que sobrevive ao recorte da vitrine, em FRACAO da altura. Os pixels
 # vivem em `capa_tiktok` (1344 de 1920); aqui viram fracao porque quem consome e
 # a tela, que desenha sobre um quadro de tamanho qualquer.
@@ -213,6 +216,29 @@ def prompt_da_capa(bruto: str) -> str:
         return ""
 
     return texto
+
+
+# RN-91: a frase da capa sairia "Trecho manual #3", estampada na arte.
+FALTA_O_TITULO = (
+    "Este short ainda não tem título, e a capa sairia escrita “Trecho manual”. "
+    "Escreva o título ou o gancho dele antes."
+)
+
+
+def impedimento_da_capa(gancho_tela: str | None, titulo: str | None) -> str:
+    """Por que a capa com texto não pode ser gerada agora, ou vazio (RN-91).
+
+    Só trava quando a frase (`texto_da_capa`) seria o rótulo provisório. Subir a arte
+    pronta e usar um quadro do vídeo não passam por aqui.
+
+    >>> impedimento_da_capa("", "Trecho manual #3") == FALTA_O_TITULO
+    True
+    >>> impedimento_da_capa("o juro trabalha contra você", "Trecho manual #3")
+    ''
+    """
+    if sem_marcas(gancho_tela or "").strip():
+        return ""
+    return FALTA_O_TITULO if e_provisorio(titulo) else ""
 
 
 def texto_da_capa(gancho_tela: str, titulo: str) -> str:
