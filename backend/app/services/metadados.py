@@ -11,11 +11,20 @@ from app.config import settings
 from app.core.logging import operational_error
 from app.database import AsyncSessionLocal
 from app.domain.canal.variacao_prompt import bloco_variacao_de
+from app.domain.compartilhado.erros import PedidoInvalido
 from app.domain.compartilhado.manual_prompt import pedir_resposta_json_em_bloco_codigo
 from app.domain.compartilhado.provider_ia import ProviderIA
+from app.domain.compartilhado.titulo_provisorio import titulo_de_verdade
 from app.domain.corte.capitulos import tempo_do_capitulo as _mmss
 from app.domain.corte.hashtag_do_canal import trocar_marcador_do_canal
-from app.domain.corte.metadado_corte import formatar_bloco_capitulos, so_o_que_falta
+from app.domain.corte.metadado_corte import (
+    formatar_bloco_capitulos,
+    impedimento_da_capa,
+    so_o_que_falta,
+    titulo_de_publicacao,
+    titulo_do_corte,
+    titulo_para_a_capa,
+)
 from app.domain.corte.pontos_da_fala import pedido_dos_capitulos
 from app.domain.corte.reading_metadata import (
     aplicar_emojis_texto_capa,
@@ -276,7 +285,7 @@ class MetadadosService:
                 .limit(limite)
             )
             rows = result.scalars().all()
-        return [meta.titulo_youtube for meta in rows if meta.titulo_youtube]
+        return [m.titulo_youtube for m in rows if titulo_de_publicacao(m.titulo_youtube, "")]
 
     @staticmethod
     def _formatar_historico_titulos(titulos: list[str]) -> str:
@@ -302,7 +311,7 @@ class MetadadosService:
         historico_titulos = await MetadadosService._obter_historico_titulos(corte_id)
 
         return {
-            "titulo_proposto": corte.titulo_proposto or "",
+            "titulo_proposto": titulo_de_verdade(corte.titulo_proposto),
             "tema": corte.tema_central or "",
             "resumo": corte.resumo or "",
             "numero_corte": corte.numero,
@@ -322,10 +331,8 @@ class MetadadosService:
     async def gerar_metadados(corte_id: str):
         """Gera metadados YouTube via Claude (skill metadados-expert) e salva.
 
-        Delega ao caminho Claude (`gerar_metadados_via_claude`),
-        que monta o contexto do corte e persiste via `importar_resultado_meta`
-        (créditos, cores da série, prefixo de leitura, emojis). Mantém a
-        semântica de background task: em falha apenas loga, sem derrubar a task.
+        Delega ao caminho Claude (`gerar_metadados_via_claude`). Mantém a semântica
+        de background task: em falha apenas loga, sem derrubar a task.
         """
         try:
             await MetadadosService.gerar_metadados_via_claude(corte_id)
@@ -336,9 +343,7 @@ class MetadadosService:
     async def gerar_prompt_thumbnail(corte_id: str):
         """Gera o prompt visual da thumbnail via Claude (skill thumbnail-prompt-expert).
 
-        Delega ao caminho Claude (`gerar_prompt_thumbnail_via_claude`),
-        que reusa o builder/importador existentes. Mantém a semântica de
-        background task: em falha apenas loga.
+        Roda em segundo plano: em falha, apenas loga.
         """
         try:
             await MetadadosService.gerar_prompt_thumbnail_via_claude(corte_id)
@@ -400,9 +405,9 @@ class MetadadosService:
     async def gerar_prompt_thumbnail_via_claude(
         corte_id: str, provider: ProviderIA | None = None
     ) -> dict:
-        """Gera o prompt de imagem da thumbnail, reusando o builder e o importador existentes.
+        """Gera o prompt de imagem da thumbnail e o salva em `prompt_thumbnail`.
 
-        Salva o campo `prompt_thumbnail` (string) que o gerador de imagem consome.
+        É o texto que o gerador de imagem consome.
         """
         provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.THUMBNAIL, provider)
         ctx = await MetadadosService.montar_contexto_thumbnail(corte_id)
@@ -447,10 +452,8 @@ class MetadadosService:
         await MetadadosService.importar_prompt_thumbnail(corte_id, prompt_thumbnail)
         logger.info("[ClaudeIA] Prompt de thumbnail gerado via Claude p/ corte %s", corte_id[:8])
         await pedir_sozinho("youtube", corte_id, prompt_thumbnail)  # D-899: já pede a imagem
-        # D-525: a capa do TikTok herda deste prompt (mascote, paleta, luz), então o
-        # encadeamento mora aqui, encostado na gravação. Em background porque é
-        # acessório: esperar outra volta de modelo pela etiqueta do TikTok inverteria
-        # as prioridades; falhar só custa um clique no botão da capa depois.
+        # D-525: a capa do TikTok herda deste prompt (mascote, paleta, luz). Em background
+        # porque é acessório: falhar só custa um clique no botão da capa depois.
         fire_and_forget(
             MetadadosService._encadear_prompt_da_capa_tiktok(corte_id),
             name=f"capa-tiktok-prompt-{corte_id[:8]}",
@@ -510,7 +513,7 @@ class MetadadosService:
         fala, pedido, formato = capitulos_por_ponto.pedido_manual(corte)
 
         prompt = PROMPT_GERAR_METADADOS.format(
-            titulo=corte.titulo_proposto,
+            titulo=titulo_de_verdade(corte.titulo_proposto),
             resumo=corte.resumo or "(não disponível)",
             tema=corte.tema_central or "(não disponível)",
             numero=corte.numero,
@@ -585,9 +588,9 @@ class MetadadosService:
             titulo = (
                 resultado.get("titulo")
                 or (opcoes_titulo[0] if opcoes_titulo else None)
-                or corte.titulo_proposto
+                or titulo_do_corte(corte)
             )
-            if corte.is_leitura:
+            if corte.is_leitura and titulo:
                 titulo = aplicar_prefixo_leitura_titulo(
                     titulo, corte.autor_leitura, getattr(corte, "parte_leitura", 1)
                 )
@@ -640,7 +643,7 @@ class MetadadosService:
         historico_visual = MetadadosService._formatar_historico_visual(historico)
 
         prompt = PROMPT_GERAR_THUMBNAIL.format(
-            titulo=corte.titulo_proposto or "",
+            titulo=titulo_do_corte(corte),
             tema=corte.tema_central or "",
             resumo=corte.resumo or "",
             transcricao=transcricao_final or "(transcrição indisponível)",
@@ -696,12 +699,9 @@ class MetadadosService:
             bool(corte.is_leitura),
         )
         historico = await MetadadosService._obter_historico_thumbnails(corte.projeto_id, corte_id)
-        titulo_youtube = (
-            meta.titulo_youtube if meta and meta.titulo_youtube else corte.titulo_proposto or ""
-        )
 
         prompt = template.format(
-            titulo_youtube=titulo_youtube,
+            titulo_youtube=titulo_para_a_capa(corte, meta),
             tema=corte.tema_central or "",
             resumo=corte.resumo or "",
             transcricao=transcricao_final or "(transcricao indisponivel)",
@@ -739,13 +739,13 @@ class MetadadosService:
             bool(corte.is_fire),
             bool(corte.is_leitura),
         )
+        titulo = titulo_para_a_capa(corte, meta)
+        if falta := impedimento_da_capa(titulo, texto_capa):  # antes de gastar a IA
+            raise PedidoInvalido(falta)
         historico = await MetadadosService._obter_historico_thumbnails(corte.projeto_id, corte_id)
-        titulo_youtube = (
-            meta.titulo_youtube if meta and meta.titulo_youtube else corte.titulo_proposto or ""
-        )
         return {
             "tema": corte.tema_central or "",
-            "titulo_youtube": titulo_youtube,
+            "titulo_youtube": titulo,
             "texto_capa": texto_capa or "",
             "resumo": corte.resumo or "",
             "transcricao": transcricao_final or "(transcricao indisponivel)",

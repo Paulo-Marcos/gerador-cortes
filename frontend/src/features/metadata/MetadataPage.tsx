@@ -20,6 +20,8 @@ import { ICONE_DO_CONCEITO } from '@/upgrade/Icon';
 import { COR_DO_SELO } from '@/upgrade/SeloDeEstado';
 
 function metadadoStatus(meta?: MetadadoCorte, status?: StatusExportCorte) {
+  // RN-33: lido o metadado, ele diz se o título é só a cópia do nome provisório.
+  if (meta?.titulo_provisorio) return 'partial';
   if (status?.metadados_completos || meta?.titulo_youtube) return 'com-titulo';
   if (meta?.prompt_thumbnail || meta?.texto_capa) return 'partial';
   return 'empty';

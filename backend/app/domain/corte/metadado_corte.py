@@ -11,8 +11,8 @@ E o que a geração pode gravar sem pedido de substituir (D-1043): só o que fal
 """
 
 import json
-import re
 
+from app.domain.compartilhado.titulo_provisorio import e_provisorio, titulo_de_verdade
 from app.domain.corte.capitulos import (
     MINIMO_DE_CAPITULOS,
     segundos_do_tempo,
@@ -23,8 +23,9 @@ from app.domain.corte.reading_metadata import (
     remover_prefixo_leitura_titulo,
 )
 
-# Duplicar um corte soma " (2)" ao título: "Corte manual #2 (2) (2)" existe na PROD.
-_ROTULO_PROVISORIO = re.compile(r"Corte manual #\d+(?: \(\d+\))*")
+FALTA_O_TITULO = (
+    "Este corte ainda não tem título nem texto de capa. Gere os metadados antes de gerar a capa."
+)
 
 _CAMPOS_EM_LISTA = {"tags_youtube", "opcoes_titulo", "opcoes_texto_capa"}
 
@@ -50,9 +51,51 @@ def titulo_de_publicacao(titulo_gerado: str | None, titulo_proposto: str | None)
     """
     for candidato in (titulo_gerado, titulo_proposto):
         titulo = remover_emojis_texto_capa(candidato or "")
-        if titulo and not _ROTULO_PROVISORIO.fullmatch(titulo):
+        # Marcar como Leitura prefixa o que estiver no metadado, inclusive o rótulo copiado.
+        if titulo and not e_provisorio(remover_prefixo_leitura_titulo(titulo)):
             return titulo
     return ""
+
+
+def titulo_gravado(metadado) -> str | None:
+    """O título do metadado como está gravado, com o 🔥; `None` se for só a cópia do rótulo."""
+    if metadado is None:
+        return None
+    provisorio = metadado.titulo_youtube and not titulo_de_publicacao(metadado.titulo_youtube, "")
+    return None if provisorio else metadado.titulo_youtube
+
+
+def titulo_do_corte(corte) -> str:
+    """O título de verdade do corte, para a IA e a capa lerem (RN-33).
+
+    A etiqueta da curadoria vem primeiro, porque é a ideia de quem propôs o corte; se ela
+    é o rótulo provisório, vale o título gerado no metadado. Sem nenhum dos dois, vazio.
+    """
+    metadado = getattr(corte, "metadado", None)
+    return titulo_de_verdade(corte.titulo_proposto) or titulo_de_publicacao(
+        metadado.titulo_youtube if metadado else "", ""
+    )
+
+
+def titulo_para_a_capa(corte, metadado) -> str:
+    """O título de verdade que a capa anuncia: aqui o gerado vem antes da etiqueta (RN-33)."""
+    return titulo_de_publicacao(metadado and metadado.titulo_youtube, corte.titulo_proposto)
+
+
+def impedimento_da_capa(titulo: str, texto_capa: str | None) -> str:
+    """Por que o prompt da capa não pode ser escrito agora, ou vazio (RN-33).
+
+    `titulo` já é o de verdade. Só trava sem ele e sem texto de capa: a IA inventaria a
+    manchete. Subir a arte pronta não passa por aqui.
+
+    >>> impedimento_da_capa("", "🔥") == FALTA_O_TITULO
+    True
+    >>> impedimento_da_capa("", "A CONTA NÃO FECHA")
+    ''
+    """
+    if titulo or remover_emojis_texto_capa(texto_capa or ""):
+        return ""
+    return FALTA_O_TITULO
 
 
 def formatar_bloco_capitulos(chapters: list | None) -> str:
@@ -99,7 +142,7 @@ def _titulo_foi_escrito(titulo: str | None, titulo_proposto: str | None) -> bool
     cai no mesmo caso: os dois textos são iguais, não há como separar.
     """
     limpo = remover_prefixo_leitura_titulo(remover_emojis_texto_capa(titulo or ""))
-    if not limpo or _ROTULO_PROVISORIO.fullmatch(limpo):
+    if not limpo or e_provisorio(limpo):
         return False
     return limpo != remover_emojis_texto_capa(titulo_proposto or "")
 

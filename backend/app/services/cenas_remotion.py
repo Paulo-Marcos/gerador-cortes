@@ -16,6 +16,7 @@ from app.domain.corte.corte_mapper import (
     coalescer_chaves_mascote,
     extrair_cenas_remotion,
 )
+from app.domain.corte.metadado_corte import titulo_do_corte
 from app.domain.corte.origem_da_cena import CONTRATO_DA_ORIGEM
 from app.domain.corte.rodada_das_cenas import OrigemDasCenas
 from app.domain.projeto.diarizacao_align import mapa_falantes_para_meta, prefixo_falante
@@ -99,7 +100,7 @@ def _texto_da_parte(
         cabecalho += f"{abertura}\n\n"
     scaffold = editorial_scaffolds.resolver_scaffold("cenas") + ritmo_das_cenas.contrato()
     return cabecalho + (scaffold + CONTRATO_DA_ORIGEM).format(
-        titulo=corte.titulo_proposto,
+        titulo=titulo_do_corte(corte),
         tema_central=corte.tema_central,
         resumo=corte.resumo,
         duracao_estimada=duracao_estimada,
@@ -164,8 +165,7 @@ class CenasRemotionService:
     ) -> dict:
         """Gera as cenas Remotion de um corte via Claude (skill cenas-expert).
 
-        Reaproveita o prompt detalhado (que carrega o schema) e o importador de cenas. Se o
-        corte for longo, geramos por parte e concatenamos as cenas antes de importar.
+        Se o corte for longo, geramos por parte e concatenamos as cenas antes de importar.
         """
         # D-1037: a marca vem antes de tudo: a recusa não pode tocar o item da fila do outro.
         # D-435: anunciamos a fase inteira sob a MESMA chave das chamadas internas, que só

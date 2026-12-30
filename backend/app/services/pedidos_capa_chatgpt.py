@@ -244,8 +244,8 @@ async def enfileirar(
     # `await` no meio, senão dois pedidos da mesma capa passam juntos pela
     # conferência e o robô desenha duas vezes (achado da pr-audit do #153).
     corte_id = await _corte_do_alvo(destino, alvo_id)
-    if destino == "short" and cita_o_rotulo(prompt):
-        raise PedidoInvalido("Este prompt leva o nome “Trecho manual”. Gere o prompt de novo.")
+    if cita_o_rotulo(prompt):  # RN-33 e RN-91
+        raise PedidoInvalido("Este prompt leva um nome provisório. Gere o prompt de novo.")
     em_voo = pedido_da_capa(destino, alvo_id)
     if em_voo and em_voo.ativo:
         # O prompt mais recente vence (achado da pr-audit do #156): com o

@@ -9672,6 +9672,8 @@ export interface components {
             etiqueta_tiktok?: string;
             /** Id */
             id: string | null;
+            /** Impedimento Da Capa */
+            impedimento_da_capa?: string;
             /** Is Fire */
             is_fire: boolean;
             /** Link Live Com Timestamp */
@@ -9696,6 +9698,8 @@ export interface components {
             thumbnail_path: string;
             /** Thumbnail Tiktok Path */
             thumbnail_tiktok_path?: string;
+            /** Titulo Provisorio */
+            titulo_provisorio?: boolean;
             /** Titulo Youtube */
             titulo_youtube: string;
         };

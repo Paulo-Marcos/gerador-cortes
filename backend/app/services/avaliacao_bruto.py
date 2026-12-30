@@ -35,6 +35,7 @@ from app.domain.corte.avaliacao_bruto import (
     tipos_disponiveis,
     trecho_seguinte,
 )
+from app.domain.corte.metadado_corte import titulo_do_corte
 from app.domain.corte.motivos_na_live import ligar_a_live
 from app.domain.corte.segment_calculator import normalizar_desvio
 from app.infrastructure import trechos_do_bruto
@@ -126,7 +127,7 @@ async def montar_contexto(corte_id: str) -> ContextoAvaliacao:
         return ContextoAvaliacao(
             corte_id=corte.id,
             projeto_id=corte.projeto_id,
-            titulo=corte.titulo_proposto or "",
+            titulo=titulo_do_corte(corte),
             tema_central=corte.tema_central or "",
             duracao_seg=round(duracao, 2),
             emendas=emendas,

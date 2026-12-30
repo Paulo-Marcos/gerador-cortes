@@ -11,6 +11,7 @@ from app.core.logging import operational_info
 from app.database import get_db
 from app.domain.compartilhado.erros import ErroDeDominio
 from app.domain.corte.ciclo_corte import CONTAM_NA_PUBLICACAO
+from app.domain.corte.metadado_corte import titulo_gravado
 from app.models import Corte, MetadadoCorte, Projeto
 from app.routers import export_schemas
 from app.routers.errors import erro_interno
@@ -136,6 +137,8 @@ async def status_export(projeto_id: str, db: AsyncSession = Depends(get_db)):
     items = []
     for corte in cortes:
         meta = metadados.get(corte.id)
+        # RN-33: o Fire ligado antes da geração copia o rótulo, que não é título.
+        titulo = titulo_gravado(meta)
         final_pronto, grade_pronta, overlays_prontos, final_defasado = artefatos[corte.id]
 
         items.append(
@@ -151,13 +154,9 @@ async def status_export(projeto_id: str, db: AsyncSession = Depends(get_db)):
                 "avisos_do_envio": avisos.get(corte.id, []),
                 "capa_tiktok_fora_do_video": corte.id in capas_de_fora,
                 "thumbnail_pronta": bool(meta and meta.thumbnail_path),
-                "metadados_completos": bool(
-                    meta and meta.titulo_youtube and meta.descricao_youtube
-                ),
-                "pronto_publicar": bool(
-                    final_pronto and meta and meta.titulo_youtube and meta.thumbnail_path
-                ),
-                "titulo_youtube": meta.titulo_youtube if meta else None,
+                "metadados_completos": bool(meta and titulo and meta.descricao_youtube),
+                "pronto_publicar": bool(final_pronto and meta and titulo and meta.thumbnail_path),
+                "titulo_youtube": titulo,
                 "descricao_youtube": meta.descricao_youtube if meta else None,
                 "thumbnail_path": meta.thumbnail_path if meta else None,
                 "youtube_video_id": corte.youtube_video_id or "",

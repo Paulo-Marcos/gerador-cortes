@@ -34,9 +34,34 @@ export function TextosDoCorte({ card, cut }: Props) {
   );
 }
 
+/** O mesmo botão na linha do título e na aba da capa sem título (RN-33). */
+export function GerarOsMetadados({ card }: { card: EstadoDoCard }) {
+  return (
+    <AcaoDeIa
+      rotulo={card.rotuloIa}
+      etapa="metadados"
+      emVoo={card.metadadosEmVoo}
+      onGerar={(provider) => card.generateMetadataClaude.mutate(provider)}
+      aparencia="sala-escura"
+    />
+  );
+}
+
+/** RN-33: a frase embaixo do campo do título. O botão de gerar já está na linha do rótulo. */
+function AvisoDoTituloProvisorio({ card }: { card: EstadoDoCard }) {
+  if (!card.meta?.titulo_provisorio) return null;
+  return (
+    <p className="mt-1.5 text-pequeno text-aviso">
+      {card.metadadosEmVoo
+        ? 'A IA está escrevendo o título. Ele entra no lugar deste nome.'
+        : 'Este é só o nome provisório do corte, e com ele o corte não é publicado. Gere os metadados ou escreva o título.'}
+    </p>
+  );
+}
+
 function CampoDoTitulo({ card, cut }: Props) {
   const id = useId();
-  const { title, save, rotuloIa, metadadosEmVoo } = card;
+  const { title, save } = card;
   const escolher = (sugestao: string) => {
     const proximo = card.withReadingTitlePrefix(sugestao);
     card.setTitle(proximo);
@@ -51,13 +76,7 @@ function CampoDoTitulo({ card, cut }: Props) {
         over={title.length > LIMITE_DO_TITULO}
         acao={
           <>
-            <AcaoDeIa
-              rotulo={rotuloIa}
-              etapa="metadados"
-              emVoo={metadadosEmVoo}
-              onGerar={(provider) => card.generateMetadataClaude.mutate(provider)}
-              aparencia="sala-escura"
-            />
+            <GerarOsMetadados card={card} />
             <ModalActionButton icon="wand-sparkles" onClick={() => card.setManualKind('metadata')}>
               Manual
             </ModalActionButton>
@@ -73,6 +92,7 @@ function CampoDoTitulo({ card, cut }: Props) {
         onBlur={() => save({ titulo_youtube: title })}
         className="text-linha"
       />
+      <AvisoDoTituloProvisorio card={card} />
       <SugestoesRecolhidas
         quantidade={card.titleSuggestions.length}
         aberto={card.showTitleSuggestions}
