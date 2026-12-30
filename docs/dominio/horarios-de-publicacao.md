@@ -45,3 +45,10 @@ amostra não separa os horários, e não que eles são iguais.
 
 Relação não é causa: tema, título e duração também pesam, e o operador pode ter escolhido o melhor
 corte para o melhor horário. Hora nunca usada não tem dado; não é hora ruim.
+
+## O que a sugestão dos longos custa
+
+Oito longos a cada 90 min não deixam vaga para os extras da fila grande, que ficam a 60 min dos
+outros vídeos (RN-84). Com os horários de fábrica (12:00 e 18:00, quatro em cada), a fila grande
+sobe até 12 por dia; com os sugeridos, fica em 8. O cartão mostra os dois números antes do clique.
+Nas outras redes o limite não muda.

@@ -4,7 +4,7 @@ import type { ParametrosDoDestino } from './api/escalonamento';
 import type { DesempenhoDoCanal, ResultadoDaFaixa, SugestaoDoDestino } from './api/sugestoes';
 
 const porcento = (n: number) =>
-  `${n > 0 ? '+' : ''}${n.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}%`;
+  `${n.toLocaleString('pt-BR', { maximumFractionDigits: 0, signDisplay: 'exceptZero' })}%`;
 const contar = (n: number, um: string, varios: string) =>
   `${n.toLocaleString('pt-BR')} ${n === 1 ? um : varios}`;
 
@@ -94,4 +94,13 @@ export function horasSemDado({ horas }: DesempenhoDoCanal): string {
 export function nomeDosDias(dias: number[], diasDaSemana: string[]): string {
   if (dias.length === 1) return diasDaSemana[dias[0]] ?? String(dias[0]);
   return dias.includes(0) ? 'dias úteis' : 'fim de semana';
+}
+
+/** O que os horários sugeridos tiram da fila grande (RN-84), ou `null` se não tiram nada. */
+export function falarDaFilaGrande({
+  maximo_hoje: hoje,
+  maximo_sugerido: sugerido,
+}: SugestaoDoDestino): string | null {
+  if (hoje === null || sugerido === null || sugerido >= hoje) return null;
+  return `Com a fila grande, hoje o app publica até ${hoje} por dia. Com estes horários o limite é ${sugerido}: com os vídeos espalhados, sobra menos espaço para os extras.`;
 }

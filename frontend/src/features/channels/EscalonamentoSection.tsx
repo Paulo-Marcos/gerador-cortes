@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { useAlteracaoPendente } from '@/components/ui/dialog';
 import { useToast } from '@/components/ui/toaster';
 import { escalonamentoApi, type Escalonamento } from '@/features/channels/api/escalonamento';
+import type { SugestaoDoDestino } from '@/features/channels/api/sugestoes';
 import { mensagemErro } from '@/lib/mensagemErro';
 import { Icon } from '@/upgrade/Icon';
 import { BlocosDoDestinoForm } from './BlocosDoDestinoForm';
@@ -26,7 +27,12 @@ import {
   useSalvarPublico,
 } from './useEscalonamento';
 
-export function EscalonamentoSection() {
+interface Props {
+  /** RN-86: os horários sugeridos por rede; ausente enquanto carrega, ou se a busca falhou. */
+  sugestoes?: SugestaoDoDestino[];
+}
+
+export function EscalonamentoSection({ sugestoes }: Props) {
   const { notify } = useToast();
   const query = useEscalonamento();
   const salvarPublico = useSalvarPublico();
@@ -89,6 +95,7 @@ export function EscalonamentoSection() {
               <Fragment key={destino.destino}>
                 <BlocosDoDestinoForm
                   destino={destino}
+                  sugestao={sugestoes?.find((s) => s.destino === destino.destino)}
                   diasDaSemana={dados.dias_da_semana}
                   pending={pending}
                   onSave={(parametros) =>
@@ -156,6 +163,9 @@ function ReferenciaDoPublico({
     setGrade(gradeDasFaixas(dados.faixas));
   }, [dados.faixas]);
   const gradeMudou = !gradesIguais(grade, gradeDoCanal);
+  // RN-86: quem concorda com o padrão também precisa poder gravá-lo: só a grade gravada
+  // conta como a do canal na sugestão de horários.
+  const podeSalvar = gradeMudou || !dados.publico_personalizado;
   useAlteracaoPendente(gradeMudou);
 
   return (
@@ -192,7 +202,7 @@ function ReferenciaDoPublico({
         <Button variant="secundario"
           type="button"
           size="pq"
-          disabled={pending || !gradeMudou}
+          disabled={pending || !podeSalvar}
           onClick={() => onSalvar(faixasDaGrade(grade))}
         >
           Salvar referência

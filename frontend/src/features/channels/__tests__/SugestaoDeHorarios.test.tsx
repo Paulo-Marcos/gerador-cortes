@@ -73,12 +73,14 @@ const sugestao = (extra: Partial<SugestaoDoDestino> = {}): SugestaoDoDestino => 
     resumo: 'De manhã.',
     frequencia: 'No máximo 3 avisos em 24 horas.',
   },
+  maximo_hoje: 12,
+  maximo_sugerido: 12,
   ...extra,
 });
 
-const desenhar = (s: SugestaoDoDestino, atual = ATUAL) =>
+const desenhar = (s: SugestaoDoDestino, atual = ATUAL, noFormulario = atual) =>
   renderToStaticMarkup(
-    <SugestaoDeHorarios rotulo="YouTube" atual={atual} sugestao={s} diasDaSemana={DIAS} onUsar={vi.fn()} />,
+    <SugestaoDeHorarios rotulo="YouTube" atual={atual} noFormulario={noFormulario} sugestao={s} diasDaSemana={DIAS} onUsar={vi.fn()} />,
   );
 
 describe('de onde veio a sugestão', () => {
@@ -122,6 +124,8 @@ describe('a leitura do canal', () => {
     const cheio = resultado('acima', { diferenca: 28.8, minimo: 1.6, maximo: 60.3 });
     expect(falarDoResultado(cheio)).toBe('acima · +29% (de +2% a +60%)');
     expect(falarDoResultado(resultado('poucos_dados'))).toBe('poucos dados');
+    const quaseZero = resultado('sem_diferenca', { diferenca: -0.3, minimo: -6, maximo: 5 });
+    expect(falarDoResultado(quaseZero)).toBe('sem diferença clara · 0% (de -6% a +5%)');
   });
 
   it('hora nunca usada é sem dado, junta com as vizinhas', () => {
@@ -157,6 +161,21 @@ describe('o cartão', () => {
     const html = desenhar(sugestao(), atual);
     expect(html).toContain('Você já usa estes horários');
     expect(html).not.toContain('Usar estes horários');
+  });
+
+  it('aceita a sugestão, diz que falta salvar', () => {
+    const html = desenhar(sugestao(), ATUAL, SUGERIDO);
+    expect(html).toContain('Preenchido abaixo. Confira e clique em Salvar YouTube.');
+    expect(html).not.toContain('Usar estes horários');
+  });
+
+  it('avisa antes do clique quando a fila grande deixa de acelerar', () => {
+    const html = desenhar(sugestao({ maximo_sugerido: 8 }));
+    expect(html).toContain('hoje o app publica até 12 por dia');
+    expect(html).toContain('o limite é 8');
+    expect(desenhar(sugestao())).not.toContain('fila grande');
+    const desligado = sugestao({ maximo_hoje: null, maximo_sugerido: null });
+    expect(desenhar(desligado)).not.toContain('fila grande');
   });
 
   it('traz a fonte com link e data, o teto de avisos e o aviso de causa', () => {
