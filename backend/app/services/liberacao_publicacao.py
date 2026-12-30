@@ -26,9 +26,13 @@ from app.domain.publicacao.liberacao_publicacao import (
     destinos_conhecidos,
     marca_do_destino,
 )
+from app.domain.publicacao.publicacao import Plataforma
+from app.domain.publicacao.ritmo_publicacao import EstadoItem
 from app.domain.publicacao.trava_de_capa import YOUTUBE_LONGO
-from app.models import Corte
+from app.models import Corte, PublicacaoShort
 from app.services import envio_unico
+from app.services.registro_do_lote import ESTADOS_SEM_VAGA
+from sqlalchemy import update
 
 
 async def liberar_publicacao(corte_id: str, destino: str) -> dict:
@@ -58,6 +62,18 @@ async def liberar_publicacao(corte_id: str, destino: str) -> dict:
         if marca.destino == "youtube" and corte.youtube_envio_iniciado_em is not None:
             corte.youtube_envio_iniciado_em = None  # RN-67: o envio que ninguém sabe se chegou
             campos_limpos.append("youtube_envio_iniciado_em")
+        if marca.destino == "tiktok" and campos_limpos:
+            # RN-84: o registro faria o lote pular o corte e seguraria a vaga; o envio que
+            # ficou esperando também sai, ou voltaria à Fila sem a marca que o escondia.
+            await db.execute(
+                update(PublicacaoShort)
+                .where(
+                    PublicacaoShort.alvo_id == corte_id,
+                    PublicacaoShort.plataforma == Plataforma.TIKTOK_HORIZONTAL.value,
+                    PublicacaoShort.estado.not_in(ESTADOS_SEM_VAGA),
+                )
+                .values(estado=EstadoItem.CANCELADO.value, publicado_em=None)
+            )
         video_pronto = _video_final_existe(corte)
         await db.commit()
 

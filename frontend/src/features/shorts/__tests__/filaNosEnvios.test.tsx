@@ -57,7 +57,7 @@ describe('a fila onde se agenda', () => {
     expect(html).toContain(FRASE);
   });
 
-  it('o avulso do TikTok horizontal mostra a frase e diz o que ela não conta', () => {
+  it('o avulso do TikTok horizontal mostra a frase, que já conta os avulsos', () => {
     const corte = { corte_id: 'c1', numero: 1, titulo: 'Corte 1' } as StatusExportCorte;
     const html = desenhar(
       <PublicarTiktokModal open onClose={() => {}} projetoId="p1" cortes={[corte]} />,
@@ -66,7 +66,7 @@ describe('a fila onde se agenda', () => {
     );
 
     expect(html).toContain(FRASE);
-    expect(html).toContain('A fila conta os lotes; os avulsos daqui ainda não.');
+    expect(html).not.toContain('os avulsos daqui ainda não');
   });
 });
 
