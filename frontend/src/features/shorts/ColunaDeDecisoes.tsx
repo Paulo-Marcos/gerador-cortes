@@ -31,6 +31,10 @@ function textoDoVeredito(v: VereditoDoRosto): string {
   return v.aviso ? `${onde} ${v.aviso}` : onde;
 }
 
+function CarregandoCandidatos() {
+  return <p className="py-8 text-center text-corpo text-fg-2">Carregando candidatos…</p>;
+}
+
 function FalhaDosCandidatos({ erro, aoTentar }: { erro: Error; aoTentar: () => void }) {
   return (
     <EstadoDeErro
@@ -208,9 +212,7 @@ export function ColunaDeDecisoes({
         </div>
       </div>
 
-      {esperando && (
-        <p className="py-8 text-center text-corpo text-fg-2">Carregando candidatos…</p>
-      )}
+      {esperando && <CarregandoCandidatos />}
 
       {/* Falha de rede NÃO pode se parecer com "não há candidatos": a
           primeira pede para tentar de novo, a segunda pede para gerar. */}
