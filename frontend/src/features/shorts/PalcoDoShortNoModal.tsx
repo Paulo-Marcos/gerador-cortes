@@ -65,6 +65,14 @@ export function PalcoDoShortNoModal({ palco, emPreset = false }: { palco: Return
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rascunho, mudou, emPreset]);
 
+  if (palco.ilegivel) {
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <p role="alert" className="text-pequeno text-fg-2">Não consegui ler o palco deste corte.</p>
+        <Button type="button" variant="secundario" size="pq" onClick={palco.reler}>Tentar de novo</Button>
+      </div>
+    );
+  }
   if (!palco.rascunho || !palco.efetivo) return null;
   return (
     <div className="grid gap-2">

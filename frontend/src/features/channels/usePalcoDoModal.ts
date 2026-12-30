@@ -60,26 +60,32 @@ export function usePalcoDoModal({
   // os cards no canal; antes só a geometria ia para o global e os cards do
   // preset sumiam, com o selo do preset dizendo que ele estava em uso.
   const doCanal = alvo === 'canal' || alvo === 'global';
-  const vigente = usePalcoDoEscopo(tipo, doCanal ? undefined : projetoId, alvo === 'corte' ? corteId : undefined).data;
+  const leitura = usePalcoDoEscopo(tipo, doCanal ? undefined : projetoId, alvo === 'corte' ? corteId : undefined);
+  const vigente = leitura.data;
   const doPalcoDoCanal = usePalcoDoCanalAtivo().data;
   const gravar = useGravarPalcoDoEscopo();
   const gravarNoCanal = useGravarNoCanal();
   const [rascunho, setRascunho] = useState<RascunhoDoPalco | null>(null);
+  // O estilo do último rascunho desta abertura; `null` = ainda não houve nenhum.
+  const [ultimoEstilo, setUltimoEstilo] = useState<RascunhoDoPalco['estilo'] | null>(null);
   const efetivo = doCanal ? doPalcoDoCanal : vigente?.efetivo;
   // D-1343: a cor do limpo é do corte em foco, não do palco em rascunho.
   const marcas = useContext(MarcasDoCorteContext);
   // O rascunho nasce ao abrir e não é reescrito pelas releituras: gravar no meio
   // da digitação (o short grava sozinho) não pode devolver o texto de antes.
   useEffect(() => {
-    if (!aberto) setRascunho(null);
-    else if (efetivo && !rascunho) setRascunho(rascunhoDe(efetivo));
+    if (!aberto) {
+      setRascunho(null);
+      setUltimoEstilo(null);
+    } else if (rascunho) setUltimoEstilo(rascunho.estilo);
+    else if (efetivo) setRascunho(rascunhoDe(efetivo));
   }, [aberto, efetivo, rascunho]);
   const mudou = Boolean(rascunho && efetivo && JSON.stringify(edicaoDe(rascunho)) !== JSON.stringify(edicaoDe(rascunhoDe(efetivo))));
   return {
     efetivo,
     rascunho,
     origem: doCanal ? ('canal' as const) : vigente?.origem,
-    estilo: rascunho?.estilo ?? (efetivo?.estilo === 'limpo' ? 'limpo' : 'atual'),
+    estilo: rascunho?.estilo ?? (efetivo ? (efetivo.estilo === 'limpo' ? 'limpo' : 'atual') : (ultimoEstilo ?? 'atual')),
     /** O que a prévia desenha (null enquanto carrega). */
     componentes: efetivo && rascunho ? { ...componentesDoRascunho(efetivo, rascunho), marcas } : null,
     mudar: setRascunho,
@@ -103,7 +109,16 @@ export function usePalcoDoModal({
       const corpo = { escopo: alvo, tipo, projeto_id: projetoId, corte_id: corteId ?? null };
       await gravar.mutateAsync({ ...corpo, componentes: edicaoDe(rascunho) });
     },
-    /** Larga o rascunho e recomeça do que vale agora, já relido. */
+    /**
+     * O palco lido deixou de valer (ou a leitura falhou) e o novo não chegou: um preset guardado
+     * agora sairia sem o nome, o @ e o contorno, e um aplicado não os traria. A primeira leitura
+     * ainda a caminho não conta.
+     */
+    semLeitura: !rascunho && (ultimoEstilo !== null || leitura.errorUpdateCount > 0),
+    /** Não há palco para mostrar porque a leitura dele falhou. */
+    ilegivel: !doCanal && !vigente && leitura.isError,
+    reler: () => void leitura.refetch(),
+    /** Larga o rascunho: ele nasce de novo do que vale, quando houver leitura. */
     refazer: () => setRascunho(null),
     /** Esquece o que o corte (ou o projeto) ajustou: volta a valer o nível de cima. */
     herdar: () => {
