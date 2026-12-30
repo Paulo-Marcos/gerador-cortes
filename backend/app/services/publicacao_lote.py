@@ -482,18 +482,15 @@ async def confirmar(
     True sem gravar de novo. Uma linha duplicada com `publicado_em` inflaria a
     cota do dia, que é contada exatamente por esse campo.
     """
-    tipo_gravado = await registro_do_lote.gravar_confirmacao(alvo_id, plataforma, alvo_tipo, url)
-    if tipo_gravado is None:
+    lote = _lote_atual
+    fechado, tipo = await registro_do_lote.gravar_confirmacao(
+        alvo_id, plataforma, alvo_tipo, url, lote.id if lote is not None else ""
+    )
+    if tipo is not None:
+        await publicacao_no_tiktok.marcar_corte_do_lote(tipo, alvo_id, plataforma)
+    if lote is None:
         return True
-    await publicacao_no_tiktok.marcar_corte_do_lote(tipo_gravado, alvo_id, plataforma)
-
-    if _lote_atual is not None:
-        for item in _lote_atual.itens:
-            if item.alvo_id == alvo_id and item.plataforma is plataforma:
-                item.estado = EstadoItem.PUBLICADO
-                item.detalhe = CONFIRMADO_A_MAO
-                # D-591: e solta a vigília. Sem isto a raia seguia esperando a
-                # aba por até meia hora, com o item já marcado, e os seguintes
-                # parados — exatamente o "subiu o primeiro e o resto travou".
-                item.espera.set()
+    for item in lote.itens:
+        if item.alvo_id == alvo_id and item.plataforma is plataforma:
+            await registro_do_lote.acertar_o_item(item, fechado, republicar=lote.opcoes.republicar)
     return True
