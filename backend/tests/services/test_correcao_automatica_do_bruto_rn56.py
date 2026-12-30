@@ -172,6 +172,24 @@ async def test_a_tela_sabe_se_o_bruto_do_disco_ja_saiu_corrigido(banco, live, tm
 
 
 @pytest.mark.asyncio
+async def test_o_bruto_que_so_tirou_o_degrau_nao_passa_por_corrigido(banco, tmp_path):
+    medida, trecho = _com_a_live_inteira(400), (5520.0, 5700.0)
+    (tmp_path / "clip_raw.mkv").write_bytes(b"x")
+
+    async def no_bruto(medida):
+        lido = await _ler(banco, medida, arquivo_clip_path="clip_raw.mkv")
+        return next(a["no_bruto"] for a in lido["automaticas"] if a["camada"] == "webcam")
+
+    # O registro de antes não tem os ms; o de agora tem.
+    for ms in (None, [733]):
+        aplicada = trechos_do_bruto.SincroniaAplicada([], [list(trecho)], ms)
+        trechos_do_bruto.gravar(tmp_path / "clip_raw.mkv", [trecho], 0, aplicada)
+        assert await no_bruto(_com_a_live_inteira(0)) is True
+        # Agora são 1133 ms ali, e aquele bruto andou 733: quem corrige é o próximo.
+        assert await no_bruto(medida) is False
+
+
+@pytest.mark.asyncio
 async def test_no_video_montado_nada_se_promete(banco):
     from app.domain.passagem.video_montado import ItemDaMontagem, VideoMontado
 

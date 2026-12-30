@@ -162,7 +162,6 @@ def _listar_automaticas(
 ) -> list[dict[str, Any]]:
     inicio, fim = _intervalo_dentro_do_video(corte, projeto)
     aplicada = _ler_o_aplicado(corte)
-    no_bruto = aplicada.webcam if aplicada else []
     achadas = []
     for camada, medido in medida["camadas"].items():
         if not medido["conclusiva"]:
@@ -177,18 +176,20 @@ def _listar_automaticas(
                 if camada == "webcam"
                 and degrau.inicio_seg <= (p.inicio_seg + p.fim_seg) / 2 < degrau.fim_seg
             ]
+            # Com a live inteira atrasada, o total ali: é quanto o bruto anda, e é o que a
+            # parte à mão tem de repor.
+            atraso_ms = corrigidos[0].atraso_ms if corrigidos else degrau.atraso_ms
             achadas.append(
                 {
                     "camada": camada,
                     "inicio_seg": de,
                     "fim_seg": ate,
-                    # Com a live inteira atrasada, o total ali: é quanto o bruto anda, e é
-                    # o que a parte à mão tem de repor.
-                    "atraso_ms": corrigidos[0].atraso_ms if corrigidos else degrau.atraso_ms,
+                    "atraso_ms": atraso_ms,
                     "trechos": [
                         {"inicio_seg": p.inicio_seg, "fim_seg": p.fim_seg} for p in corrigidos
                     ],
-                    "no_bruto": camada == "webcam" and _cruza(no_bruto, de, ate),
+                    "no_bruto": camada == "webcam"
+                    and atraso_ms in _listar_ms_no_bruto(aplicada, de, ate, degrau.atraso_ms),
                 }
             )
     return sorted(achadas, key=lambda a: (a["inicio_seg"], a["camada"]))
@@ -202,5 +203,11 @@ def _ler_o_aplicado(corte: Corte) -> SincroniaAplicada | None:
     return trechos_do_bruto.ler_sincronia(bruto) if bruto.is_file() else None
 
 
-def _cruza(pedacos: list[list[float]], inicio: float, fim: float) -> bool:
-    return any(a < fim and b > inicio for a, b in pedacos)
+def _listar_ms_no_bruto(
+    aplicada: SincroniaAplicada | None, inicio: float, fim: float, degrau_ms: int
+) -> list[int]:
+    """Quanto o bruto do disco andou ali. O de antes não guardava os ms, e só tirava o degrau."""
+    if aplicada is None:
+        return []
+    ms = aplicada.webcam_ms or [degrau_ms] * len(aplicada.webcam)
+    return [m for (a, b), m in zip(aplicada.webcam, ms, strict=True) if a < fim and b > inicio]

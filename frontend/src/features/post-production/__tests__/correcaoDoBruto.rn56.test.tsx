@@ -8,7 +8,7 @@ import { dizerCorrecao, mostrarCorrecao, type ConferenciaDoBruto } from '../corr
 // RN-56: a linha da Pós que diz o que o app corrigiu na webcam e se ficou no tempo.
 
 const conferencia = (muda: Partial<ConferenciaDoBruto> = {}): ConferenciaDoBruto => ({
-  situacao: 'fora', aplicado_ms: 700, sobra_ms: 300, trecho_seg: 40, trecho_na_live_seg: 1040, visto: false, ...muda,
+  situacao: 'fora', aplicado_ms: 700, sobra_ms: 300, trecho_seg: 40, trecho_na_live_seg: 1040, visto: false, interrompida: false, ...muda,
 });
 
 describe('o que a linha diz', () => {
@@ -19,6 +19,12 @@ describe('o que a linha diz', () => {
     ['nao_deu', 'Corrigi cerca de 0,7 s. Não deu para conferir: pouca fala com o rosto na tela.'],
   ] as const)('%s', (situacao, texto) => {
     expect(dizerCorrecao(conferencia({ situacao }))).toBe(texto);
+  });
+
+  it('se a conferência não terminou, não põe a culpa na fala', () => {
+    expect(dizerCorrecao(conferencia({ situacao: 'nao_deu', interrompida: true }))).toBe(
+      'Corrigi cerca de 0,7 s. Não deu para conferir: a medição não terminou.',
+    );
   });
 
   it('some quando já cumpriu o papel', () => {

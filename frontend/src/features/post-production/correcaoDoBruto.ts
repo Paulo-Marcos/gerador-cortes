@@ -14,7 +14,7 @@ export function mostrarCorrecao(c: ConferenciaDoBruto | null | undefined, planoV
   return c.situacao === 'no_tempo' ? !planoValidado : !c.visto;
 }
 
-export function dizerCorrecao({ situacao, aplicado_ms, sobra_ms }: ConferenciaDoBruto): string {
+export function dizerCorrecao({ situacao, aplicado_ms, sobra_ms, interrompida }: ConferenciaDoBruto): string {
   const corrigi = cercaDe(aplicado_ms);
   switch (situacao) {
     case 'conferindo':
@@ -24,6 +24,6 @@ export function dizerCorrecao({ situacao, aplicado_ms, sobra_ms }: ConferenciaDo
     case 'fora':
       return `Corrigi ${corrigi}, mas ainda parece ${cercaDe(sobra_ms)} fora.`;
     case 'nao_deu':
-      return `Corrigi ${corrigi}. Não deu para conferir: pouca fala com o rosto na tela.`;
+      return `Corrigi ${corrigi}. Não deu para conferir: ${interrompida ? 'a medição não terminou' : 'pouca fala com o rosto na tela'}.`;
   }
 }

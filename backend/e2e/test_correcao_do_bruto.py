@@ -27,6 +27,7 @@ def _responder_a_conferencia(pagina: Page, api: str, **muda) -> dict:
         "trecho_seg": 2.0,
         "trecho_na_live_seg": 62.0,
         "visto": False,
+        "interrompida": False,
     } | muda
 
     def visto(rota: Route) -> None:

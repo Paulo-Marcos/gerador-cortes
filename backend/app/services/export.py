@@ -188,7 +188,7 @@ class ExportService(
                 _gravar_bruto_no_corte(corte, out_path, duracao_real, segmentos, remendo)
                 await db.commit()
                 _apagar_brutos_antigos(out_dir, out_path)
-            await conferir_o_bruto(db, corte, out_path)  # RN-56: em segundo plano
+            await conferir_o_bruto(corte, out_path)  # RN-56: em segundo plano
             BrutoProgress.marcar(corte_id, "render", "concluido")
 
             await _etapas_derivadas(

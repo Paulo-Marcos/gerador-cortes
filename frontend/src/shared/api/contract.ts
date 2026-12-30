@@ -7303,6 +7303,8 @@ export interface components {
         ConferenciaDoBruto: {
             /** Aplicado Ms */
             aplicado_ms: number;
+            /** Interrompida */
+            interrompida: boolean;
             /**
              * Situacao
              * @enum {string}

@@ -13,6 +13,9 @@ from app.infrastructure.render.bruto_pipeline import RemendoDaWebcam
 from app.models import Corte, Projeto
 from app.services import conferencia_do_bruto as do_bruto
 from app.services import export as export_module
+from sqlalchemy import inspect
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.services.test_layout_segue_o_trecho import bancada
 from tests.services.test_webcam_atrasada_a_live_toda import _da_live, _live
@@ -101,17 +104,21 @@ async def test_a_sobra_desconta_o_estado_normal_da_camera_nesta_live(conferidor)
 async def test_sem_fala_ou_com_erro_diz_que_nao_deu(conferidor, monkeypatch):
     conferidor.janelas = []
     await conferidor.gerar(700)
-    assert (await conferidor.conferir())["situacao"] == "nao_deu"
+    lido = await conferidor.conferir()
+    assert (lido["situacao"], lido["interrompida"]) == ("nao_deu", False)
 
     monkeypatch.setattr(do_bruto, "_medir_camadas", AsyncMock(side_effect=RuntimeError("cv2")))
     await conferidor.gerar(700)
-    assert (await conferidor.conferir())["situacao"] == "nao_deu"
+    # Aqui o motivo não é a fala, e a tela não pode dizer que é.
+    lido = await conferidor.conferir()
+    assert (lido["situacao"], lido["interrompida"]) == ("nao_deu", True)
 
 
 async def test_o_app_que_fechou_no_meio_nao_deixa_a_tela_esperando(conferidor):
     await conferidor.gerar(700)
     do_bruto._em_voo.clear()  # o que sobra depois de reabrir o app
-    assert (await do_bruto.obter_conferencia("c1"))["situacao"] == "nao_deu"
+    lido = await do_bruto.obter_conferencia("c1")
+    assert (lido["situacao"], lido["interrompida"]) == ("nao_deu", True)
     conferidor.tarefas.pop().close()
 
 
@@ -132,6 +139,8 @@ async def test_o_bruto_refeito_enquanto_se_media_nao_leva_a_resposta_do_outro(co
     await conferidor.conferir()
     gravado = await conferidor.gravado()
     assert (gravado["aplicado_ms"], gravado["situacao"]) == (400, "conferindo")
+    # A do bruto anterior acabou, e a deste ainda roda: a tela continua esperando.
+    assert (await do_bruto.obter_conferencia("c1"))["situacao"] == "conferindo"
     assert (await conferidor.conferir())["situacao"] == "no_tempo"
 
 
@@ -173,3 +182,31 @@ async def test_a_falha_ao_anotar_nao_derruba_o_bruto_pronto(conferidor, monkeypa
     monkeypatch.setattr(do_bruto.trechos_do_bruto, "ler_sincronia", quebrar)
     await conferidor.gerar(700)  # `gerar_bruto` da bancada exige "pronto"
     assert (await conferidor.b.corte()).arquivo_clip_path
+
+
+async def test_o_banco_ocupado_ao_anotar_nao_derruba_o_bruto_nem_a_sessao(conferidor, monkeypatch):
+    """O que vem depois do bruto (transcrição, cenas) usa a mesma sessão."""
+    depois = []
+
+    async def etapas(db, corte_id, *_a, **_k):
+        depois.append((await db.get_one(Corte, corte_id)).id)
+        await db.commit()
+
+    def sem_banco():
+        raise OperationalError("UPDATE cortes", {}, Exception("database is locked"))
+
+    commit = AsyncSession.commit
+
+    async def commit_ocupado(db):
+        mudou = [o for o in db.dirty if isinstance(o, Corte)]
+        if any(inspect(o).attrs.conferencia_do_bruto.history.has_changes() for o in mudou):
+            sem_banco()
+        await commit(db)
+
+    monkeypatch.setattr(AsyncSession, "commit", commit_ocupado)
+    monkeypatch.setattr(do_bruto, "AsyncSessionLocal", sem_banco)
+    monkeypatch.setattr(export_module, "_etapas_derivadas", etapas)
+    await conferidor.gerar(700)
+    assert depois == ["c1"]
+    assert (await conferidor.b.corte()).arquivo_clip_path
+    assert conferidor.tarefas == []

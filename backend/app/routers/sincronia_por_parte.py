@@ -77,6 +77,8 @@ class ConferenciaDoBruto(RespostaApi):
     # O mesmo instante na live: onde a fase 1 abre para acertar à mão.
     trecho_na_live_seg: float | None
     visto: bool
+    # O "não deu" de uma medição que falhou ou parou no meio, e não o de pouca fala.
+    interrompida: bool
 
 
 @router.get("/{corte_id}", response_model=SincroniaDoCorteResponse)

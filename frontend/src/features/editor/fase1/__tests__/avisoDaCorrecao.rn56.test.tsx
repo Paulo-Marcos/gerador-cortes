@@ -1,6 +1,9 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import type { Corte } from '@/types/models';
 import { AvisoDaWebcam } from '../AvisoDaWebcam';
+import { usePartesDaSincronia } from '../usePartesDaSincronia';
 import { doProximoBruto, pedacosDaPrevia, type SincroniaMedida } from '../regrasDaParte';
 
 // RN-56: antes de aprovar, a tela diz o que o app vai corrigir sozinho; responder é opcional.
@@ -67,5 +70,22 @@ describe('a prévia mostra o que o próximo bruto traz', () => {
     const pedacos = pedacosDaPrevia([parte], doProximoBruto(m), 0);
     expect(pedacos.map((p) => [p.inicio_seg, p.fim_seg, p.atrasoMs])).toEqual([[0, 30, 700], [30, 50, 650], [50, 100, 1000]]);
     expect(doProximoBruto(undefined)).toEqual([]);
+  });
+
+  it('e é essa a correção que chega ao player', () => {
+    const client = new QueryClient();
+    client.setQueryData(['sincronia-por-parte', 'c1', 0, undefined], medida(700, corrige(700)));
+    let naPrevia: unknown;
+    function Player() {
+      const corte = { id: 'c1', inicio_seg: 0, fim_seg: 100 } as Corte;
+      naPrevia = usePartesDaSincronia({ corte, ajusteInteiroMs: 0, currentTime: 0, onMudar: vi.fn(), onTocarDe: vi.fn() }).naPrevia;
+      return null;
+    }
+    renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <Player />
+      </QueryClientProvider>,
+    );
+    expect(naPrevia).toMatchObject({ pedacos: [{ inicio_seg: 0, fim_seg: 100, atrasoMs: 700 }] });
   });
 });
