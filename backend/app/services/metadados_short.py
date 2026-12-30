@@ -274,10 +274,13 @@ async def obter(short_id: str) -> dict:
 
 
 async def so_tem_o_rotulo(short_id: str) -> bool:
-    """Se o short ainda se chama "Trecho manual": sem capa com texto nem publicação (RN-91)."""
+    """Se o nome que a publicação usaria (o do short, ou o do corte) é provisório (RN-91)."""
     async with AsyncSessionLocal() as db:
-        nome = await db.scalar(select(Short.titulo_sugerido).where(Short.id == short_id))
-    return e_provisorio(nome)
+        short = await db.get(Short, short_id)
+        corte = await db.get(Corte, short.corte_id) if short else None
+    if not short or not corte:
+        return False
+    return e_provisorio(short.titulo_sugerido or corte.titulo_proposto)
 
 
 async def _obter_ou_criar(db, short_id: str) -> MetadadoShort:

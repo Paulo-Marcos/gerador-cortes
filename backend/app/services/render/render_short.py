@@ -102,10 +102,10 @@ class ResultadoRender:
 async def renderizar_previa(short_id: str) -> dict:
     """Produz a PRÉVIA do short: vertical com legenda e gancho, SEM o filtro (D-483).
 
-    Para julgar enquadramento, legenda e gancho antes da passada boa. O que ela NÃO é: um passo intermediário do final. O filtro
-    roda junto com o recorte e antes do overlay de propósito — aplicado depois,
-    mexeria na cor da legenda já desenhada. Então finalizar reprocessa do zero,
-    e este arquivo é descartável.
+    Para julgar enquadramento, legenda e gancho antes da passada boa. NÃO é um passo do
+    final: o filtro roda junto com o recorte e antes do overlay de propósito — aplicado
+    depois, mexeria na cor da legenda já desenhada. Então finalizar reprocessa do zero, e
+    este arquivo é descartável.
 
     Não mexe no `status`: prévia não é decisão de curadoria, é rascunho.
     """

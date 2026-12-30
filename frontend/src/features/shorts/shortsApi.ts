@@ -288,7 +288,7 @@ export const shortsApi = {
   /** D-565 (onda 3): o texto de publicacao gravado deste short. */
   obterPost: (shortId: string) => dados(api.GET('/api/shorts/{short_id}/post', doShort(shortId))),
 
-  /** A IA escreve titulo, descricao e hashtags para o feed — e GRAVA. */
+  /** A IA escreve titulo, descricao e hashtags para o feed — e GRAVA. Sem `provider`, a da etapa (RN-89). */
   gerarPost: (shortId: string, provider?: ProviderIA) =>
     dados(api.POST('/api/shorts/{short_id}/post/gerar', doShortComProvider(shortId, provider))),
 

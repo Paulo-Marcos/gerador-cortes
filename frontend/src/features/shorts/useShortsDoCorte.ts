@@ -573,8 +573,8 @@ export function useGerarCapa(shortId: string) {
 }
 
 /**
- * D-581: o prompt da capa ja gravado. Query separada da mutation porque escrever custa uma chamada de IA de minutos, e abrir o modal nao pode
- * dispara-la. A tela le o gravado ao abrir; escrever e um clique.
+ * D-581: o prompt da capa ja gravado. Query separada da mutation porque escrever custa uma
+ * chamada de IA de minutos, e abrir o modal nao pode dispara-la: escrever e um clique.
  */
 export function usePromptDaCapa(shortId: string, habilitado = true) {
   return useQuery({

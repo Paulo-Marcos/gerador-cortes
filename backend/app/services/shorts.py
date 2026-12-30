@@ -1189,7 +1189,7 @@ def _serializar(short: Short, corte: Corte | None = None) -> dict:
         "gancho_ate_seg": short.gancho_ate_seg,
         "gancho_cor": short.gancho_cor or "",
         "gancho_realce": short.gancho_realce or "",
-        "gancho_x": short.gancho_x or 0.0,
+        "gancho_x": short.gancho_x or 0.0,  # D-600: 0 = do padrao do corte
         "gancho_y": short.gancho_y or 0.0,
         "gancho_largura": short.gancho_largura or 0.0,
         "inicio_seg": short.inicio_seg,
