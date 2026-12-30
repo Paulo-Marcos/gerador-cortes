@@ -44,20 +44,25 @@ async def conferir_o_bruto(corte: Corte, bruto: Path) -> None:
     Grava em sessão própria: a de quem gerou o bruto segue para a transcrição e as cenas, e uma
     falha aqui a deixaria quebrada.
     """
+    # Marcada antes de gravar: a tela que perguntar logo depois já encontra a conferência.
+    em_voo = (corte.id, bruto.name)
+    _em_voo.add(em_voo)
     try:
         aplicada = trechos_do_bruto.ler_sincronia(bruto)
-        antes = getattr(corte, "conferencia_do_bruto", None)
-        anotado = _anotar(corte, _ler(antes), bruto, aplicada)
-        if anotado != antes:
-            async with AsyncSessionLocal() as db, db.begin():
-                (await db.get_one(Corte, corte.id)).conferencia_do_bruto = anotado
-        if aplicada and aplicada.webcam_ms:
-            _em_voo.add((corte.id, bruto.name))
-            fire_and_forget(
-                _conferir_e_soltar(corte.id, bruto.name), name=f"sincronia-bruto-{corte.id[:8]}"
-            )
+        async with AsyncSessionLocal() as db, db.begin():
+            # O corte de quem gerou foi lido minutos antes, e a conferência do bruto anterior
+            # pode ter acabado nesse meio-tempo.
+            gravado = await db.get_one(Corte, corte.id)
+            antes = _ler(gravado.conferencia_do_bruto)
+            gravado.conferencia_do_bruto = _anotar(corte, antes, bruto, aplicada)
+        confere = bool(aplicada and aplicada.webcam_ms)
     except Exception as exc:  # noqa: BLE001 — o bruto já está pronto e gravado
-        operational_error("SINCRONIA", f"corte {corte.id[:8]}: bruto sem conferência: {exc}")
+        operational_error("SINCRONIA", f"corte {em_voo[0][:8]}: bruto sem conferência: {exc}")
+        confere = False
+    if confere:
+        fire_and_forget(_conferir_e_soltar(*em_voo), name=f"sincronia-bruto-{em_voo[0][:8]}")
+    else:
+        _em_voo.discard(em_voo)
 
 
 def _anotar(
@@ -75,7 +80,7 @@ def _anotar(
             # O valor cheio da medida da live: o que se mediu e o que se aplicou são o mesmo.
             "aplicado_ms": max(aplicada.webcam_ms, key=abs),
             "sobra_ms": 0,
-            "trecho_seg": _listar_no_bruto(aplicada.webcam, trechos)[0][0],
+            "trecho_seg": _listar_no_bruto(aplicada.webcam, trechos, corte.duracao_clip_seg)[0][0],
             "visto": False,
             "a_mao_ms": a_mao_ms,
             "interrompida": False,
@@ -85,18 +90,34 @@ def _anotar(
     return json.dumps({**antes, "a_mao_ms": a_mao_ms}) if antes and a_mao else None
 
 
-def _listar_no_bruto(
-    corrigidos: list[list[float]], trechos: list[tuple[float, float]]
-) -> list[tuple[float, float]]:
-    """Os pedaços corrigidos, da live para o tempo do bruto."""
-    achados = []
+def _listar_comecos(
+    trechos: list[tuple[float, float]], duracao_seg: float | None
+) -> list[tuple[float, float, float]]:
+    """(começo no bruto, início e fim na live) de cada trecho.
+
+    Cada emenda fecha no quadro seguinte (D-1312), e o arquivo fica mais longo que a soma dos
+    trechos: com 40 emendas, mais de 1 s. A diferença se reparte por igual entre eles.
+    """
+    pedida = sum(fim - inicio for inicio, fim in trechos)
+    a_mais = max(0.0, (duracao_seg or pedida) - pedida) / max(1, len(trechos))
+    comecos = []
     comeco = 0.0
     for inicio, fim in trechos:
-        for de, ate in corrigidos:
-            if max(de, inicio) < min(ate, fim):
-                achados.append((comeco + max(de, inicio) - inicio, comeco + min(ate, fim) - inicio))
-        comeco += fim - inicio
-    return achados
+        comecos.append((comeco, inicio, fim))
+        comeco += fim - inicio + a_mais
+    return comecos
+
+
+def _listar_no_bruto(
+    corrigidos: list[list[float]], trechos: list[tuple[float, float]], duracao_seg: float | None
+) -> list[tuple[float, float]]:
+    """Os pedaços corrigidos, da live para o tempo do bruto."""
+    return [
+        (comeco + (max(de, inicio) - inicio), comeco + (min(ate, fim) - inicio))
+        for comeco, inicio, fim in _listar_comecos(trechos, duracao_seg)
+        for de, ate in corrigidos
+        if max(de, inicio) < min(ate, fim)
+    ]
 
 
 async def _conferir_e_soltar(corte_id: str, bruto: str) -> None:
@@ -156,7 +177,9 @@ async def _medir_o_bruto(corte: Corte, projeto: Projeto) -> tuple[Conferencia, f
     webcam = converter_caixa_em_pixels(
         obter_recortes_das_camadas(corte, projeto)["webcam"], *resolucao
     )
-    instantes = listar_janelas_do_bruto(_listar_no_bruto(aplicada.webcam, trechos))
+    instantes = listar_janelas_do_bruto(
+        _listar_no_bruto(aplicada.webcam, trechos, corte.duracao_clip_seg)
+    )
     janelas = (await _medir_camadas(bruto, instantes, {"webcam": webcam}))["webcam"]
     medida = json.loads(projeto.sincronia_da_live or "null")
     normal_ms = medida["camadas"]["webcam"].get("atraso_normal_ms") if medida else None
@@ -194,18 +217,21 @@ def _descrever(corte: Corte) -> dict[str, Any] | None:
         anotado |= {"situacao": Situacao.NAO_DEU, "interrompida": True}
     bruto = bruto_em_disco(corte.arquivo_clip_path, corte.projeto_id)
     trechos = (trechos_do_bruto.ler_trechos(bruto) if bruto else None) or []
-    anotado["trecho_na_live_seg"] = _achar_na_live(anotado["trecho_seg"], trechos)
+    anotado["trecho_na_live_seg"] = _achar_na_live(
+        anotado["trecho_seg"], trechos, corte.duracao_clip_seg
+    )
     return anotado
 
 
-def _achar_na_live(no_bruto_seg: float, trechos: list[tuple[float, float]]) -> float | None:
+def _achar_na_live(
+    no_bruto_seg: float, trechos: list[tuple[float, float]], duracao_seg: float | None
+) -> float | None:
     """O instante da live que o bruto mostra ali: é nela que o editor da fase 1 trabalha."""
-    comeco = 0.0
-    for inicio, fim in trechos:
-        if no_bruto_seg < comeco + fim - inicio:
-            return round(inicio + no_bruto_seg - comeco, 3)
-        comeco += fim - inicio
-    return None
+    achado = None
+    for comeco, inicio, fim in _listar_comecos(trechos, duracao_seg):
+        if no_bruto_seg >= comeco:
+            achado = round(min(inicio + no_bruto_seg - comeco, fim), 3)
+    return achado
 
 
 def _ler(coluna: str | None) -> dict[str, Any] | None:
