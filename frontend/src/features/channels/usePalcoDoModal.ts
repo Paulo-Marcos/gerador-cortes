@@ -110,11 +110,10 @@ export function usePalcoDoModal({
       await gravar.mutateAsync({ ...corpo, componentes: edicaoDe(rascunho) });
     },
     /**
-     * O palco lido deixou de valer (ou a leitura falhou) e o novo não chegou: um preset guardado
-     * agora sairia sem o nome, o @ e o contorno, e um aplicado não os traria. A primeira leitura
-     * ainda a caminho não conta.
+     * Ainda não há palco lido: a leitura está a caminho, falhou, ou o que se leu deixou de valer. Um
+     * preset guardado agora sairia sem o nome, o @ e o contorno, e um aplicado não os traria.
      */
-    semLeitura: !rascunho && (ultimoEstilo !== null || leitura.errorUpdateCount > 0),
+    semLeitura: !rascunho,
     /** Não há palco para mostrar porque a leitura dele falhou. */
     ilegivel: !doCanal && !vigente && leitura.isError,
     reler: () => void leitura.refetch(),
