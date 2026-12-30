@@ -16,6 +16,7 @@ import { type AtualizarPostBody, type CapaDoShortApi, type GerarCapaBody, shorts
 import { mostrarNaLista } from './trechoNaLista';
 import { brutoNaTela, FIRES_KEY } from './useFires';
 import { relerAvisoDaCapa } from './releituraDaCapa';
+import { guardarPost, lerPost, postDoShortKey } from './releituraDoPost';
 import { relerOPlano } from './relerOPlano';
 import { gravacaoKey, guardarEscolha, relerJuntas } from './trocarPadrao';
 import { transcricaoDoCorteKey } from './legendasDoCorte';
@@ -23,8 +24,7 @@ import type { ProviderIA } from '@/lib/providerIa';
 
 export const shortsDoCorteKey = (corteId: string) => ['shorts', 'corte', corteId] as const;
 
-/** D-565 (onda 3): o texto de publicacao de UM short. */
-export const postDoShortKey = (shortId: string) => ['shorts', 'post', shortId] as const;
+export { postDoShortKey };
 /** A escrita do post pela IA — quem não a disparou precisa saber que ela corre. */
 export const gerarPostKey = (shortId: string) => ['shorts', 'post', 'gerar', shortId] as const;
 
@@ -66,7 +66,7 @@ export function useAtualizarShort(corteId: string, aoFalhar?: (erro: Error) => v
     // Relê o que deriva do trecho, e só a última da fila. O plano pedido antes não serve mais.
     onSettled: () => {
       if (qc.isMutating({ mutationKey: chave }) > 1) return;
-      const padroes = [['shorts', 'palco-padrao', corteId], ganchoPadraoKey(corteId), ['shorts', 'sincronia']];
+      const padroes = [['shorts', 'palco-padrao', corteId], ganchoPadraoKey(corteId), ['shorts', 'sincronia'], ['shorts', 'capa', 'prompt']];
       for (const queryKey of [lista, FIRES_KEY, ...padroes]) void qc.invalidateQueries({ queryKey });
       relerOPlano(qc, [...PALCO_KEY, 'desenho']);
     },
@@ -105,6 +105,8 @@ export function useRenderizarShort(corteId: string) {
   return useMutation({
     mutationFn: (shortId: string) => shortsApi.renderizar(shortId),
     onSuccess: (_dados, shortId) => {
+      // RN-91: o render pôs a IA a escrever o post; reler liga o acompanhamento.
+      void qc.invalidateQueries({ queryKey: postDoShortKey(shortId) });
       void qc.invalidateQueries({ queryKey: shortsDoCorteKey(corteId) });
       void qc.invalidateQueries({ queryKey: FIRES_KEY });
       void qc.invalidateQueries({ queryKey: progressoKey(shortId) });
@@ -514,23 +516,24 @@ export function useSugerirGanchos() {
 
 /** D-565 (onda 3): o texto de publicacao gravado deste short. */
 export function usePostDoShort(shortId: string, habilitado = true) {
+  const qc = useQueryClient();
   return useQuery({
     queryKey: postDoShortKey(shortId),
-    queryFn: () => shortsApi.obterPost(shortId),
+    queryFn: () => lerPost(qc, shortId),
     enabled: habilitado,
+    refetchInterval: (q) => (q.state.data?.escrevendo ? 2000 : false),
+    refetchIntervalInBackground: true,
   });
 }
 
-/**
- * Pede o post a IA. Diferente do gerador de ganchos, este GRAVA — entao a
- * resposta substitui o cache em vez de viver so no resultado da mutation.
- */
+// Pede o post a IA. Diferente do gerador de ganchos, este GRAVA: a resposta substitui o
+// cache em vez de viver so no resultado da mutation.
 export function useGerarPost(shortId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationKey: gerarPostKey(shortId),
     mutationFn: (provider?: ProviderIA) => shortsApi.gerarPost(shortId, provider),
-    onSuccess: (post) => qc.setQueryData(postDoShortKey(shortId), post),
+    onSuccess: (post) => guardarPost(qc, shortId, post),
   });
 }
 
@@ -539,7 +542,7 @@ export function useAtualizarPost(shortId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: AtualizarPostBody) => shortsApi.atualizarPost(shortId, body),
-    onSuccess: (post) => qc.setQueryData(postDoShortKey(shortId), post),
+    onSuccess: (post) => guardarPost(qc, shortId, post),
   });
 }
 
@@ -570,10 +573,7 @@ export function useGerarCapa(shortId: string) {
 }
 
 /**
- * D-581: o prompt da arte da capa que ja esta gravado.
- *
- * Query separada da mutation, e GET separado do POST no backend, pelo mesmo
- * motivo: escrever custa uma chamada de IA de minutos, e abrir o modal nao pode
+ * D-581: o prompt da capa ja gravado. Query separada da mutation porque escrever custa uma chamada de IA de minutos, e abrir o modal nao pode
  * dispara-la. A tela le o gravado ao abrir; escrever e um clique.
  */
 export function usePromptDaCapa(shortId: string, habilitado = true) {
@@ -596,7 +596,7 @@ export function useGerarPromptDaCapa(shortId: string) {
   return useMutation({
     mutationFn: (provider?: ProviderIA) =>
       shortsApi.gerarPromptDaCapa(shortId, provider),
-    onSuccess: (dados) => qc.setQueryData(promptDaCapaKey(shortId), dados),
+    onSuccess: (dados) => qc.setQueryData(promptDaCapaKey(shortId), { ...dados, impedimento: '' }),
   });
 }
 

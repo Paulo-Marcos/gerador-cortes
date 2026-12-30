@@ -20,7 +20,7 @@
 // gancho) continua na tela de edição: um short que precisa de ajuste de corte
 // não está pronto, e trazer o editor para cá devolveria à central a poluição
 // que a D-581 tirou da edição.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
@@ -48,6 +48,7 @@ import { alternar } from './selecaoDoLote';
 import { capaImagemUrl, shortVideoUrl, type ShortPronto } from './shortsApi';
 import { useFechoDoShort } from './useFechoDoShort';
 import { GerarCapaComIA } from './AcoesRapidasDoShort';
+import { FaltaOTexto } from './FaltaOTexto';
 import { useLoteAtual } from './useLotePublicacao';
 import { PRONTOS_KEY, useShortsProntos } from './useShortsProntos';
 import { Icon, ICONE_DO_CONCEITO } from '@/upgrade/Icon';
@@ -283,17 +284,16 @@ function CartaoDaCentral({
   const fecho = useFechoDoShort(pronto);
   const [kitAberto, setKitAberto] = useState(false);
   const cliente = useQueryClient();
+  const relerProntos = useCallback(() => void cliente.invalidateQueries({ queryKey: PRONTOS_KEY }), [cliente]);
 
   // O cartão resume post e capa a partir da central; quando um dos modais
   // fecha, o resumo pode ter mudado — "sem capa" logo depois de escolher a
   // capa faria parecer que a escolha não gravou.
   const etapaAnterior = useRef(fecho.etapa);
   useEffect(() => {
-    if (etapaAnterior.current !== 'nenhuma' && fecho.etapa === 'nenhuma') {
-      void cliente.invalidateQueries({ queryKey: PRONTOS_KEY });
-    }
+    if (etapaAnterior.current !== 'nenhuma' && fecho.etapa === 'nenhuma') relerProntos();
     etapaAnterior.current = fecho.etapa;
-  }, [fecho.etapa, cliente]);
+  }, [fecho.etapa, relerProntos]);
 
   return (
     <article
@@ -373,6 +373,7 @@ function CartaoDaCentral({
           falta={!pronto.post.gerado}
           onClick={fecho.abrirPost}
         />
+        <FaltaOTexto shortId={pronto.id} renderizado />
         <BotaoDoFecho
           icone={<Icon name="image" />}
           titulo={pronto.capa.tem_capa ? 'Capa escolhida' : 'Escolher a capa'}
@@ -380,7 +381,7 @@ function CartaoDaCentral({
           falta={!pronto.capa.tem_capa}
           onClick={fecho.abrirCapa}
         />
-        <GerarCapaComIA shortId={pronto.id} aoConcluir={() => void cliente.invalidateQueries({ queryKey: PRONTOS_KEY })} />
+        <GerarCapaComIA shortId={pronto.id} aoConcluir={relerProntos} onEscreverTitulo={fecho.abrirPost} />
         <Button variant="secundario" size="pq" onClick={() => setKitAberto(true)}>
           <Icon name="clipboard-list" />
           Kit de publicação

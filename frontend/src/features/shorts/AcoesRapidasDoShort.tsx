@@ -9,11 +9,14 @@ import {
 } from '@/features/capa-chatgpt/useCapaNoChatGPT';
 import { Icon, ICONE_DO_CONCEITO } from '@/upgrade/Icon';
 import { mensagemErro } from '@/lib/mensagemErro';
+import { CapaSemTitulo } from './CapaSemTitulo';
+import { FaltaOTexto } from './FaltaOTexto';
 import { relerAvisoDaCapa } from './releituraDaCapa';
 import { CUSTO_DE_FICAR_SEM_CAPA } from './semCapa';
 import { shortsApi, type ShortSugerido } from './shortsApi';
 import {
   capaDoShortKey,
+  promptDaCapaKey,
   shortsDoCorteKey,
   useGerarPromptDaCapa,
   usePromptDaCapa,
@@ -38,16 +41,19 @@ interface Props {
   /** Há MP4 e ainda não há capa: o lembrete que levava ao modal da capa. */
   faltaCapa: boolean;
   onAbrirCapa: () => void;
+  /** RN-91: a saída quando o short ainda só tem o nome provisório. */
+  onEscreverTitulo?: () => void;
 }
 
-export function AcoesRapidasDoShort({ short, corteId, faltaCapa, onAbrirCapa }: Props) {
+export function AcoesRapidasDoShort({ short, corteId, faltaCapa, onAbrirCapa, onEscreverTitulo }: Props) {
   if (short.status === 'sugerido' || short.status === 'rejeitado') return null;
   return (
     <div className="flex flex-col gap-1.5 border-t border-fio px-3 py-2">
       <div className="flex flex-wrap items-start gap-2">
-        <GerarCapaComIA shortId={short.id} />
+        <GerarCapaComIA shortId={short.id} onEscreverTitulo={onEscreverTitulo} />
         {!short.gancho_tela?.trim() && <GerarGancho short={short} corteId={corteId} />}
       </div>
+      <FaltaOTexto shortId={short.id} renderizado={short.status === 'renderizado'} />
       {faltaCapa && (
         <button
           type="button"
@@ -72,11 +78,13 @@ export function AcoesRapidasDoShort({ short, corteId, faltaCapa, onAbrirCapa }: 
 export function GerarCapaComIA({
   shortId,
   aoConcluir,
+  onEscreverTitulo,
   className,
 }: {
   shortId: string;
   /** Além de reler a capa: quem mostra um resumo dela (a central) relê o seu. */
   aoConcluir?: () => void;
+  onEscreverTitulo?: () => void;
   className?: string;
 }) {
   const qc = useQueryClient();
@@ -90,6 +98,8 @@ export function GerarCapaComIA({
   }).data;
   const robo = Boolean(config.data?.projeto_url);
   const ocupado = escrever.isPending || pedidoEmVoo(pedido);
+  const impedimento = prompt.data?.impedimento ?? '';
+  const explicacaoId = `capa-sem-titulo-${shortId}`;
 
   return (
     <div className={cn('grid gap-1', className)}>
@@ -97,7 +107,8 @@ export function GerarCapaComIA({
         type="button"
         size="pq"
         variant="secundario"
-        disabled={ocupado}
+        disabled={ocupado || Boolean(impedimento)}
+        aria-describedby={impedimento ? explicacaoId : undefined}
         onClick={(e) => {
           e.stopPropagation();
           escrever.mutate(undefined);
@@ -111,6 +122,13 @@ export function GerarCapaComIA({
         {ocupado ? <Icon name="loader-2" className="animate-spin" /> : <Icon name={ICONE_DO_CONCEITO.iaGera} />}
         {escrever.isPending ? 'Escrevendo o prompt…' : 'Gerar capa com IA'}
       </Button>
+      <CapaSemTitulo
+        id={explicacaoId}
+        shortId={shortId}
+        impedimento={impedimento}
+        onEscreverTitulo={onEscreverTitulo}
+        className="max-w-64"
+      />
       {escrever.isError ? (
         <span role="alert" className="text-micro leading-snug text-erro">
           {mensagemErro(escrever.error, 'não consegui escrever')}
@@ -141,7 +159,11 @@ function GerarGancho({ short, corteId }: { short: ShortSugerido; corteId: string
       if (texto) await shortsApi.atualizar(short.id, { gancho_tela: texto });
       return texto;
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: shortsDoCorteKey(corteId) }),
+    onSettled: () => {
+      // RN-91: com gancho, a capa tem frase e deixa de estar travada.
+      void qc.invalidateQueries({ queryKey: promptDaCapaKey(short.id) });
+      return qc.invalidateQueries({ queryKey: shortsDoCorteKey(corteId) });
+    },
   });
 
   return (

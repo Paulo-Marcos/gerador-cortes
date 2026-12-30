@@ -37,6 +37,7 @@ from app.domain.short.cenas_short_ia import recortar_transcricao_varios
 from app.domain.short.formato_video import foco_de_regiao
 from app.domain.short.moldura_short import Moldura
 from app.domain.short.shorts import ResultadoSugestoes
+from app.domain.short.titulo_short import rotulo_de_trecho_manual, titulo_de_verdade
 from app.models import Corte, MetadadoShort, Projeto, Short, StatusShort
 from app.services import (
     midia_do_fire_finalizado,
@@ -190,7 +191,7 @@ async def criar_manual(
             id=str(uuid.uuid4()),
             corte_id=corte_id,
             numero=numero,
-            titulo_sugerido=titulo.strip() or f"Trecho manual #{numero}",
+            titulo_sugerido=titulo.strip() or rotulo_de_trecho_manual(numero),
             inicio_seg=round(inicio_seg, 2),
             fim_seg=round(fim_seg, 2),
             # Sem nota: o score ordena os palpites da IA entre si, e uma nota
@@ -289,7 +290,8 @@ async def montar_contexto_do_gancho(short_id: str) -> ContextoGanchoDoShort:
             short_id=short.id,
             projeto_id=corte.projeto_id,
             corte_id=corte.id,
-            titulo=short.titulo_sugerido or corte.titulo_proposto or "",
+            titulo=titulo_de_verdade(short.titulo_sugerido)
+            or titulo_de_verdade(corte.titulo_proposto),
             tema_central=corte.tema_central or "",
             duracao_seg=round(fim - inicio, 2),
             texto_transcricao=montar_texto_transcricao(janela),
@@ -1187,7 +1189,6 @@ def _serializar(short: Short, corte: Corte | None = None) -> dict:
         "gancho_ate_seg": short.gancho_ate_seg,
         "gancho_cor": short.gancho_cor or "",
         "gancho_realce": short.gancho_realce or "",
-        # D-600: onde a caixa senta neste trecho. 0 = do padrao do corte.
         "gancho_x": short.gancho_x or 0.0,
         "gancho_y": short.gancho_y or 0.0,
         "gancho_largura": short.gancho_largura or 0.0,
@@ -1195,9 +1196,8 @@ def _serializar(short: Short, corte: Corte | None = None) -> dict:
         "fim_seg": short.fim_seg,
         # D-604: as fatias do bruto, na ordem de toque. Vazia = a janela unica acima.
         "segmentos": [s.para_dict() for s in segmentos_short.de_json(short.segmentos)],
-        # A duracao e a LIQUIDA: com buraco no meio, `fim - inicio` mentiria.
+        # A duracao e a LIQUIDA (com buraco no meio, `fim - inicio` mentiria); o envelope, o span.
         "duracao_seg": round(shorts_do_bruto.duracao_da_janela(short), 2),
-        # E o span: a regua desenha o envelope e os segmentos dentro dele.
         "envelope_seg": round(float(short.fim_seg) - float(short.inicio_seg), 2),
         "bruto_da_janela": shorts_do_bruto.ler_bruto(short, corte),
         "aviso_do_trecho": shorts_do_bruto.ler_aviso(short),

@@ -11533,6 +11533,16 @@
             "title": "Descricao",
             "type": "string"
           },
+          "erro": {
+            "default": "",
+            "title": "Erro",
+            "type": "string"
+          },
+          "escrevendo": {
+            "default": false,
+            "title": "Escrevendo",
+            "type": "boolean"
+          },
           "gerado": {
             "title": "Gerado",
             "type": "boolean"
@@ -11544,6 +11554,11 @@
             "title": "Hashtags",
             "type": "array"
           },
+          "sem_titulo": {
+            "default": false,
+            "title": "Sem Titulo",
+            "type": "boolean"
+          },
           "titulo": {
             "title": "Titulo",
             "type": "string"
@@ -11553,7 +11568,10 @@
           "titulo",
           "descricao",
           "hashtags",
-          "gerado"
+          "gerado",
+          "escrevendo",
+          "erro",
+          "sem_titulo"
         ],
         "title": "PostDoShortResponse",
         "type": "object"
@@ -12116,6 +12134,24 @@
           "formato_esperado"
         ],
         "title": "PromptEmPartesResponse",
+        "type": "object"
+      },
+      "PromptGravadoDaCapaResponse": {
+        "properties": {
+          "impedimento": {
+            "title": "Impedimento",
+            "type": "string"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt",
+          "impedimento"
+        ],
+        "title": "PromptGravadoDaCapaResponse",
         "type": "object"
       },
       "PromptManualResponse": {
@@ -30582,7 +30618,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PromptDaCapaResponse"
+                  "$ref": "#/components/schemas/PromptGravadoDaCapaResponse"
                 }
               }
             },

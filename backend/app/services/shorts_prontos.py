@@ -17,6 +17,7 @@ from app.core.channel_paths import resolver_do_projeto
 from app.database import AsyncSessionLocal
 from app.domain.short.metadados_short import hashtags_gravadas
 from app.domain.short.shorts_prontos import plataformas_pendentes
+from app.domain.short.titulo_short import titulo_de_verdade
 from app.models import Corte, MetadadoShort, Projeto, PublicacaoShort, Short, StatusShort
 from app.services.shorts_do_bruto import duracao_do_video, ler_aviso
 from sqlalchemy import select
@@ -133,7 +134,7 @@ def _descrever(
         # Post e capa viajam resumidos: é o que o cartão precisa para dizer
         # "falta" sem abrir uma requisição por short. O detalhe vem ao abrir.
         "post": {
-            "gerado": bool(meta and meta.titulo_youtube),
+            "gerado": bool(meta and titulo_de_verdade(meta.titulo_youtube)),
             "titulo": meta.titulo_youtube if meta else "",
             "hashtags": len(hashtags_gravadas(meta.tags_youtube)) if meta else 0,
         },

@@ -25,7 +25,9 @@ from typing import Literal, cast
 
 from app.database import AsyncSessionLocal
 from app.domain.compartilhado.erros import ErroDeDominio, NaoEncontrado, PedidoInvalido
-from app.models import MetadadoCorte, Short, UltimoPedidoDeCapa
+from app.domain.short.capa_short import impedimento_da_capa
+from app.domain.short.titulo_short import cita_o_rotulo
+from app.models import Corte, MetadadoCorte, Short, UltimoPedidoDeCapa
 from app.services import capa_no_chatgpt, capa_short, capa_tiktok, quadros_da_capa
 from app.services.canal import capa_do_canal
 from app.services.tasks import fire_and_forget
@@ -242,6 +244,8 @@ async def enfileirar(
     # `await` no meio, senão dois pedidos da mesma capa passam juntos pela
     # conferência e o robô desenha duas vezes (achado da pr-audit do #153).
     corte_id = await _corte_do_alvo(destino, alvo_id)
+    if destino == "short" and cita_o_rotulo(prompt):
+        raise PedidoInvalido("Este prompt leva o nome “Trecho manual”. Gere o prompt de novo.")
     em_voo = pedido_da_capa(destino, alvo_id)
     if em_voo and em_voo.ativo:
         # O prompt mais recente vence (achado da pr-audit do #156): com o
@@ -300,12 +304,18 @@ async def _prompt_da_thumbnail(corte_id: str) -> str:
 
 
 async def _corte_do_alvo(destino: Destino, alvo_id: str) -> str:
+    """O corte de quem é a capa; a do short sem título não entra na fila (RN-91)."""
     if destino != "short":
         return alvo_id
     async with AsyncSessionLocal() as db:
         short = await db.get(Short, alvo_id)
-    if short is None:
-        raise NaoEncontrado(f"Short não encontrado: {alvo_id}")
+        if short is None:
+            raise NaoEncontrado(f"Short não encontrado: {alvo_id}")
+        corte = await db.get(Corte, short.corte_id)
+    titulo = short.titulo_sugerido or (corte.titulo_proposto if corte else "")
+    falta = impedimento_da_capa(short.gancho_tela, titulo)
+    if falta:
+        raise PedidoInvalido(falta)
     return short.corte_id
 
 

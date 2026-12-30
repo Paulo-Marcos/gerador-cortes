@@ -8,17 +8,16 @@
 // Os avisos aparecem ANTES do botão. Descobrir que o vídeo passa do limite
 // depois de subir é o erro que esta tela existe para evitar.
 import { useState } from 'react';
-import { useIsMutating } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { CanalDeDestino } from '@/features/channels/CanalDeDestino';
 import { useCanalVisto } from '@/features/channels/canalVisto';
 import type { PacotePublicacao } from './shortsApi';
 import {
-  gerarPostKey,
   useCapaDoShort,
   usePostDoShort,
   usePreviaPublicacao,
 } from './useShortsDoCorte';
+import { useEscrevendoPost } from './FaltaOTexto';
 import { comSegundos } from './capaDoShort';
 import { useConfirmarPublicacao, usePublicacoesDoCorte, usePublicarEAtualizar } from './useLotePublicacao';
 import { plataformasJaPublicadas } from './selecaoDoLote';
@@ -47,13 +46,19 @@ interface Props {
   onEscolherCapa: () => void;
 }
 
+/** Sem post, o short sai com o nome dele; o provisório ("Trecho manual") não sai (RN-91). */
+function semTextoProprio(semTitulo: boolean, nome: string): string {
+  if (semTitulo) return 'falta o título: escreva para poder publicar';
+  return `sem texto próprio — vai publicar como "${nome}"`;
+}
+
 export function PainelPublicacao({ short, corteId, onEscreverPost, onEscolherCapa }: Props) {
   const shortId = short.id;
   const previa = usePreviaPublicacao(shortId);
   const destino = useCanalVisto(true); // RN-31
   const publicar = usePublicarEAtualizar(corteId, destino);
   const post = usePostDoShort(shortId);
-  const escrevendoPost = useIsMutating({ mutationKey: gerarPostKey(shortId) }) > 0;
+  const escrevendoPost = useEscrevendoPost(shortId, post.data);
   const capa = useCapaDoShort(shortId);
   // D-603: a MESMA query da lista de cartões (mesma chave, mesmo cache): saber
   // o que já subiu não custa uma requisição a mais por painel aberto.
@@ -83,7 +88,7 @@ export function PainelPublicacao({ short, corteId, onEscreverPost, onEscolherCap
               ? 'a IA está escrevendo o post…'
               : post.data?.gerado
                 ? `${post.data.hashtags.length} hashtags`
-                : `sem texto próprio — vai publicar como "${short.titulo}"`}
+                : semTextoProprio(Boolean(post.data?.sem_titulo), short.titulo)}
           </span>
         </span>
       </button>

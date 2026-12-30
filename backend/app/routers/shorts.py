@@ -454,9 +454,9 @@ class AtualizarPostRequest(BaseModel):
 @router.get("/{short_id}/post", response_model=esquemas.PostDoShortResponse)
 async def obter_post(short_id: str):
     """O texto de publicacao deste short, ou os campos vazios (D-565)."""
-    from app.services import metadados_short
+    from app.services import post_do_render
 
-    return await metadados_short.obter(short_id)
+    return await post_do_render.ler(short_id)
 
 
 @router.post("/{short_id}/post/gerar", response_model=esquemas.PostDoShortResponse)
@@ -468,10 +468,10 @@ async def gerar_post(short_id: str, provider: ProviderIA | None = None):
     o operador le e edita antes de subir — e que ate esta demanda era montado
     automaticamente, sem ninguem revisar.
     """
-    from app.services import metadados_short
+    from app.services import post_do_render
 
     try:
-        return await metadados_short.gerar_post(short_id, provider)
+        return await post_do_render.escrever_a_pedido(short_id, provider)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
@@ -585,7 +585,7 @@ async def gerar_capa(short_id: str, body: GerarCapaRequest):
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
-@router.get("/{short_id}/capa/prompt", response_model=esquemas.PromptDaCapaResponse)
+@router.get("/{short_id}/capa/prompt", response_model=esquemas.PromptGravadoDaCapaResponse)
 async def obter_prompt_da_capa(short_id: str):
     """O prompt da arte ja escrito para este short, ou "" quando ainda nao ha.
 
@@ -595,7 +595,7 @@ async def obter_prompt_da_capa(short_id: str):
     """
     from app.services import capa_short
 
-    return {"prompt": await capa_short.obter_prompt(short_id)}
+    return await capa_short.ler_prompt(short_id)
 
 
 @router.post("/{short_id}/capa/prompt", response_model=esquemas.PromptDaCapaResponse)
