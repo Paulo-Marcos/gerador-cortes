@@ -24,16 +24,20 @@ class IaDaEtapaResponse(BaseModel):
 
 class ListaIasPorEtapaResponse(BaseModel):
     etapas: list[IaDaEtapaResponse]
+    # RN-90: com a IA da etapa fora, a outra faz o que roda sozinho.
+    troca_sozinha: bool
 
 
 class UpdateIasPorEtapaRequest(BaseModel):
     """Etapa → IA; só as informadas mudam. Vazio volta ao padrão de fábrica."""
 
-    escolhas: dict[str, str]
+    escolhas: dict[str, str] = {}
+    troca_sozinha: bool | None = None
 
 
 def _para_response_ias(escolhas: list[ia_por_etapa.EscolhaDescrita]) -> ListaIasPorEtapaResponse:
     return ListaIasPorEtapaResponse(
+        troca_sozinha=ia_por_etapa.ler().troca_sozinha,
         etapas=[
             IaDaEtapaResponse(
                 key=e.na_tela.etapa,
@@ -46,7 +50,7 @@ def _para_response_ias(escolhas: list[ia_por_etapa.EscolhaDescrita]) -> ListaIas
                 ia_do_clique=e.ia_do_clique,
             )
             for e in escolhas
-        ]
+        ],
     )
 
 
@@ -57,4 +61,6 @@ async def listar_ias_por_etapa():
 
 @router.put("/ias-por-etapa", response_model=ListaIasPorEtapaResponse)
 async def editar_ias_por_etapa(body: UpdateIasPorEtapaRequest):
+    if body.troca_sozinha is not None:
+        ia_por_etapa.definir_a_troca(body.troca_sozinha)
     return _para_response_ias(ia_por_etapa.definir(body.escolhas))

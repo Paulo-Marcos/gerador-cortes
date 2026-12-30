@@ -353,16 +353,17 @@ class MetadadosService:
             )
 
     @staticmethod
+    @ia_por_etapa.com_troca(ia_por_etapa.Etapa.METADADOS)
     async def gerar_metadados_via_claude(
-        corte_id: str, provider: ProviderIA | None = None, substituir: bool = False
+        corte_id: str, provider: ProviderIA, substituir: bool = False
     ) -> dict:
         """Gera metadados do corte usando contexto puro + skill.
 
         WHY: a expertise editorial (regras de título, lista negra, checklist) vive inteira na
         skill `metadados-expert`; o service só fornece o input do corte.
         D-1043: preenche o que falta; `substituir` é o Regerar explícito.
+        RN-90: `provider` é quem atende; sem pedido, pode ser a reserva.
         """
-        provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.METADADOS, provider)
         with reservar_ou_recusar(corte_id):
             skill = editorial_skills.resolver_skill(SKILL_METADADOS)
             ctx = await MetadadosService.montar_contexto_meta(corte_id)
@@ -402,14 +403,13 @@ class MetadadosService:
         return {"ok": True}
 
     @staticmethod
-    async def gerar_prompt_thumbnail_via_claude(
-        corte_id: str, provider: ProviderIA | None = None
-    ) -> dict:
+    @ia_por_etapa.com_troca(ia_por_etapa.Etapa.THUMBNAIL)
+    async def gerar_prompt_thumbnail_via_claude(corte_id: str, provider: ProviderIA) -> dict:
         """Gera o prompt de imagem da thumbnail e o salva em `prompt_thumbnail`.
 
         É o texto que o gerador de imagem consome.
+        RN-90: `provider` é quem atende; sem pedido, pode ser a reserva.
         """
-        provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.THUMBNAIL, provider)
         ctx = await MetadadosService.montar_contexto_thumbnail(corte_id)
         # E-010: nome do mascote vem do instance/editorial (fallback neutro), não
         # mais do código — o canal atual segue "Sapo" porque o instance/ o fornece.

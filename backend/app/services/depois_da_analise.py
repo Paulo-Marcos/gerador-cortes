@@ -13,6 +13,7 @@ import asyncio
 import json
 import logging
 from collections.abc import Awaitable, Callable
+from functools import partial
 
 from app.core.logging import operational_error
 from app.database import AsyncSessionLocal
@@ -111,7 +112,11 @@ async def gerar_trechos_dos_cortes_novos(projeto_id: str) -> None:
         while fila:
             corte_id, provider = fila.pop(0)
             try:
-                await CorteService.gerar_trechos_via_claude(corte_id, provider)
+                await ia_por_etapa.atender_sozinho(
+                    ia_por_etapa.Etapa.TRECHOS,
+                    provider,
+                    partial(CorteService.gerar_trechos_via_claude, corte_id),
+                )
                 await asyncio.sleep(FOLGA_ENTRE_CORTES_SEG)
             except Exception as e:  # noqa: BLE001 — lote: um corte que falha não para os outros
                 operational_error("TrechosAposAnalise", f"Erro no corte {corte_id}: {e}")

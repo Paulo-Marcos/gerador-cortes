@@ -99,7 +99,6 @@ async def traduzir(versao: str) -> tuple[int, int]:
     lote = pendentes[: traducao.LOTE]
     if not lote:
         return 0, 0
-    ia = ia_por_etapa.escolher(ia_por_etapa.Etapa.NOVIDADES)
     modelos = modelos_ia.ler_modelos()
     pedido = PedidoIA(
         etapa="novidades",
@@ -107,7 +106,11 @@ async def traduzir(versao: str) -> tuple[int, int]:
         modelo_gemini=modelos.gemini(Faixa.MEDIO),
     )
     try:
-        resposta = await gerador_para(ia).gerar_json(traducao.montar_pedido(lote), pedido)
+        resposta, _ = await ia_por_etapa.atender(
+            ia_por_etapa.Etapa.NOVIDADES,
+            None,
+            lambda ia: gerador_para(ia).gerar_json(traducao.montar_pedido(lote), pedido),
+        )
     except (ErroDoCli, ValueError) as erro:
         raise ServicoExternoFalhou(f"a IA não traduziu as novidades: {erro}") from erro
     novas = traducao.ler_resposta(resposta, {e.chave for e in lote})

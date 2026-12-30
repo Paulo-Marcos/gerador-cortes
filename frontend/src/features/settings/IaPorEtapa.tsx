@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Segmented } from '@/components/ui/segmented';
+import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/components/ui/toaster';
 import { settingsApi, type IaDaEtapa } from './api';
 import { CHAVE_IAS_POR_ETAPA, porGrupo, todasCom, useIasPorEtapa } from './iasPorEtapa';
@@ -59,13 +60,35 @@ function OQueNaoTemEscolha() {
   );
 }
 
+export function TrocaSozinha({
+  ligada,
+  salvando,
+  onMudar,
+}: {
+  ligada: boolean;
+  salvando: boolean;
+  onMudar: (ligada: boolean) => void;
+}) {
+  return (
+    <label className="flex items-center gap-4 rounded-campo border border-fio p-3">
+      <span className="grid min-w-0 flex-1 gap-0.5">
+        <span className="text-sm font-semibold text-fg">Passar para a outra IA quando a escolhida parar</span>
+        <span className="text-xs text-fg-2">
+          No limite, suspensa, sem login ou não instalada. Vale para o que roda sozinho, e um aviso
+          no topo diz qual fez e por quê. Clicando numa IA pelo nome, só ela atende.
+        </span>
+      </span>
+      <Switch checked={ligada} disabled={salvando} onCheckedChange={onMudar} />
+    </label>
+  );
+}
+
 export function IaPorEtapa() {
   const queryClient = useQueryClient();
   const { notify } = useToast();
   const query = useIasPorEtapa();
-  const mutation = useMutation({
-    mutationFn: settingsApi.gravarIasPorEtapa,
-    onSuccess: async (gravado) => {
+  const aoSalvar = {
+    onSuccess: async (gravado: Awaited<ReturnType<typeof settingsApi.obterIasPorEtapa>>) => {
       // Uma releitura que saiu antes de gravar traria a escolha antiga por cima desta.
       await queryClient.cancelQueries({ queryKey: CHAVE_IAS_POR_ETAPA });
       queryClient.setQueryData(CHAVE_IAS_POR_ETAPA, gravado);
@@ -73,9 +96,11 @@ export function IaPorEtapa() {
     },
     onError: () =>
       notify('Não foi possível salvar a IA.', { tone: 'error', title: 'IA de cada etapa' }),
-  });
+  };
+  const mutation = useMutation({ mutationFn: settingsApi.gravarIasPorEtapa, ...aoSalvar });
+  const troca = useMutation({ mutationFn: settingsApi.gravarATroca, ...aoSalvar });
   const etapas = query.data?.etapas ?? [];
-  const salvando = mutation.isPending;
+  const salvando = mutation.isPending || troca.isPending;
   const mudarTodas = (ia: 'claude' | 'gemini' | '') => mutation.mutate(todasCom(etapas, ia));
 
   return (
@@ -88,9 +113,9 @@ export function IaPorEtapa() {
           com o que começou.
         </p>
       </div>
-      {query.isError ? (
+      {query.isLoadingError ? (
         <p role="alert" className="text-sm text-fg-2">
-          Não consegui ler as escolhas. Recarregue a página.
+          Não consegui ler as escolhas. Tento de novo em instantes.
         </p>
       ) : (
         <div role="group" aria-label="Mudar todas as etapas" className="flex flex-wrap items-center gap-2">
@@ -121,6 +146,13 @@ export function IaPorEtapa() {
           </ul>
         </div>
       ))}
+      {query.data ? (
+        <TrocaSozinha
+          ligada={query.data.troca_sozinha}
+          salvando={salvando}
+          onMudar={(ligada) => troca.mutate(ligada)}
+        />
+      ) : null}
       <OQueNaoTemEscolha />
     </section>
   );

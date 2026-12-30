@@ -220,7 +220,8 @@ async def montar_contexto_da_etiqueta(corte_id: str) -> ContextoDaEtiqueta:
         )
 
 
-async def sugerir_etiqueta(corte_id: str, provider: ProviderIA | None = None) -> str:
+@ia_por_etapa.com_troca(ia_por_etapa.Etapa.CAPA_TIKTOK)
+async def sugerir_etiqueta(corte_id: str, provider: ProviderIA) -> str:
     """As 2-3 palavras que vão no alto da capa vertical do TikTok (D-520).
 
     Skill separada da do YouTube, e não um parâmetro dela, porque as duas
@@ -237,7 +238,6 @@ async def sugerir_etiqueta(corte_id: str, provider: ProviderIA | None = None) ->
     normalizada; string vazia quando o modelo não produziu nada aproveitável,
     e nesse caso a capa sai sem texto em vez de não sair.
     """
-    provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.CAPA_TIKTOK, provider)
     contexto = await montar_contexto_da_etiqueta(corte_id)
     skill = editorial_skills.resolver_skill(_SKILL_CAPA_TIKTOK)
     scaffold = editorial_scaffolds.resolver_scaffold("capa-tiktok")
@@ -364,14 +364,14 @@ async def _escrever_prompt_da_arte(corte_id: str, texto_capa: str, provider: Pro
     return prompt_da_arte(bruto)
 
 
-async def gerar_prompt_da_arte(corte_id: str, provider: ProviderIA | None = None) -> str:
+@ia_por_etapa.com_troca(ia_por_etapa.Etapa.CAPA_TIKTOK)
+async def gerar_prompt_da_arte(corte_id: str, provider: ProviderIA) -> str:
     """Escreve o prompt da arte e o guarda no metadado (D-524).
 
     O app para aqui: quem desenha é o operador, no agente capista dele. Guardar
     o prompt — em vez de só devolvê-lo — é o que torna o fluxo retomável: ele
     fecha a tela, gera a imagem com calma e volta para subir a arte.
     """
-    provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.CAPA_TIKTOK, provider)
     contexto = await _contexto(corte_id, exigir_video=False)
     if not contexto["prompt_thumbnail"]:
         # A arte HERDA o estilo do prompt do YouTube: mascote, paleta, luz. Sem ele sai

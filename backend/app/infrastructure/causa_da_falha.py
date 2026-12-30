@@ -31,6 +31,7 @@ INESPERADA = "inesperada"
 # O motivo costuma estar nas últimas linhas; o começo é cabeçalho e progresso.
 _FIM_DO_STDERR_CHARS = 2000
 _MENSAGEM_CHARS = 1000
+_SAIDA_NORMAL = "\n[saída normal]\n"
 
 OCULTO = "[oculto]"
 
@@ -73,6 +74,9 @@ _PADROES_DE_SEGREDO: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\b[14]//[\w-]{20,}"), OCULTO),
     (re.compile(r"\b(?:gh[pousr]_|github_pat_)\w{16,}"), OCULTO),
     (re.compile(r"\beyJ[\w-]{8,}\.[\w-]+(?:\.[\w-]*)?"), OCULTO),
+    # O e-mail da conta. O fim em letras poupa a versão de um pacote (`claude-code@2.1.330`).
+    # Uma busca por palavra (`(?<!` e `++`): recomeçar a cada letra pesava na saída enorme.
+    (re.compile(r"(?<![\w.+-])[\w.+-]++(?:@|%40)(?:[\w-]{1,63}\.){1,5}[A-Za-z]{2,}"), OCULTO),
 )
 _PARECE_SEGREDO = re.compile(
     r"token|secret|senha|password|api_?key|auth_|credential", re.IGNORECASE
@@ -94,7 +98,7 @@ def _segredos_conhecidos() -> list[str]:
 
 
 def sem_segredos(texto: str) -> str:
-    """O texto com chaves, tokens, senhas e query de URL trocados por `[oculto]`."""
+    """O texto com chaves, tokens, senhas, e-mails e query de URL trocados por `[oculto]`."""
     for valor in _segredos_conhecidos():
         texto = texto.replace(valor, OCULTO)
     for padrao, troca in _PADROES_DE_SEGREDO:
@@ -108,6 +112,18 @@ def fim_do_stderr(stderr: str | bytes | None) -> str | None:
         stderr = stderr.decode("utf-8", errors="replace")
     limpo = sem_segredos(stderr or "").strip()
     return limpo[-_FIM_DO_STDERR_CHARS:] or None
+
+
+def fim_das_saidas(stderr: str, stdout: str) -> str:
+    """O fim do stderr e o da saída normal, que às vezes é a única a trazer o motivo.
+
+    Cabe no limite do stderr: com as duas, cada uma fica com metade. Filtra antes de cortar.
+    """
+    erro, normal = sem_segredos(stderr).strip(), sem_segredos(stdout).strip()
+    if not erro or not normal:
+        return erro or normal
+    metade = (_FIM_DO_STDERR_CHARS - len(_SAIDA_NORMAL)) // 2
+    return f"{erro[-metade:]}{_SAIDA_NORMAL}{normal[-metade:]}"
 
 
 class ErroDoCli(RuntimeError):

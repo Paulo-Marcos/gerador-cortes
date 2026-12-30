@@ -40,6 +40,10 @@ GEMINI: ProviderIA = "gemini"
 AS_DUAS = "as_duas"
 QUEM_PROPOS = "quem_propos"
 
+# RN-90: mora no mesmo JSON das etapas. Só o desligado se grava: ausente, a troca vale.
+TROCA = "trocar_sozinha"
+DESLIGADA = "nao"
+
 # A ordem da análise com as duas; a segunda também é a reserva do mapa de assuntos (RN-75).
 IAS: tuple[ProviderIA, ...] = (CLAUDE, GEMINI)
 
@@ -60,6 +64,8 @@ class IasPorEtapa:
     """As escolhas vigentes do canal, já completas com o padrão de fábrica."""
 
     escolhas: Mapping[Etapa, str]
+    # RN-90: com a IA da etapa fora, a outra faz o que ninguém pediu pelo nome.
+    troca_sozinha: bool = True
 
     def da(self, etapa: Etapa) -> ProviderIA:
         """A IA de uma chamada só. Onde a escolha é "as duas" ou "quem propôs", o Claude,
@@ -91,10 +97,11 @@ def completar(gravado: Mapping[str, object]) -> IasPorEtapa:
         valor = gravado.get(etapa.value)
         if isinstance(valor, str) and valor in opcoes_de(etapa):
             escolhas[etapa] = valor
-    return IasPorEtapa(escolhas)
+    return IasPorEtapa(escolhas, troca_sozinha=gravado.get(TROCA) != DESLIGADA)
 
 
 def so_o_que_difere(gravado: Mapping[str, object]) -> dict[str, str]:
-    """O que gravar: só as etapas que fogem do padrão."""
-    completas = completar(gravado).escolhas
-    return {etapa.value: v for etapa, v in completas.items() if v != PADRAO[etapa]}
+    """O que gravar: só o que foge do padrão."""
+    completas = completar(gravado)
+    etapas = {e.value: v for e, v in completas.escolhas.items() if v != PADRAO[e]}
+    return etapas if completas.troca_sozinha else {**etapas, TROCA: DESLIGADA}

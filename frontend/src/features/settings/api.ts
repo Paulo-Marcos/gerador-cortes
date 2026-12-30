@@ -56,6 +56,9 @@ export const settingsApi = {
   obterIasPorEtapa: () => dados(api.GET('/api/editorial-skills/ias-por-etapa')),
   gravarIasPorEtapa: (escolhas: Record<string, string>) =>
     dados(api.PUT('/api/editorial-skills/ias-por-etapa', { body: { escolhas } })),
+  /** RN-90: com a IA da etapa fora, a outra faz o que roda sozinho? */
+  gravarATroca: (troca_sozinha: boolean) =>
+    dados(api.PUT('/api/editorial-skills/ias-por-etapa', { body: { escolhas: {}, troca_sozinha } })),
   /** Pergunta ao `agy` e à API do Gemini: leva alguns segundos. */
   listarModelosDisponiveis: () => dados(api.GET('/api/editorial-skills/modelos-ia/disponiveis')),
 };

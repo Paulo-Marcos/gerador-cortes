@@ -1,5 +1,6 @@
 import { AppShell } from '@/components/layout/AppShell';
 import { AvisoIaSuspensa } from '@/features/filaDeIa/AvisoIaSuspensa';
+import { AvisoIaTrocada } from '@/features/filaDeIa/AvisoIaTrocada';
 import { ProvedorDasIas } from '@/features/settings/ProvedorDasIas';
 import { AvisoSincronizacao } from '@/features/sincronizacao/AvisoSincronizacao';
 
@@ -19,6 +20,7 @@ export default function App() {
           `AppShell` esta travado; `App` nao, e daqui os dois sao cobertos. */}
       <AvisoSincronizacao />
       <AvisoIaSuspensa />
+      <AvisoIaTrocada />
       <div style={RESTO_DA_COLUNA}>
         <ProvedorDasIas>
           <AppShell />
