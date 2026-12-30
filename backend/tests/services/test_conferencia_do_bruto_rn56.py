@@ -254,3 +254,28 @@ async def test_a_tela_que_pergunta_logo_apos_gravar_ja_espera_a_conferencia(
     await conferidor.gerar(700)
     assert [lido["situacao"] for lido in lidas] == ["conferindo"]
     await conferidor.conferir()
+
+
+async def test_o_trecho_conta_o_quadro_que_cada_emenda_soma():
+    """Com 40 emendas o arquivo passa mais de 1 s do pedido, e o toque cairia antes."""
+    partes = [(1000.0 + i, 1000.5 + i) for i in range(41)]
+    corrigido = [[1040.0, 1040.5]]
+    ((inicio, _),) = do_bruto._listar_no_bruto(corrigido, partes, 41 * 0.53)
+    assert inicio == pytest.approx(40 * 0.53)  # a soma dos pedidos diria 20,0
+    assert do_bruto._achar_na_live(inicio + 0.1, partes, 41 * 0.53) == pytest.approx(1040.1)
+    # O bruto que não tem a duração gravada continua com a conta de antes.
+    assert do_bruto._listar_no_bruto(corrigido, partes, None) == [(20.0, 20.5)]
+
+
+async def test_a_duracao_real_do_bruto_chega_a_conta(conferidor, monkeypatch):
+    await conferidor.b.remover_trecho((1010.0, 1020.0))
+    pedida = 90.0
+    monkeypatch.setattr(
+        export_module.ExportService, "_probe_duracao", AsyncMock(return_value=pedida + 0.06)
+    )
+    await conferidor.gerar(0, 700)
+    lido = await do_bruto.obter_conferencia("c1")
+    assert lido["trecho_seg"] == pytest.approx(10.03)
+    assert lido["trecho_na_live_seg"] == pytest.approx(1020.0)
+    await conferidor.conferir()
+    assert conferidor.instantes[0] == pytest.approx(10.03)
