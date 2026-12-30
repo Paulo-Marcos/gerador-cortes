@@ -144,6 +144,32 @@ async def test_com_as_duas_fora_para_na_segunda_e_diz_os_dois_motivos():
     assert troca_de_ia.avisos() == []
 
 
+async def _tres_trocas_que_falham(causa: str) -> None:
+    async def gerar(ia: str) -> str:
+        if ia == "claude":
+            raise _LIMITE
+        erro = ClaudeCliError("falhou", causa=causa)
+        disjuntor_ia.nova_chamada("gemini").falhou(erro)
+        raise erro
+
+    for _ in range(3):
+        with pytest.raises(troca_de_ia.NenhumaIaAtendeu):
+            await ia_por_etapa.atender(Etapa.CENAS, None, gerar)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("causa", [causa_da_falha.CONFIGURACAO, causa_da_falha.SEM_LOGIN])
+async def test_a_reserva_que_o_operador_nao_usa_nao_vira_aviso_de_suspensa(causa):
+    await _tres_trocas_que_falham(causa)
+    assert not disjuntor_ia.esta_suspensa("gemini")
+
+
+@pytest.mark.asyncio
+async def test_a_reserva_que_falha_por_outro_motivo_suspende_como_sempre():
+    await _tres_trocas_que_falham(causa_da_falha.LIMITE_DA_ASSINATURA)
+    assert disjuntor_ia.esta_suspensa("gemini")
+
+
 @pytest.mark.asyncio
 async def test_com_a_outra_ja_suspensa_nao_ha_para_quem_trocar():
     _suspender("gemini")

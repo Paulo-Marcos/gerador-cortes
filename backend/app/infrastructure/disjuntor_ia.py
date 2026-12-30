@@ -36,6 +36,10 @@ T = TypeVar("T")
 # (ou um render) esperando a resposta é recusado na hora, com o motivo.
 _espera_a_retomada: ContextVar[bool] = ContextVar("espera_a_retomada", default=False)
 
+# A IA chamada no lugar da outra (RN-90) pode ser uma que o operador nem usa.
+_como_reserva: ContextVar[bool] = ContextVar("como_reserva", default=False)
+_NAO_E_USADA = (causa_da_falha.CONFIGURACAO, causa_da_falha.SEM_LOGIN)
+
 
 class IaSuspensa(causa_da_falha.ErroDoCli):
     """A chamada nem saiu: o disjuntor está aberto."""
@@ -119,6 +123,9 @@ class Chamada:
         )
 
     def falhou(self, erro: Exception) -> None:
+        # Sem isto, quem só tem o Claude veria "Gemini suspenso" a cada três trocas.
+        if _como_reserva.get() and causa_da_falha.descrever(erro).causa in _NAO_E_USADA:
+            return
         self._disjuntor.contar_falha(self, erro)
 
     def acertou(self) -> None:
@@ -158,6 +165,16 @@ def sem_esperar() -> Iterator[None]:
         yield
     finally:
         _espera_a_retomada.reset(antes)
+
+
+@contextmanager
+def como_reserva() -> Iterator[None]:
+    """Dentro dele, a IA não instalada ou sem login não conta para a suspensão (RN-90)."""
+    antes = _como_reserva.set(True)
+    try:
+        yield
+    finally:
+        _como_reserva.reset(antes)
 
 
 def retomar(provider: ProviderIA) -> None:

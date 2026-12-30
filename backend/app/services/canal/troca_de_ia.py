@@ -99,7 +99,8 @@ async def com_a_outra_de_reserva(
             motivo, detalhe = fora, str(erro)
     logger.warning("[IA] %s: %s %s; vai com %s", etapa, ia, motivo, outra)
     try:
-        resultado = await gerar(outra)
+        with disjuntor_ia.como_reserva():
+            resultado = await gerar(outra)
     except (causa_da_falha.ErroDoCli, ServicoExternoFalhou, ConfiguracaoAusente) as erro:
         duas_fora = por_que_esta_fora(erro) and disjuntor_ia.esta_suspensa(ia)
         if duas_fora and disjuntor_ia.espera_a_retomada():
