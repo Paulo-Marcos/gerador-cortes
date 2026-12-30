@@ -128,6 +128,19 @@ describe('a sugestão na seção de horários', () => {
   });
 });
 
+describe('o canal foi trocado sem reiniciar', () => {
+  it('a sugestão guardada do canal anterior sai da tela', async () => {
+    h.sugestoes.mockRejectedValueOnce(new Error('O canal foi trocado.'));
+    const c = cliente();
+    c.setQueryData(SUGESTOES_KEY, { destinos: [SUGESTAO] });
+    void c.invalidateQueries({ queryKey: SUGESTOES_KEY });
+    const tela = await rodar(() => HorariosComSugestoes(), c);
+    expect(dosTipo(tela.arvore(), EstadoDeErro)).toHaveLength(1);
+    expect(dosTipo(tela.arvore(), EscalonamentoSection)[0].props.sugestoes).toBeUndefined();
+    await tela.limpar();
+  });
+});
+
 describe('usar os horários sugeridos', () => {
   it('preenche o formulário inteiro sem gravar, e o Salvar manda o que foi preenchido', async () => {
     const onSave = vi.fn();

@@ -201,6 +201,22 @@ def test_a_faixa_larga_diz_em_que_horas_houve_video():
     assert (faixa.fim, faixa.horas_usadas) == (20, (16, 18))
 
 
+def test_o_conjunto_conta_um_valor_por_dia_como_a_faixa():
+    # O bloco de quatro teria a maioria dos vídeos, e o conjunto viraria ele mesmo.
+    videos = [_video(d, 12, 100 + d % 5) for d in range(20)]
+    videos += [_video(d, 18, 200 + d % 5, minuto=15 * m) for d in range(20) for m in range(4)]
+    leitura = _ler(videos)
+    situacoes = (_hora(leitura, 12).situacao, _hora(leitura, 18).situacao)
+    assert situacoes == (Situacao.ABAIXO, Situacao.ACIMA)
+
+
+def test_maioria_dos_dias_sem_view_nao_divide_por_zero():
+    # Mais da metade dos vídeos foi vista, mas na maioria dos dias ninguém viu nada.
+    videos = [_video(d, 18, 0) for d in range(12)]
+    videos += [_video(12 + d, 18, 100, minuto=m) for d in range(8) for m in (0, 15, 30, 45)]
+    assert _hora(_ler(videos), 18).situacao is Situacao.POUCOS_DADOS
+
+
 def test_ninguem_viu_nada_nao_divide_por_zero():
     leitura = _ler([_video(d, 18, 0) for d in range(20)])
     assert (leitura.videos, leitura.sem_base) == (0, 20)

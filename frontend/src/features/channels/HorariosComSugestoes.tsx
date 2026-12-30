@@ -19,7 +19,8 @@ export function HorariosComSugestoes() {
           aoTentar={() => void query.refetch()}
         />
       )}
-      <EscalonamentoSection sugestoes={query.data?.destinos} />
+      {/* Na falha, a resposta guardada pode ser a de outro canal. */}
+      <EscalonamentoSection sugestoes={query.isError ? undefined : query.data?.destinos} />
     </>
   );
 }

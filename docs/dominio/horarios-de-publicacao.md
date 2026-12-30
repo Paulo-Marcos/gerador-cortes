@@ -45,9 +45,9 @@ cada um por dia, variando juntos dentro do bloco:
 |---|---|---|
 | nenhuma | 0% dos canais concluem algo | 0% |
 | 20% | 2% | 8% |
-| 50% | 28% | 72% |
+| 50% | 28% | 72% a 81%, conforme o histórico anterior |
 
-São 200 canais por célula, com views lognormais (dispersão de 0,8 por vídeo e 0,4 por bloco, em
+São 200 a 400 canais por célula, com views lognormais (dispersão de 0,8 por vídeo e 0,4 por bloco, em
 logaritmo). Num canal de verdade os números mudam com a dispersão das views. "Sem diferença clara"
 quer dizer que a amostra não separa os horários, e não que eles são iguais.
 
