@@ -53,6 +53,7 @@ function CampoDoTitulo({ card, cut }: Props) {
           <>
             <AcaoDeIa
               rotulo={rotuloIa}
+              etapa="metadados"
               emVoo={metadadosEmVoo}
               onGerar={(provider) => card.generateMetadataClaude.mutate(provider)}
               aparencia="sala-escura"

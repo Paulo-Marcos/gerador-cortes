@@ -1,4 +1,4 @@
-import type { ProviderIA } from '@/lib/providerIa';
+import { IA_DE_FABRICA, type ProviderIA } from '@/lib/providerIa';
 import { mensagemErro } from '@/lib/mensagemErro';
 
 // D-977: a análise da live com as duas IAs, uma depois da outra.
@@ -125,6 +125,6 @@ export function quemAnalisa(
 ): { provider: ProviderIA | null; asDuas: boolean } {
   if (pedidos.length === 0) return { provider: null, asDuas: false };
   const pedido = pedidos[pedidos.length - 1];
-  if (pedido?.asDuas) return { provider: vez ?? 'claude', asDuas: true };
-  return { provider: pedido?.provider ?? 'claude', asDuas: false };
+  if (pedido?.asDuas) return { provider: vez ?? IA_DE_FABRICA, asDuas: true };
+  return { provider: pedido?.provider ?? IA_DE_FABRICA, asDuas: false };
 }

@@ -153,6 +153,7 @@ A telemetria grava `short_id` desde a D-608: sem ele, dois trechos do mesmo cort
 3. Rode `npm run gen:api` (em `frontend/`) e adicione a chamada no cliente da feature — as gerações de IA moram em `frontend/src/features/ia/api/geracao.ts` —, sobre o cliente gerado (`@/shared/api`). O `lib/api.ts` não recebe mais chamadas (D-722).
 4. Crie a mutation passando o `provider` como `variables`, e derive o provedor em voo com `providerEmVoo` (`frontend/src/lib/providerIa.ts`).
 5. Na tela, use `<AcaoDeIa />` (`frontend/src/components/ui/acao-de-ia.tsx`): a ação é dita uma vez ("Regerar metadados") e o provedor é escolhido por ícone, Claude ou Gemini. Nunca repita o verbo em dois botões.
+   - `etapa` diz qual é a etapa (RN-89): o botão destaca a IA que o canal escolheu para ela. O disparo automático e o clique simples chamam `mutate(undefined)`, sem `provider`; só o clique numa IA pelo nome o manda.
    - `rotulo` é o texto visível; `descricao` é a ação completa, lida por leitor de tela e no tooltip ("Regerar metadados com o Gemini") — use quando o rótulo visível for curto.
    - Enquanto gera, os dois provedores travam: só o que está em voo gira.
    - Coluna estreita: `apenasProvedores` e a legenda acima (veja `CapaTikTokSlot.tsx`), em vez de deixar o texto virar reticências.

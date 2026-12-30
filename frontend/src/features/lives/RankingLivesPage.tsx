@@ -197,7 +197,7 @@ export function RankingLivesPage() {
 
       {gerando && (
         <EstadoCarregando
-          frase="Gerando o ranking (busca + sentimento via Claude). Pode levar alguns minutos na primeira vez."
+          frase="Gerando o ranking (busca e sentimento dos comentários). Pode levar alguns minutos na primeira vez."
           linhas={2}
         />
       )}

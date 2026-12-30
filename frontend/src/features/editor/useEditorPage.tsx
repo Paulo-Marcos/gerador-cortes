@@ -268,13 +268,13 @@ export function useEditorPage() {
   const dispararBruto = (opts?: Parameters<typeof gerarBruto.mutate>[0]) => gerarBruto.mutate(opts);
   const irParaPos = () => navigate(postProductionPath(projetoId, corteId));
 
-  // F-038 — 1ª geração (corte sem bruto): cadeia completa. Dispara metadados via
-  // Claude em paralelo (texto não depende dos silêncios); o backend, ao ver que
+  // F-038 — 1ª geração (corte sem bruto): cadeia completa. Dispara metadados pela
+  // IA da etapa em paralelo (texto não depende dos silêncios); o backend, ao ver que
   // não há bruto, encadeia transcrição + cenas sozinho.
   const handleGerarBrutoInicial = () => {
     if (brutoOcupado()) return;
     dispararBruto(undefined);
-    if (metaClaudeStatus !== 'rodando') void pedirMetadadosSeFaltam(corteId, () => gerarMetadadosClaude.mutate('claude'));
+    if (metaClaudeStatus !== 'rodando') void pedirMetadadosSeFaltam(corteId, () => gerarMetadadosClaude.mutate(undefined));
   };
 
   // D-160 — regeração (bruto já existe): por DEFAULT roda só o bruto. Os opt-ins
@@ -285,7 +285,7 @@ export function useEditorPage() {
     const plano = planejarRegeracaoBruto(opts);
     if (plano.desvios) {
       try {
-        await gerarTrechosClaude.mutateAsync('claude');
+        await gerarTrechosClaude.mutateAsync(undefined);
       } catch {
         // Erro já é notificado pelo hook; segue com o bruto assim mesmo.
       }

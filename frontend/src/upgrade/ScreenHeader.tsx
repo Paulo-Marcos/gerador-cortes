@@ -1,6 +1,7 @@
 import { AcaoDeIa } from '@/components/ui/acao-de-ia';
 import { Button } from '@/components/ui/button';
 import { OverflowMenu, type OverflowMenuItem } from '@/components/ui/overflow-menu';
+import type { EtapaDeIa } from '@/lib/iaPorEtapa';
 import type { ProviderIA } from '@/lib/providerIa';
 import { cn } from '@/lib/utils';
 import { Icon, type IconName } from './Icon';
@@ -31,7 +32,7 @@ export type ScreenAction = {
    *  por ícone (D-609). Com isto, `onClick` é ignorado; o `icone` segue para
    *  o AcaoDeIa (antes era ignorado, e "Analisar padrões" saía com o brilho
    *  em vez do cérebro — D-858). */
-  ia?: { emVoo: ProviderIA | null; onGerar: (provider: ProviderIA) => void };
+  ia?: { emVoo: ProviderIA | null; onGerar: (provider: ProviderIA) => void; etapa?: EtapaDeIa };
   /** D-867: ação que abre um menu — o "Mais" (⋯) das ações raras da tela.
    *  Com isto, `onClick` é ignorado e o `texto` vira o rótulo do gatilho.
    *  Nas telas densas é a própria linha do topo que junta as ações simples
@@ -101,6 +102,7 @@ export function AcoesDaTela({ acoes = [] }: { acoes?: ScreenAction[] }) {
             destaque={a.forte}
             emVoo={a.ia.emVoo}
             onGerar={a.ia.onGerar}
+            etapa={a.ia.etapa}
           />
         ) : (
           <Button

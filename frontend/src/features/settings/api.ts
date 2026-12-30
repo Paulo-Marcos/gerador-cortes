@@ -11,6 +11,7 @@ export type RoboDoStudio = Schema<'RoboDoStudio'>;
 export type ContaDoDestino = Schema<'ContaDoDestino'>;
 export type DesempenhoDosReels = Schema<'DesempenhoDosReels'>;
 export type PapelModelo = Schema<'PapelModeloResponse'>;
+export type IaDaEtapa = Schema<'IaDaEtapaResponse'>;
 export type ModelosDisponiveis = Schema<'ModelosDisponiveisResponse'>;
 
 export const settingsApi = {
@@ -51,6 +52,10 @@ export const settingsApi = {
   obterModelosIa: () => dados(api.GET('/api/editorial-skills/modelos-ia')),
   gravarModelosIa: (escolhas: Record<string, string>) =>
     dados(api.PUT('/api/editorial-skills/modelos-ia', { body: { escolhas } })),
+  /** RN-89: a IA de cada etapa no canal ativo. Vazio = padrão de fábrica. */
+  obterIasPorEtapa: () => dados(api.GET('/api/editorial-skills/ias-por-etapa')),
+  gravarIasPorEtapa: (escolhas: Record<string, string>) =>
+    dados(api.PUT('/api/editorial-skills/ias-por-etapa', { body: { escolhas } })),
   /** Pergunta ao `agy` e à API do Gemini: leva alguns segundos. */
   listarModelosDisponiveis: () => dados(api.GET('/api/editorial-skills/modelos-ia/disponiveis')),
 };

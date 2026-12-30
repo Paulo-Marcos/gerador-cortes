@@ -64,7 +64,7 @@ export function useFechoDoShort(short: ShortIdentificado): FechoDoShort {
             queryKey: postDoShortKey(short.id),
             queryFn: () => shortsApi.obterPost(short.id),
           }),
-        () => gerarPost('claude'),
+        () => gerarPost(undefined),
       );
     },
     [qc, short.id, gerarPost],

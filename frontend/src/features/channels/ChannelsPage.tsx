@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import { umDe, useParametrosDaUrl } from '@/shared/url/useParametrosDaUrl';
 import type { Canal, IdentidadeCanal } from '@/features/channels/api/canais';
 import { AppSettingsControls, ModelosDeIa, NomeDoOperador } from '@/features/settings';
+import { IaPorEtapa } from '@/features/settings/IaPorEtapa';
 import { CapaChatgptSection } from '@/features/capa-chatgpt/CapaChatgptSection';
 import { EstiloDaCapaSection } from '@/features/capa-chatgpt/EstiloDaCapaSection';
 import { ChannelCard } from './ChannelCard';
@@ -415,6 +416,7 @@ function AbaAplicacao() {
         </p>
         <AppSettingsControls />
       </section>
+      <IaPorEtapa />
       <ModelosDeIa />
     </>
   );

@@ -385,7 +385,7 @@ function ArteDaCapa({
         <div className="flex flex-wrap items-center gap-2">
           <AcaoDeIa
             rotulo={texto ? 'Refazer prompt' : 'Gerar prompt'}
-            descricao={texto ? 'Refazer o prompt da capa' : 'Gerar o prompt da capa'}
+            descricao={texto ? 'Refazer o prompt da capa' : 'Gerar o prompt da capa'} etapa="capa_do_short"
             rotuloEmVoo="escrevendo…"
             emVoo={promptEmVoo}
             onGerar={(provider) => gerarPrompt.mutate(provider)}

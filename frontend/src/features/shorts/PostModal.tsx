@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useIsMutating } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
+import { useIaDaEtapa } from '@/lib/iaPorEtapa';
 import { cn } from '@/lib/utils';
 import {
   cortePorPlataforma,
@@ -79,8 +80,8 @@ export function PostModal({ open, onClose, short }: Props) {
   // vazios com um botão que dispararia uma segunda escrita por cima.
   const escrevendoPorFora = useIsMutating({ mutationKey: gerarPostKey(short.id) }) > 0;
   const escrevendo = gerar.isPending || escrevendoPorFora;
-  // O Finalizar escreve por fora, e sempre pelo Claude: lá não há botão.
-  const emVoo = providerEmVoo(gerar) ?? (escrevendoPorFora ? 'claude' : null);
+  const iaDaEtapa = useIaDaEtapa('post_do_short'); // a do Finalizar, que não tem botão
+  const emVoo = providerEmVoo(gerar) ?? (escrevendoPorFora ? iaDaEtapa : null);
   // Quem escreveu o texto que está na tela: esta geração, ou a última registrada.
   const ultima = useUltimaGeracao('metadados-short-expert', { shortId: short.id }, open);
   const geradoPor = gerar.variables ?? ultima.data?.provider ?? null;
@@ -95,7 +96,7 @@ export function PostModal({ open, onClose, short }: Props) {
         <div className="flex flex-wrap items-center gap-2">
           <AcaoDeIa
             rotulo={post.data?.gerado ? 'Escrever de novo' : 'Escrever o post'}
-            descricao="Escrever o post do short"
+            descricao="Escrever o post do short" etapa="post_do_short"
             rotuloEmVoo="escrevendo…"
             emVoo={emVoo}
             desabilitado={ocupado}

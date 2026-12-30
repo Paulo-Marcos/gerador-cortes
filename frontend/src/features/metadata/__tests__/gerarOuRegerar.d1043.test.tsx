@@ -104,6 +104,6 @@ describe('os gestos do editor', () => {
   it('a primeira geração do bruto não pede para substituir', () => {
     const inicial = pagina.slice(pagina.indexOf('const handleGerarBrutoInicial'));
     const corpo = inicial.slice(0, inicial.indexOf('};'));
-    expect(corpo).toContain("gerarMetadadosClaude.mutate('claude')");
+    expect(corpo).toContain("gerarMetadadosClaude.mutate(undefined)");
   });
 });

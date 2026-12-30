@@ -130,6 +130,7 @@ function SemMetadados({ card }: { card: ReturnType<typeof useMetadataCard> }) {
         <div className="flex flex-wrap items-center justify-center gap-2">
           <AcaoDeIa
             rotulo="Gerar metadados"
+            etapa="metadados"
             tamanho="md"
             destaque
             emVoo={card.metadadosEmVoo}

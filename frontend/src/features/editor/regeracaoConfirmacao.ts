@@ -24,7 +24,7 @@ export function confirmacaoRegerarTrechos(totalDesvios: number): PedidoConfirmac
     titulo: 'Analisar trechos de novo?',
     detalhe: pluralizar(totalDesvios, 'trecho já marcado', 'trechos já marcados'),
     descricao:
-      'Este corte já tem trechos marcados. Uma nova análise ACRESCENTA os trechos que o Claude encontrar — os atuais continuam na lista, inclusive os que você marcou à mão.',
+      'Este corte já tem trechos marcados. Uma nova análise ACRESCENTA os trechos que a IA encontrar — os atuais continuam na lista, inclusive os que você marcou à mão.',
     confirmLabel: 'Analisar de novo',
   };
 }
