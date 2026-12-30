@@ -11,13 +11,18 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime
+from typing import NamedTuple
 
 from app.database import AsyncSessionLocal
 from app.domain.publicacao.agendamento import instante_do_youtube
 from app.domain.publicacao.publicacao import ModoPublicacao, Plataforma
-from app.domain.publicacao.ritmo_publicacao import EstadoItem, publicados_no_dia
+from app.domain.publicacao.ritmo_publicacao import (
+    ESTADOS_DO_OPERADOR,
+    EstadoItem,
+    publicados_no_dia,
+)
 from app.models import Corte, PublicacaoShort, YoutubeVideoStat
-from app.services.itens_do_lote import ItemDoLote, Lote
+from app.services.itens_do_lote import JA_PUBLICADO, ItemDoLote, Lote
 from sqlalchemy import func, or_, select
 
 ALVO_SHORT = "short"
@@ -295,33 +300,47 @@ async def gravar_no_ar(
         await db.commit()
 
 
-def _o_deste_clique(registros: list[PublicacaoShort]) -> PublicacaoShort | None:
+class Confirmacao(NamedTuple):
+    """O envio de que o "publiquei" falou. `tipo` é `None` se ele já estava publicado."""
+
+    registro_id: str
+    tipo: str | None
+
+
+def _o_deste_clique(registros: list[PublicacaoShort], lote_em_curso: str) -> PublicacaoShort | None:
     """De qual envio o "publiquei" fala, do mais novo para o mais antigo.
 
     O que falhou só vale se começou depois da última publicação (o "Republicar" que o
     operador terminou à mão): o de antes dela, reaberto, contaria dois posts para um vídeo.
+    O que espera a vez no lote em curso só vale se não houver outro: o "Republicar" na fila é
+    outro post. O de um lote que o reinício do app interrompeu não sobe mais, e é pendência (RN-54).
     """
+
+    def parado(r: PublicacaoShort) -> bool:
+        na_fila = r.estado == EstadoItem.AGUARDANDO.value and r.lote_id == lote_em_curso
+        return na_fila or r.estado in ESTADOS_SEM_VAGA
+
     # O "publiquei" dado durante o envio deixa a data mesmo se o robô falhar depois.
-    no_ar = next((r for r in registros if r.publicado_em or r.estado not in ESTADOS_SEM_VAGA), None)
+    no_ar = next((r for r in registros if r.publicado_em or not parado(r)), None)
     if no_ar is not None and no_ar.publicado_em is None:
         return no_ar
     saiu_em = max((r.publicado_em for r in registros if r.publicado_em), default=None)
+    if saiu_em is None:
+        return min(registros, key=lambda r: r.estado in ESTADOS_SEM_VAGA, default=None)
     falhou = (
         r
         for r in registros
         if r.publicado_em is None
-        and (saiu_em is None or (r.criado_em > saiu_em and r.estado != EstadoItem.PULADO.value))
+        and r.criado_em > saiu_em
+        and r.estado in (EstadoItem.ERRO.value, EstadoItem.CANCELADO.value)
     )
     return next(falhou, no_ar)
 
 
 async def gravar_confirmacao(
-    alvo_id: str, plataforma: Plataforma, alvo_tipo: str, url: str
-) -> str | None:
-    """Grava o "publiquei" de `publicacao_lote.confirmar` e devolve o tipo do alvo.
-
-    `None` quando ele já estava publicado: não há o que marcar de novo.
-    """
+    alvo_id: str, plataforma: Plataforma, alvo_tipo: str, url: str, lote_em_curso: str = ""
+) -> Confirmacao:
+    """Grava o "publiquei" de `publicacao_lote.confirmar` e diz qual envio ele fechou."""
     async with AsyncSessionLocal() as db:
         registro = _o_deste_clique(
             list(
@@ -333,13 +352,14 @@ async def gravar_confirmacao(
                     )
                     .order_by(PublicacaoShort.criado_em.desc())
                 )
-            )
+            ),
+            lote_em_curso,
         )
         if registro is not None and registro.publicado_em is not None:
             if url and not registro.url:
                 registro.url = url
                 await db.commit()
-            return None
+            return Confirmacao(registro.id, None)
         if registro is None:
             registro = PublicacaoShort(
                 id=str(uuid.uuid4()),
@@ -355,4 +375,29 @@ async def gravar_confirmacao(
         registro.publicado_em = datetime.utcnow()
         await db.commit()
     # O tipo gravado no lote manda: o "publiquei" do painel chega sem ele.
-    return registro.alvo_tipo or alvo_tipo
+    return Confirmacao(registro.id, registro.alvo_tipo or alvo_tipo)
+
+
+async def acertar_o_item(item: ItemDoLote, fechado: str, *, republicar: bool) -> None:
+    """Põe o cartão do lote em dia depois do "publiquei", e solta a vigília da aba (D-591).
+
+    Publicado, se o clique fechou o envio dele (`fechado`). Se o vídeo saiu por outro envio,
+    `PULADO`: o post já foi contado lá, e a linha deste larga a vaga. Não muda o que está
+    subindo, nem o "Republicar" que espera a vez: são outro post.
+    """
+    async with AsyncSessionLocal() as db:
+        registro = await db.get(PublicacaoShort, item.registro_id)
+        encerra = {*ESTADOS_DO_OPERADOR, EstadoItem.ERRO, EstadoItem.CANCELADO}
+        if not republicar:
+            encerra.add(EstadoItem.AGUARDANDO)
+        if registro is None or item.estado is EstadoItem.PUBLICADO:
+            return
+        if item.registro_id == fechado or registro.publicado_em is not None:
+            item.estado, item.detalhe = EstadoItem.PUBLICADO, CONFIRMADO_A_MAO
+        elif item.estado in encerra:
+            item.estado, item.detalhe = EstadoItem.PULADO, JA_PUBLICADO
+        else:
+            return
+        item.espera.set()
+        registro.estado, registro.detalhe = item.estado.value, item.detalhe
+        await db.commit()
