@@ -32,6 +32,11 @@ from app.domain.short.metadados_short import (
     normalizar_hashtags,
     post_da_resposta,
 )
+from app.domain.short.titulo_short import (
+    e_provisorio,
+    nome_depois_do_post,
+    titulo_de_verdade,
+)
 from app.models import Corte, MetadadoShort, Short
 from app.services.canal import editorial_scaffolds, editorial_skills, ia_por_etapa
 from app.services.claude_ia import gerar_texto, registrar_skill_usada
@@ -125,22 +130,29 @@ async def montar_contexto(short_id: str) -> ContextoDoPost:
             short_id=short.id,
             corte_id=corte.id,
             projeto_id=corte.projeto_id,
-            titulo=short.titulo_sugerido or corte.titulo_proposto or "",
+            # RN-91: o rótulo provisório não é título, nem o do short nem o do corte.
+            titulo=titulo_de_verdade(short.titulo_sugerido)
+            or titulo_de_verdade(corte.titulo_proposto),
             tema_central=corte.tema_central or "",
             duracao_seg=round(fim - inicio, 2),
             texto_transcricao=montar_texto_transcricao(janela),
             gancho_na_tela=sem_marcas(short.gancho_tela or "") or "(este short nao tem gancho)",
-            titulos_recentes="\n".join(f"- {t}" for t in recentes) or "(nenhum ainda)",
+            titulos_recentes="\n".join(f"- {t}" for t in recentes if not e_provisorio(t))
+            or "(nenhum ainda)",
             titulo_visivel=limites.titulo_visivel,
             titulo_max=limites.titulo_max,
         )
 
 
-async def gravar(short_id: str, post: PostDoShort) -> dict:
+async def gravar(short_id: str, post: PostDoShort, *, so_o_que_falta: bool = False) -> dict:
     """Grava o post no `MetadadoShort`, criando o registro se ele nao existir.
 
     Post VAZIO (sem titulo) nao grava nada e devolve o que ja havia: a skill
-    devolver lixo nao pode apagar o texto que o operador escreveu a mao.
+    devolver lixo nao pode apagar o texto que o operador escreveu a mao. O rótulo
+    provisório devolvido como título é lixo também (RN-91).
+
+    `so_o_que_falta`: a escrita que ninguém pediu preenche campo vazio, e só. O
+    operador pode ter escrito o dele nos minutos em que a IA pensava.
 
     Levanta `LookupError` quando o short nao existe.
     """
@@ -150,16 +162,23 @@ async def gravar(short_id: str, post: PostDoShort) -> dict:
             raise LookupError(f"Short {short_id!r} nao encontrado")
 
         meta = await _obter_ou_criar(db, short_id)
-        if not post.vazio:
-            meta.titulo_youtube = post.titulo
-            meta.descricao_youtube = post.descricao
-            meta.tags_youtube = json.dumps(post.hashtags, ensure_ascii=False)
+        if titulo_de_verdade(post.titulo):
+            tudo = not so_o_que_falta
+            if tudo or not titulo_de_verdade(meta.titulo_youtube):
+                meta.titulo_youtube = post.titulo
+            if tudo or not meta.descricao_youtube:
+                meta.descricao_youtube = post.descricao
+            if tudo or not hashtags_gravadas(meta.tags_youtube):
+                meta.tags_youtube = json.dumps(post.hashtags, ensure_ascii=False)
+            short.titulo_sugerido = nome_depois_do_post(short.titulo_sugerido, meta.titulo_youtube)
             await db.commit()
 
         return _serializar(meta)
 
 
-async def gerar_post(short_id: str, provider: ProviderIA | None = None) -> dict:
+async def gerar_post(
+    short_id: str, provider: ProviderIA | None = None, *, so_o_que_falta: bool = False
+) -> dict:
     """O titulo, a descricao e as hashtags que acompanham o short no feed.
 
     Skill separada dos `metadados-expert` do corte, e nao um parametro deles,
@@ -176,8 +195,8 @@ async def gerar_post(short_id: str, provider: ProviderIA | None = None) -> dict:
     — e que ate aqui era montado automaticamente sem ninguem revisar.
 
     Resposta inaproveitavel nao apaga o que existe: `gravar` recusa post sem
-    titulo. Levanta `LookupError` (short inexistente) e `ValueError` (trecho
-    sem fala).
+    titulo. `so_o_que_falta` é o da escrita automática (ver `gravar`). Levanta
+    `LookupError` (short inexistente) e `ValueError` (trecho sem fala).
     """
     provider = ia_por_etapa.escolher(ia_por_etapa.Etapa.POST_DO_SHORT, provider)
     contexto = await montar_contexto(short_id)
@@ -211,7 +230,7 @@ async def gerar_post(short_id: str, provider: ProviderIA | None = None) -> dict:
         len(post.titulo),
         len(post.hashtags),
     )
-    return await gravar(short_id, post)
+    return await gravar(short_id, post, so_o_que_falta=so_o_que_falta)
 
 
 async def atualizar(
@@ -236,6 +255,7 @@ async def atualizar(
         meta = await _obter_ou_criar(db, short_id)
         if titulo is not None:
             meta.titulo_youtube = titulo.strip()
+            short.titulo_sugerido = nome_depois_do_post(short.titulo_sugerido, meta.titulo_youtube)
         if descricao is not None:
             meta.descricao_youtube = descricao.strip()
         if hashtags is not None:
@@ -251,6 +271,16 @@ async def obter(short_id: str) -> dict:
         if not meta:
             return {"titulo": "", "descricao": "", "hashtags": [], "gerado": False}
         return _serializar(meta)
+
+
+async def so_tem_o_rotulo(short_id: str) -> bool:
+    """Se o nome que a publicação usaria (o do short, ou o do corte) é provisório (RN-91)."""
+    async with AsyncSessionLocal() as db:
+        short = await db.get(Short, short_id)
+        corte = await db.get(Corte, short.corte_id) if short else None
+    if not short or not corte:
+        return False
+    return e_provisorio(short.titulo_sugerido or corte.titulo_proposto)
 
 
 async def _obter_ou_criar(db, short_id: str) -> MetadadoShort:
@@ -270,5 +300,5 @@ def _serializar(meta: MetadadoShort) -> dict:
         "hashtags": hashtags_gravadas(meta.tags_youtube),
         # A tela usa isto para dizer "ainda nao escrevi" em vez de mostrar
         # tres campos vazios que parecem defeito.
-        "gerado": bool(meta.titulo_youtube),
+        "gerado": bool(titulo_de_verdade(meta.titulo_youtube)),
     }

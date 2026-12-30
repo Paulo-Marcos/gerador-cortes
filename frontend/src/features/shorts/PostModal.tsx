@@ -1,5 +1,3 @@
-import { useEffect, useState } from 'react';
-import { useIsMutating } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
 import { useIaDaEtapa } from '@/lib/iaPorEtapa';
@@ -10,17 +8,13 @@ import {
   parteEscondida,
   parteVisivel, postMudou,
   recadoDoTitulo,
-  textoDasHashtags,
   TITULO_MAX,
   tomDoTitulo,
   type TomDoTitulo,
 } from './postDoShort';
-import {
-  gerarPostKey,
-  useAtualizarPost,
-  useGerarPost,
-  usePostDoShort,
-} from './useShortsDoCorte';
+import { useEscrevendoPost } from './FaltaOTexto';
+import { useCamposDoPost } from './useCamposDoPost';
+import { useAtualizarPost, useGerarPost, usePostDoShort } from './useShortsDoCorte';
 import { AcaoDeIa } from '@/components/ui/acao-de-ia';
 import { SeloDeProvider } from '@/components/ui/selo-provider';
 import { providerEmVoo } from '@/lib/providerIa';
@@ -50,6 +44,9 @@ const TONS: Record<TomDoTitulo, string> = {
   corta: 'text-aviso',
 };
 
+/** RN-91: "Trecho manual" é nome provisório: não vai ao ar nem para a capa. */
+const SEM_TITULO_PARA_SAIR = 'Este short ainda não tem título: sem ele, não dá para publicar nem gerar a capa.';
+
 interface Props {
   open: boolean;
   onClose: () => void;
@@ -61,27 +58,14 @@ export function PostModal({ open, onClose, short }: Props) {
   const gerar = useGerarPost(short.id);
   const salvar = useAtualizarPost(short.id);
 
-  const [titulo, setTitulo] = useState('');
-  const [descricao, setDescricao] = useState('');
-  const [tags, setTags] = useState('');
+  const { campos, mudar, aceitar } = useCamposDoPost(open, post.data);
+  const { titulo, descricao, tags } = campos;
 
-  // O que vem do servidor manda enquanto o operador não digita. Sem isto, gerar
-  // pela IA atualizaria o cache e os campos continuariam com o texto antigo —
-  // ele veria o botão "funcionar" sem nada mudar na tela.
-  useEffect(() => {
-    if (!open || !post.data) return;
-    setTitulo(post.data.titulo);
-    setDescricao(post.data.descricao);
-    setTags(textoDasHashtags(post.data.hashtags));
-  }, [open, post.data]);
-
-  // O Finalizar manda a IA escrever sozinho, numa mutation de outro componente.
-  // Abrir o modal no meio disso tem de mostrar "escrevendo…", e não campos
-  // vazios com um botão que dispararia uma segunda escrita por cima.
-  const escrevendoPorFora = useIsMutating({ mutationKey: gerarPostKey(short.id) }) > 0;
-  const escrevendo = gerar.isPending || escrevendoPorFora;
-  const iaDaEtapa = useIaDaEtapa('post_do_short'); // a do Finalizar, que não tem botão
-  const emVoo = providerEmVoo(gerar) ?? (escrevendoPorFora ? iaDaEtapa : null);
+  // O render manda a IA escrever sozinho, no servidor (RN-91). Abrir o modal no meio disso
+  // mostra "escrevendo…", e não campos vazios com um botão que dispararia outra escrita.
+  const escrevendo = useEscrevendoPost(short.id, post.data);
+  const iaDaEtapa = useIaDaEtapa('post_do_short'); // a de quem escreveu sem botão: o render
+  const emVoo = providerEmVoo(gerar) ?? (escrevendo ? iaDaEtapa : null);
   // Quem escreveu o texto que está na tela: esta geração, ou a última registrada.
   const ultima = useUltimaGeracao('metadados-short-expert', { shortId: short.id }, open);
   const geradoPor = gerar.variables ?? ultima.data?.provider ?? null;
@@ -91,7 +75,7 @@ export function PostModal({ open, onClose, short }: Props) {
   const ocupado = escrevendo || salvar.isPending;
 
   return (
-    <Modal open={open} onClose={onClose} pendente={postMudou(post.data, { titulo, descricao, tags })} title="Escrever o post deste short" size="2xl">
+    <Modal open={open} onClose={onClose} pendente={postMudou(post.data, campos)} title="Escrever o post deste short" size="2xl">
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <AcaoDeIa
@@ -100,7 +84,7 @@ export function PostModal({ open, onClose, short }: Props) {
             rotuloEmVoo="escrevendo…"
             emVoo={emVoo}
             desabilitado={ocupado}
-            onGerar={(provider) => gerar.mutate(provider)}
+            onGerar={(provider) => gerar.mutate(provider, { onSuccess: aceitar })}
           />
           {!escrevendo && post.data?.gerado && (
             <SeloDeProvider provider={geradoPor} modelo={ultima.data?.model} />
@@ -127,7 +111,7 @@ export function PostModal({ open, onClose, short }: Props) {
           <input name="titulo" type="text"
             id="post-titulo"
             value={titulo}
-            onChange={(e) => setTitulo(e.target.value.slice(0, TITULO_MAX))}
+            onChange={(e) => mudar({ titulo: e.target.value.slice(0, TITULO_MAX) })}
             placeholder="o que aparece abaixo do vídeo"
             className="w-full rounded-campo border border-fio-2 bg-poco px-2.5 py-2 text-linha font-semibold text-fg outline-none focus-visible:ring-2 focus-visible:ring-foco focus:border-iris"
           />
@@ -146,7 +130,9 @@ export function PostModal({ open, onClose, short }: Props) {
               )}
             </p>
           )}
-          <p className={cn('text-micro leading-relaxed', TONS[tom])}>{recadoDoTitulo(tom)}</p>
+          <p className={cn('text-micro leading-relaxed', TONS[tom])}>
+            {tom === 'vazio' && post.data?.sem_titulo ? SEM_TITULO_PARA_SAIR : recadoDoTitulo(tom)}
+          </p>
         </section>
 
         <section className="space-y-2 border-t border-fio pt-3">
@@ -159,7 +145,7 @@ export function PostModal({ open, onClose, short }: Props) {
           <textarea name="descricao"
             id="post-descricao"
             value={descricao}
-            onChange={(e) => setDescricao(e.target.value)}
+            onChange={(e) => mudar({ descricao: e.target.value })}
             rows={3}
             placeholder="o contexto de quem já parou"
             className="w-full resize-none rounded-campo border border-fio-2 bg-poco px-2.5 py-2 text-corpo leading-relaxed text-fg outline-none focus-visible:ring-2 focus-visible:ring-foco focus:border-iris"
@@ -180,7 +166,7 @@ export function PostModal({ open, onClose, short }: Props) {
           <input name="hashtags" type="text"
             id="post-tags"
             value={tags}
-            onChange={(e) => setTags(e.target.value)}
+            onChange={(e) => mudar({ tags: e.target.value })}
             placeholder="juros financiamento economia"
             className="w-full rounded-campo border border-fio-2 bg-poco px-2.5 py-2 font-code text-pequeno text-fg outline-none focus-visible:ring-2 focus-visible:ring-foco focus:border-iris"
           />
@@ -214,7 +200,7 @@ export function PostModal({ open, onClose, short }: Props) {
               esta etapa virou obrigatória. */}
           {!post.data?.gerado && (
             <span className="text-micro leading-relaxed text-fg-2">
-              Sem isto, a publicação usa “{short.titulo}”.
+              {post.data?.sem_titulo ? SEM_TITULO_PARA_SAIR : `Sem isto, a publicação usa “${short.titulo}”.`}
             </span>
           )}
           {salvar.isError && (

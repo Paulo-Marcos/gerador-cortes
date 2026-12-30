@@ -10535,10 +10535,25 @@ export interface components {
         PostDoShortResponse: {
             /** Descricao */
             descricao: string;
+            /**
+             * Erro
+             * @default
+             */
+            erro: string;
+            /**
+             * Escrevendo
+             * @default false
+             */
+            escrevendo: boolean;
             /** Gerado */
             gerado: boolean;
             /** Hashtags */
             hashtags: string[];
+            /**
+             * Sem Titulo
+             * @default false
+             */
+            sem_titulo: boolean;
             /** Titulo */
             titulo: string;
         };
@@ -10792,6 +10807,13 @@ export interface components {
             };
             /** Prompts */
             prompts: components["schemas"]["ParteDoPrompt"][];
+        };
+        /** PromptGravadoDaCapaResponse */
+        PromptGravadoDaCapaResponse: {
+            /** Impedimento */
+            impedimento: string;
+            /** Prompt */
+            prompt: string;
         };
         /**
          * PromptManualResponse
@@ -22053,7 +22075,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PromptDaCapaResponse"];
+                    "application/json": components["schemas"]["PromptGravadoDaCapaResponse"];
                 };
             };
             /** @description Validation Error */
