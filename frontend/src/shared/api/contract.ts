@@ -7758,6 +7758,8 @@ export interface components {
         DesempenhoDaHora: {
             /** Fim */
             fim: number;
+            /** Horas Usadas */
+            horas_usadas: number[];
             /** Inicio */
             inicio: number;
             resultado: components["schemas"]["ResultadoDaFaixa"];

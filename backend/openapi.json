@@ -4552,6 +4552,13 @@
             "title": "Fim",
             "type": "integer"
           },
+          "horas_usadas": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Horas Usadas",
+            "type": "array"
+          },
           "inicio": {
             "title": "Inicio",
             "type": "integer"
@@ -4563,7 +4570,8 @@
         "required": [
           "inicio",
           "fim",
-          "resultado"
+          "resultado",
+          "horas_usadas"
         ],
         "title": "DesempenhoDaHora",
         "type": "object"

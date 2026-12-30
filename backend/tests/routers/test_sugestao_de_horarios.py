@@ -17,7 +17,12 @@ from app.models import (
     YoutubeVideoStat,
 )
 from app.routers import editorial_skills, errors
-from app.services import conta_do_destino, desempenho_dos_reels, desempenho_por_horario
+from app.services import (
+    conta_do_destino,
+    desempenho_dos_reels,
+    desempenho_por_horario,
+    sincronizacao,
+)
 from app.services.canal import escalonamento_settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -39,6 +44,8 @@ async def fabrica(tmp_path: Path, monkeypatch):
     fabrica = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
     monkeypatch.setattr(desempenho_por_horario, "AsyncSessionLocal", fabrica)
     monkeypatch.setattr(desempenho_dos_reels, "AsyncSessionLocal", fabrica)
+    monkeypatch.setattr(sincronizacao, "canal_no_disco", lambda: "teste")
+    monkeypatch.setattr(sincronizacao, "canal_do_processo", lambda: "teste")
     yield fabrica
     await engine.dispose()
 
@@ -194,3 +201,39 @@ async def test_diz_ate_onde_a_fila_grande_sobe_hoje_e_com_a_sugestao(client):
     await client.put(f"{RAIZ}/destinos/youtube/fila", json={**fila, "ligado": False})
     longos = (await _sugestoes(client))["youtube"]
     assert (longos["maximo_hoje"], longos["maximo_sugerido"]) == (None, None)
+
+
+@pytest.mark.asyncio
+async def test_canal_trocado_sem_reiniciar_nao_mistura_os_dois(client, monkeypatch):
+    monkeypatch.setattr(sincronizacao, "canal_no_disco", lambda: "outro")
+    resposta = await client.get(f"{RAIZ}/sugestoes")
+    assert resposta.status_code == 400
+    assert "Reinicie o app" in resposta.json()["detail"]
+
+
+async def _definir(client, destino, blocos, itens, intervalo):
+    corpo = {
+        "blocos": blocos,
+        "itens_por_bloco": itens,
+        "teto_por_dia": len(blocos) * itens,
+        "intervalo_minimo_min": intervalo,
+        "dias_ativos": [0, 1, 2, 3, 4, 5, 6],
+    }
+    resposta = await client.put(f"{RAIZ}/destinos/{destino}", json=corpo)
+    assert resposta.status_code == 200, resposta.text
+
+
+@pytest.mark.asyncio
+async def test_a_outra_fila_do_tiktok_conta_no_limite_da_fila_grande(client):
+    # De 55 em 55 min na janela forte, a horizontal não deixa vaga a 30 min dela.
+    await _definir(client, "tiktok_horizontal", ["12:00"], 12, 55)
+    vertical = (await _sugestoes(client))["tiktok"]
+    assert vertical["maximo_hoje"] < 5
+
+
+@pytest.mark.asyncio
+async def test_sem_hora_livre_a_rede_fica_sem_sugestao(client):
+    await _definir(client, "tiktok_horizontal", ["00:00"], 24, 60)
+    redes = await _sugestoes(client)
+    assert "tiktok" not in redes
+    assert "tiktok_horizontal" in redes

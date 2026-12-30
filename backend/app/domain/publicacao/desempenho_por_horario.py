@@ -9,7 +9,8 @@ O que evita conclusão falsa:
     sobem e caem juntos; contados um a um, fingiriam quatro provas;
   - **mediana**, porque um vídeo que estoura puxaria a média da faixa inteira;
   - **centro do canal**: num canal que cresce quase todo vídeo passa do normal da época
-    dele, e toda faixa pareceria boa. A faixa se compara com o conjunto;
+    dele, e toda faixa pareceria boa. A faixa se compara com o conjunto, medido na mesma
+    unidade que ela (um valor por dia): régua diferente viraria diferença que não existe;
   - **intervalo**: a faixa só fica acima ou abaixo quando ele não toca o normal. Quanto
     mais faixas se olham, mais exigente ele fica, senão uma delas ganharia por sorte.
 
@@ -23,7 +24,7 @@ from collections.abc import Callable, Hashable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from enum import StrEnum
-from math import comb
+from math import comb, sqrt
 from statistics import median
 from typing import TypeVar
 
@@ -77,11 +78,15 @@ class Resultado:
 
 @dataclass(frozen=True)
 class FaixaDeHora:
-    """`fim` é exclusivo e vai até 24, como na referência do público."""
+    """`fim` é exclusivo e vai até 24, como na referência do público.
+
+    `horas_usadas` são as que tiveram vídeo: numa faixa larga, o resultado não fala das outras.
+    """
 
     inicio: int
     fim: int
     resultado: Resultado
+    horas_usadas: tuple[int, ...]
 
 
 @dataclass(frozen=True)
@@ -117,18 +122,24 @@ def ler_desempenho(
     hora não importa para saber o normal da época.
     """
     videos = list(videos)
-    indices = _relativos_ao_conjunto(videos, canal)
+    indices = _relativos_a_epoca(videos, canal)
     largura = _primeira_que_enche(LARGURAS, indices, lambda i, passo: i.no_ar_em.hour // passo)
     grupos = _primeira_que_enche(
         (tuple((dia,) for dia in range(7)), (DIAS_UTEIS, FIM_DE_SEMANA)), indices, _grupo_do_dia
     )
     horas = _resultados(indices, lambda i: i.no_ar_em.hour // largura)
     dias = _resultados(indices, lambda i: _grupo_do_dia(i, grupos))
+    usadas = sorted({i.no_ar_em.hour for i in indices})
     return DesempenhoPorHorario(
         videos=len(indices),
         sem_base=len(videos) - len(indices),
         horas=tuple(
-            FaixaDeHora(n * largura, (n + 1) * largura, horas.get(n, _SEM_DADO))
+            FaixaDeHora(
+                n * largura,
+                (n + 1) * largura,
+                horas.get(n, _SEM_DADO),
+                tuple(hora for hora in usadas if hora // largura == n),
+            )
             for n in range(HORAS_DO_DIA // largura)
         ),
         dias=tuple(GrupoDeDias(grupo, dias.get(grupo, _SEM_DADO)) for grupo in grupos),
@@ -138,7 +149,7 @@ def ler_desempenho(
 _SEM_DADO = Resultado(Situacao.SEM_DADO, videos=0, dias=0)
 
 
-def _relativos_ao_conjunto(
+def _relativos_a_epoca(
     videos: Iterable[VideoNoHorario], canal: Sequence[VideoMedido]
 ) -> list[_Indice]:
     # O normal é o mesmo para todos os que foram ao ar no mesmo dia.
@@ -150,9 +161,8 @@ def _relativos_ao_conjunto(
             normal[dia] = comparar_views(video.medido, canal).mediana
         if mediana := normal[dia]:
             indices.append(_Indice(video.no_ar_em, video.medido.views / mediana))
-    centro = median(i.valor for i in indices) if indices else 0
-    # Centro zero: metade dos vídeos sem view nenhuma, e nada a comparar.
-    return [_Indice(i.no_ar_em, i.valor / centro) for i in indices] if centro else []
+    # Metade dos vídeos sem view nenhuma: nada a comparar.
+    return indices if _centro(i.valor for i in indices) else []
 
 
 def _confianca(dias_por_faixa: Iterable[int]) -> float:
@@ -193,12 +203,38 @@ def _resultados(
     for indice in indices:
         por_faixa[faixa_de(indice)][indice.no_ar_em.date()].append(indice.valor)
     confianca = _confianca(len(dias) for dias in por_faixa.values())
-    return {faixa: _resultado(list(dias.values()), confianca) for faixa, dias in por_faixa.items()}
+    centro = _centro(meio_do_dia(dia) for dias in por_faixa.values() for dia in dias.values())
+    return {
+        faixa: _resultado(list(dias.values()), centro, confianca)
+        for faixa, dias in por_faixa.items()
+    }
 
 
-def _resultado(dias: list[list[float]], confianca: float) -> Resultado:
+def _centro(valores: Iterable[float]) -> float:
+    valores = list(valores)
+    return median(valores) if valores else 0
+
+
+def meio_do_dia(valores: Sequence[float]) -> float:
+    """A mediana do dia; com número par, a média geométrica dos dois do meio.
+
+    Views têm cauda longa: a média comum dos dois puxaria para cima o bloco de quatro
+    vídeos, e ele ganharia do bloco de um sem render mais.
+
+        >>> meio_do_dia([100, 400])
+        200.0
+        >>> meio_do_dia([900, 100, 300])
+        300
+    """
+    ordenados = sorted(valores)
+    antes, depois = ordenados[(len(ordenados) - 1) // 2], ordenados[len(ordenados) // 2]
+    return antes if antes == depois else sqrt(antes * depois)
+
+
+def _resultado(dias: list[list[float]], centro: float, confianca: float) -> Resultado:
     videos = sum(len(dia) for dia in dias)
-    por_dia = sorted(median(dia) for dia in dias)
+    # O centro dos dias ainda pode ser zero, com poucos vídeos vistos.
+    por_dia = sorted(meio_do_dia(dia) / centro for dia in dias) if centro else []
     intervalo = intervalo_da_mediana(por_dia, confianca) if len(dias) >= MINIMO_DE_DIAS else None
     if intervalo is None:
         return Resultado(Situacao.POUCOS_DADOS, videos, len(dias))

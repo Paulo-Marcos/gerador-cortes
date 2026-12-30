@@ -53,6 +53,7 @@ const canalCom = (porHora: Record<number, ResultadoDaFaixa>): DesempenhoDoCanal 
     inicio: h,
     fim: h + 1,
     resultado: porHora[h] ?? resultado('sem_dado'),
+    horas_usadas: porHora[h] ? [h] : [],
   })),
   dias: [
     { dias_da_semana: [0, 1, 2, 3, 4], resultado: resultado('sem_diferenca') },
@@ -131,6 +132,11 @@ describe('a leitura do canal', () => {
   it('hora nunca usada é sem dado, junta com as vizinhas', () => {
     const canal = canalCom({ 12: resultado('sem_diferenca'), 18: resultado('sem_diferenca') });
     expect(horasSemDado(canal)).toBe('0h–12h, 13h–18h, 19h–24h');
+  });
+
+  it('na faixa larga, a hora que não teve vídeo também é sem dado', () => {
+    const faixa = { inicio: 12, fim: 16, resultado: resultado('abaixo'), horas_usadas: [12, 14] };
+    expect(horasSemDado({ ...canalCom({}), horas: [faixa] })).toBe('0h–12h, 13h–14h, 15h–24h');
   });
 
   it('nomeia o dia sozinho e os grupos', () => {

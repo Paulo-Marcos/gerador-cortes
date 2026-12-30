@@ -100,11 +100,14 @@ def _pesos_por_hora(faixas: Iterable[FaixaDoPublico], dias: frozenset[int]) -> l
 
 
 def _corrigir_pelo_canal(pesos: list[int], desempenho: DesempenhoPorHorario, dias: int) -> bool:
-    """Põe no topo a hora que rendeu acima e tira a que rendeu abaixo; diz se mudou algo."""
+    """Põe no topo a hora que rendeu acima e tira a que rendeu abaixo; diz se mudou algo.
+
+    Na faixa de várias horas, só as que tiveram vídeo: nunca usada não vira boa nem ruim.
+    """
     novo = {Situacao.ACIMA: _PESO_ACIMA * dias, Situacao.ABAIXO: 0}
     conclusivas = [f for f in desempenho.horas if f.resultado.situacao in novo]
     for faixa in conclusivas:
-        for hora in range(faixa.inicio, faixa.fim):
+        for hora in faixa.horas_usadas:
             pesos[hora] = novo[faixa.resultado.situacao]
     return bool(conclusivas)
 

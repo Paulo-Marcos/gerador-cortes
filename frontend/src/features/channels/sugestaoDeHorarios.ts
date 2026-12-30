@@ -82,11 +82,12 @@ export function falarDoResultado({ situacao, diferenca, minimo, maximo }: Result
 /** As horas nunca usadas numa linha só, juntando as vizinhas: "0h–12h, 13h–18h". */
 export function horasSemDado({ horas }: DesempenhoDoCanal): string {
   const trechos: [number, number][] = [];
-  for (const { inicio, fim, resultado } of horas) {
-    if (resultado.videos > 0) continue;
+  const usadas = new Set(horas.flatMap((faixa) => faixa.horas_usadas));
+  for (let hora = 0; hora < 24; hora++) {
+    if (usadas.has(hora)) continue;
     const ultimo = trechos.at(-1);
-    if (ultimo && ultimo[1] === inicio) ultimo[1] = fim;
-    else trechos.push([inicio, fim]);
+    if (ultimo && ultimo[1] === hora) ultimo[1] = hora + 1;
+    else trechos.push([hora, hora + 1]);
   }
   return trechos.map(([inicio, fim]) => `${inicio}h–${fim}h`).join(', ');
 }

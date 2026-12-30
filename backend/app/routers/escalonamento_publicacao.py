@@ -103,6 +103,8 @@ class DesempenhoDaHora(BaseModel):
     inicio: int
     fim: int
     resultado: ResultadoDaFaixa
+    # Na faixa de várias horas, as que tiveram vídeo; das outras não se sabe nada.
+    horas_usadas: list[int]
 
 
 class DesempenhoDosDias(BaseModel):

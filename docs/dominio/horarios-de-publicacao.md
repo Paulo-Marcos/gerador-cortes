@@ -39,9 +39,17 @@ No YouTube ela usa as views dos primeiros 28 dias (RN-65); no Instagram, as dos 
 não lê o desempenho.
 
 Ela só conclui quando a diferença é grande. Em canais simulados com dois horários e 4 vídeos em
-cada um por dia, achou uma diferença real de 50% em metade dos canais com 60 dias de publicação e
-em 9 de cada 10 com 120; a de 20% quase nunca aparece. "Sem diferença clara" quer dizer que a
-amostra não separa os horários, e não que eles são iguais.
+cada um por dia, variando juntos dentro do bloco:
+
+| Diferença real | 60 dias de publicação | 120 dias |
+|---|---|---|
+| nenhuma | 0% dos canais concluem algo | 0% |
+| 20% | 2% | 8% |
+| 50% | 28% | 72% |
+
+São 200 canais por célula, com views lognormais (dispersão de 0,8 por vídeo e 0,4 por bloco, em
+logaritmo). Num canal de verdade os números mudam com a dispersão das views. "Sem diferença clara"
+quer dizer que a amostra não separa os horários, e não que eles são iguais.
 
 Relação não é causa: tema, título e duração também pesam, e o operador pode ter escolhido o melhor
 corte para o melhor horário. Hora nunca usada não tem dado; não é hora ruim.

@@ -10,19 +10,34 @@ import type { DestinoEscalonado, Escalonamento } from '../api/escalonamento';
 import type { SugestaoDoDestino } from '../api/sugestoes';
 
 /** RN-86: a sugestão chega ao formulário da rede certa, e só o Salvar grava. */
-const h = vi.hoisted(() => ({ ver: vi.fn(), sugestoes: vi.fn(), salvar: vi.fn(), publico: vi.fn() }));
+const h = vi.hoisted(() => ({
+  ver: vi.fn(),
+  sugestoes: vi.fn(),
+  salvar: vi.fn(),
+  publico: vi.fn(),
+  fila: vi.fn(),
+  resetar: vi.fn(),
+}));
 
 vi.mock('@/components/ui/toaster', () => ({ useToast: () => ({ notify: vi.fn() }) }));
 vi.mock('../api/sugestoes', () => ({ sugestoesApi: { ver: h.sugestoes } }));
 vi.mock('../api/escalonamento', () => ({
-  escalonamentoApi: { ver: h.ver, salvarDestino: h.salvar, salvarPublico: h.publico },
+  escalonamentoApi: {
+    ver: h.ver,
+    salvarDestino: h.salvar,
+    salvarPublico: h.publico,
+    salvarFila: h.fila,
+    resetar: h.resetar,
+  },
 }));
 
 const { BlocosDoDestinoForm } = await import('../BlocosDoDestinoForm');
 const { EscalonamentoSection } = await import('../EscalonamentoSection');
 const { HorariosComSugestoes } = await import('../HorariosComSugestoes');
 const { SugestaoDeHorarios } = await import('../SugestaoDeHorarios');
-const { ESCALONAMENTO_KEY, SUGESTOES_KEY, useSalvarPublico } = await import('../useEscalonamento');
+const hooks = await import('../useEscalonamento');
+const { useSalvarFila } = await import('../useSalvarFila');
+const { ESCALONAMENTO_KEY, SUGESTOES_KEY } = hooks;
 
 const TODOS = [0, 1, 2, 3, 4, 5, 6];
 const DIAS = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
@@ -173,16 +188,25 @@ describe('a grade do público', () => {
     expect(salvarDesligado(html)).toBe(true);
   });
 
-  it('gravar refaz as sugestões, que seguem a grade', async () => {
-    h.publico.mockResolvedValueOnce(DADOS);
+});
+
+describe('as sugestões se refazem depois de gravar', () => {
+  // Salvar uma fila do TikTok muda a sugestão da outra; a grade e a fila mudam as contas.
+  it.each([
+    ['a grade', h.publico, hooks.useSalvarPublico, []],
+    ['uma rede', h.salvar, hooks.useSalvarDestino, { destino: 'tiktok', parametros: HOJE }],
+    ['a volta ao padrão', h.resetar, hooks.useResetarEscalonamento, 'tiktok'],
+    ['o controle da fila', h.fila, useSalvarFila, { destino: 'tiktok', fila: {} }],
+  ])('%s', async (_nome, chamada, usar, pedido) => {
+    chamada.mockResolvedValueOnce(DADOS);
     const c = cliente();
     c.setQueryData(SUGESTOES_KEY, { destinos: [SUGESTAO] });
-    let salvar: ReturnType<typeof useSalvarPublico> | null = null;
+    let gravar: ((p: never) => Promise<unknown>) | null = null;
     const tela = await rodar(() => {
-      salvar = useSalvarPublico();
+      gravar = (usar as () => { mutateAsync: (p: never) => Promise<unknown> })().mutateAsync;
       return null;
     }, c);
-    await salvar!.mutateAsync([]);
+    await gravar!(pedido as never);
     expect(c.getQueryState(SUGESTOES_KEY)?.isInvalidated).toBe(true);
     await tela.limpar();
   });

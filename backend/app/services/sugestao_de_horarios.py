@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from datetime import datetime
 
+from app.domain.compartilhado.erros import PedidoInvalido
 from app.domain.compartilhado.plataforma import Plataforma
 from app.domain.publicacao.escalonamento import (
     DESTINOS_ESCALONADOS,
@@ -18,7 +19,7 @@ from app.domain.publicacao.estudos_de_horario import ESTUDOS, Estudo
 from app.domain.publicacao.frente_ao_canal import TipoDeVideo
 from app.domain.publicacao.ritmo_da_fila import FilaVizinha, ritmo_possivel
 from app.domain.publicacao.sugestao_de_horarios import Origem, sugerir_horarios
-from app.services import desempenho_por_horario
+from app.services import desempenho_por_horario, sincronizacao
 from app.services.canal import escalonamento_settings
 from app.services.desempenho_por_horario import LeituraDoCanal
 
@@ -65,6 +66,9 @@ async def _ler_o_canal(destino: str) -> LeituraDoCanal | None:
 
 
 async def sugerir_por_rede() -> list[SugestaoDaRede]:
+    # Os horários são do canal escolhido, e o banco aberto ainda é o do anterior.
+    if sincronizacao.canal_no_disco() != sincronizacao.canal_do_processo():
+        raise PedidoInvalido("O canal foi trocado. Reinicie o app para ver as sugestões dele.")
     grade = escalonamento_settings.referencia_gravada()
     sugestoes = []
     for destino in DESTINOS_ESCALONADOS:
@@ -81,6 +85,9 @@ async def sugerir_por_rede() -> list[SugestaoDaRede]:
             desempenho=canal.desempenho if canal else None,
             outra_fila=outra,
         )
+        # A outra fila da conta ocupa o dia inteiro: não há hora a sugerir.
+        if not sugestao.parametros.blocos:
+            continue
         sugestoes.append(
             SugestaoDaRede(
                 destino=destino,

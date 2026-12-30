@@ -9,6 +9,7 @@ from app.domain.publicacao.desempenho_por_horario import (
     Situacao,
     VideoNoHorario,
     ler_desempenho,
+    meio_do_dia,
 )
 from app.domain.publicacao.frente_ao_canal import TipoDeVideo, VideoMedido
 
@@ -147,6 +148,57 @@ def test_o_acaso_quase_nunca_vira_conclusao():
             f.resultado.situacao in (Situacao.ACIMA, Situacao.ABAIXO) for f in leitura.horas
         )
     assert enganos <= 6
+
+
+def _canais_que_concluem_por_acaso(videos_do_dia, canais: int, dias: int) -> int:
+    """Quantos canais concluem algo com views sorteadas sem relação com a hora nem com o dia."""
+    from random import Random
+
+    enganos = 0
+    for semente in range(canais):
+        sorteio = Random(semente)
+        leitura = _ler([v for d in range(dias) for v in videos_do_dia(sorteio, d)], _base(400))
+        faixas = [f.resultado for f in leitura.horas] + [g.resultado for g in leitura.dias]
+        enganos += any(r.situacao in (Situacao.ACIMA, Situacao.ABAIXO) for r in faixas)
+    return enganos
+
+
+def test_varios_videos_por_bloco_nao_fazem_o_acaso_concluir():
+    """O ritmo de fábrica: com número par no bloco, a média dos dois do meio puxava para cima."""
+
+    def dois_blocos_de_quatro(sorteio, dia):
+        return [
+            _video(dia, h, sorteio.lognormvariate(6, 1), minuto=m)
+            for h in (12, 18)
+            for m in (0, 15, 30, 45)
+        ]
+
+    assert _canais_que_concluem_por_acaso(dois_blocos_de_quatro, canais=30, dias=200) <= 3
+
+
+def test_o_meio_de_um_bloco_par_nao_e_puxado_pela_cauda():
+    assert meio_do_dia([100, 400]) == 200
+    assert meio_do_dia([1, 100, 400, 10_000]) == 200
+    assert meio_do_dia([900, 100, 300]) == 300
+
+
+def test_videos_que_sobem_e_caem_juntos_nao_valem_por_varios():
+    """Quatro cortes da mesma live com as mesmas views são uma prova só, e não quatro."""
+
+    def blocos_iguais(sorteio, dia):
+        videos = []
+        for h in (12, 18):
+            views = sorteio.lognormvariate(6, 1)
+            videos += [_video(dia, h, views, minuto=m) for m in (0, 15, 30, 45)]
+        return videos
+
+    assert _canais_que_concluem_por_acaso(blocos_iguais, canais=60, dias=30) <= 6
+
+
+def test_a_faixa_larga_diz_em_que_horas_houve_video():
+    videos = [_video(d, 16 + 2 * (d % 2), 100 + d % 5) for d in range(12)]
+    faixa = next(f for f in _ler(videos).horas if f.inicio == 16)
+    assert (faixa.fim, faixa.horas_usadas) == (20, (16, 18))
 
 
 def test_ninguem_viu_nada_nao_divide_por_zero():

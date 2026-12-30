@@ -30,7 +30,7 @@ ESTUDO = ESTUDOS["youtube_shorts"].faixas
 def _desempenho(**horas: Situacao) -> DesempenhoPorHorario:
     por_hora = {int(nome[1:]): situacao for nome, situacao in horas.items()}
     faixas = tuple(
-        FaixaDeHora(h, h + 1, Resultado(por_hora.get(h, Situacao.SEM_DADO), 20, 20))
+        FaixaDeHora(h, h + 1, Resultado(por_hora.get(h, Situacao.SEM_DADO), 20, 20), (h,))
         for h in range(24)
     )
     return DesempenhoPorHorario(videos=100, sem_base=0, horas=faixas, dias=())
@@ -103,6 +103,29 @@ def test_hora_nunca_usada_continua_podendo_ser_sugerida():
     canal = _desempenho(h12=Situacao.ABAIXO)
     blocos = _sugerir(grade=PADRAO_DO_PUBLICO, desempenho=canal).parametros.blocos
     assert all(m >= 15 * 60 for m in _minutos(blocos))
+
+
+@pytest.mark.parametrize("situacao", [Situacao.ABAIXO, Situacao.ACIMA])
+def test_na_faixa_larga_so_a_hora_com_video_muda(situacao):
+    def desempenho(horas_usadas):
+        faixa = FaixaDeHora(12, 16, Resultado(situacao, 20, 20), horas_usadas)
+        return DesempenhoPorHorario(videos=20, sem_base=0, horas=(faixa,), dias=())
+
+    grade = [FaixaDoPublico(d, 12, 16, Intensidade.MEDIO) for d in range(7)]
+    um = ParametrosDoDestino(("12:00",), 1, 1, 15)
+    ((hora,), (com_todas,)) = (
+        _minutos(_sugerir(um, grade=grade, desempenho=desempenho(usadas)).parametros.blocos)
+        for usadas in ((12, 13, 14), (12, 13, 14, 15))
+    )
+    # Abaixo, sobra a hora que ninguém testou; acima, ela não ganha carona.
+    assert (hora // 60 == 15) is (situacao is Situacao.ABAIXO)
+    assert com_todas // 60 != 15
+
+
+def test_a_sugestao_mantem_os_dias_que_o_operador_escolheu():
+    dias = frozenset({1, 3})
+    atual = ParametrosDoDestino(("12:00",), 1, 1, 15, dias)
+    assert _sugerir(atual).parametros.dias_ativos == dias
 
 
 @pytest.mark.parametrize(
