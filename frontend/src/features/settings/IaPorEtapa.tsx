@@ -113,9 +113,9 @@ export function IaPorEtapa() {
           com o que começou.
         </p>
       </div>
-      {query.isError ? (
+      {query.isLoadingError ? (
         <p role="alert" className="text-sm text-fg-2">
-          Não consegui ler as escolhas. Recarregue a página.
+          Não consegui ler as escolhas. Tento de novo em instantes.
         </p>
       ) : (
         <div role="group" aria-label="Mudar todas as etapas" className="flex flex-wrap items-center gap-2">
