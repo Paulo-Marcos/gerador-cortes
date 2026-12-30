@@ -65,7 +65,9 @@ export function IaPorEtapa() {
   const query = useIasPorEtapa();
   const mutation = useMutation({
     mutationFn: settingsApi.gravarIasPorEtapa,
-    onSuccess: (gravado) => {
+    onSuccess: async (gravado) => {
+      // Uma releitura que saiu antes de gravar traria a escolha antiga por cima desta.
+      await queryClient.cancelQueries({ queryKey: CHAVE_IAS_POR_ETAPA });
       queryClient.setQueryData(CHAVE_IAS_POR_ETAPA, gravado);
       notify('IA atualizada.', { tone: 'success', title: 'IA de cada etapa' });
     },

@@ -28,6 +28,12 @@ describe('AcaoDeIa com a IA da etapa', () => {
     expect(html).not.toContain('disabled=""');
   });
 
+  it('o destaque se vê: só o botão da escolhida tem o fio e o fundo', () => {
+    const acesos = (render(NO_GEMINI).match(/<button[^>]*>/g) ?? []).filter((b) => b.includes('var(--cc-iris)'));
+    expect(acesos).toHaveLength(1);
+    expect(acesos[0]).toContain('aria-label="Gerar cenas com o Gemini"');
+  });
+
   it('sem a configuração lida, não destaca um palpite', () => {
     expect(destacados(render({}))).toEqual([]);
   });

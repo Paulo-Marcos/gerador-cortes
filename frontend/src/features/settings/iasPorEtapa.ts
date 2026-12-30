@@ -4,8 +4,18 @@ import { settingsApi, type IaDaEtapa } from './api';
 
 export const CHAVE_IAS_POR_ETAPA = ['ias-por-etapa'];
 
+// Quem lê mora na raiz do app, que não remonta: sem reler, o destaque dos botões ficaria
+// velho depois de trocar de canal, ou nunca apareceria se a API falhasse na abertura.
+const RELER_MS = 60_000;
+const TENTAR_DE_NOVO_MS = 10_000;
+export const quandoReler = (falhou: boolean) => (falhou ? TENTAR_DE_NOVO_MS : RELER_MS);
+
 export const useIasPorEtapa = () =>
-  useQuery({ queryKey: CHAVE_IAS_POR_ETAPA, queryFn: settingsApi.obterIasPorEtapa });
+  useQuery({
+    queryKey: CHAVE_IAS_POR_ETAPA,
+    queryFn: settingsApi.obterIasPorEtapa,
+    refetchInterval: (query) => quandoReler(query.state.status === 'error'),
+  });
 
 export function mapaDasIas(etapas: IaDaEtapa[]): IasPorEtapa {
   return Object.fromEntries(
