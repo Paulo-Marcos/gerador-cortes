@@ -221,7 +221,7 @@ export function ScenesPostProductionPage() {
     }
   }, [renderFinalLocal, pipelineStatus.data?.running, renderFinal.isPending]);
 
-  const { fonteEscolhida, tocar } = useTocarNaPos({
+  const { fonteEscolhida, tocar, largar } = useTocarNaPos({
     corteId, playerRef, fases: pipelineStatus.data?.fases,
     soltarVideo: () => setPinnedSrc(null),
     aoFaltarVideo: () => notifyToast('O vídeo desta nota não está mais no disco.', { tone: 'error' }),
@@ -451,7 +451,7 @@ export function ScenesPostProductionPage() {
           />
         )}
 
-        <MotivoEmAvaliacao projetoId={projetoId} corteId={corte.id} pronto={!pipelineStatus.isPending} onTocar={tocar} onPausar={() => playerRef.current?.pause()} />
+        <MotivoEmAvaliacao projetoId={projetoId} corteId={corte.id} pronto={!pipelineStatus.isPending} onTocar={tocar} onPausar={() => playerRef.current?.pause()} onFechar={largar} />
         <div className="min-h-0 flex-1">
           <EditorFase2
             videoSrc={videoSrcEstavel}

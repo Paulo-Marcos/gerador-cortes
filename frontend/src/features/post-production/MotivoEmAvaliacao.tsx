@@ -15,6 +15,7 @@ interface Props {
   pronto: boolean;
   onTocar: (trecho: TrechoNaPos) => void;
   onPausar: () => void;
+  onFechar: () => void;
 }
 
 /**
@@ -22,7 +23,7 @@ interface Props {
  * sem cobrir o vídeo, com a ida à tela de corte e ao próximo. Mora no endereço (`nota` e
  * `motivo`): a tela de corte abre a Pós nele, e o "voltar" do navegador o traz de volta.
  */
-export function MotivoEmAvaliacao({ projetoId, corteId, pronto, onTocar, onPausar }: Props) {
+export function MotivoEmAvaliacao({ projetoId, corteId, pronto, onTocar, onPausar, onFechar }: Props) {
   const [busca] = useSearchParams();
   const navigate = useNavigate();
   // Cada clique é uma navegação, mesmo para o motivo que já está aberto: ele toca de novo.
@@ -44,7 +45,13 @@ export function MotivoEmAvaliacao({ projetoId, corteId, pronto, onTocar, onPausa
   const aberto = pronto && motivo !== undefined;
   useEffect(() => {
     if (aberto) aoAbrir();
-  }, [aberto, visita]);
+    // A nota relida pode trazer outro tempo: o bruto foi gerado de novo.
+  }, [aberto, visita, seg, fonte]);
+  const aoFechar = useEffectEvent(onFechar);
+  useEffect(() => {
+    if (!aberto) return;
+    return () => aoFechar();
+  }, [aberto]);
 
   if (!nota || !motivo) return null;
   const tempo = tempoNaPos(motivo);
@@ -63,6 +70,11 @@ export function MotivoEmAvaliacao({ projetoId, corteId, pronto, onTocar, onPausa
         <span className="line-clamp-2" title={motivo.descricao}>
           {porqueSemTempoNaPos(motivo) ?? motivo.descricao}
         </span>
+        {tempo && nota.mesmos_trechos === false && (
+          <span className="block text-micro text-aviso">
+            A nota avaliou o corte com outros trechos removidos: a passagem pode ter mudado.
+          </span>
+        )}
       </p>
       {tempo && (
         <Button type="button" variant="fantasma" size="pq" onClick={ouvir}>

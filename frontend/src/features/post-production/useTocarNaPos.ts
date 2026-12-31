@@ -46,5 +46,8 @@ export function useTocarNaPos({ corteId, playerRef, fases, soltarVideo, aoFaltar
     setPedido({ seg });
   }
 
-  return { fonteEscolhida: escolha?.corteId === corteId ? escolha.fonte : null, tocar };
+  /** Fechado o motivo, a Pós volta ao vídeo que mostraria sem ele. */
+  const largar = () => setEscolha(null);
+
+  return { fonteEscolhida: escolha?.corteId === corteId ? escolha.fonte : null, tocar, largar };
 }

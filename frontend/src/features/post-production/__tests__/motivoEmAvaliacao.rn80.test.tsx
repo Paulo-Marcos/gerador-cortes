@@ -25,11 +25,13 @@ const NOTA = {
   ],
 };
 
-const h = { onTocar: vi.fn(), onPausar: vi.fn(), onde: '' };
+const h = { onTocar: vi.fn(), onPausar: vi.fn(), onFechar: vi.fn(), onde: '' };
+let cache: QueryClient;
 let tela: ReturnType<typeof montarComFoco> | null = null;
 beforeEach(() => {
   h.onTocar.mockClear();
   h.onPausar.mockClear();
+  h.onFechar.mockClear();
 });
 afterEach(async () => {
   await tela?.limpar();
@@ -44,6 +46,7 @@ function Onde() {
 async function montar(no: ReactNode, endereco: string) {
   const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false, gcTime: Infinity } } });
   qc.setQueryData(avaliacaoBrutoKey('c1'), NOTA);
+  cache = qc;
   tela = montarComFoco(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[endereco]}>
@@ -56,7 +59,7 @@ async function montar(no: ReactNode, endereco: string) {
 }
 const POS = '/projetos/p1/post-production?corte=c1';
 const abrir = (busca: string, pronto = true) =>
-  montar(<MotivoEmAvaliacao projetoId="p1" corteId="c1" pronto={pronto} onTocar={h.onTocar} onPausar={h.onPausar} />, POS + busca);
+  montar(<MotivoEmAvaliacao projetoId="p1" corteId="c1" pronto={pronto} onTocar={h.onTocar} onPausar={h.onPausar} onFechar={h.onFechar} />, POS + busca);
 const texto = () => tela!.documento.body.textContent;
 const achar = (trecho: string) =>
   tela!.documento.body.achar(
@@ -109,6 +112,34 @@ describe('RN-80 · o motivo em avaliação', () => {
     await clicarEm(achar('Fechar o motivo'));
     expect(texto()).toBe('');
     expect(h.onde).toBe(POS);
+    expect(h.onFechar).toHaveBeenCalledTimes(1);
+  });
+
+  it('trocar de motivo não é fechar', async () => {
+    await abrir('&nota=av-1&motivo=0');
+    await clicarEm(achar('Próximo motivo'));
+    expect(h.onFechar).not.toHaveBeenCalled();
+  });
+
+  it('se o tempo muda com a releitura da nota, toca no tempo certo; se não muda, não repete', async () => {
+    await abrir('&nota=av-1&motivo=0');
+    const reler = async (muda: Partial<ApontamentoBruto>) => {
+      const [primeiro, ...outros] = NOTA.apontamentos;
+      cache.setQueryData(avaliacaoBrutoKey('c1'), { ...NOTA, apontamentos: [{ ...primeiro, ...muda }, ...outros] });
+      await assentar();
+    };
+    await reler({ descricao: 'Outra frase.' });
+    expect(h.onTocar).toHaveBeenCalledTimes(1);
+    await reler({ momento_no_bruto_seg: 30 });
+    expect(h.onTocar.mock.calls).toEqual([[{ seg: 60, fonte: 'raw' }], [{ seg: 30, fonte: 'raw' }]]);
+  });
+
+  it('avisa quando o vídeo tem outros trechos que os da nota', async () => {
+    await abrir('&nota=av-1&motivo=0');
+    expect(texto()).not.toContain('outros trechos');
+    cache.setQueryData(avaliacaoBrutoKey('c1'), { ...NOTA, mesmos_trechos: false });
+    await assentar();
+    expect(texto()).toContain('A nota avaliou o corte com outros trechos removidos');
   });
 
   it.each(['', '&nota=av-velha&motivo=0', '&nota=av-1&motivo=9', '&nota=av-1&motivo=x'])(
@@ -133,7 +164,7 @@ describe('RN-80 · tocar no player da Pós', () => {
   let fonte: string | null = null;
 
   function Pos({ corteId, seg, raw }: { corteId: string; seg: number; raw: boolean }) {
-    const { fonteEscolhida, tocar } = useTocarNaPos({
+    const { fonteEscolhida, tocar, largar } = useTocarNaPos({
       corteId,
       playerRef: { current: player as never },
       fases: { raw, grade: true, encode: true },
@@ -141,7 +172,12 @@ describe('RN-80 · tocar no player da Pós', () => {
       aoFaltarVideo,
     });
     fonte = fonteEscolhida;
-    return <button onClick={() => tocar({ seg, fonte: 'raw' })}>tocar</button>;
+    return (
+      <>
+        <button onClick={() => tocar({ seg, fonte: 'raw' })}>tocar</button>
+        <button onClick={largar}>largar</button>
+      </>
+    );
   }
   beforeEach(() => {
     [player.seekTo, player.play, soltarVideo, aoFaltarVideo].forEach((f) => f.mockClear());
@@ -159,6 +195,14 @@ describe('RN-80 · tocar no player da Pós', () => {
     await montar(<Pos corteId="c1" seg={1} raw />, '/');
     await clicarEm(achar('tocar'));
     expect(player.seekTo.mock.calls.at(-1)).toEqual([0]);
+  });
+
+  it('largar devolve à Pós a escolha do vídeo', async () => {
+    await montar(<Pos corteId="c1" seg={60} raw />, '/');
+    await clicarEm(achar('tocar'));
+    expect(fonte).toBe('raw');
+    await clicarEm(achar('largar'));
+    expect(fonte).toBeNull();
   });
 
   it('se o vídeo do ponto saiu do disco, avisa em vez de tocar outro', async () => {
