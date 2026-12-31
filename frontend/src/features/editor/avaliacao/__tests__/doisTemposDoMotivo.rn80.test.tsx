@@ -28,7 +28,11 @@ function desenhar(itens: ApontamentoBruto[], nota: Partial<AvaliacaoBruto> = {},
     </MemoryRouter>,
   );
 }
-const texto = (html: string) => html.replace(/<[^>]+>/g, '');
+const texto = (html: string) =>
+  html
+    .split('<')
+    .map((parte) => parte.slice(parte.indexOf('>') + 1))
+    .join('');
 
 describe('RN-80 · os dois tempos', () => {
   it('cada tempo é um botão, com o nome do relógio e o tempo da live na dica', () => {
