@@ -11,7 +11,7 @@ import {
   mesmosHorarios,
   nomeDosDias,
   seloDaOrigem,
-} from '../sugestaoDeHorarios';
+} from '../falarDaSugestao';
 
 /** RN-86: o que a tela diz da sugestão, e o que ela não deixa concluir. */
 const DIAS = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
