@@ -13,6 +13,8 @@ export interface ParecerDito {
   pedeDecisao: boolean;
   /** Refazer o bruto muda a sincronia dele. */
   regerar: boolean;
+  /** O primeiro suspeito é o lugar do recorte da webcam. */
+  conferirLayout?: boolean;
 }
 
 const decidir = (texto: string, regerar = false): ParecerDito => ({ texto, tom: 'aviso', pedeDecisao: true, regerar });
@@ -26,7 +28,7 @@ export function dizerParecer(parecer: ParecerDaSincronia): ParecerDito {
   return dizerAMedicao(parecer, medicao);
 }
 
-function dizerABase({ base, atraso_ms: ms }: ParecerDaSincronia): ParecerDito {
+function dizerABase({ base, atraso_ms: ms, falta_de_sinal: falta }: ParecerDaSincronia): ParecerDito {
   switch (base) {
     case 'a_mao_pendente':
       return decidir('Você mudou a sincronia à mão depois deste bruto. Regere o bruto para ela valer.', true);
@@ -49,9 +51,35 @@ function dizerABase({ base, atraso_ms: ms }: ParecerDaSincronia): ParecerDito {
     case 'sem_medida':
       return informar('Não sei se este bruto está no tempo: a live não tem medida que valha.');
     case 'sem_sinal':
-      return informar('Não sei se este bruto está no tempo: na live, não deu para comparar a boca com a voz.');
+      return dizerAFaltaDeSinal(falta);
     case 'sem_atraso':
       return informar('A medida da live não achou atraso neste corte. O bruto em si não foi medido.');
+  }
+}
+
+const emTrechos = (comRosto: number, medidos: number) => `${comRosto} de ${medidos} trechos medidos`;
+
+/** O motivo que os números da medida sustentam. Onde eles não decidem, a frase diz "pode". */
+function dizerAFaltaDeSinal(falta: ParecerDaSincronia['falta_de_sinal']): ParecerDito {
+  const naoSei = 'Não sei se este bruto está no tempo';
+  if (!falta) return informar(`${naoSei}: na live, não deu para comparar a boca com a voz.`);
+  if (falta.webcam_da_live_mudou) {
+    return decidir(`${naoSei}: a webcam da live mudou de lugar no layout depois da medida. Regerar o bruto mede a live de novo.`, true);
+  }
+  const trechos = emTrechos(falta.janelas_com_rosto, falta.janelas_medidas);
+  switch (falta.motivo) {
+    case 'live_curta':
+      return informar(`${naoSei}: a live é curta demais para a medida, que precisa de uns 12 minutos.`);
+    case 'pouco_rosto': {
+      const achei = `${naoSei}: na live, só achei rosto no lugar da webcam em ${trechos}.`;
+      return falta.corte_tem_outro_lugar
+        ? { ...decidir(`${achei} Neste corte a webcam está em outro lugar, e é nele que o bruto é medido.`), conferirLayout: true }
+        : { ...decidir(`${achei} Confira se o recorte da webcam, no padrão do Projeto, está sobre a câmera.`), conferirLayout: true };
+    }
+    case 'sem_par':
+      return informar(`${naoSei}: na live, achei rosto em ${trechos}, mas a boca não casou com a voz. Pode ser pouca fala de quem aparece, ou um atraso maior que 1,5 s, que a medida não alcança.`);
+    case 'instavel':
+      return informar(`${naoSei}: na live, a medida viu sinal de atraso, mas ele não se sustentou.`);
   }
 }
 
@@ -78,9 +106,23 @@ function dizerAMedicao(parecer: ParecerDaSincronia, medicao: Medicao): ParecerDi
       return decidir(daBase.regerar ? `${fora} Regerar o bruto corrige.` : fora, daBase.regerar);
     }
     case 'nao_deu': {
-      const naoDeu = `Não deu para medir este bruto: ${porQueNaoDeu(medicao.interrompida)}.`;
-      // O que a live já dizia segue valendo.
-      return daBase.pedeDecisao ? { ...daBase, texto: `${daBase.texto} ${naoDeu}` } : informar(`${aMao}${naoDeu}`);
+      const { motivo, conferirLayout } = explicarANaoMedicao(medicao);
+      const naoDeu = `Não deu para medir este bruto: ${motivo}.`;
+      // O atraso que a live mostrou segue valendo; o "não sei" dela, não: a medição é mais nova.
+      return daBase.pedeDecisao && parecer.base !== 'sem_sinal'
+        ? { ...daBase, texto: `${daBase.texto} ${naoDeu}`, conferirLayout }
+        : { ...informar(`${aMao}${naoDeu}`), conferirLayout };
     }
   }
+}
+
+/** O mesmo mínimo do backend (`domain/projeto/conferencia_do_bruto.py`). */
+const JANELAS_MINIMAS = 9;
+
+function explicarANaoMedicao({ interrompida, janelas_com_rosto: comRosto, janelas_medidas: medidas }: Medicao) {
+  if (interrompida || comRosto === null || !medidas) return { motivo: porQueNaoDeu(interrompida), conferirLayout: false };
+  const trechos = emTrechos(comRosto, medidas);
+  return comRosto < JANELAS_MINIMAS
+    ? { motivo: `só achei rosto no lugar da webcam em ${trechos}`, conferirLayout: true }
+    : { motivo: `achei rosto em ${trechos}, mas a boca não casou com a voz`, conferirLayout: false };
 }

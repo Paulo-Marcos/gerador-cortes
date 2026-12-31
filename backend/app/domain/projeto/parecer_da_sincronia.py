@@ -13,6 +13,7 @@ from typing import Any
 
 from app.domain.compartilhado.atraso_da_webcam import SOBRA_MINIMA_MS
 from app.domain.projeto.sincronia_da_live import (
+    JANELAS_POR_BLOCO,
     falta_confirmar_o_atraso,
     ler_degraus,
     obter_atraso_no_instante,
@@ -31,6 +32,20 @@ class Base(StrEnum):
     SEM_SINAL = "sem_sinal"
     NAO_MEXEU = "nao_mexeu"  # a live está fora, e o app não corrige
     SEM_ATRASO = "sem_atraso"
+
+
+class Motivo(StrEnum):
+    """Por que a medida da live não conseguiu comparar a boca com a voz."""
+
+    LIVE_CURTA = "live_curta"
+    POUCO_ROSTO = "pouco_rosto"
+    SEM_PAR = "sem_par"  # havia rosto, e a boca não casou com a voz
+    INSTAVEL = "instavel"  # o atraso apareceu, e não se sustentou
+
+
+# Com rosto em menos de um quarto da live, o primeiro suspeito é o lugar do recorte. Não prova:
+# a câmera pode ter ficado desligada. Por isso a tela pede para conferir, e não afirma.
+_ROSTO_ESPERADO = 0.25
 
 
 @dataclass(frozen=True)
@@ -93,3 +108,15 @@ def obter_o_maior_atraso(webcam: dict[str, Any] | None, trechos: list[tuple[floa
         totais += [inteira + obter_atraso_no_instante(degraus, comeco) for comeco in comecos]
     maior = max(totais, key=abs, default=0)
     return maior if abs(maior) >= SOBRA_MINIMA_MS else 0
+
+
+def explicar_a_falta_de_sinal(webcam: dict[str, Any]) -> Motivo:
+    """O que os números da medida sustentam sobre a live em que ela não decidiu."""
+    if webcam["conclusiva"]:
+        return Motivo.INSTAVEL
+    medidas, com_rosto = webcam["janelas_medidas"], webcam["janelas_com_rosto"]
+    if medidas < JANELAS_POR_BLOCO:
+        return Motivo.LIVE_CURTA
+    if com_rosto < JANELAS_POR_BLOCO or com_rosto < medidas * _ROSTO_ESPERADO:
+        return Motivo.POUCO_ROSTO
+    return Motivo.SEM_PAR

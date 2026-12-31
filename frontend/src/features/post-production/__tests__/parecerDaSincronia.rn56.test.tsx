@@ -10,9 +10,9 @@ import { ParecerDaSincronia } from '../ParecerDaSincronia';
 // RN-56: todo bruto diz, no mesmo lugar, o que o app concluiu da sincronia dele.
 
 type Medicao = NonNullable<Parecer['medicao']>;
-const medicao = (muda: Partial<Medicao> = {}): Medicao => ({ situacao: 'no_tempo', sobra_ms: 0, interrompida: false, ...muda });
+const medicao = (muda: Partial<Medicao> = {}): Medicao => ({ situacao: 'no_tempo', sobra_ms: 0, interrompida: false, janelas_com_rosto: 20, janelas_medidas: 30, ...muda });
 const parecer = (muda: Partial<Parecer> = {}): Parecer => ({
-  base: 'sem_atraso', atraso_ms: 0, medicao: null, pode_medir: true, trecho_seg: 40, trecho_na_live_seg: 1040, ...muda,
+  base: 'sem_atraso', atraso_ms: 0, medicao: null, pode_medir: true, trecho_seg: 40, trecho_na_live_seg: 1040, curto_para_medir: false, falta_de_sinal: null, ...muda,
 });
 const TODAS = [
   'a_mao_pendente', 'corrigido', 'a_mao', 'montado', 'antigo', 'sem_a_correcao', 'sem_medida', 'sem_sinal', 'nao_mexeu', 'sem_atraso',
@@ -43,6 +43,46 @@ describe('o que o parecer diz sem medir o bruto', () => {
   });
 });
 
+describe('a live em que não deu para comparar a boca com a voz', () => {
+  type Falta = NonNullable<Parecer['falta_de_sinal']>;
+  const falta = (muda: Partial<Falta> = {}) =>
+    parecer({
+      base: 'sem_sinal',
+      falta_de_sinal: {
+        motivo: 'pouco_rosto', janelas_com_rosto: 9, janelas_medidas: 160, webcam_da_live_mudou: false, corte_tem_outro_lugar: false, ...muda,
+      },
+    });
+
+  it('pouco rosto: diz os números e pede para conferir o recorte', () => {
+    expect(dizerParecer(falta())).toMatchObject({
+      texto:
+        'Não sei se este bruto está no tempo: na live, só achei rosto no lugar da webcam em 9 de 160 trechos medidos. ' +
+        'Confira se o recorte da webcam, no padrão do Projeto, está sobre a câmera.',
+      pedeDecisao: true, conferirLayout: true, regerar: false,
+    });
+    expect(dizerParecer(falta({ corte_tem_outro_lugar: true })).texto).toContain('Neste corte a webcam está em outro lugar');
+  });
+
+  it('o recorte já corrigido pede só regerar, que mede a live de novo', () => {
+    const dito = dizerParecer(falta({ webcam_da_live_mudou: true }));
+    expect(dito).toMatchObject({ regerar: true, pedeDecisao: true });
+    expect(dito.texto).toContain('Regerar o bruto mede a live de novo.');
+  });
+
+  it('com rosto, não culpa o recorte nem promete a causa', () => {
+    const dito = dizerParecer(falta({ motivo: 'sem_par', janelas_com_rosto: 120 }));
+    expect(dito.texto).toContain('achei rosto em 120 de 160 trechos medidos, mas a boca não casou com a voz. Pode ser');
+    expect(dito.conferirLayout).toBeFalsy();
+    expect(dizerParecer(falta({ motivo: 'instavel' })).texto).toContain('não se sustentou');
+    expect(dizerParecer(falta({ motivo: 'live_curta' })).texto).toContain('curta demais');
+  });
+
+  it('medido o bruto, a resposta dele toma o lugar da dúvida da live', () => {
+    const dito = dizerParecer({ ...falta(), medicao: medicao({ situacao: 'nao_deu', janelas_com_rosto: 2 }) });
+    expect(dito.texto).toBe('Não deu para medir este bruto: só achei rosto no lugar da webcam em 2 de 30 trechos medidos.');
+  });
+});
+
 describe('o que o parecer diz depois de medir', () => {
   const dizer = (muda: Partial<Medicao>, base: Parecer['base'] = 'sem_atraso', atraso_ms = 0) =>
     dizerParecer(parecer({ base, atraso_ms, medicao: medicao(muda) }));
@@ -53,7 +93,12 @@ describe('o que o parecer diz depois de medir', () => {
     expect(dizer({ situacao: 'fora', sobra_ms: 300 })).toMatchObject({
       texto: 'Medi este bruto, e a webcam parece cerca de 0,3 s depois da voz.', pedeDecisao: true, regerar: false,
     });
-    expect(dizer({ situacao: 'nao_deu' }).texto).toBe('Não deu para medir este bruto: pouca fala com o rosto na tela.');
+    expect(dizer({ situacao: 'nao_deu' })).toMatchObject({
+      texto: 'Não deu para medir este bruto: achei rosto em 20 de 30 trechos medidos, mas a boca não casou com a voz.', conferirLayout: false,
+    });
+    expect(dizer({ situacao: 'nao_deu', janelas_com_rosto: 2 })).toMatchObject({
+      texto: 'Não deu para medir este bruto: só achei rosto no lugar da webcam em 2 de 30 trechos medidos.', conferirLayout: true,
+    });
     expect(dizer({ situacao: 'nao_deu', interrompida: true }).texto).toBe('Não deu para medir este bruto: a medição não terminou.');
   });
 
@@ -131,6 +176,12 @@ describe('a linha na Pós', () => {
   it('a conferência que parou no meio oferece medir de novo', () => {
     const html = desenhar(null, { corrigido: { ...correcao, situacao: 'nao_deu', interrompida: true } });
     expect(html).toContain('Medir de novo');
+  });
+
+  it('o bruto curto diz por que não oferece medir', () => {
+    const html = desenhar(parecer({ pode_medir: false, curto_para_medir: true }));
+    expect(html).toContain('Com menos de 3 minutos, não dá para medir este bruto.');
+    expect(html).not.toContain('Medir este bruto');
   });
 
   it('sem bruto não há parecer', () => {

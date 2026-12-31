@@ -14,20 +14,27 @@ from typing import Any
 from app.core.logging import operational_error, operational_info
 from app.database import AsyncSessionLocal
 from app.domain.compartilhado.erros import NaoEncontrado, PedidoInvalido
-from app.domain.projeto.conferencia_do_bruto import Conferencia, Situacao
+from app.domain.projeto.conferencia_do_bruto import JANELAS_MINIMAS, Conferencia, Situacao
 from app.domain.projeto.parecer_da_sincronia import (
     Base,
     RegistroDoBruto,
     concluir_a_base,
+    explicar_a_falta_de_sinal,
     obter_o_maior_atraso,
 )
+from app.domain.projeto.sincronia_da_live import DURACAO_DA_JANELA_SEG
 from app.infrastructure import trechos_do_bruto
 from app.infrastructure.ffmpeg_runner import probe_duracao
 from app.models import Corte, Projeto
 from app.services import conferencia_do_bruto
 from app.services.bruto_defasado import sincronia_ficou_para_tras
+from app.services.conferencia_do_bruto import MedicaoDosPedacos
 from app.services.fala_do_bruto import bruto_em_disco, ler_fala
-from app.services.sincronia_do_bruto import listar_correcao_da_webcam
+from app.services.sincronia_da_live import obter_layout_da_live, webcam_da_live_mudou
+from app.services.sincronia_do_bruto import (
+    listar_correcao_da_webcam,
+    obter_recortes_das_camadas,
+)
 from app.services.sincronia_por_parte import _ler_medida
 from app.services.tasks import fire_and_forget
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -46,11 +53,32 @@ async def obter_parecer(corte_id: str) -> dict[str, Any] | None:
         parecer = _montar(corte, projeto, bruto)
         if parecer["trecho_seg"] is None:
             parecer["trecho_seg"] = _achar_a_fala_mais_longa(await ler_fala(db, corte))
+        falta = await _explicar_o_sem_sinal(corte, projeto, bruto, parecer["base"])
     trechos = trechos_do_bruto.ler_trechos(bruto) or []
     na_live = conferencia_do_bruto._achar_na_live(
         parecer["trecho_seg"], trechos, corte.duracao_clip_seg
     )
-    return {**parecer, "trecho_na_live_seg": na_live}
+    return {**parecer, "trecho_na_live_seg": na_live, "falta_de_sinal": falta}
+
+
+async def _explicar_o_sem_sinal(
+    corte: Corte, projeto: Projeto, bruto: Path, base: Base
+) -> dict[str, Any] | None:
+    """Por que a live ficou sem sinal, com os números, e se a webcam está noutro lugar agora."""
+    medida = _ler_medida(projeto)
+    if base != Base.SEM_SINAL or medida is None:
+        return None
+    webcam = medida["camadas"]["webcam"]
+    na_live = obter_layout_da_live(projeto)["compartilhada"]["crop_facecam"]
+    no_corte = obter_recortes_das_camadas(corte, projeto)["webcam"]
+    return {
+        "motivo": explicar_a_falta_de_sinal(webcam),
+        "janelas_com_rosto": webcam["janelas_com_rosto"],
+        "janelas_medidas": webcam["janelas_medidas"],
+        "webcam_da_live_mudou": await webcam_da_live_mudou(projeto, medida, bruto),
+        # A live é medida no lugar da live; medir o bruto usa o deste corte.
+        "corte_tem_outro_lugar": no_corte != na_live,
+    }
 
 
 async def medir_o_bruto(corte_id: str) -> dict[str, Any] | None:
@@ -67,7 +95,9 @@ async def medir_o_bruto(corte_id: str) -> dict[str, Any] | None:
         da_correcao = parecer["base"] == Base.CORRIGIDO and parecer["medicao"] is not None
         if medir and not da_correcao:
             _em_voo.add(em_voo)
-            corte.medicao_do_bruto = _gravar(bruto.name, Conferencia(Situacao.CONFERINDO))
+            webcam = obter_recortes_das_camadas(corte, projeto)["webcam"]
+            medindo = MedicaoDosPedacos(Conferencia(Situacao.CONFERINDO), None, 0, 0)
+            corte.medicao_do_bruto = _gravar(bruto, webcam, medindo)
     if medir and da_correcao:
         await conferencia_do_bruto.conferir_de_novo(corte_id)
     elif medir:
@@ -98,15 +128,18 @@ def _montar(corte: Corte, projeto: Projeto, bruto: Path) -> dict[str, Any]:
         Base.SEM_A_CORRECAO: corrige_ms,
         Base.NAO_MEXEU: medido_ms,
     }.get(base, 0)
-    medicao = _ler_medicao(corte, bruto, base)
+    medicao = _ler_medicao(corte, projeto, bruto, base)
+    # Menos janelas do que a conta pede: medir daria sempre "não deu".
+    curto = 0 < (corte.duracao_clip_seg or 0) < JANELAS_MINIMAS * DURACAO_DA_JANELA_SEG
+    mede = base not in (Base.MONTADO, Base.A_MAO_PENDENTE)
     return {
         "base": base,
         "atraso_ms": atraso_ms,
         "medicao": medicao,
         "trecho_seg": medicao.pop("trecho_seg") if medicao else None,
         # No vídeo montado cada passagem tem a câmera num lugar, e a medida supõe um só.
-        "pode_medir": base not in (Base.MONTADO, Base.A_MAO_PENDENTE)
-        and (medicao is None or medicao["interrompida"]),
+        "pode_medir": mede and not curto and (medicao is None or medicao["interrompida"]),
+        "curto_para_medir": mede and curto and medicao is None,
     }
 
 
@@ -141,37 +174,44 @@ def _obter_o_atraso_da_montagem(projeto: Projeto, trechos: list[tuple[float, flo
     return max(nos_trechos, key=abs, default=0)
 
 
-def _ler_medicao(corte: Corte, bruto: Path, base: Base) -> dict[str, Any] | None:
+def _ler_medicao(corte: Corte, projeto: Projeto, bruto: Path, base: Base) -> dict[str, Any] | None:
     """A medição deste bruto: a que segue a correção sozinha ou a que o operador pediu."""
     da_correcao = conferencia_do_bruto.descrever(corte) if base == Base.CORRIGIDO else None
-    medida = da_correcao or _ler_a_pedida(corte, bruto)
+    medida = da_correcao or _ler_a_pedida(corte, projeto, bruto)
     if medida is None:
         return None
-    return {k: medida[k] for k in ("situacao", "sobra_ms", "interrompida", "trecho_seg")}
+    campos = ("situacao", "sobra_ms", "interrompida", "trecho_seg")
+    contagem = {k: medida.get(k) for k in ("janelas_com_rosto", "janelas_medidas")}
+    return {k: medida[k] for k in campos} | contagem
 
 
-def _ler_a_pedida(corte: Corte, bruto: Path) -> dict[str, Any] | None:
+def _ler_a_pedida(corte: Corte, projeto: Projeto, bruto: Path) -> dict[str, Any] | None:
     gravada = json.loads(corte.medicao_do_bruto or "null")
     if gravada is None or gravada["bruto"] != bruto.name:
         return None
     if gravada["situacao"] == Situacao.CONFERINDO and (corte.id, bruto.name) not in _em_voo:
         gravada |= {"situacao": Situacao.NAO_DEU, "interrompida": True}
-    return gravada
+    # Não deu com a webcam noutro lugar: no de agora, medir pode dar certo.
+    mudou = gravada["webcam"] != obter_recortes_das_camadas(corte, projeto)["webcam"]
+    return None if mudou and gravada["situacao"] == Situacao.NAO_DEU else gravada
 
 
 def _gravar(
-    bruto: str,
-    conferencia: Conferencia,
-    trecho_seg: float | None = None,
+    bruto: Path,
+    webcam: dict[str, Any],
+    medicao: MedicaoDosPedacos,
     *,
     interrompida: bool = False,
 ) -> str:
     return json.dumps(
         {
-            "bruto": bruto,
-            "situacao": conferencia.situacao,
-            "sobra_ms": conferencia.sobra_ms,
-            "trecho_seg": trecho_seg,
+            "bruto": bruto.name,
+            "webcam": webcam,
+            "situacao": medicao.conferencia.situacao,
+            "sobra_ms": medicao.conferencia.sobra_ms,
+            "trecho_seg": medicao.trecho_seg,
+            "janelas_com_rosto": medicao.janelas_com_rosto,
+            "janelas_medidas": medicao.janelas_medidas,
             "interrompida": interrompida,
         }
     )
@@ -185,29 +225,25 @@ async def _medir_e_soltar(corte: Corte, projeto: Projeto, bruto: Path) -> None:
 
 
 async def _medir(corte: Corte, projeto: Projeto, bruto: Path) -> None:
-    trecho_seg = None
+    webcam = obter_recortes_das_camadas(corte, projeto)["webcam"]
     interrompida = False
     try:
         duracao = corte.duracao_clip_seg or await probe_duracao(bruto) or 0.0
-        conferencia, trecho_seg = await conferencia_do_bruto.medir_pedacos(
-            bruto, corte, projeto, [(0.0, duracao)]
-        )
+        medicao = await conferencia_do_bruto.medir_pedacos(bruto, corte, projeto, [(0.0, duracao)])
     except Exception as exc:  # noqa: BLE001 — o bruto está pronto; só não se sabe se ficou bom
         operational_error("SINCRONIA", f"corte {corte.id[:8]}: bruto sem medição: {exc}")
-        conferencia = Conferencia(Situacao.NAO_DEU)
+        medicao = MedicaoDosPedacos(Conferencia(Situacao.NAO_DEU), None, 0, 0)
         interrompida = True
     async with AsyncSessionLocal() as db, db.begin():
         agora = await db.get(Corte, corte.id)
         # Refeito enquanto se media: esta medição é do bruto anterior.
         if agora is None or Path(agora.arquivo_clip_path or "").name != bruto.name:
             return
-        agora.medicao_do_bruto = _gravar(
-            bruto.name, conferencia, trecho_seg, interrompida=interrompida
-        )
+        agora.medicao_do_bruto = _gravar(bruto, webcam, medicao, interrompida=interrompida)
     operational_info(
         "SINCRONIA",
-        f"corte {corte.id[:8]}: medido a pedido, {conferencia.situacao} "
-        f"(sobra {conferencia.sobra_ms:+d} ms)",
+        f"corte {corte.id[:8]}: medido a pedido, {medicao.conferencia.situacao} "
+        f"(sobra {medicao.conferencia.sobra_ms:+d} ms)",
     )
 
 

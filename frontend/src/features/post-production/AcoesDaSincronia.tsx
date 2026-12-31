@@ -13,16 +13,24 @@ interface Props {
   /** O texto do botão de medir. Sem ele, medir não acrescentaria nada. */
   medir?: string;
   onRegerar?: () => void;
+  onConferirLayout?: () => void;
+  curtoParaMedir?: boolean;
 }
 
 /** RN-56: o que o operador pode fazer com a sincronia deste bruto. */
-export function AcoesDaSincronia({ projetoId, corteId, trechoNaLiveSeg, onTocar, medir, onRegerar }: Props) {
+export function AcoesDaSincronia({ projetoId, corteId, trechoNaLiveSeg, onTocar, medir, onRegerar, onConferirLayout, curtoParaMedir }: Props) {
   return (
     <>
       {onRegerar ? (
         <Button type="button" variant="secundario" size="pq" onClick={onRegerar}>
           <Icon name="scissors" />
           Regerar bruto
+        </Button>
+      ) : null}
+      {onConferirLayout ? (
+        <Button type="button" variant="secundario" size="pq" onClick={onConferirLayout}>
+          <Icon name="monitor" />
+          Conferir o layout
         </Button>
       ) : null}
       <Button type="button" variant="secundario" size="pq" onClick={onTocar}>
@@ -33,6 +41,7 @@ export function AcoesDaSincronia({ projetoId, corteId, trechoNaLiveSeg, onTocar,
       <LinkDeAcao asChild className="text-pequeno">
         <Link to={somDoCortePath(projetoId, corteId, trechoNaLiveSeg ?? undefined)}>Acertar à mão</Link>
       </LinkDeAcao>
+      {curtoParaMedir ? <span className="text-fg-3">Com menos de 3 minutos, não dá para medir este bruto.</span> : null}
     </>
   );
 }

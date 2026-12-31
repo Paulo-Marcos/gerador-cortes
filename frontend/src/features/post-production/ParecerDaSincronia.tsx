@@ -1,14 +1,15 @@
 import { useId, useState, type RefObject } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { LinkDeAcao } from '@/components/ui/link-de-acao';
-import { sincroniaPorParteApi } from '@/features/editor/api/sincroniaPorParte';
+import { chaveDoParecer, sincroniaPorParteApi } from '@/features/editor/api/sincroniaPorParte';
 import type { PlayerHandle } from '@/features/editor/fase1/PlayerPanel';
+import { abrirAbaDeLayout } from '@/features/editor/fase2/useAbaDireita';
 import { Icon } from '@/upgrade/Icon';
 import type { Corte } from '@/types/models';
 import { AcoesDaSincronia } from './AcoesDaSincronia';
 import { CorrecaoDoBruto } from './CorrecaoDoBruto';
 import { dizerParecer } from './dizerParecer';
-import { chaveDoParecer, esperarAMedicao } from './useMedirBruto';
+import { esperarAMedicao } from './useMedirBruto';
 
 const ICONE = {
   espera: { nome: 'loader', cor: 'text-fg-3 animate-spin motion-reduce:animate-none' },
@@ -48,7 +49,7 @@ function LinhaDoParecer({ projetoId, corte, statusDoBruto, playerRef, onRegerarB
   const { data, isError, refetch } = useQuery({
     queryKey: [...chaveDoParecer(corte.id), statusDoBruto] as const,
     queryFn: () => sincroniaPorParteApi.parecer(corte.id),
-    // O acerto à mão muda na tela de corte, e a volta de lá tem de vê-lo.
+    // O acerto à mão muda na tela de corte: a volta tem de vê-lo. O layout, quem salva avisa.
     refetchOnMount: 'always',
     refetchInterval: (consulta) => esperarAMedicao(consulta.state.data?.medicao?.situacao),
   });
@@ -65,7 +66,7 @@ function LinhaDoParecer({ projetoId, corte, statusDoBruto, playerRef, onRegerarB
   }
   if (!data) return null;
 
-  const { texto, tom, pedeDecisao, regerar } = dizerParecer(data);
+  const { texto, tom, pedeDecisao, regerar, conferirLayout } = dizerParecer(data);
   const destaque = pedeDecisao && corte.cenas_validadas !== 1;
   const icone = ICONE[tom];
   const tocar = () => {
@@ -74,8 +75,10 @@ function LinhaDoParecer({ projetoId, corte, statusDoBruto, playerRef, onRegerarB
   };
   return (
     <Linha destaque={destaque}>
-      <Icon name={icone.nome} className={`flex-none ${icone.cor}`} />
-      <p role="status" className={destaque ? 'm-0 min-w-0 flex-1 basis-64' : 'm-0 min-w-0'}>{texto}</p>
+      <div className={`flex min-w-0 items-center gap-3 ${destaque ? 'flex-1 basis-64' : ''}`}>
+        <Icon name={icone.nome} className={`flex-none ${icone.cor}`} />
+        <p role="status" className="m-0 min-w-0">{texto}</p>
+      </div>
       {destaque ? null : (
         <LinkDeAcao
           className="text-pequeno"
@@ -92,6 +95,8 @@ function LinhaDoParecer({ projetoId, corte, statusDoBruto, playerRef, onRegerarB
           corteId={corte.id}
           trechoNaLiveSeg={data.trecho_na_live_seg}
           onTocar={tocar}
+          curtoParaMedir={data.curto_para_medir}
+          onConferirLayout={conferirLayout ? abrirAbaDeLayout : undefined}
           onRegerar={regerar ? onRegerarBruto : undefined}
           medir={data.pode_medir ? (data.medicao ? 'Medir de novo' : 'Medir este bruto') : undefined}
         />

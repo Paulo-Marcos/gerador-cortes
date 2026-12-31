@@ -8518,6 +8518,25 @@ export interface components {
             };
         };
         /**
+         * FaltaDeSinal
+         * @description Por que a medida da live não conseguiu comparar a boca com a voz.
+         */
+        FaltaDeSinal: {
+            /** Corte Tem Outro Lugar */
+            corte_tem_outro_lugar: boolean;
+            /** Janelas Com Rosto */
+            janelas_com_rosto: number;
+            /** Janelas Medidas */
+            janelas_medidas: number;
+            /**
+             * Motivo
+             * @enum {string}
+             */
+            motivo: "live_curta" | "pouco_rosto" | "sem_par" | "instavel";
+            /** Webcam Da Live Mudou */
+            webcam_da_live_mudou: boolean;
+        };
+        /**
          * FasesDoPipeline
          * @description Quais fases do render já têm artefato aproveitável em disco.
          */
@@ -9685,6 +9704,10 @@ export interface components {
         MedicaoDoBruto: {
             /** Interrompida */
             interrompida: boolean;
+            /** Janelas Com Rosto */
+            janelas_com_rosto: number | null;
+            /** Janelas Medidas */
+            janelas_medidas: number | null;
             /**
              * Situacao
              * @enum {string}
@@ -10287,6 +10310,9 @@ export interface components {
              * @enum {string}
              */
             base: "a_mao_pendente" | "corrigido" | "a_mao" | "montado" | "antigo" | "sem_a_correcao" | "sem_medida" | "sem_sinal" | "nao_mexeu" | "sem_atraso";
+            /** Curto Para Medir */
+            curto_para_medir: boolean;
+            falta_de_sinal: components["schemas"]["FaltaDeSinal"] | null;
             medicao: components["schemas"]["MedicaoDoBruto"] | null;
             /** Pode Medir */
             pode_medir: boolean;

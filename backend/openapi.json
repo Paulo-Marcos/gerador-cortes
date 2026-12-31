@@ -6254,6 +6254,46 @@
         "title": "FalantesResponse",
         "type": "object"
       },
+      "FaltaDeSinal": {
+        "description": "Por que a medida da live não conseguiu comparar a boca com a voz.",
+        "properties": {
+          "corte_tem_outro_lugar": {
+            "title": "Corte Tem Outro Lugar",
+            "type": "boolean"
+          },
+          "janelas_com_rosto": {
+            "title": "Janelas Com Rosto",
+            "type": "integer"
+          },
+          "janelas_medidas": {
+            "title": "Janelas Medidas",
+            "type": "integer"
+          },
+          "motivo": {
+            "enum": [
+              "live_curta",
+              "pouco_rosto",
+              "sem_par",
+              "instavel"
+            ],
+            "title": "Motivo",
+            "type": "string"
+          },
+          "webcam_da_live_mudou": {
+            "title": "Webcam Da Live Mudou",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "motivo",
+          "janelas_com_rosto",
+          "janelas_medidas",
+          "webcam_da_live_mudou",
+          "corte_tem_outro_lugar"
+        ],
+        "title": "FaltaDeSinal",
+        "type": "object"
+      },
       "FasesDoPipeline": {
         "description": "Quais fases do render já têm artefato aproveitável em disco.",
         "properties": {
@@ -9192,6 +9232,28 @@
             "title": "Interrompida",
             "type": "boolean"
           },
+          "janelas_com_rosto": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Janelas Com Rosto"
+          },
+          "janelas_medidas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Janelas Medidas"
+          },
           "situacao": {
             "enum": [
               "conferindo",
@@ -9210,7 +9272,9 @@
         "required": [
           "situacao",
           "sobra_ms",
-          "interrompida"
+          "interrompida",
+          "janelas_com_rosto",
+          "janelas_medidas"
         ],
         "title": "MedicaoDoBruto",
         "type": "object"
@@ -10762,6 +10826,20 @@
             "title": "Base",
             "type": "string"
           },
+          "curto_para_medir": {
+            "title": "Curto Para Medir",
+            "type": "boolean"
+          },
+          "falta_de_sinal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FaltaDeSinal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "medicao": {
             "anyOf": [
               {
@@ -10797,6 +10875,8 @@
           "atraso_ms",
           "medicao",
           "pode_medir",
+          "curto_para_medir",
+          "falta_de_sinal",
           "trecho_seg",
           "trecho_na_live_seg"
         ],

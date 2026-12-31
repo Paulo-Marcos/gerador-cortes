@@ -11,9 +11,10 @@ from unittest.mock import AsyncMock
 import pytest
 from app.domain.compartilhado.erros import NaoEncontrado, PedidoInvalido
 from app.infrastructure import trechos_do_bruto
-from app.models import Projeto
+from app.models import Corte, Projeto
 from app.services import conferencia_do_bruto as do_bruto
 from app.services import parecer_da_sincronia as parecer
+from app.services import sincronia_da_live as da_live
 from app.services.fala_do_bruto import bruto_em_disco
 from app.services.sincronia_da_live import VERSAO
 
@@ -30,14 +31,15 @@ class Mesa(Conferidor):
     def __init__(self, bancada, monkeypatch):
         super().__init__(bancada, monkeypatch)
         monkeypatch.setattr(parecer, "AsyncSessionLocal", bancada.sessoes)
-        monkeypatch.setattr(parecer, "probe_duracao", AsyncMock(return_value=100.0))
+        monkeypatch.setattr(parecer, "probe_duracao", AsyncMock(return_value=200.0))
         monkeypatch.setattr(
             parecer, "fire_and_forget", lambda coro, name: self.tarefas.append(coro)
         )
 
     async def medir_a_live(self, atraso_ms=0, *, conclusiva=True, **webcam):
         medida = _da_live(atraso_ms, conclusiva=conclusiva) | {"versao": VERSAO}
-        medida["camadas"]["webcam"] |= {"atraso_normal_ms": atraso_ms} | webcam
+        contagem = {"janelas_medidas": 160, "janelas_com_rosto": 100}
+        medida["camadas"]["webcam"] |= {"atraso_normal_ms": atraso_ms} | contagem | webcam
         await self.no_projeto(sincronia_da_live=json.dumps(medida))
 
     async def no_projeto(self, **campos):
@@ -81,6 +83,60 @@ async def test_todo_bruto_sem_correcao_tem_parecer(mesa):
         # Ninguém mediu o bruto: nada aqui pode dizer que ele ficou no tempo.
         assert (lido["medicao"], lido["pode_medir"]) == (None, True)
     assert mesa.tarefas == []
+
+
+async def test_a_live_sem_sinal_diz_por_que(mesa, monkeypatch):
+    monkeypatch.setattr(da_live, "probe_resolucao", AsyncMock(return_value=(1920, 1080)))
+    await mesa.gerar()
+    # O recorte da webcam que a live usa hoje, em pixels.
+    async with mesa.b.sessoes() as db:
+        layout = da_live.obter_layout_da_live(await db.get_one(Projeto, "p1"))
+    caixa = await da_live._caixa_da_webcam(layout, await mesa.bruto())
+    contagem = {"janelas_medidas": 160, "janelas_com_rosto": 9}
+    await mesa.medir_a_live(0, conclusiva=False, caixa=caixa, **contagem)
+    falta = (await mesa.ler())["falta_de_sinal"]
+    assert falta == contagem | {
+        "motivo": "pouco_rosto",
+        "webcam_da_live_mudou": False,
+        "corte_tem_outro_lugar": False,
+    }
+
+    # O corte com a webcam noutro lugar: a live foi medida no lugar da live.
+    outra = {"x": 10, "y": 20, "w": 300, "h": 200}
+    await mesa.b.editar(layout_youtube={"compartilhada": {"crop_facecam": outra}})
+    falta = (await mesa.ler())["falta_de_sinal"]
+    assert (falta["corte_tem_outro_lugar"], falta["webcam_da_live_mudou"]) == (True, False)
+
+    # Corrigido no padrão da live: o próximo bruto mede a live de novo.
+    padrao = json.dumps({"compartilhada": {"crop_facecam": outra}})
+    await mesa.no_projeto(layout_youtube_padrao=padrao)
+    falta = (await mesa.ler())["falta_de_sinal"]
+    assert (falta["corte_tem_outro_lugar"], falta["webcam_da_live_mudou"]) == (False, True)
+
+
+async def test_o_bruto_curto_nao_oferece_a_medicao_que_nunca_daria_certo(mesa):
+    await mesa.gerar()
+    assert (await mesa.ler())["curto_para_medir"] is False
+    async with mesa.b.sessoes() as db, db.begin():
+        (await db.get_one(Corte, "c1")).duracao_clip_seg = 179.0
+    lido = await mesa.ler()
+    assert (lido["curto_para_medir"], lido["pode_medir"]) == (True, False)
+
+
+async def test_a_medicao_que_nao_deu_pode_ser_refeita_com_a_webcam_noutro_lugar(mesa):
+    await mesa.gerar()
+    mesa.janelas = _live(0, 1, quantas=3)
+    await parecer.medir_o_bruto("c1")
+    lido = (await mesa.terminar())["medicao"]
+    assert (lido["situacao"], lido["janelas_com_rosto"], lido["janelas_medidas"]) == (
+        "nao_deu",
+        3,
+        10,
+    )
+    outra = {"x": 10, "y": 20, "w": 300, "h": 200}
+    await mesa.b.editar(layout_youtube={"compartilhada": {"crop_facecam": outra}})
+    lido = await mesa.ler()
+    assert (lido["medicao"], lido["pode_medir"]) == (None, True)
 
 
 async def test_o_degrau_fora_do_corte_nao_conta(mesa):
@@ -149,7 +205,7 @@ async def test_medir_a_pedido_olha_o_bruto_inteiro_e_guarda(mesa, lag, situacao)
     assert len(mesa.tarefas) == 1
 
     lido = await mesa.terminar()
-    assert mesa.instantes == [0.0, 20.0, 40.0, 60.0, 80.0]
+    assert mesa.instantes == [20.0 * i for i in range(10)]
     assert (lido["medicao"]["situacao"], lido["medicao"]["interrompida"]) == (situacao, False)
     # Medir o mesmo arquivo de novo daria o mesmo.
     assert lido["pode_medir"] is False

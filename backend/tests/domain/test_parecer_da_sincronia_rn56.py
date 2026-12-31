@@ -5,8 +5,10 @@ from dataclasses import replace
 import pytest
 from app.domain.projeto.parecer_da_sincronia import (
     Base,
+    Motivo,
     RegistroDoBruto,
     concluir_a_base,
+    explicar_a_falta_de_sinal,
     obter_o_maior_atraso,
 )
 
@@ -82,3 +84,25 @@ def test_o_atraso_deste_bruto_e_o_dos_trechos_dele():
     assert obter_o_maior_atraso(_webcam(250), [(0.0, 50.0)]) == 250
     assert obter_o_maior_atraso(_webcam(250, conclusiva=False), [(0.0, 50.0)]) == 0
     assert obter_o_maior_atraso(None, [(0.0, 50.0)]) == 0
+
+
+@pytest.mark.parametrize(
+    ("com_rosto", "medidas", "conclusiva", "motivo"),
+    [
+        (0, 160, False, Motivo.POUCO_ROSTO),
+        (39, 160, False, Motivo.POUCO_ROSTO),
+        (40, 160, False, Motivo.SEM_PAR),
+        # Um bloco da medida precisa de 12 janelas com rosto, seja qual for a proporção.
+        (11, 20, False, Motivo.POUCO_ROSTO),
+        (11, 11, False, Motivo.LIVE_CURTA),
+        (100, 160, True, Motivo.INSTAVEL),
+    ],
+)
+def test_o_motivo_da_falta_de_sinal_sai_dos_numeros_da_medida(
+    com_rosto, medidas, conclusiva, motivo
+):
+    webcam = _webcam(conclusiva=conclusiva) | {
+        "janelas_com_rosto": com_rosto,
+        "janelas_medidas": medidas,
+    }
+    assert explicar_a_falta_de_sinal(webcam) is motivo

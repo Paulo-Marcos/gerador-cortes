@@ -1,5 +1,8 @@
 import { api, dados } from '@/shared/api';
 
+/** RN-56: o parecer depende de onde está a webcam. Quem salva o layout o invalida; sem corte, o de todos. */
+export const chaveDoParecer = (corteId?: string) => ['parecer-da-sincronia', ...(corteId ? [corteId] : [])];
+
 // RN-64: o que a medida automática achou neste corte. As partes ajustadas à mão viajam
 // no próprio corte (`sincronia_por_parte`).
 export const sincroniaPorParteApi = {

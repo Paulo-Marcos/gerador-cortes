@@ -85,6 +85,20 @@ class MedicaoDoBruto(RespostaApi):
     situacao: Literal["conferindo", "no_tempo", "fora", "nao_deu"]
     sobra_ms: int
     interrompida: bool
+    # Só na medição a pedido: em quantas janelas havia rosto no lugar da webcam.
+    janelas_com_rosto: int | None
+    janelas_medidas: int | None
+
+
+class FaltaDeSinal(RespostaApi):
+    """Por que a medida da live não conseguiu comparar a boca com a voz."""
+
+    motivo: Literal["live_curta", "pouco_rosto", "sem_par", "instavel"]
+    janelas_com_rosto: int
+    janelas_medidas: int
+    # O recorte da webcam da live não é mais o que se mediu: o próximo bruto mede de novo.
+    webcam_da_live_mudou: bool
+    corte_tem_outro_lugar: bool
 
 
 class ParecerDaSincronia(RespostaApi):
@@ -107,6 +121,8 @@ class ParecerDaSincronia(RespostaApi):
     # Só ela sustenta "no tempo": mede a boca e a voz no próprio bruto.
     medicao: MedicaoDoBruto | None
     pode_medir: bool
+    curto_para_medir: bool
+    falta_de_sinal: FaltaDeSinal | None
     trecho_seg: float
     trecho_na_live_seg: float | None
 
