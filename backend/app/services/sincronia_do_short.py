@@ -37,13 +37,13 @@ from app.models import Corte, Projeto, Short, StatusShort
 from app.services.fala_do_bruto import bruto_em_disco
 from app.services.shorts_do_bruto import janelas_de, ler_bruto
 from app.services.shorts_progress import ShortsProgress
-from app.services.sincronia_da_live import obter_medida_em_dia
+from app.services.sincronia_da_live import ler_medida, obter_medida_em_dia
 from app.services.sincronia_do_bruto import (
     ler_partes_do_corte,
     listar_atrasos_da_webcam,
     obter_recortes_das_camadas,
 )
-from app.services.sincronia_por_parte import _em_fracoes, _ler_medida
+from app.services.sincronia_por_parte import _em_fracoes
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -102,7 +102,7 @@ async def medir_a_live_se_preciso(short_id: str) -> None:
 async def preparar_imagem(db: AsyncSession, short_id: str, bruto: Resolucao) -> ImagemDoShort:
     """O ajuste com que este short sai."""
     short, corte, projeto = await _ler(db, short_id)
-    plano = _planejar(short, corte, projeto, _ler_medida(projeto))
+    plano = _planejar(short, corte, projeto, ler_medida(projeto))
     if plano.situacao is Situacao.SEM_MEDIDA:
         # Com a live em disco, `medir_a_live_se_preciso` acabou de tentar.
         plano = PlanoAutomatico(Situacao.FALHOU)
@@ -303,7 +303,7 @@ def ler_do_video(short: Short) -> dict[str, Any] | None:
 
 
 def _descrever(short: Short, corte: Corte, projeto: Projeto) -> dict[str, Any]:
-    plano = _planejar(short, corte, projeto, _ler_medida(projeto))
+    plano = _planejar(short, corte, projeto, ler_medida(projeto))
     agora = _descrever_como_sai(short, plano, _o_que_se_aplica(short, plano))
     do_video = ler_do_video(short) if short.arquivo_short_path else None
     return {

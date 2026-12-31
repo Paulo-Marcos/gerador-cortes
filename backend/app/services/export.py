@@ -41,11 +41,11 @@ from app.services.bruto_progress import BrutoProgress
 from app.services.cenas_da_cadeia import gerar_cenas_da_cadeia
 from app.services.cenas_em_geracao import ReservaDeCenas, recusa_ao_bruto, reservar
 from app.services.ciclo_de_vida import marcar_corte
-from app.services.conferencia_do_bruto import conferir_o_bruto
 from app.services.export_bruto import _ExportBrutoMixin
 from app.services.export_bulk_queue import _ExportBulkQueueMixin
 from app.services.export_processamento import _ExportProcessamentoMixin
 from app.services.log_do_bruto import registrar_pipeline, registrar_segmentos
+from app.services.parecer_da_sincronia import medir_o_bruto_novo
 from app.services.pasta_de_rerender import pasta_de_rerender
 from app.services.sincronia_do_bruto import preparar_remendo_da_webcam, registrar_o_bruto
 from app.services.tasks import fire_and_forget
@@ -188,7 +188,7 @@ class ExportService(
                 _gravar_bruto_no_corte(corte, out_path, duracao_real, segmentos, remendo)
                 await db.commit()
                 _apagar_brutos_antigos(out_dir, out_path)
-            await conferir_o_bruto(corte, out_path)  # RN-56: em segundo plano
+            await medir_o_bruto_novo(corte, out_path)  # RN-56: em segundo plano
             BrutoProgress.marcar(corte_id, "render", "concluido")
 
             await _etapas_derivadas(

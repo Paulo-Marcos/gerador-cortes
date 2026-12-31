@@ -7,11 +7,13 @@ o operador acertar depois, o valor dele: é com esses quatro que se vê se o app
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 from typing import Any, NamedTuple
 
 from app.core.logging import operational_error, operational_info
+from app.core.por_loop import PorLoop
 from app.database import AsyncSessionLocal
 from app.domain.compartilhado.erros import NaoEncontrado
 from app.domain.projeto.conferencia_do_bruto import (
@@ -36,6 +38,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 # Fechar o app no meio a perde: o "conferindo" gravado sem ninguém conferindo é "não deu", e não
 # uma espera sem fim.
 _em_voo: set[tuple[str, str]] = set()
+# Um bruto de cada vez, corrigido ou não: num lote, as medições somadas disputariam a máquina
+# com o render do bruto seguinte.
+_vez_de_medir: PorLoop[asyncio.Semaphore] = PorLoop(lambda: asyncio.Semaphore(1))
 
 
 class MedicaoDosPedacos(NamedTuple):
@@ -187,15 +192,18 @@ async def _medir_o_bruto(corte: Corte, projeto: Projeto) -> MedicaoDosPedacos:
 async def medir_pedacos(
     bruto: Path, corte: Corte, projeto: Projeto, pedacos: list[tuple[float, float]]
 ) -> MedicaoDosPedacos:
-    """Boca e voz nestes pedaços do bruto, com a webcam no lugar que o layout do corte diz."""
-    resolucao = await probe_resolucao(bruto)
-    if not resolucao:
-        raise ValueError("bruto ilegível")
-    webcam = converter_caixa_em_pixels(
-        obter_recortes_das_camadas(corte, projeto)["webcam"], *resolucao
-    )
+    """Boca e voz nestes pedaços do bruto, com a webcam no lugar que o layout do corte diz.
+
+    Espera a vez: só um bruto é medido de cada vez.
+    """
     instantes = listar_janelas_do_bruto(pedacos)
-    janelas = (await _medir_camadas(bruto, instantes, {"webcam": webcam}))["webcam"]
+    recorte = obter_recortes_das_camadas(corte, projeto)["webcam"]
+    async with _vez_de_medir.obter():
+        resolucao = await probe_resolucao(bruto)
+        if not resolucao:
+            raise ValueError("bruto ilegível")
+        webcam = converter_caixa_em_pixels(recorte, *resolucao)
+        janelas = (await _medir_camadas(bruto, instantes, {"webcam": webcam}))["webcam"]
     medida = json.loads(projeto.sincronia_da_live or "null")
     normal_ms = medida["camadas"]["webcam"].get("atraso_normal_ms") if medida else None
     return MedicaoDosPedacos(
@@ -220,16 +228,22 @@ async def marcar_como_visto(corte_id: str) -> dict[str, Any] | None:
 
 async def conferir_de_novo(corte_id: str) -> None:
     """A conferência que falhou ou parou no meio, refeita a pedido do operador."""
-    async with AsyncSessionLocal() as db, db.begin():
-        corte = await _obter_corte(db, corte_id)
-        anotado = descrever(corte)
-        if anotado is None or not anotado["interrompida"]:
-            return
-        em_voo = (corte_id, anotado["bruto"])
-        _em_voo.add(em_voo)
-        gravado = _ler(corte.conferencia_do_bruto) or {}
-        de_novo = {"situacao": Situacao.CONFERINDO, "interrompida": False, "visto": False}
-        corte.conferencia_do_bruto = json.dumps(gravado | de_novo)
+    em_voo = None
+    try:
+        async with AsyncSessionLocal() as db, db.begin():
+            corte = await _obter_corte(db, corte_id)
+            anotado = descrever(corte)
+            if anotado is None or not anotado["interrompida"]:
+                return
+            em_voo = (corte_id, anotado["bruto"])
+            _em_voo.add(em_voo)
+            gravado = _ler(corte.conferencia_do_bruto) or {}
+            de_novo = {"situacao": Situacao.CONFERINDO, "interrompida": False, "visto": False}
+            corte.conferencia_do_bruto = json.dumps(gravado | de_novo)
+    except BaseException:
+        # Sem gravar não há conferência: a marca presa faria o próximo pedido não fazer nada.
+        _em_voo.discard(em_voo)
+        raise
     fire_and_forget(_conferir_e_soltar(*em_voo), name=f"sincronia-bruto-{corte_id[:8]}")
 
 
