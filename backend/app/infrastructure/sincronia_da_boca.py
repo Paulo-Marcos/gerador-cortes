@@ -35,6 +35,10 @@ Caixa = tuple[int, int, int, int]  # (x, y, largura, altura) no quadro do vídeo
 
 _TAXA_DA_VOZ = 16000
 _TIMEOUT_S = 180
+# Abaixo do normal: a medição roda ao lado do render, e usa só o processador que ele deixa
+# livre (com a mesma prioridade, um render de 31 s levou 53 s). A constante só existe no
+# Windows, onde o app roda.
+_SEM_DISPUTAR_COM_O_RENDER = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 # Abaixo de 8 acertos em 20 quadros amostrados, o "rosto" é sorte do Haar.
 _ROSTOS_MINIMOS = 8
 _AMOSTRAS_DE_ROSTO = 20
@@ -228,4 +232,10 @@ def _energia_da_voz(video: Path, inicio_seg: float) -> np.ndarray:
 def _ffmpeg(video: Path, inicio_seg: float, saida: list[str]) -> bytes:
     cmd = ["ffmpeg", "-v", "error", "-nostdin", "-ss", f"{inicio_seg:.3f}", "-i", str(video)]
     cmd += ["-t", f"{DURACAO_DA_JANELA_SEG:.3f}", *saida, "-"]
-    return subprocess.run(cmd, capture_output=True, timeout=_TIMEOUT_S, check=True).stdout
+    return subprocess.run(
+        cmd,
+        capture_output=True,
+        timeout=_TIMEOUT_S,
+        check=True,
+        creationflags=_SEM_DISPUTAR_COM_O_RENDER,
+    ).stdout

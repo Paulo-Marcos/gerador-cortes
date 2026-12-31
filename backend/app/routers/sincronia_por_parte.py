@@ -85,7 +85,7 @@ class MedicaoDoBruto(RespostaApi):
     situacao: Literal["conferindo", "no_tempo", "fora", "nao_deu"]
     sobra_ms: int
     interrompida: bool
-    # Só na medição a pedido: em quantas janelas havia rosto no lugar da webcam.
+    # Só na medição do bruto que o app não corrigiu: em quantas janelas havia rosto no lugar da webcam.
     janelas_com_rosto: int | None
     janelas_medidas: int | None
 

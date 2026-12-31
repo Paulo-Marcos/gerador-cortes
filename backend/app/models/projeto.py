@@ -186,7 +186,7 @@ class Corte(Base):
     # RN-56: a correção automática do último bruto que saiu com ela, e se ficou no tempo.
     # JSON de `services/conferencia_do_bruto`; nulo = nenhum bruto corrigido sozinho.
     conferencia_do_bruto: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
-    # RN-56: a medição que o operador pediu para o bruto que o app não corrigiu. JSON de
+    # RN-56: a medição do bruto que o app não corrigiu, sozinha ou a pedido. JSON de
     # `services/parecer_da_sincronia`; à parte, para não apagar o que a de cima já registrou.
     medicao_do_bruto: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
     youtube_video_id: Mapped[str] = mapped_column(String(50), default="")

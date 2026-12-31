@@ -110,6 +110,10 @@ function dizerAMedicao(parecer: ParecerDaSincronia, medicao: Medicao): ParecerDi
     case 'nao_deu': {
       const { motivo, conferirLayout } = explicarANaoMedicao(medicao);
       const naoDeu = `Não deu para medir este bruto: ${motivo}.`;
+      // A medição que parou no meio não traz nada de novo: vale o que a live mostrou.
+      if (daBase.conferirLayout && medicao.interrompida) return { ...daBase, texto: `${daBase.texto} ${naoDeu}` };
+      // Sem rosto na live nem no bruto: o recorte segue sendo o suspeito, e ninguém pediu esta medição.
+      if (daBase.conferirLayout && !daBase.regerar && conferirLayout) return { ...decidir(naoDeu), conferirLayout };
       // O que a live mostrou segue valendo, e regerar também. O "não sei" dela, não: a medição é mais nova.
       return daBase.pedeDecisao && (daBase.regerar || parecer.base !== 'sem_sinal')
         ? { ...daBase, texto: `${daBase.texto} ${naoDeu}`, conferirLayout }

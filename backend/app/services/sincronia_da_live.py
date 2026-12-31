@@ -204,6 +204,15 @@ def _layout_global() -> Any:
     return AppSettingsService.get().youtube_layout_padrao_global
 
 
+def ler_medida(projeto: Projeto) -> dict[str, Any] | None:
+    """A medida guardada da live; `None` sem ela, ilegível ou de versão anterior."""
+    try:
+        medida = json.loads(projeto.sincronia_da_live or "null")
+    except ValueError:
+        return None
+    return medida if medida and medida.get("versao") == VERSAO else None
+
+
 def _video_da_live(projeto: Projeto) -> Path | None:
     if not projeto.arquivo_video_path:
         return None

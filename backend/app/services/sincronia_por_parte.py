@@ -7,7 +7,6 @@ operador vê: onde a câmera ou a tela saiu de sincronia e o que o bruto faz a r
 
 from __future__ import annotations
 
-import json
 from dataclasses import asdict
 from itertools import chain, groupby
 from pathlib import Path
@@ -27,7 +26,7 @@ from app.services.export import (
     _intervalo_dentro_do_video,
     _segmentos_do_bruto,
 )
-from app.services.sincronia_da_live import VERSAO
+from app.services.sincronia_da_live import ler_medida
 from app.services.sincronia_do_bruto import (
     ler_partes_do_corte,
     listar_correcao_da_webcam,
@@ -48,7 +47,7 @@ async def obter_sincronia_do_corte(corte_id: str) -> dict[str, Any]:
         projeto = await db.get(Projeto, corte.projeto_id) if corte else None
         if corte is None or projeto is None:
             raise NaoEncontrado("Corte não encontrado")
-        medida = _ler_medida(projeto)
+        medida = ler_medida(projeto)
         automatica = _listar_correcao(corte, projeto, medida)
         return {
             "medida": _descrever_medida(medida),
@@ -128,14 +127,6 @@ def _atrasada(inicio: float, fim: float, atraso_ms: int, ja_corrige_ms: int) -> 
         "atraso_ms": atraso_ms,
         "ja_corrige_ms": ja_corrige_ms,
     }
-
-
-def _ler_medida(projeto: Projeto) -> dict[str, Any] | None:
-    try:
-        medida = json.loads(projeto.sincronia_da_live or "null")
-    except ValueError:
-        return None
-    return medida if medida and medida.get("versao") == VERSAO else None
 
 
 def _descrever_medida(medida: dict[str, Any] | None) -> str:
