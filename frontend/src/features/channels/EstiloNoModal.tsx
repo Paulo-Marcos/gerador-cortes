@@ -24,12 +24,15 @@ export function EstiloNoModal({
   alvo,
   estilo,
   origem,
+  ilegivel = false,
   onEstilo,
   acoes,
 }: {
   alvo: AlvoDoEstilo;
   estilo: EstiloDoPalco;
   origem: PalcoDoEscopo['origem'] | undefined;
+  /** A leitura do palco falhou: sem origem, a faixa não diz que ainda está carregando. */
+  ilegivel?: boolean;
   onEstilo: (estilo: EstiloDoPalco) => void;
   /** D-928: o que mais fica sempre à vista na faixa (os presets do estilo). */
   acoes?: ReactNode;
@@ -43,7 +46,7 @@ export function EstiloNoModal({
       <Icon name="layout-template" className="text-iris" />
       <span className="text-corpo text-fg">
         Estilo <strong>{nome}</strong>
-        <span className="text-fg-3"> · {origem ? ORIGEM[origem] : 'carregando…'}</span>
+        <span className="text-fg-3"> · {origem ? ORIGEM[origem] : ilegivel ? 'palco não lido' : 'carregando…'}</span>
       </span>
       {acoes}
       <div className="flex-1" />
