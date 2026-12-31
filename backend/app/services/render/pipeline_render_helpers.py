@@ -140,6 +140,12 @@ def _extras_do_fingerprint(renderer_dir: Path) -> list[Path]:
         # ele aqui, o bundle antigo seguia rodando com o CLI e o renderer novos.
         # Instalação sem lockfile continua valendo: arquivo ausente é pulado.
         renderer_dir / "package-lock.json",
+        # O lockfile é a versão DECLARADA. Entre o `git pull` e o `npm ci` ele já é
+        # o novo com o `node_modules` antigo, e o pacote montado ali ficava com a
+        # chave do novo: o CLI o recusa ("Incompatible site"). `studio-shared` entra
+        # porque é ele quem grava no pacote a versão que o CLI confere.
+        renderer_dir / "node_modules" / "remotion" / "package.json",
+        renderer_dir / "node_modules" / "@remotion" / "studio-shared" / "package.json",
         # remotion.config.ts controla o bundle (defines/DefinePlugin, ex.: o gate
         # do mascote em D-197). Fica na raiz, fora de src/, entao precisa entrar
         # no fingerprint senao editá-lo nao invalida o cache.
