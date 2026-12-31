@@ -46,20 +46,28 @@ def gravar(
     trechos: list[tuple[float, float]],
     audio_offset_ms: int = 0,
     sincronia: SincroniaAplicada | None = None,
+    editados: list[tuple[float, float]] | None = None,
 ) -> None:
     """Guarda a duração de cada trecho, na ordem em que entraram no bruto, e a sincronia
-    aplicada: a do corte pode mudar depois, e o arquivo segue com a de antes."""
+    aplicada: a do corte pode mudar depois, e o arquivo segue com a de antes.
+
+    `editados` são os trechos do corte antes do ajuste ao quadro (RN-81): é com eles que se
+    sabe se a edição mudou desde então."""
     duracoes = [round(fim - inicio, 3) for inicio, fim in trechos]
-    pares = [[round(inicio, 3), round(fim, 3)] for inicio, fim in trechos]
     escrever_json_atomico(
         arquivo_do_registro(bruto),
         {
             "duracoes": duracoes,
-            "trechos": pares,
+            "trechos": _em_pares(trechos),
+            **({"editados": _em_pares(editados)} if editados else {}),
             "audio_offset_ms": audio_offset_ms,
             **({"sincronia": asdict(sincronia)} if sincronia else {}),
         },
     )
+
+
+def _em_pares(trechos: list[tuple[float, float]]) -> list[list[float]]:
+    return [[round(inicio, 3), round(fim, 3)] for inicio, fim in trechos]
 
 
 def gravado_em(bruto: Path) -> datetime | None:
@@ -86,6 +94,15 @@ def ler_trechos(bruto: Path) -> list[tuple[float, float]] | None:
         dados = json.loads(arquivo_do_registro(bruto).read_text(encoding="utf-8"))
         return [(float(i), float(f)) for i, f in dados["trechos"]]
     except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def ler_editados(bruto: Path) -> list[tuple[float, float]] | None:
+    """Os trechos do corte quando o bruto saiu. Sem o ajuste ao quadro, são os do arquivo."""
+    try:
+        dados = json.loads(arquivo_do_registro(bruto).read_text(encoding="utf-8"))
+        return [(float(i), float(f)) for i, f in dados.get("editados") or dados["trechos"]]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
 
 

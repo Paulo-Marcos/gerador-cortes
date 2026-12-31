@@ -19,7 +19,13 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from app.domain.compartilhado.tempo_da_live import Trecho, para_bruto, para_live
+from app.domain.compartilhado.tempo_da_live import (
+    UM_QUADRO_SEG,
+    Trecho,
+    encostar_nas_emendas,
+    para_bruto,
+    para_live,
+)
 
 # A tela regrava as regiões com uma casa decimal: até aqui, é a mesma região.
 _MESMO_TEMPO_SEG = 0.06
@@ -80,18 +86,18 @@ def levar_ao_novo_bruto(
         return RegioesLevadas(regioes, presas)
     levadas, saida = [], []
     sumiram = encolheram = 0
-    for presa in presas:
-        visiveis = para_bruto(presa.live, novos)
+    postas = encostar_nas_emendas([para_bruto(p.live, novos) for p in presas], novos)
+    for presa, visiveis in zip(presas, postas, strict=True):
         levadas.append(RegiaoAncorada(presa.config, presa.live, visiveis))
         saida += [{**presa.config, "inicio": ini, "fim": fim} for ini, fim in visiveis]
         if not presa.visiveis:
             continue
         if not visiveis:
             sumiram += 1
-        elif (
-            _perdido_nas_pontas(presa.live, novos) - _perdido_nas_pontas(presa.live, antigos)
-            >= _PERDA_QUE_SE_AVISA_SEG
-        ):
+            continue
+        tocava = _sem_o_quadro_do_vizinho(presa.live, antigos)
+        perdido = _perdido_nas_pontas(tocava, novos) - _perdido_nas_pontas(tocava, antigos)
+        if perdido >= _PERDA_QUE_SE_AVISA_SEG:
             encolheram += 1
     saida.sort(key=lambda r: (r["inicio"], r["fim"]))
     return RegioesLevadas(saida, levadas, sumiram, encolheram)
@@ -125,6 +131,24 @@ def _tempos(regiao: dict[str, Any]) -> Trecho:
 
 def _config(regiao: dict[str, Any]) -> dict[str, Any]:
     return {chave: valor for chave, valor in regiao.items() if chave not in ("inicio", "fim")}
+
+
+def _sem_o_quadro_do_vizinho(live: list[Trecho], trechos: Sequence[Trecho]) -> list[Trecho]:
+    """Os intervalos sem a sobra que entra menos de um quadro no trecho de antes ou de depois.
+
+    A tela grava com uma casa decimal: a região que ia até a emenda passa dela por uns
+    milissegundos. Se eles deixam de tocar, contaria como perdido o vão inteiro até lá.
+    """
+    limpos = []
+    for ini, fim in live:
+        de, ate = ini, fim
+        for comeca, acaba in trechos:
+            if ini < comeca < fim <= comeca + UM_QUADRO_SEG:
+                ate = max((f for _, f in trechos if ini < f < comeca), default=ate)
+            if acaba - UM_QUADRO_SEG <= ini < acaba < fim:
+                de = min((i for i, _ in trechos if acaba < i < fim), default=de)
+        limpos.append((de, ate) if de < ate else (ini, fim))
+    return limpos
 
 
 def _perdido_nas_pontas(live: list[Trecho], trechos: Sequence[Trecho]) -> float:

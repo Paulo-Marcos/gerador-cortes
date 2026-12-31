@@ -249,10 +249,12 @@ def registrar_o_bruto(
     bruto: Path,
     segmentos: list[tuple[float, float]],
     remendo: RemendoDaWebcam | None,
+    editados: list[tuple[float, float]] | None = None,
 ) -> None:
     """Grava ao lado do bruto os trechos e a sincronia com que ele saiu (D-1024, RN-64)."""
-    aplicado = _descrever_o_aplicado(corte, remendo, segmentos)
-    trechos_do_bruto.gravar(bruto, segmentos, int(corte.audio_offset_ms or 0), aplicado)
+    # No tempo da edição, como as partes do corte: é com elas que ele se compara depois.
+    aplicado = _descrever_o_aplicado(corte, remendo, editados or segmentos)
+    trechos_do_bruto.gravar(bruto, segmentos, int(corte.audio_offset_ms or 0), aplicado, editados)
 
 
 def _descrever_o_aplicado(

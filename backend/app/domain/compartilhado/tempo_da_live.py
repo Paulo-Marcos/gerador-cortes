@@ -10,11 +10,14 @@ Módulo puro. Trecho é `(início, fim)` na live, na ordem em que toca no bruto.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from itertools import accumulate
 
 Trecho = tuple[float, float]
 
 # Sobra menor que isto não é cena, é um piscar (o limiar das micro-fatias do bruto).
 _VISIVEL_MINIMO_SEG = 0.1
+# O bruto é cortado em quadros inteiros (RN-81): a borda dele fica a menos que isto da edição.
+UM_QUADRO_SEG = 0.05
 # Os tempos têm três casas: abaixo disto, duas bordas são a mesma.
 _FOLGA_SEG = 0.0015
 # Duas listas de trechos: acima disto é mudança de verdade.
@@ -121,6 +124,43 @@ def para_bruto(live: Sequence[Trecho], trechos: Sequence[Trecho]) -> list[Trecho
         else:
             juntos.append((ini, fim))
     return [(round(i, 3), round(f, 3)) for i, f in juntos if f - i >= _VISIVEL_MINIMO_SEG]
+
+
+def encostar_nas_emendas(
+    postas: Sequence[Sequence[Trecho]], trechos: Sequence[Trecho]
+) -> list[list[Trecho]]:
+    """O que ia até a emenda do bruto continua indo até ela, e o que a cruzava segue inteiro.
+
+    `postas` são os intervalos de cada marcação (a região, a fatia do short) no bruto feito de
+    `trechos`. O trecho cortado em quadros inteiros pode começar ou acabar um quadro além dela:
+    esse quadro piscaria com outro layout, ou partiria em duas a marcação que cruza a emenda de
+    dois blocos. Onde outra marcação já cobre o vão, nada muda: duas regiões sobrepostas
+    tirariam a grade do caminho de pouca memória (ADR-0014).
+
+    Exemplo:
+        >>> encostar_nas_emendas([[(5.0, 9.98), (10.01, 15.0)]], [(200.0, 210.0), (100.0, 110.0)])
+        [[(5.0, 15.0)]]
+    """
+    emendas = [round(e, 3) for e in (0.0, *accumulate(fim - ini for ini, fim in trechos))]
+    todas = [posta for lista in postas for posta in lista]
+
+    def livre(de: float, ate: float) -> bool:
+        return 0 < ate - de <= UM_QUADRO_SEG and not any(
+            min(fim, ate) > max(ini, de) for ini, fim in todas
+        )
+
+    encostadas: list[list[Trecho]] = []
+    for lista in postas:
+        juntas: list[Trecho] = []
+        for ini, fim in lista:
+            de = next((e for e in emendas if livre(e, ini)), ini)
+            ate = next((e for e in emendas if livre(fim, e)), fim)
+            if juntas and abs(de - juntas[-1][1]) <= _FOLGA_SEG:
+                juntas[-1] = (juntas[-1][0], ate)
+            else:
+                juntas.append((de, ate))
+        encostadas.append(juntas)
+    return encostadas
 
 
 def _pedacos(inicio: float, fim: float, trechos: Sequence[Trecho]) -> list[Trecho]:
