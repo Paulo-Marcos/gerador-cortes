@@ -5,7 +5,7 @@ Uso, de dentro de `backend/` e pelo `.venv`:
     python dev-utils/perfis_do_navegador.py                  # só mede
     python dev-utils/perfis_do_navegador.py --limpar         # mede, limpa, mede
     python dev-utils/perfis_do_navegador.py --detalhar Default/IndexedDB
-    python dev-utils/perfis_do_navegador.py --instancia C:/PRD/gerador-cortes/instance
+    python dev-utils/perfis_do_navegador.py --instancia D:/PRD/gerador-cortes/instance
 
 Só o cache sai (ver `domain/publicacao/cache_do_perfil.py`), e só de perfil
 com o navegador fechado: o aberto aparece como `aberto` e fica como está.
