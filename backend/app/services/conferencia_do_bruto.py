@@ -235,7 +235,11 @@ async def conferir_de_novo(corte_id: str) -> None:
             anotado = descrever(corte)
             if anotado is None or not anotado["interrompida"]:
                 return
-            em_voo = (corte_id, anotado["bruto"])
+            pedida = (corte_id, anotado["bruto"])
+            # O segundo clique chega antes de o primeiro gravar: ela já está em curso.
+            if pedida in _em_voo:
+                return
+            em_voo = pedida
             _em_voo.add(em_voo)
             gravado = _ler(corte.conferencia_do_bruto) or {}
             de_novo = {"situacao": Situacao.CONFERINDO, "interrompida": False, "visto": False}

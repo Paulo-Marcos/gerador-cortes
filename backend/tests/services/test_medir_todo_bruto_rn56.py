@@ -146,7 +146,7 @@ async def _sem_remendo(*_a):
     return None
 
 
-async def _falhar(*_a):
+def _falhar(*_a):
     raise RuntimeError("cv2")
 
 
@@ -157,21 +157,45 @@ async def test_dois_pedidos_ao_mesmo_tempo_medem_uma_vez(mesa):
     assert (await mesa.ler())["medicao"]["situacao"] == "conferindo"
 
 
-@pytest.mark.parametrize(
-    ("atrasos", "coluna"), [((), "medicao_do_bruto"), ((700,), "conferencia_do_bruto")]
-)
-async def test_a_gravacao_que_falha_nao_trava_o_botao(mesa, atrasos, coluna):
-    await mesa.gerar(*atrasos)
-    if atrasos:
-        # A conferência falhou, e o operador pede de novo.
-        with pytest.MonkeyPatch.context() as mp:
-            mp.setattr(do_bruto, "_medir_camadas", _falhar)
-            await mesa.terminar()
-    with pytest.MonkeyPatch.context() as mp:
-        _ocupar_o_banco(mp, coluna)
-        with pytest.raises(OperationalError):
-            await parecer.medir_o_bruto("c1")
+async def test_dois_pedidos_ao_mesmo_tempo_refazem_a_conferencia_uma_vez(mesa, monkeypatch):
+    monkeypatch.setattr(do_bruto, "_medir_camadas", _falhar)
+    await mesa.gerar(700)
+    await mesa.terminar()
+    await asyncio.gather(*(parecer.medir_o_bruto("c1") for _ in range(4)))
+    assert len(mesa.tarefas) == 1
+
+
+async def test_a_gravacao_que_falha_nao_trava_a_medicao(mesa):
+    await mesa.gerar()
+    await _pedir_com_o_banco_ocupado("medicao_do_bruto")
     assert mesa.tarefas == []
     assert (await mesa.ler())["pode_medir"] is True
     assert (await parecer.medir_o_bruto("c1"))["medicao"]["situacao"] == "conferindo"
     assert len(mesa.tarefas) == 1
+
+
+async def test_a_gravacao_que_falha_nao_trava_a_conferencia_do_corrigido(mesa):
+    """O app fechou no meio: com a marca presa, a tela diria "conferindo" para sempre."""
+    await mesa.gerar(700)
+    await do_bruto.marcar_como_visto("c1")
+    do_bruto._em_voo.clear()
+    mesa.tarefas.pop().close()
+    await _pedir_com_o_banco_ocupado("conferencia_do_bruto")
+    assert mesa.tarefas == []
+    assert (await mesa.ler())["pode_medir"] is True
+    assert (await parecer.medir_o_bruto("c1"))["medicao"]["situacao"] == "conferindo"
+    assert len(mesa.tarefas) == 1
+
+
+async def _pedir_com_o_banco_ocupado(coluna):
+    with pytest.MonkeyPatch.context() as mp:
+        _ocupar_o_banco(mp, coluna)
+        with pytest.raises(OperationalError):
+            await parecer.medir_o_bruto("c1")
+
+
+async def test_o_corrigido_sem_a_conferencia_anotada_nao_vira_medicao(longa, monkeypatch):
+    monkeypatch.setattr(do_bruto, "_anotar", _falhar)
+    await longa.gerar(700)
+    assert longa.tarefas == []
+    assert (await longa.b.corte()).medicao_do_bruto is None
