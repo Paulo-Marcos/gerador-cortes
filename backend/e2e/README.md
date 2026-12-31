@@ -29,6 +29,7 @@ geometria e navegação, nunca imagem.
 | O corte sem palco próprio herda o da live, senão o do canal, e nada do herdado é gravado nele | Fire |
 | A frase da sincronia do short, a prévia já no tempo da voz (no bruto e no palco) e o ajuste à mão, que fica depois de recarregar | Fire, com a medida da live simulada |
 | Os cartões da coluna do Fire já abrem no lugar final: o "ajustar" não anda depois de aparecer | Fire, com os padrões da live e do canal demorando |
+| O motivo da nota do bruto toca na Pós no ponto certo do bruto, numa faixa que não cobre o vídeo, e leva à tela de corte e ao próximo | Pós e Editor, com a nota simulada |
 | A lista de assuntos da live abre no assunto do momento, e o clique leva o player até ele | Editor, com o mapa simulado |
 
 ## Rodar

@@ -28,6 +28,18 @@ export function postProductionPath(
   return `/projetos/${projetoId}/post-production?corte=${corteId}${forcePhase2 ? '&fase=2' : ''}`;
 }
 
+/** RN-80: a Pós aberta para ouvir o motivo de número `indice` (de 0) desta nota do bruto. */
+export function ouvirMotivoPath(projetoId: string, corteId: string, notaId: string, indice: number): string {
+  return `${postProductionPath(projetoId, corteId)}&nota=${notaId}&motivo=${indice}`;
+}
+
+/** O motivo que o endereço pede para ouvir; `null` sem ele ou ilegível. */
+export function motivoPedido(busca: URLSearchParams): { notaId: string; indice: number } | null {
+  const notaId = busca.get('nota');
+  const motivo = busca.get('motivo') ?? '';
+  return notaId && /^\d+$/.test(motivo) ? { notaId, indice: Number(motivo) } : null;
+}
+
 export function resolveRenderCompletionPath(params: {
   projetoId: string;
   corteId?: string;

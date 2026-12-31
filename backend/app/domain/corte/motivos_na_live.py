@@ -29,11 +29,19 @@ def ligar_a_live(apontamentos: list[dict], trechos: Sequence[Trecho]) -> list[di
     return [{**a, "live_seg": _chegada(a.get("momento"), trechos)} for a in apontamentos]
 
 
-def _chegada(momento: object, trechos: Sequence[Trecho]) -> float | None:
+def segundos_do_momento(momento: object) -> int | None:
+    """O tempo que o avaliador escreveu, em segundos; `None` sem tempo do bruto legível."""
     achado = _TEMPO.search(str(momento or ""))
     if not achado:
         return None
     segundos = 0
     for parte in achado.group().split(":"):
         segundos = segundos * 60 + int(parte)
+    return segundos
+
+
+def _chegada(momento: object, trechos: Sequence[Trecho]) -> float | None:
+    segundos = segundos_do_momento(momento)
+    if segundos is None:
+        return None
     return instante_na_live(max(segundos - _ANTECEDENCIA_SEG, 0), trechos)

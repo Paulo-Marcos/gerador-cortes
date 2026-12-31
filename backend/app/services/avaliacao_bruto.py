@@ -21,7 +21,7 @@ from datetime import UTC, datetime
 
 from app.database import AsyncSessionLocal
 from app.domain.compartilhado.provider_ia import ProviderIA
-from app.domain.compartilhado.tempo_da_live import Trecho
+from app.domain.compartilhado.tempo_da_live import Trecho, mesmos_trechos
 from app.domain.compartilhado.time_convert import seg_to_hms_short
 from app.domain.corte.arranjo_blocos import parse as parse_arranjo
 from app.domain.corte.arranjo_blocos import reconciliar, segmentos_na_ordem
@@ -37,12 +37,14 @@ from app.domain.corte.avaliacao_bruto import (
 )
 from app.domain.corte.metadado_corte import titulo_do_corte
 from app.domain.corte.motivos_na_live import ligar_a_live
+from app.domain.corte.motivos_no_bruto import ligar_ao_bruto
 from app.domain.corte.segment_calculator import normalizar_desvio
 from app.infrastructure import trechos_do_bruto
 from app.models import AvaliacaoBruto, Corte, Projeto
 from app.services.canal import editorial_scaffolds, editorial_skills, ia_por_etapa
 from app.services.claude_ia import gerar_json, modelo_usado, registrar_skill_usada, sha1_curto
 from app.services.fala_do_bruto import bruto_em_disco
+from app.services.video_da_pos import video_da_nota
 from sqlalchemy import func, select
 
 logger = logging.getLogger(__name__)
@@ -172,7 +174,7 @@ async def registrar_avaliacao(
         avaliacao.veredito,
         len(avaliacao.apontamentos),
     )
-    return _serializar(registro, do_bruto_atual=_do_bruto_atual(corte, registro))
+    return _da_ultima(registro, corte)
 
 
 @ia_por_etapa.com_troca(ia_por_etapa.Etapa.AVALIACAO_DO_BRUTO)
@@ -233,7 +235,7 @@ async def ultima_avaliacao(corte_id: str) -> dict | None:
         if registro is None:
             return None
         corte = await db.get(Corte, corte_id)
-        return _serializar(registro, do_bruto_atual=_do_bruto_atual(corte, registro))
+        return _da_ultima(registro, corte)
 
 
 async def historico(corte_id: str) -> list[dict]:
@@ -276,6 +278,22 @@ def _do_bruto_atual(corte: Corte | None, registro: AvaliacaoBruto) -> bool:
     return cortado_em is None or cortado_em <= (registro.lido_em or registro.criado_em)
 
 
+def _da_ultima(registro: AvaliacaoBruto, corte: Corte | None) -> dict:
+    """A última nota do corte, a que a tela mostra: diz também do vídeo que a Pós toca."""
+    nota = _serializar(registro)
+    da_nota = _json_lista(registro.trechos)
+    video = video_da_nota(corte, da_nota) if corte else None
+    return {
+        **nota,
+        "do_bruto_atual": _do_bruto_atual(corte, registro),
+        "apontamentos": ligar_ao_bruto(
+            nota["apontamentos"], da_nota, video.trechos if video else None
+        ),
+        "video_na_pos": video.fonte if video else None,
+        "mesmos_trechos": mesmos_trechos(video.trechos, da_nota) if video else None,
+    }
+
+
 def _json_lista(bruto: str | None) -> list:
     """Parse tolerante de coluna JSON: dado corrompido vira lista vazia."""
     try:
@@ -285,7 +303,7 @@ def _json_lista(bruto: str | None) -> list:
     return dados if isinstance(dados, list) else []
 
 
-def _serializar(registro: AvaliacaoBruto, *, do_bruto_atual: bool | None = None) -> dict:
+def _serializar(registro: AvaliacaoBruto) -> dict:
     apontamentos = ligar_a_live(_json_lista(registro.apontamentos), _json_lista(registro.trechos))
     return {
         "id": registro.id,
@@ -304,5 +322,4 @@ def _serializar(registro: AvaliacaoBruto, *, do_bruto_atual: bool | None = None)
         "removido_seg": registro.removido_seg,
         "modelo": registro.modelo or "",
         "criado_em": registro.criado_em.isoformat() if registro.criado_em else None,
-        "do_bruto_atual": do_bruto_atual,
     }

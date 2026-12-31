@@ -20,8 +20,10 @@ from typing import Literal
 
 from app.domain.compartilhado.provider_ia import ProviderIA
 from app.domain.corte.avaliacao_bruto import GRAVIDADES, VEREDITOS, tipos_disponiveis
+from app.domain.corte.motivos_no_bruto import MotivoSemTempo
 from app.routers.resposta_api import RespostaApi
 from app.services import avaliacao_bruto as avaliacao_store
+from app.services.video_da_pos import FonteDaPos
 from fastapi import APIRouter, HTTPException
 
 router = APIRouter()
@@ -47,6 +49,11 @@ class ApontamentoResponse(RespostaApi):
     # RN-80: onde o player chega na live para ouvir o motivo. `None` = o motivo não tem
     # tempo, ou a nota é de antes de se guardarem os trechos avaliados.
     live_seg: float | None = None
+    # RN-80: o ponto em si, na live e no vídeo que a Pós toca. Sem o segundo, o porquê. Só a
+    # última nota do corte os traz.
+    momento_na_live_seg: float | None = None
+    momento_no_bruto_seg: float | None = None
+    sem_momento_no_bruto: MotivoSemTempo | None = None
 
 
 class AvaliacaoBrutoResponse(RespostaApi):
@@ -66,6 +73,10 @@ class AvaliacaoBrutoResponse(RespostaApi):
     # D-1344: `False` = o bruto em disco é mais novo que esta nota, e a dele ainda vem. Só a
     # última nota do corte o diz.
     do_bruto_atual: bool | None = None
+    # RN-80: em que vídeo da Pós os motivos tocam (`None` = em nenhum que se possa garantir), e
+    # se ele tem os mesmos trechos que a nota avaliou.
+    video_na_pos: FonteDaPos | None = None
+    mesmos_trechos: bool | None = None
 
 
 class UltimaAvaliacaoBrutoResponse(RespostaApi):

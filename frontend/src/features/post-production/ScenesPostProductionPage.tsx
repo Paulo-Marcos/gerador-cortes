@@ -28,6 +28,8 @@ import { useWorkbenchQueueOptional } from '@/shared/filaGlobal/useWorkbenchQueue
 import { rotuloCurtoProjeto } from '@/shared/filaGlobal/rotulo';
 import { RenderStepsModal } from './RenderStepsModal';
 import { TopoDaPos } from './TopoDaPos';
+import { MotivoEmAvaliacao } from './MotivoEmAvaliacao';
+import { useTocarNaPos } from './useTocarNaPos';
 import { CarregandoCenas, FalhaDaPos } from './esperaDaPos';
 
 // D-599: com a casca nova quem desenha a lista de cortes, a trilha e a barra
@@ -46,7 +48,6 @@ import {
   resolverVideoFonte,
   fontesDisponiveis,
   resolverVideoFonteEfetiva,
-  type VideoFontePos,
 } from './postProductionNavigation';
 
 export function ScenesPostProductionPage() {
@@ -80,9 +81,6 @@ export function ScenesPostProductionPage() {
   // URL nova (via `key={src}` no Player) e re-fetchar o arquivo do disco.
   const [videoBust, setVideoBust] = useState<number>(() => Date.now());
   const [metadataOpen, setMetadataOpen] = useState(false);
-  // D-430: fonte do player escolhida a mao. `null` = segue o padrao
-  // bruto-first do D-368. Zerada ao trocar de corte (effect abaixo).
-  const [fonteEscolhida, setFonteEscolhida] = useState<VideoFontePos | null>(null);
   const ultimoStatusBrutoRef = useRef<string | undefined>(undefined);
   const gradeFaseRef = useRef(false);
   const brutoEmGeracaoRef = useRef(false);
@@ -168,10 +166,6 @@ export function ScenesPostProductionPage() {
     relogio.marcar(0);
   }, [payload.cenas, corteId, relogio]);
 
-  useEffect(() => {
-    setFonteEscolhida(null);
-  }, [corteId]);
-
   // D-430: `usePipelineStatus` so faz polling durante o render, entao quando a
   // regeracao do bruto termina o `fases.raw` continua `false` em cache — o
   // botao "Regerar bruto" ficava na tela e o player seguia na fonte antiga ate
@@ -226,6 +220,12 @@ export function ScenesPostProductionPage() {
       setPinnedSrc(null);
     }
   }, [renderFinalLocal, pipelineStatus.data?.running, renderFinal.isPending]);
+
+  const { fonteEscolhida, tocar } = useTocarNaPos({
+    corteId, playerRef, fases: pipelineStatus.data?.fases,
+    soltarVideo: () => setPinnedSrc(null),
+    aoFaltarVideo: () => notifyToast('O vídeo desta nota não está mais no disco.', { tone: 'error' }),
+  });
 
   const seekRelativo = (delta: number) => {
     const player = playerRef.current;
@@ -300,7 +300,7 @@ export function ScenesPostProductionPage() {
   // enquanto o clip_raw existe no disco (`fases.raw`), o player mostra o BRUTO.
   // `!== false` mantem o bruto como padrao enquanto o pipelineStatus nao
   // carregou, pra nao piscar graded antes do primeiro fetch.
-  // D-430: o usuario pode sobrepor esse padrao pelo seletor de fonte; a escolha
+  // RN-80: ouvir um motivo da nota escolhe o video de que o tempo dele e; a escolha
   // so vale enquanto a fonte existir (`resolverVideoFonteEfetiva`).
   const exportEntry = exportStatusQ.data?.cortes.find((c) => c.corte_id === corte.id);
   const videoPronto = Boolean(pipelineStatus.data?.fases?.encode ?? exportEntry?.video_pronto);
@@ -451,6 +451,7 @@ export function ScenesPostProductionPage() {
           />
         )}
 
+        <MotivoEmAvaliacao projetoId={projetoId} corteId={corte.id} pronto={!pipelineStatus.isPending} onTocar={tocar} onPausar={() => playerRef.current?.pause()} />
         <div className="min-h-0 flex-1">
           <EditorFase2
             videoSrc={videoSrcEstavel}

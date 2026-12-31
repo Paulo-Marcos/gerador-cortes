@@ -471,9 +471,48 @@
             "title": "Momento",
             "type": "string"
           },
+          "momento_na_live_seg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Momento Na Live Seg"
+          },
+          "momento_no_bruto_seg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Momento No Bruto Seg"
+          },
           "rotulo": {
             "title": "Rotulo",
             "type": "string"
+          },
+          "sem_momento_no_bruto": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sem_tempo",
+                  "nota_antiga",
+                  "video_desconhecido",
+                  "removido"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sem Momento No Bruto"
           },
           "tipo": {
             "title": "Tipo",
@@ -486,7 +525,10 @@
           "gravidade",
           "momento",
           "descricao",
-          "live_seg"
+          "live_seg",
+          "momento_na_live_seg",
+          "momento_no_bruto_seg",
+          "sem_momento_no_bruto"
         ],
         "title": "ApontamentoResponse",
         "type": "object"
@@ -1696,6 +1738,17 @@
             "title": "Id",
             "type": "string"
           },
+          "mesmos_trechos": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mesmos Trechos"
+          },
           "modelo": {
             "title": "Modelo",
             "type": "string"
@@ -1728,6 +1781,21 @@
             ],
             "title": "Veredito",
             "type": "string"
+          },
+          "video_na_pos": {
+            "anyOf": [
+              {
+                "enum": [
+                  "raw",
+                  "final"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Na Pos"
           }
         },
         "required": [
@@ -1744,7 +1812,9 @@
           "removido_seg",
           "modelo",
           "criado_em",
-          "do_bruto_atual"
+          "do_bruto_atual",
+          "video_na_pos",
+          "mesmos_trechos"
         ],
         "title": "AvaliacaoBrutoResponse",
         "type": "object"
