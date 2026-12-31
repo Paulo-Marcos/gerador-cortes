@@ -48,7 +48,7 @@ import { cardsDoPreset, mudouDesdeOPreset } from './mudancasDoPreset';
 import { estiloDasCenasDe } from '@/shared/palco/palcoLimpo';
 import { EstiloNoModal } from '@/features/channels/EstiloNoModal';
 import type { AlvoDoEstilo } from '@/features/channels/palcoDoEscopo';
-import { usePalcoDoModal } from '@/features/channels/usePalcoDoModal';
+import { AvisoDoPalcoIlegivel, usePalcoDoPosicionamento } from './PalcoDoPosicionamento';
 import { presetsDoEstilo } from '@/shared/palco/presetsPorEstilo';
 import {
   useDeleteLayoutPreset,
@@ -143,7 +143,7 @@ export function PosicionamentoModal({
   const { renomearPresetOpen, setRenomearPresetOpen } = rascunho;
   // D-923: o palco do horizontal deste corte (ou projeto) em rascunho; a prévia e
   // a lista de presets seguem ele, e o "Aplicar" grava só naquele escopo.
-  const palco = usePalcoDoModal({ tipo: 'horizontal', projetoId, corteId, alvo: alvoDoEstilo, aberto: open });
+  const palco = usePalcoDoPosicionamento({ projetoId, corteId, alvo: alvoDoEstilo, aberto: open });
   const estiloDoPalco = palco.estilo;
   const presets = presetsDoEstilo(todosOsPresets, estiloDoPalco);
   // D-928: o card de exemplo da prévia (não faz parte do rascunho).
@@ -429,8 +429,8 @@ export function PosicionamentoModal({
           estilo={estiloDoPalco}
           origem={palco.origem}
           onEstilo={palco.setEstilo}
-          acoes={<PresetsNaFaixa presets={presets} selecionado={presetSelecionado} onAplicar={handleAplicarPreset} onRenomear={abrirRenomearPreset}
-            onRemover={handleDeletePreset} renomeando={updatePreset.isPending} removendo={deletePreset.isPending} />}
+          acoes={<><PresetsNaFaixa espera={palco.espera} presets={presets} selecionado={presetSelecionado} onAplicar={handleAplicarPreset} onRenomear={abrirRenomearPreset}
+            onRemover={handleDeletePreset} renomeando={updatePreset.isPending} removendo={deletePreset.isPending} /><AvisoDoPalcoIlegivel palco={palco} /></>}
         />
 
         {/* D-927: menu de grupos | ajustes do grupo | prévia parada, que cabe inteira. */}
@@ -525,7 +525,7 @@ export function PosicionamentoModal({
           )}
           <Button
             type="button"
-            variant="secundario" size="pq"
+            variant="secundario" size="pq" disabled={Boolean(palco.espera)} title={palco.espera}
             onClick={() => setSalvarPresetOpen(true)}
           >
             <Icon name="bookmark" />

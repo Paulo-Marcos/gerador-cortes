@@ -106,15 +106,21 @@ export function PresetsNaFaixa({
   onRemover,
   renomeando,
   removendo,
-}: Omit<Parameters<typeof BarraDePresets>[0], 'estilo'>) {
+  espera,
+}: Omit<Parameters<typeof BarraDePresets>[0], 'estilo'> & {
+  /** Por que ainda não dá para aplicar; sem isto, a lista está livre. */
+  espera?: string;
+}) {
   return (
     <div role="group" aria-label="Presets" className="flex items-center gap-1">
       <Icon name="bookmark" className="text-fg-3" />
       <select name="preset"
         aria-label="Preset do estilo"
         value={selecionado}
+        disabled={Boolean(espera)}
+        title={espera}
         onChange={(e) => e.target.value && onAplicar(e.target.value)}
-        className={cn('h-7 max-w-[220px] rounded-campo border border-campo bg-poco px-2 text-pequeno text-fg', FOCO)}
+        className={cn('h-7 max-w-[220px] rounded-campo border border-campo bg-poco px-2 text-pequeno text-fg disabled:cursor-not-allowed disabled:text-fg-off', FOCO)}
       >
         <option value="">{presets.length === 0 ? 'Nenhum preset neste estilo' : 'Aplicar um preset…'}</option>
         {presets.map((preset) => (

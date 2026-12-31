@@ -26,6 +26,7 @@ geometria e navegação, nunca imagem.
 | O roteiro do vídeo se ordena arrastando e pelo teclado, e reabre igual | Montar vídeo |
 | "Gerar vídeo" acompanha a montagem até o fim sem recarregar, e o vídeo montado não oferece analisar nem baixar | Montar vídeo → Cortes da live, com a montagem simulada |
 | O vídeo montado não oferece guardar passagem, e lembra que o crédito é à mão | Editor e Metadados |
+| Salvar e aplicar preset no modal de posição esperam o palco ser lido; se a leitura falha, o modal avisa e deixa tentar de novo | Pós, com a leitura do palco presa ou falhando |
 | O corte sem palco próprio herda o da live, senão o do canal, e nada do herdado é gravado nele | Fire |
 | A frase da sincronia do short, a prévia já no tempo da voz (no bruto e no palco) e o ajuste à mão, que fica depois de recarregar | Fire, com a medida da live simulada |
 | Os cartões da coluna do Fire já abrem no lugar final: o "ajustar" não anda depois de aparecer | Fire, com os padrões da live e do canal demorando |
