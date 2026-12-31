@@ -30,7 +30,7 @@ export function TopoDaPos({ projetoId, corte, status, brutoPronto, statusDoBruto
         <div className="flex flex-wrap items-center gap-2.5 px-0.5 pb-2">
           <TiraDoCorteAp tira={montarTira(status, corte.status)} />
           <span className="flex-1" />
-          <NotaDoBruto projetoId={projetoId} corteId={corte.id} brutoPronto={brutoPronto} />
+          <NotaDoBruto projetoId={projetoId} corteId={corte.id} inicioSeg={corte.inicio_seg} brutoPronto={brutoPronto} />
           <Button
             type="button"
             variant="secundario"

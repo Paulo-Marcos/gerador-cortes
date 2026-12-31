@@ -6323,8 +6323,14 @@ export interface components {
             live_seg: number | null;
             /** Momento */
             momento: string;
+            /** Momento Na Live Seg */
+            momento_na_live_seg: number | null;
+            /** Momento No Bruto Seg */
+            momento_no_bruto_seg: number | null;
             /** Rotulo */
             rotulo: string;
+            /** Sem Momento No Bruto */
+            sem_momento_no_bruto: ("sem_tempo" | "nota_antiga" | "video_desconhecido" | "removido") | null;
             /** Tipo */
             tipo: string;
         };
@@ -6698,6 +6704,8 @@ export interface components {
             duracao_seg: number;
             /** Id */
             id: string;
+            /** Mesmos Trechos */
+            mesmos_trechos: boolean | null;
             /** Modelo */
             modelo: string;
             /** Nota */
@@ -6715,6 +6723,8 @@ export interface components {
              * @enum {string}
              */
             veredito: "coesa" | "aceitavel" | "quebrada";
+            /** Video Na Pos */
+            video_na_pos: ("raw" | "final") | null;
         };
         /** AvaliacaoRegistradaResponse */
         AvaliacaoRegistradaResponse: {

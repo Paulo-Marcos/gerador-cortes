@@ -17,6 +17,8 @@ Trecho = tuple[float, float]
 _VISIVEL_MINIMO_SEG = 0.1
 # Os tempos têm três casas: abaixo disto, duas bordas são a mesma.
 _FOLGA_SEG = 0.0015
+# Duas listas de trechos: acima disto é mudança de verdade.
+_MESMA_BORDA_SEG = 0.01
 
 
 def para_live(inicio: float, fim: float, trechos: Sequence[Trecho]) -> list[Trecho]:
@@ -65,6 +67,36 @@ def instante_na_live(seg: float, trechos: Sequence[Trecho]) -> float | None:
         ponto = round(min(comeca + max(seg - acumulado, 0.0), acaba), 3)
         acumulado += acaba - comeca
     return ponto
+
+
+def instante_no_bruto(live: float, trechos: Sequence[Trecho]) -> float | None:
+    """O segundo do bruto feito de `trechos` em que toca o ponto `live`; `None` = saiu dele.
+
+    A volta de `instante_na_live`. Na emenda, o ponto é do trecho que começa; no fim de um
+    trecho que não emenda em nada, é do último quadro dele.
+
+    Exemplo:
+        >>> instante_no_bruto(122.0, [(100.0, 110.0), (120.0, 140.0)])
+        12.0
+        >>> instante_no_bruto(115.0, [(100.0, 110.0), (120.0, 140.0)]) is None
+        True
+    """
+    no_fim, acumulado = None, 0.0
+    for comeca, acaba in trechos:
+        if comeca - _FOLGA_SEG <= live < acaba - _FOLGA_SEG:
+            return round(acumulado + max(live - comeca, 0.0), 3)
+        acumulado += acaba - comeca
+        if abs(live - acaba) <= _FOLGA_SEG:
+            no_fim = round(acumulado, 3)
+    return no_fim
+
+
+def mesmos_trechos(uns: Sequence[Trecho], outros: Sequence[Trecho]) -> bool:
+    """As duas listas dão o mesmo vídeo, segundo a segundo? Abaixo de 0,01 s é arredondamento."""
+    return len(uns) == len(outros) and all(
+        abs(a - c) <= _MESMA_BORDA_SEG and abs(b - d) <= _MESMA_BORDA_SEG
+        for (a, b), (c, d) in zip(uns, outros, strict=True)
+    )
 
 
 def para_bruto(live: Sequence[Trecho], trechos: Sequence[Trecho]) -> list[Trecho]:

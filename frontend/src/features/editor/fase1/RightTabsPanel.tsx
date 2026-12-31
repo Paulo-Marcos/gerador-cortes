@@ -139,7 +139,7 @@ export function RightTabsPanel({
       </CabecalhoDoPainel>
 
       {tab === 'avaliacao' ? (
-        <AvaliacaoBrutoPanel corteId={corteId} onIrAoPonto={onSeek} />
+        <AvaliacaoBrutoPanel corteId={corteId} inicioSeg={janela?.inicio_seg} onIrAoPonto={onSeek} />
       ) : tab === 'ordem' ? (
         <BlocosTab
           corteId={corteId}

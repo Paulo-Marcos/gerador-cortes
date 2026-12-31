@@ -9,13 +9,15 @@ import { NotaEmEstrelas } from './NotaEmEstrelas';
 import { useAvaliacaoBruto, useNotaACaminho } from './useAvaliacaoBruto';
 
 // D-1344: a nota do bruto à vista, no Bruto e na Pós. Ela existia só na quarta aba da
-// coluna do Bruto, e ninguém a achava. O clique abre os motivos, e cada motivo leva ao
-// ponto dele na tela de corte: no Bruto o player anda; na Pós a tela de corte abre nele.
+// coluna do Bruto, e ninguém a achava. O clique abre os motivos, e cada motivo leva a
+// dois lugares (RN-80): à Pós, para ouvir como ficou, e à tela de corte, para corrigir.
 
 interface Props {
   projetoId: string;
   corteId: string;
   brutoPronto: boolean;
+  /** Onde o corte começa na live, para o motivo dizer o tempo do relógio "No corte". */
+  inicioSeg?: number;
   /** Já na tela de corte: leva o player ao ponto. Sem ele, abre a tela de corte. */
   onIrAoPonto?: (seg: number) => void;
 }
@@ -26,7 +28,7 @@ function dicaDaNota(avaliando: boolean, doAnterior: boolean) {
   return 'Ver os motivos da nota do bruto';
 }
 
-export function NotaDoBruto({ projetoId, corteId, brutoPronto, onIrAoPonto }: Props) {
+export function NotaDoBruto({ projetoId, corteId, brutoPronto, inicioSeg, onIrAoPonto }: Props) {
   const [aberto, setAberto] = useState(false);
   const navigate = useNavigate();
   const consulta = useAvaliacaoBruto(corteId);
@@ -72,7 +74,7 @@ export function NotaDoBruto({ projetoId, corteId, brutoPronto, onIrAoPonto }: Pr
         open={aberto}
         onClose={() => setAberto(false)}
         title="Nota do bruto"
-        description="Clique num motivo para ver o ponto na tela de corte."
+        description="“Na Pós” toca como ficou, já sem os trechos removidos. “No corte” abre o ponto na tela de corte, para corrigir."
         footer={
           onIrAoPonto ? undefined : (
             <Button
@@ -86,7 +88,12 @@ export function NotaDoBruto({ projetoId, corteId, brutoPronto, onIrAoPonto }: Pr
           )
         }
       >
-        <AvaliacaoBrutoPanel corteId={corteId} onIrAoPonto={irAoPonto} />
+        <AvaliacaoBrutoPanel
+          corteId={corteId}
+          inicioSeg={inicioSeg}
+          onIrAoPonto={irAoPonto}
+          onOuvirNaPos={() => setAberto(false)}
+        />
       </Modal>
     </>
   );

@@ -8,12 +8,14 @@ import { api, dados, type Schema } from '@/shared/api';
 export type TipoApontamento = Schema<'TipoApontamentoResponse'>;
 type DoContrato = Schema<'AvaliacaoBrutoResponse'>;
 type ApontamentoDoContrato = DoContrato['apontamentos'][number];
-/** D-1344: `live_seg` é onde o player chega para ouvir o motivo; nota antiga não o tem. */
-export type ApontamentoBruto = Omit<ApontamentoDoContrato, 'live_seg'> &
-  Partial<Pick<ApontamentoDoContrato, 'live_seg'>>;
+type SoNaUltimaNota = 'do_bruto_atual' | 'video_na_pos' | 'mesmos_trechos';
+/** Do motivo, o que é fixo é o que o avaliador escreveu; o ponto dele pode faltar (RN-80). */
+type DoAvaliador = 'tipo' | 'rotulo' | 'gravidade' | 'momento' | 'descricao';
+export type ApontamentoBruto = Pick<ApontamentoDoContrato, DoAvaliador> &
+  Partial<Omit<ApontamentoDoContrato, DoAvaliador>>;
 /** `do_bruto_atual` só vem na última nota do corte: `false` = a do bruto em disco ainda vem. */
-export type AvaliacaoBruto = Omit<DoContrato, 'apontamentos' | 'do_bruto_atual'> &
-  Partial<Pick<DoContrato, 'do_bruto_atual'>> & { apontamentos: ApontamentoBruto[] };
+export type AvaliacaoBruto = Omit<DoContrato, 'apontamentos' | SoNaUltimaNota> &
+  Partial<Pick<DoContrato, SoNaUltimaNota>> & { apontamentos: ApontamentoBruto[] };
 export type VereditoBruto = AvaliacaoBruto['veredito'];
 export type GravidadeApontamento = ApontamentoBruto['gravidade'];
 

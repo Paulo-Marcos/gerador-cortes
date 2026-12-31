@@ -196,7 +196,7 @@ export function EditorPage() {
           nota={
             <NotaDoBruto
               projetoId={projetoId}
-              corteId={corteId}
+              corteId={corteId} inicioSeg={corteUI.inicio_seg}
               brutoPronto={brutoPronto}
               onIrAoPonto={onSeekTimeline}
             />
