@@ -44,6 +44,7 @@ const janelasConhecidas = (rascunho: ShortSugerido, plano: { data?: unknown; isF
 
 const FALTAM_AS_JANELAS = 'Espere o palco do trecho carregar: as janelas vêm dele.';
 const FALTA_O_PALCO = 'Espere o palco do corte carregar: o nome, o @ e o contorno vêm dele.';
+const PALCO_NAO_LIDO = 'O palco do corte não foi lido. Use "Tentar de novo": o nome, o @ e o contorno vêm dele.';
 
 const fotoDosCampos = (short: ShortSugerido) => JSON.stringify(CAMPOS_DO_RASCUNHO.map((campo) => short[campo]));
 
@@ -213,7 +214,7 @@ function EditorDoPresetDePalco({
           className="h-8 max-w-[260px] text-pequeno"
         />
         <Button variant="secundario"
-          size="pq" disabled={!nome.trim() || gravando || !fotoPronta} title={palco.semLeitura ? FALTA_O_PALCO : fotoPronta ? undefined : FALTAM_AS_JANELAS}
+          size="pq" disabled={!nome.trim() || gravando || !fotoPronta} title={palco.semLeitura ? (palco.ilegivel ? PALCO_NAO_LIDO : FALTA_O_PALCO) : fotoPronta ? undefined : FALTAM_AS_JANELAS}
           onClick={guardar}
         >
           {gravando ? <Icon name="loader-2" className="animate-spin" /> : <Icon name="save" />}
