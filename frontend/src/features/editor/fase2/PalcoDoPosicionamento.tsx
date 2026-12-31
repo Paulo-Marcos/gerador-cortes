@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button';
-import type { AlvoDoEstilo } from '@/features/channels/palcoDoEscopo';
+import { usePalcoDoEscopo, type AlvoDoEstilo } from '@/features/channels/palcoDoEscopo';
 import { useCanais, usePalcoDoCanalAtivo } from '@/features/channels/useChannels';
 import { usePalcoDoModal } from '@/features/channels/usePalcoDoModal';
 
@@ -33,6 +33,33 @@ export function usePalcoDoPosicionamento(onde: {
       if (palco.ilegivel) palco.reler();
     },
   };
+}
+
+/** A leitura do palco de um nível da escada, para o atalho "Definir ▾ → preset". */
+export interface LeituraDoPalco {
+  ilegivel: boolean;
+  /** Por que os presets que trazem palco esperam; `undefined` = o palco foi lido. */
+  espera: string | undefined;
+  reler: () => void;
+}
+
+/** O palco que o atalho completa em cada nível, sem abrir o modal; no global é o do canal. */
+export function useLeiturasDoPalco(projetoId: string, corteId: string): Record<'corte' | 'projeto' | 'global', LeituraDoPalco> {
+  const canais = useCanais();
+  const doCorte = usePalcoDoEscopo('horizontal', projetoId, corteId);
+  const doProjeto = usePalcoDoEscopo('horizontal', projetoId);
+  const doCanal = usePalcoDoCanalAtivo();
+  const ler = (palco: typeof doCorte | typeof doCanal): LeituraDoPalco => {
+    // Sem os canais, a leitura do palco nem começa: a falha deles também conta.
+    const falharam = palco.data ? [] : [canais, palco].filter((leitura) => !leitura.data && leitura.isError);
+    const ilegivel = falharam.length > 0;
+    return {
+      ilegivel,
+      espera: palco.data ? undefined : ilegivel ? NAO_LIDO : ESPERE,
+      reler: () => falharam.forEach((leitura) => void leitura.refetch()),
+    };
+  };
+  return { corte: ler(doCorte), projeto: ler(doProjeto), global: ler(doCanal) };
 }
 
 /** Sem isto, a leitura que falha deixaria os presets travados sem explicação nem saída. */
