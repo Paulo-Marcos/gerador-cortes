@@ -44,7 +44,7 @@ def _dois_tempos(
     if not da_nota:
         return _sem("nota_antiga")
     na_live = instante_na_live(segundos, da_nota)
-    if na_live is None or segundos > _duracao(da_nota) + _ARREDONDAMENTO_SEG:
+    if na_live is None or not e_deste_bruto(segundos, da_nota):
         return _sem("sem_tempo", na_live)
     if not do_video:
         return _sem("video_desconhecido", na_live)
@@ -54,8 +54,9 @@ def _dois_tempos(
     return _tempos(na_live, no_bruto, None)
 
 
-def _duracao(trechos: Sequence[Trecho]) -> float:
-    return sum(acaba - comeca for comeca, acaba in trechos)
+def e_deste_bruto(segundos: float, trechos: Sequence[Trecho]) -> bool:
+    """O tempo cabe no bruto feito de `trechos`?"""
+    return segundos <= sum(acaba - comeca for comeca, acaba in trechos) + _ARREDONDAMENTO_SEG
 
 
 def _sem(porque: MotivoSemTempo, na_live: float | None = None) -> dict:

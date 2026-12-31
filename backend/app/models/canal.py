@@ -136,6 +136,11 @@ class AvaliacaoBruto(Base):
     # Quando o corte foi lido para avaliar. A IA demora: um bruto novo pode sair antes de ela
     # responder, e pela hora da resposta esta nota passaria por ser a dele.
     lido_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, default=None)
+    # RN-92: quando o operador abriu os motivos pela primeira vez; `None` = nunca os viu.
+    aberta_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, default=None)
+    # RN-92: JSON {posição do motivo em `apontamentos`: "acertou" | "nao_acertou"}. Só o que
+    # ele marcou; o que o app deduz se calcula na leitura.
+    marcas_do_operador: Mapped[str] = mapped_column(Text, default="{}")
     # Proveniência: qual modelo e qual corpo de skill produziram este parecer.
     modelo: Mapped[str] = mapped_column(String(80), default="")
     skill_sha: Mapped[str] = mapped_column(String(16), default="")

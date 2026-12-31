@@ -23,8 +23,6 @@ from app.database import AsyncSessionLocal
 from app.domain.compartilhado.provider_ia import ProviderIA
 from app.domain.compartilhado.tempo_da_live import Trecho, mesmos_trechos
 from app.domain.compartilhado.time_convert import seg_to_hms_short
-from app.domain.corte.arranjo_blocos import parse as parse_arranjo
-from app.domain.corte.arranjo_blocos import reconciliar, segmentos_na_ordem
 from app.domain.corte.avaliacao_bruto import (
     AvaliacaoNormalizada,
     Emenda,
@@ -38,9 +36,14 @@ from app.domain.corte.avaliacao_bruto import (
 from app.domain.corte.metadado_corte import titulo_do_corte
 from app.domain.corte.motivos_na_live import ligar_a_live
 from app.domain.corte.motivos_no_bruto import ligar_ao_bruto
-from app.domain.corte.segment_calculator import normalizar_desvio
 from app.infrastructure import trechos_do_bruto
 from app.models import AvaliacaoBruto, Corte, Projeto
+from app.services.acerto_da_nota import (
+    desvios_do_corte,
+    motivos_julgados,
+    segmentos_do_corte,
+    trechos_dos_segmentos,
+)
 from app.services.canal import editorial_scaffolds, editorial_skills, ia_por_etapa
 from app.services.claude_ia import gerar_json, modelo_usado, registrar_skill_usada, sha1_curto
 from app.services.fala_do_bruto import bruto_em_disco
@@ -106,15 +109,12 @@ async def montar_contexto(corte_id: str) -> ContextoAvaliacao:
         if not transcricao:
             raise ValueError("O corte não tem transcrição final — gere o bruto antes de avaliá-lo.")
 
-        desvios = [normalizar_desvio(d) for d in _json_lista(corte.desvios)]
-        inicio = float(corte.inicio_seg or 0.0)
         fim = float(corte.fim_seg or 0.0)
         # D-576: as emendas são as do bruto REAL, que segue o arranjo de blocos.
         # Calculá-las em ordem cronológica descreveria um vídeo que não existe —
         # e é justamente na emenda que o avaliador julga se o corte se sustenta.
-        arranjo = reconciliar(parse_arranjo(corte.arranjo_blocos), inicio, fim)
-        segmentos = segmentos_na_ordem(arranjo, inicio, fim, desvios)
-        emendas = calcular_emendas(segmentos, desvios)
+        segmentos = segmentos_do_corte(corte)
+        emendas = calcular_emendas(segmentos, desvios_do_corte(corte))
         duracao = float(corte.duracao_clip_seg or 0.0) or sum(
             float(s["end"]) - float(s["start"]) for s in segmentos
         )
@@ -134,7 +134,7 @@ async def montar_contexto(corte_id: str) -> ContextoAvaliacao:
             duracao_seg=round(duracao, 2),
             emendas=emendas,
             texto_avaliado=montar_texto_avaliado(transcricao, emendas, seguinte),
-            trechos=[(round(float(s["start"]), 3), round(float(s["end"]), 3)) for s in segmentos],
+            trechos=trechos_dos_segmentos(segmentos),
             lido_em=lido_em,
         )
 
@@ -286,8 +286,11 @@ def _da_ultima(registro: AvaliacaoBruto, corte: Corte | None) -> dict:
     return {
         **nota,
         "do_bruto_atual": _do_bruto_atual(corte, registro),
-        "apontamentos": ligar_ao_bruto(
-            nota["apontamentos"], da_nota, video.trechos if video else None
+        "aberta": registro.aberta_em is not None,
+        "apontamentos": motivos_julgados(
+            registro,
+            corte,
+            ligar_ao_bruto(nota["apontamentos"], da_nota, video.trechos if video else None),
         ),
         "video_na_pos": video.fonte if video else None,
         "mesmos_trechos": mesmos_trechos(video.trechos, da_nota) if video else None,

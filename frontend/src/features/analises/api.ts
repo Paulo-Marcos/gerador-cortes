@@ -31,6 +31,9 @@ export type LeituraDaCurva = Schema<'LeituraDaCurva'>;
 export type CurvaNormalDoCanal = Schema<'CurvaNormalDoCanal'>;
 export type AberturaDoVideo = Schema<'AberturaDoVideo'>;
 export type MarcaDaCurva = Schema<'MarcaDaCurva'>;
+/** RN-92: quanto cada IA acerta nos motivos da nota do bruto. */
+export type AcertoPorIa = Schema<'AcertoPorIaResponse'>;
+export type AcertoDaIa = Schema<'AcertoDaIa'>;
 
 export const analisesApi = {
   obterTelemetriaCortes: (projetoId: string) =>
@@ -56,6 +59,8 @@ export const analisesApi = {
 
   curvaDeRetencao: (videoId: string) =>
     dados(api.GET('/api/frente-ao-canal/{video_id}/curva', { params: { path: { video_id: videoId } } })),
+
+  acertoPorIa: () => dados(api.GET('/api/avaliacao-bruto/acerto')),
 
   errosDoRobo: () => dados(api.GET('/api/shorts/lote/erros')),
 

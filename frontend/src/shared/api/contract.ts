@@ -24,6 +24,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/avaliacao-bruto/acerto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Acerto */
+        get: operations["acerto_api_avaliacao_bruto_acerto_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/avaliacao-bruto/corte/{corte_id}": {
         parameters: {
             query?: never;
@@ -55,6 +72,43 @@ export interface paths {
         /** Listar Historico */
         get: operations["listar_historico_api_avaliacao_bruto_corte__corte_id__historico_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/avaliacao-bruto/nota/{avaliacao_id}/abertura": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Abrir Motivos */
+        post: operations["abrir_motivos_api_avaliacao_bruto_nota__avaliacao_id__abertura_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/avaliacao-bruto/nota/{avaliacao_id}/motivo/{indice}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Julgar Motivo
+         * @description A resposta é a última nota do corte, que pode já ser outra: a tela mostra essa.
+         */
+        put: operations["julgar_motivo_api_avaliacao_bruto_nota__avaliacao_id__motivo__indice__put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6185,6 +6239,44 @@ export interface components {
             /** Versao */
             versao: string;
         };
+        /** AcertoDaIa */
+        AcertoDaIa: {
+            /** Acertos */
+            acertos: number;
+            /** Casos */
+            casos: number;
+            /**
+             * Ia
+             * @enum {string}
+             */
+            ia: "claude" | "gemini";
+            /** Marcados */
+            marcados: number;
+            /** Porcentagem */
+            porcentagem: number | null;
+            /** Tipos */
+            tipos: components["schemas"]["AcertoPorTipo"][];
+        };
+        /** AcertoPorIaResponse */
+        AcertoPorIaResponse: {
+            /** Ias */
+            ias: components["schemas"]["AcertoDaIa"][];
+        };
+        /** AcertoPorTipo */
+        AcertoPorTipo: {
+            /** Acertos */
+            acertos: number;
+            /** Casos */
+            casos: number;
+            /** Marcados */
+            marcados: number;
+            /** Porcentagem */
+            porcentagem: number | null;
+            /** Rotulo */
+            rotulo: string;
+            /** Tipo */
+            tipo: string;
+        };
         /** AdicionarDesvioRequest */
         AdicionarDesvioRequest: {
             /** Fim Hms */
@@ -6353,6 +6445,10 @@ export interface components {
              * @enum {string}
              */
             gravidade: "leve" | "media" | "grave";
+            /** Julgado Por */
+            julgado_por: ("operador" | "app") | null;
+            /** Julgamento */
+            julgamento: ("acertou" | "nao_acertou") | null;
             /** Live Seg */
             live_seg: number | null;
             /** Momento */
@@ -6724,6 +6820,8 @@ export interface components {
         };
         /** AvaliacaoBrutoResponse */
         AvaliacaoBrutoResponse: {
+            /** Aberta */
+            aberta: boolean | null;
             /** Apontamentos */
             apontamentos: components["schemas"]["ApontamentoResponse"][];
             /** Corte Id */
@@ -9095,6 +9193,14 @@ export interface components {
             thumbnail_path: string | null;
             /** Tipo */
             tipo: string;
+        };
+        /**
+         * JulgamentoDoMotivoRequest
+         * @description `None` desfaz a marca.
+         */
+        JulgamentoDoMotivoRequest: {
+            /** Julgamento */
+            julgamento: ("acertou" | "nao_acertou") | null;
         };
         /**
          * JuntarCortesRequest
@@ -13064,6 +13170,26 @@ export interface operations {
             };
         };
     };
+    acerto_api_avaliacao_bruto_acerto_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcertoPorIaResponse"];
+                };
+            };
+        };
+    };
     obter_api_avaliacao_bruto_corte__corte_id__get: {
         parameters: {
             query?: never;
@@ -13146,6 +13272,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ListaAvaliacoesBrutoResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    abrir_motivos_api_avaliacao_bruto_nota__avaliacao_id__abertura_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                avaliacao_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UltimaAvaliacaoBrutoResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    julgar_motivo_api_avaliacao_bruto_nota__avaliacao_id__motivo__indice__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                avaliacao_id: string;
+                indice: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JulgamentoDoMotivoRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UltimaAvaliacaoBrutoResponse"];
                 };
             };
             /** @description Validation Error */

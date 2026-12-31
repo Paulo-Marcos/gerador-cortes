@@ -12,6 +12,7 @@ import { providerDoModelo, providerEmVoo } from '@/lib/providerIa';
 import { mensagemErro } from '@/lib/mensagemErro';
 import { ListaDeMotivos, type IdasDoMotivo } from './ListaDeMotivos';
 import { NotaEmEstrelas } from './NotaEmEstrelas';
+import { useJulgarMotivo, useRegistrarAbertura } from './useAcertoDaNota';
 
 // D-447: o parecer automático sobre a ESTRUTURA do bruto — nota, veredito e os
 // pontos que não fecham. Irmão do "o que você mudou" (D-999, o diff sobre a
@@ -53,6 +54,27 @@ function LinhaDeSerie({ avaliacao }: { avaliacao: AvaliacaoBruto }) {
 
 interface Props extends IdasDoMotivo {
   corteId: string;
+}
+
+/** A lista com a marca do operador (RN-92): estar na tela já conta como nota aberta. */
+function MotivosDaNota({ corteId, avaliacao, ...idas }: Props & { avaliacao: AvaliacaoBruto }) {
+  useRegistrarAbertura(corteId, avaliacao);
+  const julgar = useJulgarMotivo(corteId);
+  return (
+    <>
+      <ListaDeMotivos
+        avaliacao={avaliacao}
+        onJulgar={(indice, julgamento) => julgar.mutate({ avaliacaoId: avaliacao.id, indice, julgamento })}
+        salvando={julgar.isPending}
+        {...idas}
+      />
+      {julgar.isError && (
+        <p role="alert" className="text-micro text-erro">
+          {mensagemErro(julgar.error, 'Não consegui guardar a marca. Tente de novo.')}
+        </p>
+      )}
+    </>
+  );
 }
 
 export function AvaliacaoBrutoPanel({ corteId, ...idas }: Props) {
@@ -119,7 +141,7 @@ export function AvaliacaoBrutoPanel({ corteId, ...idas }: Props) {
             <p className="text-micro leading-snug text-fg">{avaliacao.parecer}</p>
           )}
 
-          <ListaDeMotivos avaliacao={avaliacao} {...idas} />
+          <MotivosDaNota corteId={corteId} avaliacao={avaliacao} {...idas} />
 
           <button
             type="button"

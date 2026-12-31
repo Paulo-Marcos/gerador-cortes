@@ -7,6 +7,7 @@ import { Kpi } from '@/components/ui/kpi';
 import { mensagemErro } from '@/lib/mensagemErro';
 import { umDe, useParametrosDaUrl } from '@/shared/url/useParametrosDaUrl';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { AcertoPorIaSecao } from './AcertoPorIaSecao';
 import { analisesApi } from './api';
 import { ErrosDoRoboNaPublicacao } from './ErrosDoRoboNaPublicacao';
 import { FrenteAoCanalSecao } from './FrenteAoCanalSecao';
@@ -111,7 +112,8 @@ export function AnalisesPage() {
           <FrenteAoCanalSecao />
           <YoutubeDesempenhoTab />
         </TabsContent>
-        <TabsContent value="llm-calls">
+        <TabsContent value="llm-calls" className="grid gap-5">
+          <AcertoPorIaSecao />
           <LlmCallsTab />
         </TabsContent>
       </Tabs>

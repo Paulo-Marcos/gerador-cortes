@@ -3,7 +3,8 @@ import { Button } from '@/components/ui/button';
 import { ouvirMotivoPath } from '@/features/post-production/postProductionNavigation';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/upgrade/Icon';
-import type { ApontamentoBruto, AvaliacaoBruto, GravidadeApontamento } from './api/avaliacaoBruto';
+import { AcertoDoMotivo } from './AcertoDoMotivo';
+import type { ApontamentoBruto, AvaliacaoBruto, GravidadeApontamento, Julgamento } from './api/avaliacaoBruto';
 import { pontoNaTelaDeCorte, porqueSemTempoNaPos, tempoNaPos } from './temposDoMotivo';
 
 // RN-80: cada motivo com os dois tempos dele, e cada tempo é o botão: "Na Pós" toca o vídeo já
@@ -28,6 +29,15 @@ export interface IdasDoMotivo {
 interface PropsDoMotivo extends IdasDoMotivo {
   item: ApontamentoBruto;
   caminhoNaPos: string;
+  onJulgar?: (julgamento: Julgamento | null) => void;
+  salvando?: boolean;
+}
+
+interface PropsDaLista extends IdasDoMotivo {
+  avaliacao: AvaliacaoBruto;
+  /** RN-92: a marca do operador no motivo desta posição. */
+  onJulgar?: (indice: number, julgamento: Julgamento | null) => void;
+  salvando?: boolean;
 }
 
 const TEMPO = 'font-mono tabular-nums';
@@ -92,6 +102,7 @@ function Motivo(props: PropsDoMotivo) {
       )}
       <Tempos {...props} />
       {porque && <span className="mt-1 block text-micro leading-snug text-fg-3">{porque}</span>}
+      {props.onJulgar && <AcertoDoMotivo motivo={item} onJulgar={props.onJulgar} salvando={props.salvando} />}
     </li>
   );
 }
@@ -99,7 +110,7 @@ function Motivo(props: PropsDoMotivo) {
 const semOsTrechos = ({ live_seg, sem_momento_no_bruto: porque }: ApontamentoBruto) =>
   live_seg == null && (porque ?? 'nota_antiga') === 'nota_antiga';
 
-export function ListaDeMotivos({ avaliacao, ...idas }: IdasDoMotivo & { avaliacao: AvaliacaoBruto }) {
+export function ListaDeMotivos({ avaliacao, onJulgar, salvando, ...idas }: PropsDaLista) {
   const { apontamentos: itens, id, corte_id, projeto_id } = avaliacao;
   if (itens.length === 0) return <p className="text-micro text-ok">Nenhum ponto de quebra apontado.</p>;
   return (
@@ -116,6 +127,8 @@ export function ListaDeMotivos({ avaliacao, ...idas }: IdasDoMotivo & { avaliaca
             key={`${item.tipo}-${item.momento}-${idx}`}
             item={item}
             caminhoNaPos={ouvirMotivoPath(projeto_id, corte_id, id, idx)}
+            onJulgar={onJulgar && ((julgamento) => onJulgar(idx, julgamento))}
+            salvando={salvando}
             {...idas}
           />
         ))}

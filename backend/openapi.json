@@ -60,6 +60,119 @@
         "title": "AceitarAjusteRequest",
         "type": "object"
       },
+      "AcertoDaIa": {
+        "properties": {
+          "acertos": {
+            "title": "Acertos",
+            "type": "integer"
+          },
+          "casos": {
+            "title": "Casos",
+            "type": "integer"
+          },
+          "ia": {
+            "enum": [
+              "claude",
+              "gemini"
+            ],
+            "title": "Ia",
+            "type": "string"
+          },
+          "marcados": {
+            "title": "Marcados",
+            "type": "integer"
+          },
+          "porcentagem": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Porcentagem"
+          },
+          "tipos": {
+            "items": {
+              "$ref": "#/components/schemas/AcertoPorTipo"
+            },
+            "title": "Tipos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "casos",
+          "acertos",
+          "marcados",
+          "porcentagem",
+          "ia",
+          "tipos"
+        ],
+        "title": "AcertoDaIa",
+        "type": "object"
+      },
+      "AcertoPorIaResponse": {
+        "properties": {
+          "ias": {
+            "items": {
+              "$ref": "#/components/schemas/AcertoDaIa"
+            },
+            "title": "Ias",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ias"
+        ],
+        "title": "AcertoPorIaResponse",
+        "type": "object"
+      },
+      "AcertoPorTipo": {
+        "properties": {
+          "acertos": {
+            "title": "Acertos",
+            "type": "integer"
+          },
+          "casos": {
+            "title": "Casos",
+            "type": "integer"
+          },
+          "marcados": {
+            "title": "Marcados",
+            "type": "integer"
+          },
+          "porcentagem": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Porcentagem"
+          },
+          "rotulo": {
+            "title": "Rotulo",
+            "type": "string"
+          },
+          "tipo": {
+            "title": "Tipo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "casos",
+          "acertos",
+          "marcados",
+          "porcentagem",
+          "tipo",
+          "rotulo"
+        ],
+        "title": "AcertoPorTipo",
+        "type": "object"
+      },
       "AdicionarDesvioRequest": {
         "properties": {
           "fim_hms": {
@@ -456,6 +569,36 @@
             "title": "Gravidade",
             "type": "string"
           },
+          "julgado_por": {
+            "anyOf": [
+              {
+                "enum": [
+                  "operador",
+                  "app"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Julgado Por"
+          },
+          "julgamento": {
+            "anyOf": [
+              {
+                "enum": [
+                  "acertou",
+                  "nao_acertou"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Julgamento"
+          },
           "live_seg": {
             "anyOf": [
               {
@@ -528,7 +671,9 @@
           "live_seg",
           "momento_na_live_seg",
           "momento_no_bruto_seg",
-          "sem_momento_no_bruto"
+          "sem_momento_no_bruto",
+          "julgamento",
+          "julgado_por"
         ],
         "title": "ApontamentoResponse",
         "type": "object"
@@ -1693,6 +1838,17 @@
       },
       "AvaliacaoBrutoResponse": {
         "properties": {
+          "aberta": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aberta"
+          },
           "apontamentos": {
             "items": {
               "$ref": "#/components/schemas/ApontamentoResponse"
@@ -1814,7 +1970,8 @@
           "criado_em",
           "do_bruto_atual",
           "video_na_pos",
-          "mesmos_trechos"
+          "mesmos_trechos",
+          "aberta"
         ],
         "title": "AvaliacaoBrutoResponse",
         "type": "object"
@@ -7645,6 +7802,31 @@
           "thumbnail_path"
         ],
         "title": "JobDaFila",
+        "type": "object"
+      },
+      "JulgamentoDoMotivoRequest": {
+        "description": "`None` desfaz a marca.",
+        "properties": {
+          "julgamento": {
+            "anyOf": [
+              {
+                "enum": [
+                  "acertou",
+                  "nao_acertou"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Julgamento"
+          }
+        },
+        "required": [
+          "julgamento"
+        ],
+        "title": "JulgamentoDoMotivoRequest",
         "type": "object"
       },
       "JuntarCortesRequest": {
@@ -17895,6 +18077,27 @@
         ]
       }
     },
+    "/api/avaliacao-bruto/acerto": {
+      "get": {
+        "operationId": "acerto_api_avaliacao_bruto_acerto_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcertoPorIaResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Acerto",
+        "tags": [
+          "Avaliação do Bruto"
+        ]
+      }
+    },
     "/api/avaliacao-bruto/corte/{corte_id}": {
       "get": {
         "operationId": "obter_api_avaliacao_bruto_corte__corte_id__get",
@@ -18035,6 +18238,110 @@
           }
         },
         "summary": "Listar Historico",
+        "tags": [
+          "Avaliação do Bruto"
+        ]
+      }
+    },
+    "/api/avaliacao-bruto/nota/{avaliacao_id}/abertura": {
+      "post": {
+        "operationId": "abrir_motivos_api_avaliacao_bruto_nota__avaliacao_id__abertura_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "avaliacao_id",
+            "required": true,
+            "schema": {
+              "title": "Avaliacao Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UltimaAvaliacaoBrutoResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Abrir Motivos",
+        "tags": [
+          "Avaliação do Bruto"
+        ]
+      }
+    },
+    "/api/avaliacao-bruto/nota/{avaliacao_id}/motivo/{indice}": {
+      "put": {
+        "description": "A resposta é a última nota do corte, que pode já ser outra: a tela mostra essa.",
+        "operationId": "julgar_motivo_api_avaliacao_bruto_nota__avaliacao_id__motivo__indice__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "avaliacao_id",
+            "required": true,
+            "schema": {
+              "title": "Avaliacao Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "indice",
+            "required": true,
+            "schema": {
+              "title": "Indice",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JulgamentoDoMotivoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UltimaAvaliacaoBrutoResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Julgar Motivo",
         "tags": [
           "Avaliação do Bruto"
         ]

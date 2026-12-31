@@ -3,7 +3,11 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { pontoNaTelaDeCorte, porqueSemTempoNaPos, tempoNaPos } from '@/features/editor/avaliacao/temposDoMotivo';
+import type { AvaliacaoBruto } from '@/features/editor/avaliacao/api/avaliacaoBruto';
+import { AcertoDoMotivo } from '@/features/editor/avaliacao/AcertoDoMotivo';
+import { useJulgarMotivo, useRegistrarAbertura } from '@/features/editor/avaliacao/useAcertoDaNota';
 import { useAvaliacaoBruto } from '@/features/editor/avaliacao/useAvaliacaoBruto';
+import { mensagemErro } from '@/lib/mensagemErro';
 import { Icon } from '@/upgrade/Icon';
 import { motivoPedido, ouvirMotivoPath, postProductionPath, rawEditorPath } from './postProductionNavigation';
 import type { TrechoNaPos } from './useTocarNaPos';
@@ -16,6 +20,25 @@ interface Props {
   onTocar: (trecho: TrechoNaPos) => void;
   onPausar: () => void;
   onFechar: () => void;
+}
+
+/** RN-92: a IA acertou neste motivo? */
+function MarcaDoMotivo({ corteId, nota, indice }: { corteId: string; nota: AvaliacaoBruto; indice: number }) {
+  const julgar = useJulgarMotivo(corteId);
+  return (
+    <div className="basis-full">
+      <AcertoDoMotivo
+        motivo={nota.apontamentos[indice]}
+        onJulgar={(julgamento) => julgar.mutate({ avaliacaoId: nota.id, indice, julgamento })}
+        salvando={julgar.isPending}
+      />
+      {julgar.isError && (
+        <p role="alert" className="m-0 text-micro text-erro">
+          {mensagemErro(julgar.error, 'Não consegui guardar a marca. Tente de novo.')}
+        </p>
+      )}
+    </div>
+  );
 }
 
 /**
@@ -36,6 +59,8 @@ export function MotivoEmAvaliacao({ projetoId, corteId, pronto, onTocar, onPausa
   const motivo = motivos[indice];
   const seg = motivo?.momento_no_bruto_seg;
   const fonte = nota?.video_na_pos;
+
+  useRegistrarAbertura(corteId, motivo && nota);
 
   function ouvir() {
     if (seg != null && fonte) onTocar({ seg, fonte });
@@ -107,6 +132,7 @@ export function MotivoEmAvaliacao({ projetoId, corteId, pronto, onTocar, onPausa
       >
         <Icon name="x" />
       </IconButton>
+      <MarcaDoMotivo corteId={corteId} nota={nota} indice={indice} />
     </section>
   );
 }
