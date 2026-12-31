@@ -16,9 +16,12 @@ a live baixada) e o que é **segredo** (`backend/.env`, `client_secrets.json`,
 `RESTAURAR.md` gerado dentro do pacote lista cada ausência e onde recuperá-la.
 
 Uso:
-    python bin/backup-prod.py                       # PROD -> OneDrive/Backup/cutcut-prod
-    python bin/backup-prod.py --origem C:/PRD/gerador-cortes --destino D:/backups
+    python bin/backup-prod.py                       # esta instalação -> OneDrive/Backup/cutcut-prod
+    python bin/backup-prod.py --origem D:/PRD/gerador-cortes --destino E:/backups
     python bin/backup-prod.py --sem-capas           # só o essencial (~350 MB)
+
+Sem `--origem`, salva a instalação em que o script está: para salvar a PROD, rode
+o dela. Um endereço fixo aqui já apontou para um disco onde a PROD não morava.
 """
 
 import argparse
@@ -30,7 +33,9 @@ from datetime import date
 from pathlib import Path
 
 DESTINO_PADRAO = Path.home() / "OneDrive" / "Backup" / "cutcut-prod"
-ORIGEM_PADRAO = Path("C:/PRD/gerador-cortes")
+ORIGEM_PADRAO = Path(__file__).resolve().parents[1]
+# Só existe nos checkouts com portas próprias; o `dev.ps1` decide o modo por ele.
+MARCA_DO_DEV = "dev.ports.local.ps1"
 
 # Capas geradas por IA: o render refaz o vídeo, mas não refaz *esta* arte.
 CAPAS = {"thumbnail.jpg", "capa.png"}
@@ -154,11 +159,26 @@ def _mb(itens: list[tuple[Path, str]]) -> float:
     return sum(p.stat().st_size for p, _ in itens) / 1024 / 1024
 
 
+def _origem_padrao() -> Path:
+    """A instalação do script, menos a de desenvolvimento: o pacote dela
+    sobrescreveria o da PROD do mesmo dia, que tem o mesmo nome."""
+    # O worktree nasce sem a marca, que é fora do git; nele o `.git` é um arquivo.
+    if (ORIGEM_PADRAO / MARCA_DO_DEV).exists() or (ORIGEM_PADRAO / ".git").is_file():
+        raise SystemExit(
+            f"FALHA: {ORIGEM_PADRAO} e um checkout de desenvolvimento ({MARCA_DO_DEV} ou worktree).\n"
+            "Rode o script de dentro da PROD, ou diga o que salvar: --origem <pasta da instalacao>"
+        )
+    return ORIGEM_PADRAO
+
+
 def empacotar(origem: Path, destino: Path, com_capas: bool = True) -> Path:
     """Monta o zip e só devolve o caminho depois que ele passa no testzip."""
     instance = origem / "instance"
     if not instance.is_dir():
         raise SystemExit(f"FALHA: {instance} nao existe - --origem aponta para a instalacao?")
+    achados = bancos(instance)
+    if not any(db.stat().st_size for db, _ in achados):
+        raise SystemExit(f"FALHA: {instance} nao tem banco com dados - nada foi salvo")
 
     destino.mkdir(parents=True, exist_ok=True)
     pacote = destino / f"cutcut-prod-{date.today().isoformat()}.zip"
@@ -166,7 +186,7 @@ def empacotar(origem: Path, destino: Path, com_capas: bool = True) -> Path:
 
     with tempfile.TemporaryDirectory() as tmp:
         retratos: list[tuple[Path, str]] = []
-        for db, nome in bancos(instance):
+        for db, nome in achados:
             copia = Path(tmp) / nome.replace("/", "_")
             snapshot(db, copia)
             mb = copia.stat().st_size / 1024 / 1024
@@ -199,8 +219,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--origem",
         type=Path,
-        default=ORIGEM_PADRAO,
-        help="raiz da instalacao a salvar (padrao: a PROD)",
+        help=f"raiz da instalacao a salvar (padrao: a deste script, {ORIGEM_PADRAO})",
     )
     parser.add_argument(
         "--destino",
@@ -214,7 +233,8 @@ def main(argv: list[str] | None = None) -> int:
         help="so o essencial: bancos e assets, sem as capas geradas por IA",
     )
     args = parser.parse_args(argv)
-    empacotar(args.origem.resolve(), args.destino, com_capas=not args.sem_capas)
+    origem = args.origem.resolve() if args.origem else _origem_padrao()
+    empacotar(origem, args.destino, com_capas=not args.sem_capas)
     return 0
 
 

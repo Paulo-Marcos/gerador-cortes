@@ -17,7 +17,7 @@ worktree d-NNN-slug ──PR──▶ CI + pr-audit ──squash──▶ main �
 1. **Worktree e branch por demanda**, a partir da `origin/main`:
    `git worktree add ..\gerador-cortes-dNNN -b d-NNN-slug origin/main`.
    Branch sozinha não basta: duas frentes na mesma pasta varrem os arquivos
-   uma da outra. A pasta `C:\DEV\gerador-cortes` fica na `main`, para puxar,
+   uma da outra. A pasta `D:\DEV\gerador-cortes` fica na `main`, para puxar,
    ler e rodar o Guia (o estado do Guia mora nela). Sessão na nuvem já trabalha
    numa branch própria: vale como worktree (regras dela no fim desta seção).
 2. **Na branch:** commits no padrão abaixo, portão local (`python bin/portao.py`,
@@ -145,8 +145,9 @@ está bom". O `bin\release.ps1` faz em dois atos, com o PR no meio (D-823):
    a tag é recusada; `-Taguear -Resumo "..."` o informa à mão.
    O push da tag dispara o `release.yml`, que cria o rascunho da release.
 
-A última tag é o ponto estável de volta: `backup-prod.py` antes de todo pull na
-PROD, por causa das migrations do boot.
+A última tag é o ponto estável de volta: o `bin/backup-prod.py` da PROD
+antes de todo pull nela, por causa das migrations do boot (ele salva a instalação
+em que está).
 
 ### Conflitos: resolvem-se na branch, antes da aprovação
 
