@@ -22,8 +22,8 @@ import {
 } from '@/shared/palco/youtubeLayout';
 import { settingsApi } from '@/features/settings/api';
 import { mensagemErro } from '@/lib/mensagemErro';
-import type { AbaDireita, Props } from './EditorFase2';
-
+import type { Props } from './EditorFase2';
+import { useAbaDireita } from './useAbaDireita';
 
 export function round1(v: number): number {
   return Math.round(v * 10) / 10;
@@ -52,7 +52,7 @@ export function useEditorFase2({
   // (não offsets), o offset é 0.
   const offsetSeg = 0;
 
-  const [abaDireita, setAbaDireita] = useState<AbaDireita>('cenas');
+  const [abaDireita, setAbaDireita] = useAbaDireita();
   // Selecao manual (Ctrl+click ou Ctrl+L). Cena e regiao sao mutuamente
   // exclusivas: selecionar uma desfaz a outra. So as regioes funcionam
   // como "alvo" dos atalhos [ ] (ajuste de bordas), mas ambas funcionam
@@ -309,7 +309,7 @@ export function useEditorFase2({
       setSelectedRegionIdx(null);
       setAbaDireita('cenas');
     }
-  }, []);
+  }, [setAbaDireita]);
 
   const handleSelecionarRegiao = useCallback((idx: number | null) => {
     setSelectedRegionIdx(idx);
@@ -317,7 +317,7 @@ export function useEditorFase2({
       setSelectedCenaIdx(null);
       setAbaDireita('layout');
     }
-  }, []);
+  }, [setAbaDireita]);
 
   // [ / ] ajustam inicio/fim da regiao selecionada para o tempo atual.
   // Replicam o clamp do drag-resize (MIN_REGION_SECONDS = 0.1s) para nao

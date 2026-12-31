@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from app.core.logging import operational_error, operational_info
 from app.database import AsyncSessionLocal
@@ -36,6 +36,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 # Fechar o app no meio a perde: o "conferindo" gravado sem ninguém conferindo é "não deu", e não
 # uma espera sem fim.
 _em_voo: set[tuple[str, str]] = set()
+
+
+class MedicaoDosPedacos(NamedTuple):
+    conferencia: Conferencia
+    trecho_seg: float | None  # onde a fala é mais clara
+    janelas_com_rosto: int
+    janelas_medidas: int
 
 
 async def conferir_o_bruto(corte: Corte, bruto: Path) -> None:
@@ -139,7 +146,7 @@ async def _conferir(corte_id: str) -> None:
     trecho_seg = None
     interrompida = False
     try:
-        conferencia, trecho_seg = await _medir_o_bruto(corte, projeto)
+        conferencia, trecho_seg, *_ = await _medir_o_bruto(corte, projeto)
     except Exception as exc:  # noqa: BLE001 — o bruto está pronto; só não se sabe se ficou bom
         operational_error("SINCRONIA", f"corte {corte_id[:8]}: bruto sem conferência: {exc}")
         conferencia = Conferencia(Situacao.NAO_DEU)
@@ -165,31 +172,41 @@ async def _conferir(corte_id: str) -> None:
     )
 
 
-async def _medir_o_bruto(corte: Corte, projeto: Projeto) -> tuple[Conferencia, float | None]:
+async def _medir_o_bruto(corte: Corte, projeto: Projeto) -> MedicaoDosPedacos:
     bruto = bruto_em_disco(corte.arquivo_clip_path, corte.projeto_id)
     if bruto is None:
         raise FileNotFoundError("o bruto saiu do disco")
     aplicada = trechos_do_bruto.ler_sincronia(bruto)
     trechos = trechos_do_bruto.ler_trechos(bruto)
+    if not aplicada or not trechos:
+        raise ValueError("bruto sem registro")
+    corrigidos = _listar_no_bruto(aplicada.webcam, trechos, corte.duracao_clip_seg)
+    return await medir_pedacos(bruto, corte, projeto, corrigidos)
+
+
+async def medir_pedacos(
+    bruto: Path, corte: Corte, projeto: Projeto, pedacos: list[tuple[float, float]]
+) -> MedicaoDosPedacos:
+    """Boca e voz nestes pedaços do bruto, com a webcam no lugar que o layout do corte diz."""
     resolucao = await probe_resolucao(bruto)
-    if not aplicada or not trechos or not resolucao:
-        raise ValueError("bruto sem registro ou ilegível")
+    if not resolucao:
+        raise ValueError("bruto ilegível")
     webcam = converter_caixa_em_pixels(
         obter_recortes_das_camadas(corte, projeto)["webcam"], *resolucao
     )
-    instantes = listar_janelas_do_bruto(
-        _listar_no_bruto(aplicada.webcam, trechos, corte.duracao_clip_seg)
-    )
+    instantes = listar_janelas_do_bruto(pedacos)
     janelas = (await _medir_camadas(bruto, instantes, {"webcam": webcam}))["webcam"]
     medida = json.loads(projeto.sincronia_da_live or "null")
     normal_ms = medida["camadas"]["webcam"].get("atraso_normal_ms") if medida else None
-    return avaliar(janelas, normal_ms), achar_trecho_com_fala(janelas)
+    return MedicaoDosPedacos(
+        avaliar(janelas, normal_ms), achar_trecho_com_fala(janelas), len(janelas), len(instantes)
+    )
 
 
 async def obter_conferencia(corte_id: str) -> dict[str, Any] | None:
     """O que a Pós diz da correção deste bruto; `None` quando não há nada a dizer."""
     async with AsyncSessionLocal() as db:
-        return _descrever(await _obter_corte(db, corte_id))
+        return descrever(await _obter_corte(db, corte_id))
 
 
 async def marcar_como_visto(corte_id: str) -> dict[str, Any] | None:
@@ -198,7 +215,22 @@ async def marcar_como_visto(corte_id: str) -> dict[str, Any] | None:
         corte = await _obter_corte(db, corte_id)
         if anotado := _ler(corte.conferencia_do_bruto):
             corte.conferencia_do_bruto = json.dumps({**anotado, "visto": True})
-        return _descrever(corte)
+        return descrever(corte)
+
+
+async def conferir_de_novo(corte_id: str) -> None:
+    """A conferência que falhou ou parou no meio, refeita a pedido do operador."""
+    async with AsyncSessionLocal() as db, db.begin():
+        corte = await _obter_corte(db, corte_id)
+        anotado = descrever(corte)
+        if anotado is None or not anotado["interrompida"]:
+            return
+        em_voo = (corte_id, anotado["bruto"])
+        _em_voo.add(em_voo)
+        gravado = _ler(corte.conferencia_do_bruto) or {}
+        de_novo = {"situacao": Situacao.CONFERINDO, "interrompida": False, "visto": False}
+        corte.conferencia_do_bruto = json.dumps(gravado | de_novo)
+    fire_and_forget(_conferir_e_soltar(*em_voo), name=f"sincronia-bruto-{corte_id[:8]}")
 
 
 async def _obter_corte(db: AsyncSession, corte_id: str) -> Corte:
@@ -208,7 +240,8 @@ async def _obter_corte(db: AsyncSession, corte_id: str) -> Corte:
     return corte
 
 
-def _descrever(corte: Corte) -> dict[str, Any] | None:
+def descrever(corte: Corte) -> dict[str, Any] | None:
+    """A conferência do bruto que está no corte; `None` se a gravada é de outro."""
     anotado = _ler(corte.conferencia_do_bruto)
     # A anotação é de um bruto anterior: o de agora o operador acertou à mão.
     if not anotado or Path(corte.arquivo_clip_path or "").name != anotado["bruto"]:

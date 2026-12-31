@@ -14,16 +14,20 @@ export function mostrarCorrecao(c: ConferenciaDoBruto | null | undefined, planoV
   return c.situacao === 'no_tempo' ? !planoValidado : !c.visto;
 }
 
-export function dizerCorrecao({ situacao, aplicado_ms, sobra_ms, interrompida }: ConferenciaDoBruto): string {
-  const corrigi = cercaDe(aplicado_ms);
+export function dizerCorrecao({ situacao, aplicado_ms, sobra_ms, interrompida }: Pick<ConferenciaDoBruto, 'situacao' | 'aplicado_ms' | 'sobra_ms' | 'interrompida'>): string {
+  // O bruto de antes não guardava quanto a webcam andou.
+  const corrigi = aplicado_ms ? `Corrigi ${cercaDe(aplicado_ms)}` : 'Corrigi a webcam';
   switch (situacao) {
     case 'conferindo':
-      return `Corrigi a webcam em ${corrigi}. Conferindo o bruto…`;
+      return `Corrigi a webcam${aplicado_ms ? ` em ${cercaDe(aplicado_ms)}` : ''}. Conferindo o bruto…`;
     case 'no_tempo':
-      return `Corrigi ${corrigi}, e o bruto ficou no tempo.`;
+      return `${corrigi}, e o bruto ficou no tempo.`;
     case 'fora':
-      return `Corrigi ${corrigi}, mas ainda parece ${cercaDe(sobra_ms)} fora.`;
+      return `${corrigi}, mas ainda parece ${cercaDe(sobra_ms)} fora.`;
     case 'nao_deu':
-      return `Corrigi ${corrigi}. Não deu para conferir: ${interrompida ? 'a medição não terminou' : 'pouca fala com o rosto na tela'}.`;
+      return `${corrigi}. Não deu para conferir: ${porQueNaoDeu(interrompida)}.`;
   }
 }
+
+export const porQueNaoDeu = (interrompida: boolean) =>
+  interrompida ? 'a medição não terminou' : 'pouca fala com o rosto na tela';

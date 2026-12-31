@@ -6254,6 +6254,46 @@
         "title": "FalantesResponse",
         "type": "object"
       },
+      "FaltaDeSinal": {
+        "description": "Por que a medida da live não conseguiu comparar a boca com a voz.",
+        "properties": {
+          "corte_tem_outro_lugar": {
+            "title": "Corte Tem Outro Lugar",
+            "type": "boolean"
+          },
+          "janelas_com_rosto": {
+            "title": "Janelas Com Rosto",
+            "type": "integer"
+          },
+          "janelas_medidas": {
+            "title": "Janelas Medidas",
+            "type": "integer"
+          },
+          "motivo": {
+            "enum": [
+              "live_curta",
+              "pouco_rosto",
+              "sem_par",
+              "instavel"
+            ],
+            "title": "Motivo",
+            "type": "string"
+          },
+          "webcam_da_live_mudou": {
+            "title": "Webcam Da Live Mudou",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "motivo",
+          "janelas_com_rosto",
+          "janelas_medidas",
+          "webcam_da_live_mudou",
+          "corte_tem_outro_lugar"
+        ],
+        "title": "FaltaDeSinal",
+        "type": "object"
+      },
       "FasesDoPipeline": {
         "description": "Quais fases do render já têm artefato aproveitável em disco.",
         "properties": {
@@ -9186,6 +9226,59 @@
         "title": "MarcarPublicadoResponse",
         "type": "object"
       },
+      "MedicaoDoBruto": {
+        "properties": {
+          "interrompida": {
+            "title": "Interrompida",
+            "type": "boolean"
+          },
+          "janelas_com_rosto": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Janelas Com Rosto"
+          },
+          "janelas_medidas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Janelas Medidas"
+          },
+          "situacao": {
+            "enum": [
+              "conferindo",
+              "no_tempo",
+              "fora",
+              "nao_deu"
+            ],
+            "title": "Situacao",
+            "type": "string"
+          },
+          "sobra_ms": {
+            "title": "Sobra Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "situacao",
+          "sobra_ms",
+          "interrompida",
+          "janelas_com_rosto",
+          "janelas_medidas"
+        ],
+        "title": "MedicaoDoBruto",
+        "type": "object"
+      },
       "MensagemDoCorteResponse": {
         "description": "A confirmação de uma ação sobre um corte — às vezes só o disparo, que\nsegue em segundo plano.",
         "properties": {
@@ -10708,6 +10801,86 @@
           "dias_ativos"
         ],
         "title": "ParametrosDoDestinoModel",
+        "type": "object"
+      },
+      "ParecerDaSincronia": {
+        "description": "O que o app concluiu da sincronia deste bruto, corrigido ou não (RN-56).",
+        "properties": {
+          "atraso_ms": {
+            "title": "Atraso Ms",
+            "type": "integer"
+          },
+          "base": {
+            "enum": [
+              "a_mao_pendente",
+              "corrigido",
+              "a_mao",
+              "montado",
+              "antigo",
+              "sem_a_correcao",
+              "sem_medida",
+              "sem_sinal",
+              "nao_mexeu",
+              "sem_atraso"
+            ],
+            "title": "Base",
+            "type": "string"
+          },
+          "curto_para_medir": {
+            "title": "Curto Para Medir",
+            "type": "boolean"
+          },
+          "falta_de_sinal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FaltaDeSinal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "medicao": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MedicaoDoBruto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pode_medir": {
+            "title": "Pode Medir",
+            "type": "boolean"
+          },
+          "trecho_na_live_seg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trecho Na Live Seg"
+          },
+          "trecho_seg": {
+            "title": "Trecho Seg",
+            "type": "number"
+          }
+        },
+        "required": [
+          "base",
+          "atraso_ms",
+          "medicao",
+          "pode_medir",
+          "curto_para_medir",
+          "falta_de_sinal",
+          "trecho_seg",
+          "trecho_na_live_seg"
+        ],
+        "title": "ParecerDaSincronia",
         "type": "object"
       },
       "ParteAutomatica": {
@@ -31864,6 +32037,106 @@
           }
         },
         "summary": "Marcar Conferencia Como Vista",
+        "tags": [
+          "Sincronia por parte"
+        ]
+      }
+    },
+    "/api/sincronia-por-parte/{corte_id}/parecer": {
+      "get": {
+        "operationId": "obter_parecer_api_sincronia_por_parte__corte_id__parecer_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "corte_id",
+            "required": true,
+            "schema": {
+              "title": "Corte Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ParecerDaSincronia"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Obter Parecer Api Sincronia Por Parte  Corte Id  Parecer Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Obter Parecer",
+        "tags": [
+          "Sincronia por parte"
+        ]
+      }
+    },
+    "/api/sincronia-por-parte/{corte_id}/parecer/medir": {
+      "post": {
+        "operationId": "medir_o_bruto_api_sincronia_por_parte__corte_id__parecer_medir_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "corte_id",
+            "required": true,
+            "schema": {
+              "title": "Corte Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ParecerDaSincronia"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Medir O Bruto Api Sincronia Por Parte  Corte Id  Parecer Medir Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Medir O Bruto",
         "tags": [
           "Sincronia por parte"
         ]

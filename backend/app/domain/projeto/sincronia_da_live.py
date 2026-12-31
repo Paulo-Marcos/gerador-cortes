@@ -50,9 +50,9 @@ DURACAO_DA_JANELA_SEG = 20.0
 # Medidos na live do Haddad: o degrau real aparece com 3,6 a 6,2x; o começo da
 # live, com pouca fala, deu 0,5 a 1,7x. 3,5 separa os dois.
 _CONFIANCA_MINIMA = 3.5
-_JANELAS_POR_BLOCO = 12
+JANELAS_POR_BLOCO = 12
 _PASSO_DO_BLOCO = 4
-_MEIO_DO_BLOCO = _JANELAS_POR_BLOCO // 2
+_MEIO_DO_BLOCO = JANELAS_POR_BLOCO // 2
 _SALTO_MINIMO_MS = 100  # 3 quadros: abaixo disso não se percebe nem se distingue do viés
 _BLOCOS_MINIMOS = 2
 # O viés do método ficou entre -133 e +133 ms nos rostos medidos (D-602 e D-1309).
@@ -176,7 +176,7 @@ def medir_atraso_da_live_inteira(
     base = _linha_de_base(blocos)
     no_nivel = [b for b in blocos if abs(b.lag_ms - base) <= _TOLERANCIA_DE_NIVEL_MS]
     maioria = len(no_nivel) * 2 > len(blocos)
-    independentes = no_nivel[-1].primeira - no_nivel[0].primeira >= _JANELAS_POR_BLOCO
+    independentes = no_nivel[-1].primeira - no_nivel[0].primeira >= JANELAS_POR_BLOCO
     atraso_ms = round(-base)
     return atraso_ms if maioria and independentes and passa_do_vies(atraso_ms) else 0
 
@@ -244,10 +244,10 @@ def _blocos_fortes(
     janelas: list[JanelaMedida], confianca_minima: float = _CONFIANCA_MINIMA
 ) -> list[_Bloco]:
     blocos = []
-    ultimo_inicio = len(janelas) - _JANELAS_POR_BLOCO
+    ultimo_inicio = len(janelas) - JANELAS_POR_BLOCO
     for i in range(0, max(ultimo_inicio, 0) + 1, _PASSO_DO_BLOCO):
-        grupo = janelas[i : i + _JANELAS_POR_BLOCO]
-        if len(grupo) < _JANELAS_POR_BLOCO:
+        grupo = janelas[i : i + JANELAS_POR_BLOCO]
+        if len(grupo) < JANELAS_POR_BLOCO:
             break
         lag_ms, forca = _pico(_empilhar([j.curva for j in grupo]))
         if forca >= confianca_minima:

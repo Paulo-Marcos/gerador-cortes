@@ -1,8 +1,10 @@
 import { useCallback, type MutableRefObject } from 'react';
+import type { QueryClient } from '@tanstack/react-query';
 import { useToast } from '@/components/ui/toaster';
 import { normalizeYoutubeLayout, type YoutubeLayout } from '@/shared/palco/youtubeLayout';
-import type { Corte } from '@/types/models';
+import type { Corte, Projeto } from '@/types/models';
 import { mensagemErro } from '@/lib/mensagemErro';
+import { chaveDoParecer } from '../api/sincroniaPorParte';
 import { useSalvarAoSair } from '../useSalvarAoSair';
 
 interface Opcoes {
@@ -12,6 +14,12 @@ interface Opcoes {
   mudadasRef: MutableRefObject<Set<string>>;
   setDirty: (sujo: boolean) => void;
   gravarNoCorte: (corpo: Partial<Corte>) => Promise<unknown>;
+}
+
+/** O padrão que o backend gravou. Com a webcam noutro lugar, o parecer da sincronia muda (RN-56). */
+export function guardarPadraoSalvo(cliente: QueryClient, projetoId: string, salvo: Projeto) {
+  cliente.setQueryData(['projeto', projetoId], salvo);
+  void cliente.invalidateQueries({ queryKey: chaveDoParecer() });
 }
 
 /**

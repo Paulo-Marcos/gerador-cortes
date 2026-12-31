@@ -243,7 +243,7 @@ export const ladoDaVoz = (ms: number) => `${ms > 0 ? 'depois' : 'antes'} da voz`
 export const dizerAtrasoDaWebcam = (ms: number) => `${cercaDe(ms)} ${ms > 0 ? 'atrasada' : 'adiantada'}`;
 
 /** O mesmo mínimo do backend (`domain/compartilhado/atraso_da_webcam.py`). */
-const LIVE_INTEIRA_MINIMO_MS = 300;
+export const LIVE_INTEIRA_MINIMO_MS = 300;
 
 export type RespostaDoApp = 'ja_corrigiu' | 'corrige' | 'pouco' | 'nao_corrige';
 

@@ -1,3 +1,4 @@
+import { chaveDoParecer } from './api/sincroniaPorParte';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/components/ui/toaster';
 import { corteKey, cortesProjetoKey } from '@/shared/chavesDeCache';
@@ -60,6 +61,7 @@ export function useAtualizarCorte(corteId: string, projetoId?: string) {
     onSuccess: (data, patch) => {
       qc.setQueryData(corteKey(corteId), data);
       if (projetoId) qc.invalidateQueries({ queryKey: cortesProjetoKey(projetoId) });
+      if (patch.layout_youtube) void qc.invalidateQueries({ queryKey: chaveDoParecer(corteId) });
       if (ressincroniza(patch)) void atualizarLegendasDoCorte(qc, corteId);
     },
   });

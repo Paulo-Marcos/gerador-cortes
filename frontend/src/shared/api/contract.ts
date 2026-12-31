@@ -5822,6 +5822,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sincronia-por-parte/{corte_id}/parecer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Obter Parecer */
+        get: operations["obter_parecer_api_sincronia_por_parte__corte_id__parecer_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sincronia-por-parte/{corte_id}/parecer/medir": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Medir O Bruto */
+        post: operations["medir_o_bruto_api_sincronia_por_parte__corte_id__parecer_medir_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sincronizacao": {
         parameters: {
             query?: never;
@@ -8484,6 +8518,25 @@ export interface components {
             };
         };
         /**
+         * FaltaDeSinal
+         * @description Por que a medida da live não conseguiu comparar a boca com a voz.
+         */
+        FaltaDeSinal: {
+            /** Corte Tem Outro Lugar */
+            corte_tem_outro_lugar: boolean;
+            /** Janelas Com Rosto */
+            janelas_com_rosto: number;
+            /** Janelas Medidas */
+            janelas_medidas: number;
+            /**
+             * Motivo
+             * @enum {string}
+             */
+            motivo: "live_curta" | "pouco_rosto" | "sem_par" | "instavel";
+            /** Webcam Da Live Mudou */
+            webcam_da_live_mudou: boolean;
+        };
+        /**
          * FasesDoPipeline
          * @description Quais fases do render já têm artefato aproveitável em disco.
          */
@@ -9647,6 +9700,22 @@ export interface components {
             /** Video Id */
             video_id: string;
         };
+        /** MedicaoDoBruto */
+        MedicaoDoBruto: {
+            /** Interrompida */
+            interrompida: boolean;
+            /** Janelas Com Rosto */
+            janelas_com_rosto: number | null;
+            /** Janelas Medidas */
+            janelas_medidas: number | null;
+            /**
+             * Situacao
+             * @enum {string}
+             */
+            situacao: "conferindo" | "no_tempo" | "fora" | "nao_deu";
+            /** Sobra Ms */
+            sobra_ms: number;
+        };
         /**
          * MensagemDoCorteResponse
          * @description A confirmação de uma ação sobre um corte — às vezes só o disparo, que
@@ -10228,6 +10297,29 @@ export interface components {
             itens_por_bloco: number;
             /** Teto Por Dia */
             teto_por_dia: number;
+        };
+        /**
+         * ParecerDaSincronia
+         * @description O que o app concluiu da sincronia deste bruto, corrigido ou não (RN-56).
+         */
+        ParecerDaSincronia: {
+            /** Atraso Ms */
+            atraso_ms: number;
+            /**
+             * Base
+             * @enum {string}
+             */
+            base: "a_mao_pendente" | "corrigido" | "a_mao" | "montado" | "antigo" | "sem_a_correcao" | "sem_medida" | "sem_sinal" | "nao_mexeu" | "sem_atraso";
+            /** Curto Para Medir */
+            curto_para_medir: boolean;
+            falta_de_sinal: components["schemas"]["FaltaDeSinal"] | null;
+            medicao: components["schemas"]["MedicaoDoBruto"] | null;
+            /** Pode Medir */
+            pode_medir: boolean;
+            /** Trecho Na Live Seg */
+            trecho_na_live_seg: number | null;
+            /** Trecho Seg */
+            trecho_seg: number;
         };
         /**
          * ParteAutomatica
@@ -22870,6 +22962,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConferenciaDoBruto"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    obter_parecer_api_sincronia_por_parte__corte_id__parecer_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                corte_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParecerDaSincronia"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    medir_o_bruto_api_sincronia_por_parte__corte_id__parecer_medir_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                corte_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParecerDaSincronia"] | null;
                 };
             };
             /** @description Validation Error */

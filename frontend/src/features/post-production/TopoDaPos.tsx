@@ -6,7 +6,7 @@ import type { Corte, StatusExportCorte } from '@/types/models';
 import { Icon } from '@/upgrade/Icon';
 import { montarTira } from '@/upgrade/tiraDoCorte';
 import { TiraDoCorteAp } from '@/upgrade/TiraDoCorteAp';
-import { CorrecaoDoBruto } from './CorrecaoDoBruto';
+import { ParecerDaSincronia } from './ParecerDaSincronia';
 
 interface Props {
   projetoId: string;
@@ -16,10 +16,11 @@ interface Props {
   statusDoBruto?: string;
   playerRef: RefObject<PlayerHandle | null>;
   onAbrirMetadados: () => void;
+  onRegerarBruto?: () => void;
 }
 
-/** O que a Pós diz do corte acima do player: a tira, a nota e a correção da webcam (RN-56). */
-export function TopoDaPos({ projetoId, corte, status, brutoPronto, statusDoBruto, playerRef, onAbrirMetadados }: Props) {
+/** O que a Pós diz do corte acima do player: a tira, a nota e o parecer da sincronia (RN-56). */
+export function TopoDaPos({ projetoId, corte, status, brutoPronto, statusDoBruto, playerRef, onAbrirMetadados, onRegerarBruto }: Props) {
   return (
     <>
       {status ? (
@@ -43,7 +44,14 @@ export function TopoDaPos({ projetoId, corte, status, brutoPronto, statusDoBruto
           </Button>
         </div>
       ) : null}
-      <CorrecaoDoBruto key={corte.id} projetoId={projetoId} corte={corte} statusDoBruto={statusDoBruto} playerRef={playerRef} />
+      <ParecerDaSincronia
+        key={corte.id}
+        projetoId={projetoId}
+        corte={corte}
+        statusDoBruto={statusDoBruto}
+        playerRef={playerRef}
+        onRegerarBruto={onRegerarBruto}
+      />
     </>
   );
 }

@@ -151,9 +151,7 @@ async def _ler_live(projeto_id: str) -> _Live | None:
             return None
         return _Live(
             medida=json.loads(projeto.sincronia_da_live) if projeto.sincronia_da_live else None,
-            layout=resolver_layout_em_cascata(
-                None, projeto.layout_youtube_padrao, _layout_global()
-            ),
+            layout=obter_layout_da_live(projeto),
             video=_video_da_live(projeto),
         )
 
@@ -164,6 +162,15 @@ async def _esta_em_dia(medida: dict, layout: dict[str, Any], video: Path) -> boo
         return False
     atual = await _caixa_da_webcam(layout, video)
     return atual is None or medida["camadas"]["webcam"]["caixa"] == atual
+
+
+async def webcam_da_live_mudou(projeto: Projeto, medida: dict, video: Path) -> bool:
+    """Se o recorte da webcam da live não é mais o que se mediu: o próximo bruto mede de novo.
+
+    `video` pode ser um bruto dela, que tem a mesma resolução.
+    """
+    atual = await _caixa_da_webcam(obter_layout_da_live(projeto), video)
+    return atual is not None and medida["camadas"]["webcam"]["caixa"] != atual
 
 
 async def _caixa_da_webcam(layout: dict[str, Any], video: Path) -> list[int] | None:
@@ -186,6 +193,11 @@ async def _medir_e_gravar(projeto_id: str, video: Path, layout: dict[str, Any]) 
         await db.commit()
     operational_info("SINCRONIA", f"live {projeto_id[:8]}: {_resumo(medida)}")
     return medida
+
+
+def obter_layout_da_live(projeto: Projeto) -> dict[str, Any]:
+    """O layout com que a live é medida: o dela, senão o do canal. O de um corte não entra."""
+    return resolver_layout_em_cascata(None, projeto.layout_youtube_padrao, _layout_global())
 
 
 def _layout_global() -> Any:

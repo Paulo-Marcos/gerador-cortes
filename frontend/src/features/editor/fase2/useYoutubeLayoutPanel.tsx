@@ -9,7 +9,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { corteKey, useAtualizarCorte } from '@/features/editor/useCortes';
 import { useToast } from '@/components/ui/toaster';
-import { useGravarLayout } from './useGravarLayout';
+import { guardarPadraoSalvo, useGravarLayout } from './useGravarLayout';
 import type { AppSettings, Corte, Projeto } from '@/types/models';
 import { projetosApi } from '@/features/projetos/api';
 import {  type PosicionamentoModalResult } from './PosicionamentoModal';
@@ -170,7 +170,7 @@ export function useYoutubeLayoutPanel({ corteId, projetoId, layout, currentTime,
         }),
       onSuccess: (updated) => {
         notify('Padrão global salvo. Vale para os projetos que não ajustaram o próprio.', { tone: 'success' });
-        queryClient.setQueryData(['projeto', projetoId], updated);
+        guardarPadraoSalvo(queryClient, projetoId, updated);
         void queryClient.invalidateQueries({ queryKey: ['projeto'] });
         // F-024: backend tambem persistiu no app-settings — invalida o cache
         // para o caption "Usando padrao Global" refletir imediatamente.
@@ -191,7 +191,7 @@ export function useYoutubeLayoutPanel({ corteId, projetoId, layout, currentTime,
         }),
       onSuccess: (updated) => {
         notify('Padrão do projeto salvo com sucesso.', { tone: 'success' });
-        queryClient.setQueryData(['projeto', projetoId], updated);
+        guardarPadraoSalvo(queryClient, projetoId, updated);
       },
       onError: (error) => {
         notify(mensagemErro(error, 'Erro ao definir padrão do projeto.'), {

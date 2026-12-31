@@ -1,17 +1,12 @@
-import { useState, type RefObject } from 'react';
+import { useState, type ReactNode, type RefObject } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
-import { LinkDeAcao } from '@/components/ui/link-de-acao';
 import { sincroniaPorParteApi } from '@/features/editor/api/sincroniaPorParte';
 import type { PlayerHandle } from '@/features/editor/fase1/PlayerPanel';
 import { Icon } from '@/upgrade/Icon';
 import type { Corte } from '@/types/models';
+import { AcoesDaSincronia } from './AcoesDaSincronia';
 import { dizerCorrecao, mostrarCorrecao } from './dizerCorrecao';
-import { somDoCortePath } from './postProductionNavigation';
-
-/** De quanto em quanto se pergunta se a conferência acabou. */
-const CONFERINDO_MS = 5_000;
+import { chaveDaCorrecao, esperarAMedicao } from './useMedirBruto';
 
 const ICONE = {
   conferindo: { nome: 'loader', cor: 'text-fg-3 animate-spin motion-reduce:animate-none' },
@@ -26,19 +21,22 @@ interface Props {
   /** O bruto pronto traz outra conferência. */
   statusDoBruto?: string;
   playerRef: RefObject<PlayerHandle | null>;
+  /** O que fica no lugar quando não há correção, ou ela já cumpriu o papel. */
+  semAviso?: ReactNode;
 }
 
 /** RN-56: a webcam que o app corrigiu sozinho, e se ficou no tempo. Não segura a etapa. */
-export function CorrecaoDoBruto({ projetoId, corte, statusDoBruto, playerRef }: Props) {
-  const { data } = useQuery({
-    queryKey: ['correcao-do-bruto', corte.id, statusDoBruto] as const,
+export function CorrecaoDoBruto({ projetoId, corte, statusDoBruto, playerRef, semAviso = null }: Props) {
+  const { data, isError } = useQuery({
+    queryKey: [...chaveDaCorrecao(corte.id), statusDoBruto] as const,
     queryFn: () => sincroniaPorParteApi.conferencia(corte.id),
-    refetchInterval: (consulta) => (consulta.state.data?.situacao === 'conferindo' ? CONFERINDO_MS : false),
+    refetchInterval: (consulta) => esperarAMedicao(consulta.state.data?.situacao),
   });
   const marcar = useMutation({ mutationFn: () => sincroniaPorParteApi.marcarComoVista(corte.id) });
   // Tocado, o aviso só some na próxima vez que a Pós abrir: é ouvindo que ele decide acertar.
   const [tocadoAgora, setTocadoAgora] = useState(false);
-  if (!data || !(tocadoAgora || mostrarCorrecao(data, corte.cenas_validadas === 1))) return null;
+  if (data === undefined && !isError) return null;
+  if (!data || !(tocadoAgora || mostrarCorrecao(data, corte.cenas_validadas === 1))) return semAviso;
 
   function tocar(seg: number, conferido: boolean) {
     playerRef.current?.seekTo(seg);
@@ -57,19 +55,14 @@ export function CorrecaoDoBruto({ projetoId, corte, statusDoBruto, playerRef }: 
       <p role="status" className="m-0 min-w-0 flex-1 basis-64">
         {dizerCorrecao(data)}
       </p>
-      <Button
-        type="button"
-        variant="secundario"
-        size="pq"
+      <AcoesDaSincronia
+        projetoId={projetoId}
+        corteId={corte.id}
+        trechoNaLiveSeg={data.trecho_na_live_seg}
         // Antes do resultado, tocar não é resposta: ele ainda vai chegar.
-        onClick={() => tocar(data.trecho_seg, data.situacao !== 'conferindo')}
-      >
-        <Icon name="play" />
-        Tocar um trecho com fala
-      </Button>
-      <LinkDeAcao asChild className="text-pequeno">
-        <Link to={somDoCortePath(projetoId, corte.id, data.trecho_na_live_seg ?? undefined)}>Acertar à mão</Link>
-      </LinkDeAcao>
+        onTocar={() => tocar(data.trecho_seg, data.situacao !== 'conferindo')}
+        medir={data.interrompida ? 'Medir de novo' : undefined}
+      />
     </div>
   );
 }
