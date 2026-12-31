@@ -22,7 +22,7 @@ import {
   mesmosHorarios,
   nomeDosDias,
   seloDaOrigem,
-} from './sugestaoDeHorarios';
+} from './falarDaSugestao';
 
 interface Props {
   rotulo: string;

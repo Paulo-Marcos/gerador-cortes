@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { CorrecaoDoBruto } from '../CorrecaoDoBruto';
-import { dizerCorrecao, mostrarCorrecao, type ConferenciaDoBruto } from '../correcaoDoBruto';
+import { dizerCorrecao, mostrarCorrecao, type ConferenciaDoBruto } from '../dizerCorrecao';
 
 // RN-56: a linha da Pós que diz o que o app corrigiu na webcam e se ficou no tempo.
 

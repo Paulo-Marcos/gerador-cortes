@@ -7,7 +7,7 @@ import { sincroniaPorParteApi } from '@/features/editor/api/sincroniaPorParte';
 import type { PlayerHandle } from '@/features/editor/fase1/PlayerPanel';
 import { Icon } from '@/upgrade/Icon';
 import type { Corte } from '@/types/models';
-import { dizerCorrecao, mostrarCorrecao } from './correcaoDoBruto';
+import { dizerCorrecao, mostrarCorrecao } from './dizerCorrecao';
 import { somDoCortePath } from './postProductionNavigation';
 
 /** De quanto em quanto se pergunta se a conferência acabou. */
