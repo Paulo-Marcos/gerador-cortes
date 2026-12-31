@@ -59,6 +59,8 @@ class RegistroDoBruto:
     webcam_corrigida: bool
     tem_registro: bool
     montado: bool
+    # "Deixar como está" onde o bruto já não corrigia nada: a decisão vale sem refazê-lo.
+    deixou_como_esta: bool = False
 
 
 def concluir_a_base(
@@ -81,6 +83,8 @@ def concluir_a_base(
         return Base.ANTIGO
     if corrige_ms:
         return Base.SEM_A_CORRECAO
+    if registro.deixou_como_esta:
+        return Base.A_MAO
     return _concluir_da_medida(webcam, medido_ms)
 
 

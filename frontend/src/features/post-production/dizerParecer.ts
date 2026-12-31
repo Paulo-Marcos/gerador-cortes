@@ -23,7 +23,8 @@ const informar = (texto: string): ParecerDito => ({ texto, tom: 'neutro', pedeDe
 /** "No tempo" só sai daqui com a medição do próprio bruto; a medida da live não o sustenta. */
 export function dizerParecer(parecer: ParecerDaSincronia): ParecerDito {
   const { base, medicao } = parecer;
-  if (!medicao) return dizerABase(parecer);
+  // O acerto à mão que falta no bruto vence: a medição é do vídeo sem ele.
+  if (!medicao || base === 'a_mao_pendente') return dizerABase(parecer);
   if (base === 'corrigido') return dizerOCorrigido(parecer, medicao);
   return dizerAMedicao(parecer, medicao);
 }
@@ -103,13 +104,14 @@ function dizerAMedicao(parecer: ParecerDaSincronia, medicao: Medicao): ParecerDi
       return { ...informar(`${aMao}Medi este bruto, e a webcam está no tempo da voz.`), tom: 'ok' };
     case 'fora': {
       const fora = `${aMao}Medi este bruto, e a webcam parece ${cercaDe(medicao.sobra_ms)} ${ladoDaVoz(medicao.sobra_ms)}.`;
-      return decidir(daBase.regerar ? `${fora} Regerar o bruto corrige.` : fora, daBase.regerar);
+      if (!daBase.regerar) return decidir(fora);
+      return decidir(`${fora} Regerar o bruto ${parecer.base === 'sem_sinal' ? 'mede a live de novo' : 'corrige'}.`, true);
     }
     case 'nao_deu': {
       const { motivo, conferirLayout } = explicarANaoMedicao(medicao);
       const naoDeu = `Não deu para medir este bruto: ${motivo}.`;
-      // O atraso que a live mostrou segue valendo; o "não sei" dela, não: a medição é mais nova.
-      return daBase.pedeDecisao && parecer.base !== 'sem_sinal'
+      // O que a live mostrou segue valendo, e regerar também. O "não sei" dela, não: a medição é mais nova.
+      return daBase.pedeDecisao && (daBase.regerar || parecer.base !== 'sem_sinal')
         ? { ...daBase, texto: `${daBase.texto} ${naoDeu}`, conferirLayout }
         : { ...informar(`${aMao}${naoDeu}`), conferirLayout };
     }

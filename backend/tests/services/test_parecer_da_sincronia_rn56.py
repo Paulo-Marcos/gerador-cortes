@@ -186,6 +186,37 @@ async def test_o_acerto_a_mao_vale_so_no_bruto_que_o_traz(mesa):
     assert (await mesa.ler())["base"] == "a_mao"
 
 
+async def test_deixar_como_esta_nao_promete_correcao(mesa):
+    await mesa.gerar()
+    await mesa.medir_a_live(700)
+    assert (await mesa.ler())["base"] == "sem_a_correcao"
+
+    async def deixar(fim_seg):
+        parte = {"inicio_seg": 1000.0, "fim_seg": fim_seg, "atraso_ms": 0, "alvo": "webcam"}
+        await mesa.b.editar(sincronia_por_parte=[parte])
+        lido = await mesa.ler()
+        return lido["base"], lido["atraso_ms"]
+
+    # A parte zerada vence a automática (RN-64): refazer o bruto daria o mesmo vídeo.
+    assert await deixar(1100.0) == ("a_mao", 0)
+    # Fora dela, o próximo bruto ainda corrige.
+    assert await deixar(1050.0) == ("sem_a_correcao", 700)
+
+
+async def test_o_corrigido_que_nao_diz_quanto_tambem_se_mede_de_novo(mesa):
+    await mesa.gerar()
+    trecho = [(1000.0, 1100.0)]
+    antigo = trechos_do_bruto.SincroniaAplicada([], [[1000.0, 1100.0]])
+    trechos_do_bruto.gravar(await mesa.bruto(), trecho, 0, antigo)
+    await parecer.medir_o_bruto("c1")
+    parecer._em_voo.clear()
+    mesa.tarefas.pop().close()
+    lido = await mesa.ler()
+    assert (lido["base"], lido["atraso_ms"], lido["pode_medir"]) == ("corrigido", 0, True)
+    lido = await parecer.medir_o_bruto("c1")
+    assert (lido["medicao"]["situacao"], len(mesa.tarefas)) == ("conferindo", 1)
+
+
 async def test_o_video_montado_diz_o_atraso_da_passagem_e_nao_mede(mesa, monkeypatch):
     await mesa.gerar()
     montado = SimpleNamespace(webcam_atrasada=[(900.0, 1050.0, 700), (2000.0, 2100.0, 900)])

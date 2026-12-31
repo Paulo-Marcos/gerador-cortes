@@ -112,6 +112,32 @@ describe('o que o parecer diz depois de medir', () => {
     expect(naoDeu.texto).toContain('Regerar o bruto corrige. Não deu para medir este bruto');
   });
 
+  it('o acerto à mão que ainda não está no bruto vence qualquer medição dele', () => {
+    for (const situacao of ['no_tempo', 'fora', 'nao_deu', 'conferindo'] as const) {
+      const dito = dizer({ situacao }, 'a_mao_pendente');
+      expect(dito).toMatchObject({ regerar: true, pedeDecisao: true, tom: 'aviso' });
+      expect(dito.texto).toContain('Você mudou a sincronia à mão depois deste bruto.');
+    }
+  });
+
+  it('com a live sem sinal, regerar mede a live de novo, e não promete corrigir', () => {
+    const falta_de_sinal = {
+      motivo: 'pouco_rosto', janelas_com_rosto: 9, janelas_medidas: 160, webcam_da_live_mudou: true, corte_tem_outro_lugar: false,
+    } as const;
+    const com = (muda: Partial<Medicao>) => dizerParecer(parecer({ base: 'sem_sinal', falta_de_sinal, medicao: medicao(muda) }));
+    expect(com({ situacao: 'fora', sobra_ms: 300 })).toMatchObject({
+      texto: 'Medi este bruto, e a webcam parece cerca de 0,3 s depois da voz. Regerar o bruto mede a live de novo.', regerar: true,
+    });
+    expect(com({ situacao: 'nao_deu' }).regerar).toBe(true);
+  });
+
+  it('o corrigido que não guarda quanto não inventa zero', () => {
+    for (const situacao of ['no_tempo', 'fora', 'nao_deu', 'conferindo'] as const) {
+      expect(dizer({ situacao, sobra_ms: 300 }, 'corrigido', 0).texto).not.toContain('0,0');
+    }
+    expect(dizer({}, 'corrigido', 0).texto).toBe('Corrigi a webcam, e o bruto ficou no tempo.');
+  });
+
   it('o que o app corrigiu usa as mesmas palavras do aviso em destaque', () => {
     expect(dizer({}, 'corrigido', 700).texto).toBe('Corrigi cerca de 0,7 s, e o bruto ficou no tempo.');
     expect(dizer({ situacao: 'fora', sobra_ms: 300 }, 'corrigido', 700).texto).toBe('Corrigi cerca de 0,7 s, mas ainda parece cerca de 0,3 s fora.');
@@ -171,6 +197,13 @@ describe('a linha na Pós', () => {
     const depois = desenhar(lido, { corrigido: correcao, cenas_validadas: 1 });
     expect(depois).toContain('data-parte="parecer-da-sincronia"');
     expect(depois).toContain('Corrigi cerca de 0,7 s, e o bruto ficou no tempo.');
+  });
+
+  it('o acerto à mão pendente aparece no lugar do aviso da correção', () => {
+    const html = desenhar(parecer({ base: 'a_mao_pendente', pode_medir: false, medicao: medicao() }), { corrigido: correcao });
+    expect(html).toContain('Você mudou a sincronia à mão depois deste bruto.');
+    expect(html).toContain('Regerar bruto');
+    expect(html).not.toContain('data-parte="correcao-do-bruto"');
   });
 
   it('a conferência que parou no meio oferece medir de novo', () => {

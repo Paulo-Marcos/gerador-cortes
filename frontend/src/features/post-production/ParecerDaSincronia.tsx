@@ -1,5 +1,5 @@
 import { useId, useState, type RefObject } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { LinkDeAcao } from '@/components/ui/link-de-acao';
 import { chaveDoParecer, sincroniaPorParteApi } from '@/features/editor/api/sincroniaPorParte';
 import type { PlayerHandle } from '@/features/editor/fase1/PlayerPanel';
@@ -8,7 +8,7 @@ import { Icon } from '@/upgrade/Icon';
 import type { Corte } from '@/types/models';
 import { AcoesDaSincronia } from './AcoesDaSincronia';
 import { CorrecaoDoBruto } from './CorrecaoDoBruto';
-import { dizerParecer } from './dizerParecer';
+import { dizerParecer, type ParecerDaSincronia as ParecerLido } from './dizerParecer';
 import { esperarAMedicao } from './useMedirBruto';
 
 const ICONE = {
@@ -34,25 +34,33 @@ interface Props {
  */
 export function ParecerDaSincronia(props: Props) {
   const { projetoId, corte, statusDoBruto, playerRef } = props;
-  return (
-    <CorrecaoDoBruto
-      projetoId={projetoId}
-      corte={corte}
-      statusDoBruto={statusDoBruto}
-      playerRef={playerRef}
-      semAviso={<LinhaDoParecer {...props} />}
-    />
-  );
-}
-
-function LinhaDoParecer({ projetoId, corte, statusDoBruto, playerRef, onRegerarBruto }: Props) {
-  const { data, isError, refetch } = useQuery({
+  const parecer = useQuery({
     queryKey: [...chaveDoParecer(corte.id), statusDoBruto] as const,
     queryFn: () => sincroniaPorParteApi.parecer(corte.id),
     // O acerto à mão muda na tela de corte: a volta tem de vê-lo. O layout, quem salva avisa.
     refetchOnMount: 'always',
     refetchInterval: (consulta) => esperarAMedicao(consulta.state.data?.medicao?.situacao),
   });
+  const linha = <LinhaDoParecer {...props} parecer={parecer} />;
+  // O aviso da correção fala do bruto sem o acerto à mão que veio depois.
+  if (parecer.data?.base === 'a_mao_pendente') return linha;
+  return (
+    <CorrecaoDoBruto
+      projetoId={projetoId}
+      corte={corte}
+      statusDoBruto={statusDoBruto}
+      playerRef={playerRef}
+      semAviso={linha}
+    />
+  );
+}
+
+interface PropsDaLinha extends Props {
+  parecer: Pick<UseQueryResult<ParecerLido | null>, 'data' | 'isError' | 'refetch'>;
+}
+
+function LinhaDoParecer({ projetoId, corte, parecer, playerRef, onRegerarBruto }: PropsDaLinha) {
+  const { data, isError, refetch } = parecer;
   const [aberto, setAberto] = useState(false);
   const acoesId = useId();
 

@@ -14,6 +14,7 @@ from typing import Any
 from app.core.logging import operational_error, operational_info
 from app.database import AsyncSessionLocal
 from app.domain.compartilhado.erros import NaoEncontrado, PedidoInvalido
+from app.domain.corte.sincronia_por_parte import recortar_nos_trechos
 from app.domain.projeto.conferencia_do_bruto import JANELAS_MINIMAS, Conferencia, Situacao
 from app.domain.projeto.parecer_da_sincronia import (
     Base,
@@ -32,7 +33,9 @@ from app.services.conferencia_do_bruto import MedicaoDosPedacos
 from app.services.fala_do_bruto import bruto_em_disco, ler_fala
 from app.services.sincronia_da_live import obter_layout_da_live, webcam_da_live_mudou
 from app.services.sincronia_do_bruto import (
+    ler_partes_do_corte,
     listar_correcao_da_webcam,
+    listar_onde_a_automatica_vale,
     obter_recortes_das_camadas,
 )
 from app.services.sincronia_por_parte import _ler_medida
@@ -91,8 +94,8 @@ async def medir_o_bruto(corte_id: str) -> dict[str, Any] | None:
         parecer = _montar(corte, projeto, bruto)
         em_voo = (corte_id, bruto.name)
         # O segundo clique, ou a tela que ainda mostrava o botão: a resposta já existe.
-        medir = parecer["pode_medir"]
-        da_correcao = parecer["base"] == Base.CORRIGIDO and parecer["medicao"] is not None
+        medir = parecer["pode_medir"] and em_voo not in _em_voo
+        da_correcao = _ler_a_da_correcao(corte, parecer["base"]) is not None
         if medir and not da_correcao:
             _em_voo.add(em_voo)
             webcam = obter_recortes_das_camadas(corte, projeto)["webcam"]
@@ -114,12 +117,12 @@ async def _obter_corte(db: AsyncSession, corte_id: str) -> tuple[Corte, Projeto]
 
 
 def _montar(corte: Corte, projeto: Projeto, bruto: Path) -> dict[str, Any]:
-    registro = _ler_registro(corte, projeto, bruto)
     trechos = trechos_do_bruto.ler_trechos(bruto) or [(corte.inicio_seg, corte.fim_seg)]
+    registro = _ler_registro(corte, projeto, bruto, trechos)
     medida = None if registro.montado else _ler_medida(projeto)
     webcam = medida["camadas"]["webcam"] if medida else None
     medido_ms = obter_o_maior_atraso(webcam, trechos)
-    corrige_ms = _obter_o_que_o_proximo_corrige(medida, trechos)
+    corrige_ms = _obter_o_que_o_proximo_corrige(corte, medida, trechos)
     base = concluir_a_base(registro, webcam, medido_ms=medido_ms, corrige_ms=corrige_ms)
     atraso_ms = {
         Base.CORRIGIDO: max(registro.webcam_ms, key=abs, default=0),
@@ -143,7 +146,9 @@ def _montar(corte: Corte, projeto: Projeto, bruto: Path) -> dict[str, Any]:
     }
 
 
-def _ler_registro(corte: Corte, projeto: Projeto, bruto: Path) -> RegistroDoBruto:
+def _ler_registro(
+    corte: Corte, projeto: Projeto, bruto: Path, trechos: list[tuple[float, float]]
+) -> RegistroDoBruto:
     aplicada = trechos_do_bruto.ler_sincronia(bruto)
     ajuste = trechos_do_bruto.ler_audio_offset_ms(bruto)
     ajuste_ms = corte.audio_offset_ms if ajuste is None else ajuste
@@ -154,16 +159,21 @@ def _ler_registro(corte: Corte, projeto: Projeto, bruto: Path) -> RegistroDoBrut
         webcam_corrigida=bool(aplicada and aplicada.webcam),
         tem_registro=aplicada is not None,
         montado=projeto.video_montado is not None,
+        deixou_como_esta=any(
+            p.alvo != "tela" for p in recortar_nos_trechos(ler_partes_do_corte(corte), trechos)
+        ),
     )
 
 
 def _obter_o_que_o_proximo_corrige(
-    medida: dict[str, Any] | None, trechos: list[tuple[float, float]]
+    corte: Corte, medida: dict[str, Any] | None, trechos: list[tuple[float, float]]
 ) -> int:
+    """O maior atraso que regerar corrigiria sozinho: a parte à mão vence no intervalo dela."""
     if medida is None:
         return 0
-    por_trecho = listar_correcao_da_webcam(medida, trechos)
-    return max((p.atraso_ms for do_trecho in por_trecho for p in do_trecho), key=abs, default=0)
+    automatica = listar_correcao_da_webcam(medida, trechos)
+    vale = listar_onde_a_automatica_vale(automatica, ler_partes_do_corte(corte))
+    return max((p.atraso_ms for p in vale), key=abs, default=0)
 
 
 def _obter_o_atraso_da_montagem(projeto: Projeto, trechos: list[tuple[float, float]]) -> int:
@@ -176,13 +186,17 @@ def _obter_o_atraso_da_montagem(projeto: Projeto, trechos: list[tuple[float, flo
 
 def _ler_medicao(corte: Corte, projeto: Projeto, bruto: Path, base: Base) -> dict[str, Any] | None:
     """A medição deste bruto: a que segue a correção sozinha ou a que o operador pediu."""
-    da_correcao = conferencia_do_bruto.descrever(corte) if base == Base.CORRIGIDO else None
-    medida = da_correcao or _ler_a_pedida(corte, projeto, bruto)
+    medida = _ler_a_da_correcao(corte, base) or _ler_a_pedida(corte, projeto, bruto)
     if medida is None:
         return None
     campos = ("situacao", "sobra_ms", "interrompida", "trecho_seg")
     contagem = {k: medida.get(k) for k in ("janelas_com_rosto", "janelas_medidas")}
     return {k: medida[k] for k in campos} | contagem
+
+
+def _ler_a_da_correcao(corte: Corte, base: Base) -> dict[str, Any] | None:
+    """A conferência que segue a correção; o bruto antigo pode ter saído corrigido sem ela."""
+    return conferencia_do_bruto.descrever(corte) if base == Base.CORRIGIDO else None
 
 
 def _ler_a_pedida(corte: Corte, projeto: Projeto, bruto: Path) -> dict[str, Any] | None:
