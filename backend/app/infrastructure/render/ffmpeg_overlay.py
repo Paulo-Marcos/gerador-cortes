@@ -18,13 +18,26 @@ from app.infrastructure.render.video_encoder import (
 )
 
 
+def _na_taxa(fps: int) -> str:
+    """Leva a imagem à taxa do vídeo final, quadro a quadro pelo tempo.
+
+    Só com `-r`, o ffmpeg passa a live de 60 fps para 30 guardando os quadros 0, 1, 2 e 3
+    antes de começar a pular: a imagem sai uns 50 ms atrás da voz até o fim. Este filtro
+    guarda 0, 2, 4, 6. Em live de 30 fps, nada muda.
+    """
+    return f"fps={fps}:start_time=0"
+
+
 def build_overlay_filter_string(
     overlays: list[dict],
+    *,
+    fps: int | None = None,
 ) -> str:
     """Gera filter_complex para compor N overlays sobre o vídeo base.
 
     Cada overlay dict deve ter: index (int), start_sec (float), end_sec (float).
     O index corresponde ao input FFmpeg (1-indexed, pois 0 é o vídeo base).
+    Com `fps`, a base chega às cenas já nessa taxa: em live de 60 fps, metade da composição.
     """
     if not overlays:
         return ""
@@ -34,6 +47,9 @@ def build_overlay_filter_string(
     parts: list[str] = [f"[0:v]{_CANVAS_NORMALIZE},format=rgba[v_base]"]
     # Encadeia overlays: [v_base] -> [v1] -> [v2] -> ... -> [vout]
     prev_label = "[v_base]"
+    if fps is not None:
+        parts.append(f"[v_base]{_na_taxa(fps)}[v_na_taxa]")
+        prev_label = "[v_na_taxa]"
     for i, ov in enumerate(overlays):
         idx = ov["index"]
         # Alinha PTS do overlay com o tempo de início no vídeo base.
@@ -117,6 +133,8 @@ def build_compose_and_encode_cmd(  # noqa: PLR0913 — construtor de comando FFm
 
     if not overlay_paths:
         cmd += [
+            "-vf",
+            _na_taxa(fps),
             "-map",
             "0:v",
             "-map",
@@ -133,7 +151,7 @@ def build_compose_and_encode_cmd(  # noqa: PLR0913 — construtor de comando FFm
         {"index": i + 1, "start_sec": t["start_sec"], "end_sec": t["end_sec"]}
         for i, t in enumerate(overlay_timings)
     ]
-    filter_str = build_overlay_filter_string(indexed_overlays)
+    filter_str = build_overlay_filter_string(indexed_overlays, fps=fps)
     filter_arg = _resolve_filter_arg(filter_str, output_path.parent)
 
     cmd += [
