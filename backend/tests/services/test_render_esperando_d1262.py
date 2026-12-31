@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 
 import pytest
+from app.services import linha_do_tempo
 from app.services.jobs_globais import JobsGlobais
 from app.services.render import pausa_da_fila as pausa
 from app.services.render import remotion_render as rr
@@ -90,7 +91,13 @@ def liberar(monkeypatch) -> asyncio.Event:
     async def _pipeline_falso(_corte_id, **_kwargs):
         await sinal.wait()
 
+    # O render também anota os marcos dele no banco, que não é assunto destes testes: com o
+    # disco ocupado, a gravação sozinha passava do segundo que eles dão para a fila andar.
+    async def _sem_banco(*_marco):
+        return None
+
     monkeypatch.setattr(rr, "renderizar_pipeline_otimizado", _pipeline_falso)
+    monkeypatch.setattr(linha_do_tempo, "registrar_marco", _sem_banco)
     return sinal
 
 

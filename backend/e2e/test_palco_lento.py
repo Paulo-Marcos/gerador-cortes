@@ -7,6 +7,7 @@ import time
 from playwright.sync_api import Page, expect
 
 from e2e.dados import FIRE
+from e2e.rede import esperar_a_rede_calar
 from e2e.test_padroes_do_corte import (  # noqa: F401 — `padrao` é fixture
     _TRECHO,
     _abrir_o_palco,
@@ -41,7 +42,7 @@ def test_os_botoes_de_tamanho_esperam_o_plano_novo(
         with pagina.expect_response(lambda r: r.request.method == "PATCH"):
             diminuir.click()
         expect(diminuir).to_be_enabled()
-        pagina.wait_for_load_state("networkidle")
+        esperar_a_rede_calar(pagina)
         _atrasar_o_plano(pagina)
         modal.get_by_role("button", name="voltar ao tamanho do arranjo").click()
         expect(diminuir).to_be_disabled()
@@ -59,7 +60,7 @@ def test_a_cor_escolhida_chega_ao_player_antes_do_plano(
 ) -> None:
     _abrir_o_trecho(pagina)
     _abrir_o_palco(pagina)
-    pagina.wait_for_load_state("networkidle")
+    esperar_a_rede_calar(pagina)
     presos: list = []
     pagina.route(f"**/shorts/{_TRECHO}/palco", presos.append)
     try:

@@ -44,6 +44,7 @@ from e2e.dados import (
     TEMA,
     TITULO_DA_LIVE,
 )
+from e2e.rede import esperar_a_rede_calar, ouvir_a_rede
 from e2e.sondas import itens_fora_de_alcance, rolagem_indevida, sobra_do_texto
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -190,12 +191,13 @@ def pagina(request: pytest.FixtureRequest, navegador: Browser, app: str) -> Iter
 
 
 def _abrir(pagina: Page, endereco: str) -> None:
+    ouvir_a_rede(pagina)
     pagina.goto(endereco)
     _assentar(pagina)
 
 
 def _assentar(pagina: Page) -> None:
-    pagina.wait_for_load_state("networkidle")
+    esperar_a_rede_calar(pagina)
     expect(pagina.locator("h1").first).to_be_attached()
 
 

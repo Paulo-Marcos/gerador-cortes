@@ -48,6 +48,7 @@ export function gerarStill({ entry, composicao, saidaDeTeste, usaPublic = true }
 
   if (pacote && !estaPronto(pacote)) {
     montarPacote(entryAbsoluto, pacote, usaPublic);
+    exigirPronto(pacote, entryAbsoluto);
   }
 
   const propsArg = props ? ` --props="${resolve(repo, props)}"` : "";
@@ -88,17 +89,32 @@ function montarPacote(entry, destino, usaPublic) {
   const temporario = `${destino}.tmp-${process.pid}`;
   rmSync(temporario, { recursive: true, force: true });
   mkdirSync(dirname(destino), { recursive: true });
+  // No `exit`, porque a falha encerra o processo no meio.
+  process.on("exit", () => apagarSemDerrubar(temporario));
   const publicVazia = usaPublic ? null : mkdtempSync(join(tmpdir(), "public-vazia-"));
-  // No `exit`, porque a falha do Remotion encerra o processo no meio.
   if (publicVazia) process.on("exit", () => rmSync(publicVazia, { recursive: true, force: true }));
   const publicArg = publicVazia ? ` --public-dir="${publicVazia}"` : "";
   remotion(`bundle "${entry}" --out-dir="${temporario}"${publicArg}`);
+  exigirPronto(temporario, entry);
   publicar(temporario, destino);
   apagarPacotesAntigos(destino);
 }
 
 function estaPronto(pacote) {
   return existsSync(join(pacote, "index.html"));
+}
+
+// O `remotion bundle` pode sair com 0 sem ter escrito o pacote: se o webpack nunca
+// responde, o Node fica sem trabalho e encerra como se tudo tivesse dado certo. E o
+// `still` sobre uma pasta sem `index.html` acusa uma composição que não existe.
+function exigirPronto(pasta, entry) {
+  if (estaPronto(pasta)) return;
+  const conteudo = existsSync(pasta) ? readdirSync(pasta).join(", ") || "vazia" : "nao existe";
+  console.error(
+    `Pacote do Remotion incompleto: o empacotamento de ${entry} terminou sem erro, mas falta ` +
+      `o index.html em ${pasta} (pasta: ${conteudo}). A proxima geracao monta o pacote de novo.`,
+  );
+  process.exit(1);
 }
 
 // Pacote pronto nunca é trocado: outro processo pode estar lendo dele agora. Por
