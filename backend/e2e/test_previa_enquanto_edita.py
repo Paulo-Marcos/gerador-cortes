@@ -123,6 +123,8 @@ def test_trocar_o_arranjo_nao_apaga_a_previa_nem_tira_a_legenda_do_lugar(
     editor = pagina.get_by_role("dialog")
     legenda = editor.locator(".cursor-grab")
     legenda.scroll_into_view_if_needed()
+    # O editor abre com uma animação que o desloca: medida no meio dela, a legenda está fora do lugar.
+    editor.evaluate("e => Promise.all(e.getAnimations().map((a) => a.finished))")
     antes = legenda.bounding_box()
     try:
         with pagina.expect_response(lambda r: r.request.method == "PATCH"):

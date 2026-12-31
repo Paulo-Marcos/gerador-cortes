@@ -85,13 +85,24 @@ export function oEscolhidoNaLista<T extends { id: string }>(
   return { data, isError: lista.isError || !lista.isFetching, sumiu: Boolean(id) && lida && !data && !disponiveis.some((preset) => preset.id === id) };
 }
 
-export function useLeiturasDosPadroes(corteId: string) {
-  const palco = usePalcoPadrao(corteId);
-  const gancho = useGanchoPadrao(corteId);
-  const leituras = [
-    palco, gancho, useGanchoDoCanal(), useShortsDoCorte(corteId),
+function useTodasAsLeituras(corteId: string) {
+  return [
+    usePalcoPadrao(corteId), useGanchoPadrao(corteId), useGanchoDoCanal(), useShortsDoCorte(corteId),
     useLayoutPresets({ tipo: 'palco_short' }), useArranjosDePalco(corteId), usePalcoDoCorte(corteId),
   ];
+}
+
+/**
+ * Falta a primeira resposta de alguma leitura. O bloco fica acima dos cartões e cresce a cada
+ * uma: mostrá-los antes faz o botão descer debaixo do ponteiro. Quem falhou já respondeu, para
+ * uma leitura quebrada não esconder os cartões, nem enquanto ela é tentada de novo.
+ */
+export function usePadroesPorLer(corteId: string) {
+  return useTodasAsLeituras(corteId).some((leitura) => !leitura.isFetched && leitura.failureCount === 0);
+}
+
+export function useLeiturasDosPadroes(corteId: string) {
+  const leituras = useTodasAsLeituras(corteId);
   return {
     falharam: leituras.filter((leitura) => leitura.isError),
     carregando: leituras.some((leitura) => leitura.isLoading),
