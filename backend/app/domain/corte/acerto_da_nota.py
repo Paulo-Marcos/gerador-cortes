@@ -2,7 +2,7 @@
 
 A marca do operador vale sempre. Sem ela, o que ele fez no corte responde, para o motivo de
 gravidade `media` ou `grave`: mexeu naquele ponto, a IA acertou; aprovou o corte sem mexer, a
-sugestão não era tudo isso. A dedução só vale para o motivo que ele viu, e no corte aprovado:
+sugestão não era tudo isso. A dedução só vale na nota cujos motivos ele abriu, e no corte aprovado:
 não mexer no que não se leu, ou no que ainda se edita, não diz nada sobre a IA.
 """
 
@@ -67,6 +67,8 @@ def mexeu_no_ponto(
     seg = segundos_do_momento(momento)
     if seg is None or not da_nota or not e_deste_bruto(seg, da_nota):
         return None
+    # O tempo vem arredondado e pode passar do fim: sem isto, as duas janelas não se alinham.
+    seg = min(seg, sum(acaba - comeca for comeca, acaba in da_nota))
     na_live = instante_na_live(seg, da_nota)
     agora = instante_no_bruto(na_live, de_agora) if na_live is not None else None
     if agora is None:
