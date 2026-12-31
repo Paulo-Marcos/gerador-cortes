@@ -358,7 +358,6 @@ export function ScenesPostProductionPage() {
   liveSrcRef.current = videoSrc;
   const videoSrcEstavel = pinnedSrc ?? videoSrc;
 
-
   const posModals = (
     <>
       <ConfirmDialog
@@ -448,6 +447,7 @@ export function ScenesPostProductionPage() {
             statusDoBruto={statusBruto.data?.status}
             playerRef={playerRef}
             onAbrirMetadados={() => setMetadataOpen(true)}
+            onRegerarBruto={gerandoBruto ? undefined : regerarBruto}
           />
         )}
 

@@ -7,7 +7,7 @@ o que a medida automática achou.
 from typing import Literal
 
 from app.routers.resposta_api import RespostaApi, RespostaComCamposOpcionais
-from app.services import conferencia_do_bruto, sincronia_por_parte
+from app.services import conferencia_do_bruto, parecer_da_sincronia, sincronia_por_parte
 from fastapi import APIRouter
 
 router = APIRouter()
@@ -81,6 +81,36 @@ class ConferenciaDoBruto(RespostaApi):
     interrompida: bool
 
 
+class MedicaoDoBruto(RespostaApi):
+    situacao: Literal["conferindo", "no_tempo", "fora", "nao_deu"]
+    sobra_ms: int
+    interrompida: bool
+
+
+class ParecerDaSincronia(RespostaApi):
+    """O que o app concluiu da sincronia deste bruto, corrigido ou não (RN-56)."""
+
+    base: Literal[
+        "a_mao_pendente",
+        "corrigido",
+        "a_mao",
+        "montado",
+        "antigo",
+        "sem_a_correcao",
+        "sem_medida",
+        "sem_sinal",
+        "nao_mexeu",
+        "sem_atraso",
+    ]
+    # O que se corrigiu, o que o próximo bruto corrige ou o que se mediu, conforme a base.
+    atraso_ms: int
+    # Só ela sustenta "no tempo": mede a boca e a voz no próprio bruto.
+    medicao: MedicaoDoBruto | None
+    pode_medir: bool
+    trecho_seg: float
+    trecho_na_live_seg: float | None
+
+
 @router.get("/{corte_id}", response_model=SincroniaDoCorteResponse)
 async def obter_sincronia(corte_id: str):
     return await sincronia_por_parte.obter_sincronia_do_corte(corte_id)
@@ -94,3 +124,13 @@ async def obter_conferencia(corte_id: str):
 @router.post("/{corte_id}/conferencia/visto", response_model=ConferenciaDoBruto | None)
 async def marcar_conferencia_como_vista(corte_id: str):
     return await conferencia_do_bruto.marcar_como_visto(corte_id)
+
+
+@router.get("/{corte_id}/parecer", response_model=ParecerDaSincronia | None)
+async def obter_parecer(corte_id: str):
+    return await parecer_da_sincronia.obter_parecer(corte_id)
+
+
+@router.post("/{corte_id}/parecer/medir", response_model=ParecerDaSincronia | None)
+async def medir_o_bruto(corte_id: str):
+    return await parecer_da_sincronia.medir_o_bruto(corte_id)

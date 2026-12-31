@@ -9186,6 +9186,35 @@
         "title": "MarcarPublicadoResponse",
         "type": "object"
       },
+      "MedicaoDoBruto": {
+        "properties": {
+          "interrompida": {
+            "title": "Interrompida",
+            "type": "boolean"
+          },
+          "situacao": {
+            "enum": [
+              "conferindo",
+              "no_tempo",
+              "fora",
+              "nao_deu"
+            ],
+            "title": "Situacao",
+            "type": "string"
+          },
+          "sobra_ms": {
+            "title": "Sobra Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "situacao",
+          "sobra_ms",
+          "interrompida"
+        ],
+        "title": "MedicaoDoBruto",
+        "type": "object"
+      },
       "MensagemDoCorteResponse": {
         "description": "A confirmação de uma ação sobre um corte — às vezes só o disparo, que\nsegue em segundo plano.",
         "properties": {
@@ -10708,6 +10737,70 @@
           "dias_ativos"
         ],
         "title": "ParametrosDoDestinoModel",
+        "type": "object"
+      },
+      "ParecerDaSincronia": {
+        "description": "O que o app concluiu da sincronia deste bruto, corrigido ou não (RN-56).",
+        "properties": {
+          "atraso_ms": {
+            "title": "Atraso Ms",
+            "type": "integer"
+          },
+          "base": {
+            "enum": [
+              "a_mao_pendente",
+              "corrigido",
+              "a_mao",
+              "montado",
+              "antigo",
+              "sem_a_correcao",
+              "sem_medida",
+              "sem_sinal",
+              "nao_mexeu",
+              "sem_atraso"
+            ],
+            "title": "Base",
+            "type": "string"
+          },
+          "medicao": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MedicaoDoBruto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pode_medir": {
+            "title": "Pode Medir",
+            "type": "boolean"
+          },
+          "trecho_na_live_seg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trecho Na Live Seg"
+          },
+          "trecho_seg": {
+            "title": "Trecho Seg",
+            "type": "number"
+          }
+        },
+        "required": [
+          "base",
+          "atraso_ms",
+          "medicao",
+          "pode_medir",
+          "trecho_seg",
+          "trecho_na_live_seg"
+        ],
+        "title": "ParecerDaSincronia",
         "type": "object"
       },
       "ParteAutomatica": {
@@ -31864,6 +31957,106 @@
           }
         },
         "summary": "Marcar Conferencia Como Vista",
+        "tags": [
+          "Sincronia por parte"
+        ]
+      }
+    },
+    "/api/sincronia-por-parte/{corte_id}/parecer": {
+      "get": {
+        "operationId": "obter_parecer_api_sincronia_por_parte__corte_id__parecer_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "corte_id",
+            "required": true,
+            "schema": {
+              "title": "Corte Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ParecerDaSincronia"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Obter Parecer Api Sincronia Por Parte  Corte Id  Parecer Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Obter Parecer",
+        "tags": [
+          "Sincronia por parte"
+        ]
+      }
+    },
+    "/api/sincronia-por-parte/{corte_id}/parecer/medir": {
+      "post": {
+        "operationId": "medir_o_bruto_api_sincronia_por_parte__corte_id__parecer_medir_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "corte_id",
+            "required": true,
+            "schema": {
+              "title": "Corte Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ParecerDaSincronia"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Medir O Bruto Api Sincronia Por Parte  Corte Id  Parecer Medir Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Medir O Bruto",
         "tags": [
           "Sincronia por parte"
         ]
