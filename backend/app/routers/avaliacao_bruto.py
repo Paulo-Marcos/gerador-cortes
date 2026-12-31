@@ -6,6 +6,9 @@ Endpoints:
   GET  /corte/{corte_id}/historico — a série completa daquele corte
   GET  /projeto/{projeto_id}      — a última avaliação de cada corte da live
   POST /corte/{corte_id}          — reavalia agora (o fluxo normal é automático)
+  GET  /acerto                    — quanto a IA acerta nos motivos, por IA e por tipo
+  POST /nota/{avaliacao_id}/abertura — o operador viu os motivos desta nota
+  PUT  /nota/{avaliacao_id}/motivo/{indice} — a IA acertou neste motivo?
 
 O disparo padrão é o fim da geração do bruto; o POST existe para reavaliar sem
 regerar o vídeo — útil quando a skill do canal muda e você quer a nota nova.
@@ -19,12 +22,15 @@ from __future__ import annotations
 from typing import Literal
 
 from app.domain.compartilhado.provider_ia import ProviderIA
+from app.domain.corte.acerto_da_nota import Julgamento, QuemJulgou
 from app.domain.corte.avaliacao_bruto import GRAVIDADES, VEREDITOS, tipos_disponiveis
 from app.domain.corte.motivos_no_bruto import MotivoSemTempo
 from app.routers.resposta_api import RespostaApi
+from app.services import acerto_da_nota
 from app.services import avaliacao_bruto as avaliacao_store
 from app.services.video_da_pos import FonteDaPos
 from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
 
 router = APIRouter()
 
@@ -54,6 +60,10 @@ class ApontamentoResponse(RespostaApi):
     momento_na_live_seg: float | None = None
     momento_no_bruto_seg: float | None = None
     sem_momento_no_bruto: MotivoSemTempo | None = None
+    # RN-92: a IA acertou? `julgado_por` separa o que o operador marcou do que o app deduziu;
+    # os dois `None` = sem resposta. Só a última nota do corte os traz.
+    julgamento: Julgamento | None = None
+    julgado_por: QuemJulgou | None = None
 
 
 class AvaliacaoBrutoResponse(RespostaApi):
@@ -77,6 +87,8 @@ class AvaliacaoBrutoResponse(RespostaApi):
     # se ele tem os mesmos trechos que a nota avaliou.
     video_na_pos: FonteDaPos | None = None
     mesmos_trechos: bool | None = None
+    # RN-92: o operador já abriu os motivos desta nota? Só a última nota do corte o diz.
+    aberta: bool | None = None
 
 
 class UltimaAvaliacaoBrutoResponse(RespostaApi):
@@ -91,6 +103,35 @@ class ListaAvaliacoesBrutoResponse(RespostaApi):
 
 class AvaliacaoBrutoFeitaResponse(RespostaApi):
     avaliacao: AvaliacaoBrutoResponse
+
+
+class JulgamentoDoMotivoRequest(BaseModel):
+    """`None` desfaz a marca."""
+
+    julgamento: Julgamento | None
+
+
+class ContagemDeAcerto(RespostaApi):
+    casos: int
+    acertos: int
+    # Quantos dos casos o operador marcou; os outros o app deduziu.
+    marcados: int
+    # `None` = casos de menos para uma porcentagem dizer alguma coisa.
+    porcentagem: int | None
+
+
+class AcertoPorTipo(ContagemDeAcerto):
+    tipo: str
+    rotulo: str
+
+
+class AcertoDaIa(ContagemDeAcerto):
+    ia: ProviderIA
+    tipos: list[AcertoPorTipo]
+
+
+class AcertoPorIaResponse(RespostaApi):
+    ias: list[AcertoDaIa]
 
 
 @router.get("/tipos", response_model=ListaTiposApontamentoResponse)
@@ -122,3 +163,21 @@ async def avaliar_agora(corte_id: str, provider: ProviderIA | None = None):
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/acerto", response_model=AcertoPorIaResponse)
+async def acerto():
+    return {"ias": await acerto_da_nota.acerto_por_ia()}
+
+
+@router.post("/nota/{avaliacao_id}/abertura", response_model=UltimaAvaliacaoBrutoResponse)
+async def abrir_motivos(avaliacao_id: str):
+    corte_id = await acerto_da_nota.registrar_abertura(avaliacao_id)
+    return {"avaliacao": await avaliacao_store.ultima_avaliacao(corte_id)}
+
+
+@router.put("/nota/{avaliacao_id}/motivo/{indice}", response_model=UltimaAvaliacaoBrutoResponse)
+async def julgar_motivo(avaliacao_id: str, indice: int, pedido: JulgamentoDoMotivoRequest):
+    """A resposta é a última nota do corte, que pode já ser outra: a tela mostra essa."""
+    corte_id = await acerto_da_nota.marcar_motivo(avaliacao_id, indice, pedido.julgamento)
+    return {"avaliacao": await avaliacao_store.ultima_avaliacao(corte_id)}

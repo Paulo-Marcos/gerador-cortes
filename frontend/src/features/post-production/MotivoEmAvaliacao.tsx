@@ -3,7 +3,11 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { pontoNaTelaDeCorte, porqueSemTempoNaPos, tempoNaPos } from '@/features/editor/avaliacao/temposDoMotivo';
+import type { AvaliacaoBruto } from '@/features/editor/avaliacao/api/avaliacaoBruto';
+import { AcertoDeduzido, BotoesDoAcerto } from '@/features/editor/avaliacao/AcertoDoMotivo';
+import { useJulgarMotivo, useRegistrarAbertura } from '@/features/editor/avaliacao/useAcertoDaNota';
 import { useAvaliacaoBruto } from '@/features/editor/avaliacao/useAvaliacaoBruto';
+import { mensagemErro } from '@/lib/mensagemErro';
 import { Icon } from '@/upgrade/Icon';
 import { motivoPedido, ouvirMotivoPath, postProductionPath, rawEditorPath } from './postProductionNavigation';
 import type { TrechoNaPos } from './useTocarNaPos';
@@ -16,6 +20,25 @@ interface Props {
   onTocar: (trecho: TrechoNaPos) => void;
   onPausar: () => void;
   onFechar: () => void;
+}
+
+/** RN-92: a IA acertou neste motivo? */
+function MarcaDoMotivo({ corteId, nota, indice }: { corteId: string; nota: AvaliacaoBruto; indice: number }) {
+  const julgar = useJulgarMotivo(corteId);
+  return (
+    <>
+      <BotoesDoAcerto
+        motivo={nota.apontamentos[indice]}
+        onJulgar={(julgamento) => julgar.mutate({ avaliacaoId: nota.id, indice, julgamento })}
+        salvando={julgar.isPending}
+      />
+      {julgar.isError && (
+        <p role="alert" className="m-0 text-micro text-erro">
+          {mensagemErro(julgar.error, 'Não consegui guardar a marca. Tente de novo.')}
+        </p>
+      )}
+    </>
+  );
 }
 
 /**
@@ -36,6 +59,8 @@ export function MotivoEmAvaliacao({ projetoId, corteId, pronto, onTocar, onPausa
   const motivo = motivos[indice];
   const seg = motivo?.momento_no_bruto_seg;
   const fonte = nota?.video_na_pos;
+
+  useRegistrarAbertura(corteId, motivo && nota);
 
   function ouvir() {
     if (seg != null && fonte) onTocar({ seg, fonte });
@@ -60,7 +85,7 @@ export function MotivoEmAvaliacao({ projetoId, corteId, pronto, onTocar, onPausa
     <section
       aria-label="Motivo em avaliação"
       data-parte="motivo-em-avaliacao"
-      className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-campo border border-fio bg-vidro px-3 py-2 text-pequeno text-fg-2"
+      className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-campo border border-fio bg-vidro px-3 py-1 text-pequeno text-fg-2"
     >
       <p role="status" className="m-0 min-w-0 flex-1 basis-80">
         <span className="font-semibold text-fg">
@@ -75,38 +100,45 @@ export function MotivoEmAvaliacao({ projetoId, corteId, pronto, onTocar, onPausa
             A nota avaliou o corte com outros trechos removidos: a passagem pode ter mudado.
           </span>
         )}
+        <AcertoDeduzido motivo={motivo} />
       </p>
-      {tempo && (
-        <Button type="button" variant="fantasma" size="pq" onClick={ouvir}>
-          <Icon name="play" />
-          Tocar de novo
-        </Button>
-      )}
-      <Button asChild variant="secundario" size="pq">
-        <Link to={rawEditorPath(projetoId, corteId, pontoNaTelaDeCorte(motivo, undefined)?.chegaEm)}>
-          <Icon name="scissors" />
-          Corrigir na tela de corte
-        </Link>
-      </Button>
-      <Button
-        type="button"
-        variant="secundario"
-        size="pq"
-        disabled={indice + 1 >= motivos.length}
-        title={indice + 1 >= motivos.length ? 'Este é o último motivo da nota' : undefined}
-        onClick={() => irPara(ouvirMotivoPath(projetoId, corteId, nota.id, indice + 1))}
-      >
-        Próximo motivo
-        <Icon name="arrow-right" />
-      </Button>
-      <IconButton
-        variant="fantasma"
-        aria-label="Fechar o motivo"
-        title="Fechar o motivo"
-        onClick={() => irPara(postProductionPath(projetoId, corteId))}
-      >
-        <Icon name="x" />
-      </IconButton>
+      {/* A marca fica sob os botões, ao lado do texto: uma linha a mais tiraria altura do vídeo. */}
+      <div className="flex flex-col items-end gap-0.5">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+          {tempo && (
+            <Button type="button" variant="fantasma" size="pq" onClick={ouvir}>
+              <Icon name="play" />
+              Tocar de novo
+            </Button>
+          )}
+          <Button asChild variant="secundario" size="pq">
+            <Link to={rawEditorPath(projetoId, corteId, pontoNaTelaDeCorte(motivo, undefined)?.chegaEm)}>
+              <Icon name="scissors" />
+              Corrigir na tela de corte
+            </Link>
+          </Button>
+          <Button
+            type="button"
+            variant="secundario"
+            size="pq"
+            disabled={indice + 1 >= motivos.length}
+            title={indice + 1 >= motivos.length ? 'Este é o último motivo da nota' : undefined}
+            onClick={() => irPara(ouvirMotivoPath(projetoId, corteId, nota.id, indice + 1))}
+          >
+            Próximo motivo
+            <Icon name="arrow-right" />
+          </Button>
+          <IconButton
+            variant="fantasma"
+            aria-label="Fechar o motivo"
+            title="Fechar o motivo"
+            onClick={() => irPara(postProductionPath(projetoId, corteId))}
+          >
+            <Icon name="x" />
+          </IconButton>
+        </div>
+        <MarcaDoMotivo corteId={corteId} nota={nota} indice={indice} />
+      </div>
     </section>
   );
 }

@@ -8,7 +8,7 @@ import { api, dados, type Schema } from '@/shared/api';
 export type TipoApontamento = Schema<'TipoApontamentoResponse'>;
 type DoContrato = Schema<'AvaliacaoBrutoResponse'>;
 type ApontamentoDoContrato = DoContrato['apontamentos'][number];
-type SoNaUltimaNota = 'do_bruto_atual' | 'video_na_pos' | 'mesmos_trechos';
+type SoNaUltimaNota = 'do_bruto_atual' | 'video_na_pos' | 'mesmos_trechos' | 'aberta';
 /** Do motivo, o que é fixo é o que o avaliador escreveu; o ponto dele pode faltar (RN-80). */
 type DoAvaliador = 'tipo' | 'rotulo' | 'gravidade' | 'momento' | 'descricao';
 export type ApontamentoBruto = Pick<ApontamentoDoContrato, DoAvaliador> &
@@ -18,6 +18,8 @@ export type AvaliacaoBruto = Omit<DoContrato, 'apontamentos' | SoNaUltimaNota> &
   Partial<Pick<DoContrato, SoNaUltimaNota>> & { apontamentos: ApontamentoBruto[] };
 export type VereditoBruto = AvaliacaoBruto['veredito'];
 export type GravidadeApontamento = ApontamentoBruto['gravidade'];
+/** RN-92: a IA acertou neste motivo? */
+export type Julgamento = NonNullable<ApontamentoBruto['julgamento']>;
 
 const doCorte = (corteId: string) => ({ params: { path: { corte_id: corteId } } });
 
@@ -39,6 +41,23 @@ export const avaliacaoBrutoApi = {
     dados(
       api.GET('/api/avaliacao-bruto/projeto/{projeto_id}', { params: { path: { projeto_id: projetoId } } }),
     ).then((r) => r.avaliacoes),
+
+  /** O operador viu os motivos desta nota (RN-92). */
+  registrarAbertura: (avaliacaoId: string) =>
+    dados(
+      api.POST('/api/avaliacao-bruto/nota/{avaliacao_id}/abertura', {
+        params: { path: { avaliacao_id: avaliacaoId } },
+      }),
+    ).then((r) => r.avaliacao),
+
+  /** A marca do operador num motivo; `null` a desfaz (RN-92). */
+  julgar: (avaliacaoId: string, indice: number, julgamento: Julgamento | null) =>
+    dados(
+      api.PUT('/api/avaliacao-bruto/nota/{avaliacao_id}/motivo/{indice}', {
+        params: { path: { avaliacao_id: avaliacaoId, indice } },
+        body: { julgamento },
+      }),
+    ).then((r) => r.avaliacao),
 
   /** Reavalia o bruto atual sem regerar o vídeo (o normal é rodar sozinha). */
   reavaliar: (corteId: string, provider?: ProviderIA) =>
