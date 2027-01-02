@@ -126,12 +126,8 @@ async def guardar(
         corte=Intervalo(corte.inicio_seg, corte.fim_seg),
         duracao_da_live_seg=projeto.duracao_segundos,
     )
-    transcricao = json.loads(projeto.transcricao_raw or "[]")
-    copia = {
-        "video_id": id_do_video(projeto.youtube_url),
-        "inicio_seg": intervalo.inicio_seg,
-        "fim_seg": intervalo.fim_seg,
-    }
+    copia = copiar_da_live(projeto, json.loads(projeto.transcricao_raw or "[]"), intervalo)
+    o_mesmo = {campo: copia[campo] for campo in ("video_id", "inicio_seg", "fim_seg")}
 
     async with AsyncSessionLocal() as db, db.begin():
         # A escrita vem primeiro: dois pedidos juntos entram em fila no banco em vez de
@@ -152,22 +148,31 @@ async def guardar(
             .values(
                 id=novo_id,
                 tema_id=do_banco.id,
-                url_da_live=url_canonica_do_video(projeto.youtube_url),
-                data_da_live=projeto.data_live,
-                titulo_da_live=projeto.titulo_live or "",
-                fala=fala_do_intervalo(transcricao, intervalo.inicio_seg, intervalo.fim_seg),
                 anotacao=anotacao,
                 **copia,
             )
             .on_conflict_do_nothing()
         )
         passagem = (
-            await db.execute(select(PassagemGuardada).filter_by(tema_id=do_banco.id, **copia))
+            await db.execute(select(PassagemGuardada).filter_by(tema_id=do_banco.id, **o_mesmo))
         ).scalar_one()
         ja_guardada = passagem.id != novo_id
         if ja_guardada and anotacao:
             passagem.anotacao = anotacao
         return ResultadoDeGuardar(_para_a_tela(passagem, do_banco.nome), ja_guardada)
+
+
+def copiar_da_live(projeto: Projeto, transcricao: list[dict], intervalo: Intervalo) -> dict:
+    """O que a passagem leva da live, para viver sem ela. RN-60."""
+    return {
+        "video_id": id_do_video(projeto.youtube_url),
+        "url_da_live": url_canonica_do_video(projeto.youtube_url),
+        "data_da_live": projeto.data_live,
+        "titulo_da_live": projeto.titulo_live or "",
+        "inicio_seg": intervalo.inicio_seg,
+        "fim_seg": intervalo.fim_seg,
+        "fala": fala_do_intervalo(transcricao, intervalo.inicio_seg, intervalo.fim_seg),
+    }
 
 
 async def anotar(passagem_id: str, anotacao: str) -> None:

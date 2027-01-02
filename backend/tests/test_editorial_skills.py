@@ -267,6 +267,7 @@ def test_descrever_skills_traz_todas_com_default_e_atual(tmp_path: Path):
         "gancho-short-expert",
         "metadados-short-expert",
         "assuntos-expert",
+        "resumo-da-live-expert",
     ]
     thumb = next(d for d in descritas if d.key == "thumbnail-prompt-expert")
     assert set(thumb.params) == {"faixa", "thinking_tokens", "timeout"}

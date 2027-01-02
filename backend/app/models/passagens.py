@@ -71,6 +71,9 @@ class Montagem(Base):
     tema_id: Mapped[str] = mapped_column(String(36), ForeignKey("temas.id"), index=True)
     # Lista JSON de `ItemDaMontagem`, na ordem do vídeo: a ordem É a lista.
     itens: Mapped[str] = mapped_column(Text)
+    # RN-93: o id do vídeo da live de que esta montagem é o resumo; nulo na que o operador
+    # começou.
+    resumo_da_live: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
     atualizado_em: Mapped[datetime] = mapped_column(
         DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
     )

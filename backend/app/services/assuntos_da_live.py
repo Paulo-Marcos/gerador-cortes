@@ -23,7 +23,7 @@ from app.domain.projeto import cadeia_da_analise as dominio_da_cadeia
 from app.domain.projeto.assuntos_da_live import Assunto, Bloco, Comeco
 from app.domain.projeto.cadeia_da_analise import NOME_DA_IA
 from app.domain.projeto.transcricao_utils import motivo_transcricao_inutilizavel
-from app.models import AssuntoDaLive, Projeto, Tema
+from app.models import AssuntoDaLive, Montagem, Projeto, Tema
 from app.services.canal import editorial_scaffolds, editorial_skills
 from app.services.ciclo_de_vida import exigir_a_live, live_a_analisar
 from app.services.claude_ia import gerar_json, registrar_skill_usada
@@ -83,7 +83,11 @@ async def _ler_a_live(db: AsyncSession, projeto_id: str) -> _Live:
     if projeto is None:
         raise NaoEncontrado("Projeto não encontrado")
     transcricao = exigir_transcricao(projeto)
-    temas = await db.scalars(select(Tema.nome).order_by(Tema.chave))
+    # O tema de um resumo é de uma live só (RN-93): não serve de sugestão para outra.
+    de_resumo = select(Montagem.tema_id).where(Montagem.resumo_da_live.is_not(None))
+    temas = await db.scalars(
+        select(Tema.nome).where(Tema.id.not_in(de_resumo)).order_by(Tema.chave)
+    )
     return _Live(
         projeto_id,
         projeto.titulo_live or "",

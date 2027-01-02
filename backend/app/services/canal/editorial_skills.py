@@ -41,18 +41,9 @@ class SkillCatalogo:
     - `etapa`/`descricao`: rótulo e explicação funcional para a UI.
     - `faixa`: a faixa padrão da etapa (D-924); o modelo de cada provider sai da
       configuração de modelos do canal.
-    - `thinking_setting`/`timeout_setting`: nomes dos atributos em
-      `config.settings` de onde vêm os DEFAULTS de thinking tokens e timeout.
-      `timeout_setting` tem default (`claude_cli_timeout`, o global) — só a etapa cortes aponta para um setting próprio (D-300: thinking
-      estendido aumenta latência, então cortes precisa de mais fôlego).
-    - `lentes_tipo`: chave em `variacao_prompt` das lentes default (None = etapa
-      sem lentes — trechos/thumbnail (consistência/anti-mode-collapse) e cortes
-      (D-301: o ângulo de titulação deriva do conteúdo de cada corte, não de
-      um cardápio sorteado) por design).
-
-    Só params do Claude (faixa/thinking/timeout): as 5 skills são geração de TEXTO
-    via `claude -p`, que não tem `temperature` — esta vive só nas etapas Gemini
-    (cenas_remotion/desvios/shorts), fora do escopo destas skills.
+    - `thinking_setting`/`timeout_setting`: atributos de `config.settings` com os defaults
+      de tokens de raciocínio e de prazo.
+    - `lentes_tipo`: chave em `variacao_prompt` das lentes default (None = sem lentes).
     """
 
     key: str
@@ -263,6 +254,15 @@ _CATALOGO: tuple[SkillCatalogo, ...] = (
         ),
         faixa=Faixa.MEDIO,
         thinking_setting="claude_cli_thinking_tokens_assuntos",
+        lentes_tipo=None,
+    ),
+    SkillCatalogo(
+        key="resumo-da-live-expert",
+        arquivo="resumo-da-live.md",
+        etapa="Resumo da live",
+        descricao="Escolhe os melhores momentos da live e monta o roteiro do vídeo resumo.",
+        faixa=Faixa.PESADO,
+        thinking_setting="claude_cli_thinking_tokens_resumo_da_live",
         lentes_tipo=None,
     ),
 )

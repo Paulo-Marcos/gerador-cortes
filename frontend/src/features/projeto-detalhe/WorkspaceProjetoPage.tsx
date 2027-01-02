@@ -20,6 +20,7 @@ import { colunasDaLinha, titulosDasColunas } from './colunasDaLista';
 import { faltaSoACapa } from './envioSemCapa';
 import { EnviarAoYoutubeDialog, InformarLinkDialog, LiberarPublicacaoDialog } from './DialogosDaLinha';
 import { BotaoDosRiscados } from './BotaoDosRiscados';
+import { FaixaDoResumo } from './FaixaDoResumo';
 import { FalhaDaLive } from './FalhaDaLive';
 import { FalhaDosCortes, ListaVazia } from './FalhaDosCortes';
 import { statusComProgresso } from './rodapeDoWorkspace';
@@ -98,6 +99,7 @@ export default function WorkspaceProjetoPage() {
 
       {dados && statusComProgresso(dados.status, progresso) === 'erro' ? <FalhaDaLive projeto={dados} /> : null}
       <AvisoDaMontagem projeto={dados} cortes={cortes} />
+      {dados && !dados.video_montado ? <FaixaDoResumo key={`resumo-${id}`} projetoId={id} /> : null}
       {falhaDosCortes ? null : (
         <MapaDosCortes
           duracaoSeg={dados?.duracao_segundos ?? 0} cortes={cortesDoMapa(linhas)}
@@ -207,8 +209,7 @@ export default function WorkspaceProjetoPage() {
         totalCortesExistentes={cortes.length}
       />
       <AuditoriaAnaliseModal
-        open={auditoriaAberta} onClose={() => setAuditoriaAberta(false)}
-        projetoId={id}
+        open={auditoriaAberta} onClose={() => setAuditoriaAberta(false)} projetoId={id}
       />
       <PublicarMassaModal
         open={publicarAberto}

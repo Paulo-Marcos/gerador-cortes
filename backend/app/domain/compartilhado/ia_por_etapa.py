@@ -21,6 +21,7 @@ class Etapa(StrEnum):
     ANALISE = "analise"
     TRECHOS = "trechos"
     ASSUNTOS = "assuntos"
+    RESUMO_DA_LIVE = "resumo_da_live"
     AVALIACAO_DO_BRUTO = "avaliacao_do_bruto"
     CENAS = "cenas"
     METADADOS = "metadados"
