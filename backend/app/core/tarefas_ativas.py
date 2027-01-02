@@ -41,6 +41,7 @@ TIPOS: dict[str, tuple[str, str]] = {
     "analise": (FAMILIA_IA, "análise"),
     "trechos": (FAMILIA_IA, "trechos"),
     "assuntos": (FAMILIA_IA, "assuntos"),
+    "resumo": (FAMILIA_IA, "resumo"),
     "cenas": (FAMILIA_IA, "cenas"),
     "metadados": (FAMILIA_IA, "metadados"),
     "thumbnail": (FAMILIA_IA, "capa"),
@@ -61,6 +62,7 @@ ETAPAS_IA: dict[str, tuple[str, str]] = {
     "cortador-expert": ("analise", "Analisando transcrição"),
     "trechos-expert": ("trechos", "Gerando trechos a remover"),
     "assuntos-expert": ("assuntos", "Separando os assuntos da live"),
+    "resumo-da-live-expert": ("resumo", "Montando o resumo da live"),
     "cenas-expert": ("cenas", "Gerando cenas"),
     "metadados-expert": ("metadados", "Gerando metadados"),
     "thumbnail-prompt-expert": ("thumbnail", "Montando prompt da capa"),
@@ -77,6 +79,9 @@ NOME_DA_CADEIA = "cadeia-da-analise-"
 # RN-75: os assuntos da live pedidos no editor, fora da cadeia.
 NOME_DOS_ASSUNTOS = "assuntos-da-live-"
 
+# RN-93: o roteiro do vídeo resumo da live.
+NOME_DO_RESUMO = "resumo-da-live-"
+
 # Nome da background task → (tipo, escopo do sufixo, etapa). A ORDEM importa:
 # vence o primeiro prefixo que casar, então o mais específico vem antes.
 #
@@ -92,6 +97,7 @@ TAREFAS_BACKGROUND: tuple[tuple[str, str, str, str], ...] = (
     ("montagem-", "ingestao", "projeto", "Montando o vídeo"),
     (NOME_DA_CADEIA, "analise", "projeto", "Analisando a live com o Claude e o Gemini"),
     (NOME_DOS_ASSUNTOS, "assuntos", "projeto", "Separando os assuntos da live"),
+    (NOME_DO_RESUMO, "resumo", "projeto", "Montando o resumo da live"),
     ("reinicio-analise-", "analise", "projeto", "Analisando a live com o Claude e o Gemini"),
     ("reanalise-", "analise", "projeto", "Reanalisando transcrição"),
     ("desvios-todos-", "trechos", "projeto", "Gerando trechos de todos os cortes"),

@@ -53,6 +53,7 @@ def test_get_lista_o_catalogo_com_default_e_atual(client: TestClient):
         "gancho-short-expert",
         "metadados-short-expert",
         "assuntos-expert",
+        "resumo-da-live-expert",
     ]
     cortador = skills[0]
     # D-924: a skill escolhe a faixa; o nome do modelo é da configuração do canal.

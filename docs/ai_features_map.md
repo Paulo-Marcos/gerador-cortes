@@ -25,6 +25,7 @@ A interface da ferramenta é `gerar_json` e `gerar_texto` (mais `registrar_skill
 | Análise da live | `analise` | as duas | ao baixar a live |
 | Trechos a remover | `trechos` | a que propôs o corte | depois da análise |
 | Assuntos da live | `assuntos` | Claude, com o Gemini de reserva | no fim da análise |
+| Resumo da live | `resumo_da_live` | Claude | não |
 | Nota do bruto | `avaliacao_do_bruto` | Claude | ao fim do bruto |
 | Cenas | `cenas` | Claude | ao fim do bruto |
 | Metadados e capítulos | `metadados` | Claude | junto com o primeiro bruto |
@@ -131,7 +132,13 @@ O router (`backend/app/routers/claude_ia.py`, montado em `/api/claude`) valida `
 - **Service**: `services/assuntos_da_live.py` (`gerar`); skill e scaffold `assuntos-expert` e `assuntos`, editáveis em Canais
 - **UI**: `features/editor/assuntos/AssuntosDaLive.tsx`
 
-### 2.15 Sentimento do ranking e novidades
+### 2.15 Resumo da live
+- **Descrição**: escolhe os melhores momentos da live inteira e entrega o roteiro na montagem, com ordem, pergunta e papel (RN-93). Uma chamada, mais uma se a resposta for recusada; na live que não cabe numa só, uma por parte e a final.
+- **Rota**: `GET` e `POST /api/projetos/{projeto_id}/resumo-da-live`, em segundo plano
+- **Service**: `services/pedido_do_resumo.py` (`pedir`) e `services/resumo_da_live.py` (`gerar`); skill e scaffold `resumo-da-live-expert` e `resumo-da-live`, editáveis em Canais
+- **UI**: `features/projeto-detalhe/FaixaDoResumo.tsx`
+
+### 2.16 Sentimento do ranking e novidades
 - **Descrição**: a nota dos comentários no ranking de lives (`services/sentimento_do_ranking.py`, em lote, no fundo) e a tradução do que mudou no app (`services/novidades.py`). Sem botão de IA: usam sempre a da etapa.
 
 ---

@@ -67,6 +67,12 @@ ETAPAS: tuple[EtapaNaTela, ...] = (
         "Separa a live em assuntos, no mapa do editor. Se a escolhida falhar, a outra faz.",
     ),
     EtapaNaTela(
+        Etapa.RESUMO_DA_LIVE,
+        _LIVE,
+        "Resumo da live",
+        "Escolhe os melhores momentos da live e monta o roteiro do vídeo resumo.",
+    ),
+    EtapaNaTela(
         Etapa.AVALIACAO_DO_BRUTO,
         _CORTE,
         "Nota do bruto",

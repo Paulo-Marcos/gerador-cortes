@@ -33,12 +33,13 @@ class Intervalo:
 
 
 def intervalo_da_passagem(
-    inicio_seg: float, fim_seg: float, *, corte: Intervalo, duracao_da_live_seg: float
+    inicio_seg: float, fim_seg: float, *, corte: Intervalo | None, duracao_da_live_seg: float
 ) -> Intervalo:
     """O intervalo a guardar, no milissegundo, ou `PedidoInvalido` com o que corrigir.
 
     O milissegundo é a precisão da tela: é ele que faz o mesmo intervalo marcado duas
     vezes ser reconhecido como o mesmo. Duração 0 é live de duração desconhecida.
+    `corte` nulo é a passagem que não sai de um corte, a do resumo da live (RN-93).
     """
     if not (math.isfinite(inicio_seg) and math.isfinite(fim_seg)) or inicio_seg < 0:
         raise PedidoInvalido("O início e o fim precisam ser tempos da live.")
@@ -49,7 +50,7 @@ def intervalo_da_passagem(
         raise PedidoInvalido(
             f"O fim passa do fim da live, que tem {seg_to_hms_short(duracao_da_live_seg)}."
         )
-    if not intervalo.cruza(corte):
+    if corte and not intervalo.cruza(corte):
         # Fora do corte, a passagem não apareceria na lista dele nem teria como ser desfeita.
         raise PedidoInvalido("O intervalo precisa passar por este corte.")
     return intervalo

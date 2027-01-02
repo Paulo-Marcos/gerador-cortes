@@ -10,6 +10,7 @@ export type EtapaDeIa =
   | 'analise'
   | 'trechos'
   | 'assuntos'
+  | 'resumo_da_live'
   | 'avaliacao_do_bruto'
   | 'cenas'
   | 'metadados'

@@ -4167,6 +4167,30 @@ export interface paths {
         patch: operations["atualizar_render_config_api_projetos__projeto_id__render_config_patch"];
         trace?: never;
     };
+    "/api/projetos/{projeto_id}/resumo-da-live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ler Resumo Da Live
+         * @description Os resumos desta live, e se um novo está sendo montado, falhou ou não pode ser pedido.
+         */
+        get: operations["ler_resumo_da_live_api_projetos__projeto_id__resumo_da_live_get"];
+        put?: never;
+        /**
+         * Montar Resumo Da Live
+         * @description Monta um roteiro novo, em segundo plano. Os que existem ficam como estão.
+         */
+        post: operations["montar_resumo_da_live_api_projetos__projeto_id__resumo_da_live_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projetos/{projeto_id}/sincronia-legenda": {
         parameters: {
             query?: never;
@@ -10590,6 +10614,13 @@ export interface components {
         PedidoDaCapaResponse: {
             pedido: components["schemas"]["PedidoCapaChatgpt"] | null;
         };
+        /** PedidoDeResumo */
+        PedidoDeResumo: {
+            /** Duracao Max */
+            duracao_max: number;
+            /** Duracao Min */
+            duracao_min: number;
+        };
         /** PedirCapaChatgptRequest */
         PedirCapaChatgptRequest: {
             /** Alvo Id */
@@ -11435,10 +11466,38 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** ResumoDaLiveResponse */
+        ResumoDaLiveResponse: {
+            /** Duracao Max */
+            duracao_max: number;
+            /** Duracao Min */
+            duracao_min: number;
+            /** Falha */
+            falha: string;
+            /** Gerando */
+            gerando: boolean;
+            /** Impedimento */
+            impedimento: string;
+            /** Maior Duracao */
+            maior_duracao: number;
+            /** Menor Duracao */
+            menor_duracao: number;
+            /** Resumos */
+            resumos: components["schemas"]["ResumoProntoResponse"][];
+        };
         /** ResumoDasNovidades */
         ResumoDasNovidades: {
             /** Novas */
             novas: number;
+        };
+        /** ResumoProntoResponse */
+        ResumoProntoResponse: {
+            /** Passagens */
+            passagens: number;
+            /** Tema */
+            tema: string;
+            /** Tema Id */
+            tema_id: string;
         };
         /**
          * RetanguloCapa
@@ -20411,6 +20470,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjetoResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ler_resumo_da_live_api_projetos__projeto_id__resumo_da_live_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projeto_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumoDaLiveResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    montar_resumo_da_live_api_projetos__projeto_id__resumo_da_live_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projeto_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoDeResumo"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MensagemResponse"];
                 };
             };
             /** @description Validation Error */

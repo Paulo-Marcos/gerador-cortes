@@ -355,6 +355,25 @@ _CATALOGO: tuple[ScaffoldCatalogo, ...] = (
         ),
         marcador="ultimo_bloco",
     ),
+    ScaffoldCatalogo(
+        key="resumo-da-live",
+        skill_key="resumo-da-live-expert",
+        etapa="Resumo da live",
+        descricao="Manda as falas da live, numeradas, e pede em JSON o roteiro do vídeo resumo.",
+        arquivo="resumo-da-live.txt",
+        placeholders=(
+            "titulo_live",
+            "duracao_humana",
+            "sinais",
+            "parte",
+            "texto_das_falas",
+            "duracao_min",
+            "duracao_max",
+            "ultima_fala",
+            "correcao",
+        ),
+        marcador="ultima_fala",
+    ),
 )
 
 _CATALOGO_POR_KEY: dict[str, ScaffoldCatalogo] = {c.key: c for c in _CATALOGO}
@@ -486,15 +505,9 @@ def resolver_scaffold(
 ) -> str:
     """Resolve o scaffold do canal ATIVO — banco como fonte da verdade (D-297).
 
-    Ordem (espelha `editorial_skills.resolver_skill`):
-      1. Garante que a linha da skill DONA esteja SEMEADA (corpo/params/lentes do
-         E-021) — a etapa reusa modelo/lentes dela; o scaffold em si mora à parte.
-      2. BANCO (tabela `editorial_scaffold`, keyed por `scaffold_key`): se há
-         scaffold gravado, é a fonte da verdade.
-      3. Sem scaffold (linha ausente ou vazia) → SEMEIA a partir do default
-         versionado e devolve. A partir daí o banco basta.
-
-    Nunca lança no caminho feliz. Os kwargs isolam testes do `instance/` real.
+    Semeia antes a skill dona, de quem a etapa usa o modelo e as lentes. Sem scaffold
+    gravado (linha ausente ou vazia), semeia o default versionado e o devolve.
+    Os kwargs isolam testes do `instance/` real.
     """
     cat = _exigir_catalogo(scaffold_key)
     db, cid = _resolver_db_e_canal(db_path, channel_id)
@@ -616,22 +629,9 @@ def migrar_scaffolds_do_canal_ativo(
 ) -> int:
     """Troca, no boot, o scaffold concreto V1 superado pelo DEFAULT versionado atual.
 
-    Mesmo padrão da migração de corpos D-311 (removida na D-637), mas para o
-    SCAFFOLD por canal: `claude_ia` monta o prompt como `expertise + scaffold`, e o
-    scaffold concreto pré-D-330 (conservador, 2 tipos) DOMINAVA o corpo v2. Aqui o
-    scaffold gravado é substituído pelo novo default magro — SÓ quando bate EXATO
-    com um superado conhecido (`SCAFFOLDS_SUPERADOS`). Scaffold customizado ou já
-    no novo default não bate e é preservado; idempotente.
-
-    Best-effort — pensada para rodar no MESMO ponto de boot que
-    `editorial_skills.migrar_skills_do_canal_ativo`, logo depois dela (quem chama
-    as duas é o boot, no `main.py`). Retorna quantos scaffolds
-    foram migrados. `editorial_root`/kwargs isolam testes do `instance/` real.
-
-    D-349: ANTES de qualquer coisa, move os scaffolds da coluna legada
-    (`editorial_skill.scaffold`, keyed por skill) para a tabela própria
-    (`editorial_scaffold`, keyed por scaffold_key) — assim um scaffold V1 já
-    customizado é migrado primeiro e a troca V1→v2 abaixo o enxerga na tabela nova.
+    Só troca o que bate EXATO com um superado (`SCAFFOLDS_SUPERADOS`); o customizado fica.
+    Antes, move os da coluna legada para a tabela própria (D-349), para a troca os ver.
+    Idempotente. Devolve quantos migrou.
     """
     db, cid = _resolver_db_e_canal(db_path, channel_id)
     settings_store.migrar_scaffolds_para_tabela_propria(db, _MAPA_MIGRACAO_LEGADO)

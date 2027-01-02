@@ -136,20 +136,22 @@ async def _do_tema(db: AsyncSession, tema_id: str) -> list[ItemDaMontagem]:
     guardadas = await db.scalars(
         select(PassagemGuardada).where(PassagemGuardada.tema_id == tema_id)
     )
-    return [
-        ItemDaMontagem(
-            passagem_id=p.id,
-            video_id=p.video_id,
-            url_da_live=p.url_da_live,
-            titulo_da_live=p.titulo_da_live,
-            data_da_live=p.data_da_live,
-            inicio_seg=p.inicio_seg,
-            fim_seg=p.fim_seg,
-            fala=p.fala,
-            sincronia=json.loads(p.sincronia) if p.sincronia else None,
-        )
-        for p in guardadas
-    ]
+    return [item_da_passagem(p) for p in guardadas]
+
+
+def item_da_passagem(p: PassagemGuardada) -> ItemDaMontagem:
+    """A cópia da passagem que entra na montagem. RN-66."""
+    return ItemDaMontagem(
+        passagem_id=p.id,
+        video_id=p.video_id,
+        url_da_live=p.url_da_live,
+        titulo_da_live=p.titulo_da_live,
+        data_da_live=p.data_da_live,
+        inicio_seg=p.inicio_seg,
+        fim_seg=p.fim_seg,
+        fala=p.fala,
+        sincronia=json.loads(p.sincronia) if p.sincronia else None,
+    )
 
 
 async def _para_a_tela(

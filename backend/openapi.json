@@ -11476,6 +11476,24 @@
         "title": "PedidoDaCapaResponse",
         "type": "object"
       },
+      "PedidoDeResumo": {
+        "properties": {
+          "duracao_max": {
+            "title": "Duracao Max",
+            "type": "integer"
+          },
+          "duracao_min": {
+            "title": "Duracao Min",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "duracao_min",
+          "duracao_max"
+        ],
+        "title": "PedidoDeResumo",
+        "type": "object"
+      },
       "PedirCapaChatgptRequest": {
         "properties": {
           "alvo_id": {
@@ -13499,6 +13517,57 @@
         "title": "ResumoAvaliacoesThumbnail",
         "type": "object"
       },
+      "ResumoDaLiveResponse": {
+        "properties": {
+          "duracao_max": {
+            "title": "Duracao Max",
+            "type": "integer"
+          },
+          "duracao_min": {
+            "title": "Duracao Min",
+            "type": "integer"
+          },
+          "falha": {
+            "title": "Falha",
+            "type": "string"
+          },
+          "gerando": {
+            "title": "Gerando",
+            "type": "boolean"
+          },
+          "impedimento": {
+            "title": "Impedimento",
+            "type": "string"
+          },
+          "maior_duracao": {
+            "title": "Maior Duracao",
+            "type": "integer"
+          },
+          "menor_duracao": {
+            "title": "Menor Duracao",
+            "type": "integer"
+          },
+          "resumos": {
+            "items": {
+              "$ref": "#/components/schemas/ResumoProntoResponse"
+            },
+            "title": "Resumos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "gerando",
+          "falha",
+          "impedimento",
+          "resumos",
+          "duracao_min",
+          "duracao_max",
+          "menor_duracao",
+          "maior_duracao"
+        ],
+        "title": "ResumoDaLiveResponse",
+        "type": "object"
+      },
       "ResumoDasNovidades": {
         "properties": {
           "novas": {
@@ -13510,6 +13579,29 @@
           "novas"
         ],
         "title": "ResumoDasNovidades",
+        "type": "object"
+      },
+      "ResumoProntoResponse": {
+        "properties": {
+          "passagens": {
+            "title": "Passagens",
+            "type": "integer"
+          },
+          "tema": {
+            "title": "Tema",
+            "type": "string"
+          },
+          "tema_id": {
+            "title": "Tema Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tema_id",
+          "tema",
+          "passagens"
+        ],
+        "title": "ResumoProntoResponse",
         "type": "object"
       },
       "RetanguloCapa": {
@@ -28386,6 +28478,100 @@
           }
         },
         "summary": "Atualizar Render Config",
+        "tags": [
+          "Projetos"
+        ]
+      }
+    },
+    "/api/projetos/{projeto_id}/resumo-da-live": {
+      "get": {
+        "description": "Os resumos desta live, e se um novo está sendo montado, falhou ou não pode ser pedido.",
+        "operationId": "ler_resumo_da_live_api_projetos__projeto_id__resumo_da_live_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projeto_id",
+            "required": true,
+            "schema": {
+              "title": "Projeto Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumoDaLiveResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ler Resumo Da Live",
+        "tags": [
+          "Projetos"
+        ]
+      },
+      "post": {
+        "description": "Monta um roteiro novo, em segundo plano. Os que existem ficam como estão.",
+        "operationId": "montar_resumo_da_live_api_projetos__projeto_id__resumo_da_live_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projeto_id",
+            "required": true,
+            "schema": {
+              "title": "Projeto Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoDeResumo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MensagemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Montar Resumo Da Live",
         "tags": [
           "Projetos"
         ]

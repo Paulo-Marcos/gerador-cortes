@@ -27,7 +27,7 @@ TAMANHO_DO_TITULO = 80
 _TAMANHO_DO_RESUMO = 400
 
 # "[música]", "[aplausos]": a legenda marca o som, mas ninguém falou.
-_SO_MARCA_DE_SOM = re.compile(r"(\s*\[[^\]]*\]\s*)+")
+SO_MARCA_DE_SOM = re.compile(r"(\s*\[[^\]]*\]\s*)+")
 
 
 @dataclass(frozen=True)
@@ -67,7 +67,7 @@ def agrupar_em_blocos(transcricao: list[dict]) -> list[Bloco]:
     """A fala em blocos de uns 25 s. Nenhum bloco atravessa um intervalo sem fala."""
     grupos: list[list[dict]] = []
     for linha in limpar_e_ordenar_transcricao(transcricao):
-        if _SO_MARCA_DE_SOM.fullmatch(linha["texto"]):
+        if SO_MARCA_DE_SOM.fullmatch(linha["texto"]):
             continue
         cabe = (
             grupos
