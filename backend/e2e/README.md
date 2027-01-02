@@ -33,6 +33,7 @@ geometria e navegação, nunca imagem.
 | Os cartões da coluna do Fire já abrem no lugar final: o "ajustar" não anda depois de aparecer | Fire, com os padrões da live e do canal demorando |
 | O motivo da nota do bruto toca na Pós no ponto certo do bruto, numa faixa que não cobre o vídeo, e leva à tela de corte e ao próximo; fechada a faixa, volta o vídeo final | Pós e Editor, com a nota simulada |
 | Todo bruto diz o que o app concluiu da sincronia, inclusive o antigo, e a correção já vista não some; o bruto que se mede sozinho mostra o resultado sem clique | Pós, com o parecer do bruto antigo de verdade e os outros simulados |
+| "Montar resumo" pede, acompanha e leva ao roteiro sem recarregar, e a faixa aparece uma vez só | Cortes da live → Montar vídeo, com o resumo simulado |
 | A lista de assuntos da live abre no assunto do momento, e o clique leva o player até ele | Editor, com o mapa simulado |
 
 ## Rodar
