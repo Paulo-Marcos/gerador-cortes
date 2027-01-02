@@ -14,6 +14,7 @@ import { Modal } from '@/components/ui/modal';
 import { Tooltip } from '@/components/ui/tooltip';
 import { rawVideoRedirectUrl } from '@/lib/api';
 import { segParaMmSs } from '../timeUtils';
+import { useLeiturasDoPalco } from './PalcoDoPosicionamento';
 import { PosicionamentoModal } from './PosicionamentoModal';
 import {
   
@@ -105,7 +106,7 @@ export const YoutubeLayoutPanel = forwardRef<YoutubeLayoutPanelHandle, Props>(
   function YoutubeLayoutPanel(props: Props, ref) {
   const { corteId,   currentTime, duration, onSeek } = props;
   const { abrirModalPosicionamento, activeMode, aplicarOverrideSegmento, aplicarOverrideSegmentoFull, atualizar, commitRegionFim, commitRegionInicio, confirm, definirPadraoGlobalMutation, definirPadraoProjetoMutation, detectandoSegmentos, detectarSegmentos, dirty, draft, escopoAtivoCorte, escopoDefinido, handleDefault, handleDefinirTipoProjeto, herdarModo, handleModalSave, handlePresetEscopo, handleRegion, modal, modoEscada, modoHerdando, presetNomeDoEscopo, presetsDisponiveis, presetsFullDisponiveis, regioesOpen, removeRegion, removerPadraoSegmento, save, segmentosDetectados, setConfirm, setModal, setModoEscada, setRegioesOpen, shared, tipoProjeto, origemTipoProjeto } = useYoutubeLayoutPanel(props, ref);
-
+  const leiturasDoPalco = useLeiturasDoPalco(props.projetoId, corteId);
 
     return (
       <section className="flex h-full min-w-0 flex-col overflow-hidden rounded-cartao border border-fio bg-vidro-2">
@@ -213,7 +214,7 @@ export const YoutubeLayoutPanel = forwardRef<YoutubeLayoutPanelHandle, Props>(
           <div className="border-b border-fio px-3 py-2">
             <EscopoLadder
               modo={modoEscada}
-              onAlternarModo={setModoEscada}
+              onAlternarModo={setModoEscada} leiturasDoPalco={leiturasDoPalco}
               escopoAtivo={escopoAtivoCorte}
               corteDefinido={escopoDefinido('corte', modoEscada)}
               projetoDefinido={escopoDefinido('projeto', modoEscada)}

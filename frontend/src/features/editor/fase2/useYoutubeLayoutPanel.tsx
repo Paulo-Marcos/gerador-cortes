@@ -578,7 +578,7 @@ export function useYoutubeLayoutPanel({ corteId, projetoId, layout, currentTime,
       const config = posicionamentoDoPreset(preset, modo);
       if (!config) return;
       if (escopo === 'segmento_padrao') return persistirEscopo(escopo, modo, config);
-      aplicarPalcoDoPreset(escopo, (preset.payload as { palco?: unknown } | null)?.palco, modo);
+      if (aplicarPalcoDoPreset(escopo, (preset.payload as { palco?: unknown } | null)?.palco, modo) === false) return;
       persistirEscopo(escopo, modo, config, fundoPlacaDoPreset(preset));
     };
 

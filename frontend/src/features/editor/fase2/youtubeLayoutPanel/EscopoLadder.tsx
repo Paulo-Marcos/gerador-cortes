@@ -9,6 +9,7 @@ import type { LayoutPreset, LayoutPresetTipo } from '@/types/presets';
 import { Icon, type IconName } from '@/upgrade/Icon';
 import { FERRAMENTA_ICONE, FOCO } from '../../salaDoEditor';
 import { DefinirSplitButton } from '../DefinirSplitButton';
+import type { LeituraDoPalco } from '../PalcoDoPosicionamento';
 import { MODE_LABEL, MODE_SHORT, ROTULO_DA_SECAO, type TomDoEscopo } from './shared';
 
 const ICONE_DO_TOM: Record<TomDoEscopo, string> = {
@@ -61,6 +62,8 @@ interface EscopoLadderProps {
   onResetSegmentoPadrao: () => void;
   pendingProjeto: boolean;
   pendingGlobal: boolean;
+  /** O palco de cada nível, que o preset completa. O segmento não tem palco próprio. */
+  leiturasDoPalco?: Record<'corte' | 'projeto' | 'global', LeituraDoPalco>;
 }
 
 export function EscopoLadder({
@@ -86,6 +89,7 @@ export function EscopoLadder({
   onResetSegmentoPadrao,
   pendingProjeto,
   pendingGlobal,
+  leiturasDoPalco,
 }: EscopoLadderProps) {
   const presetTipo: LayoutPresetTipo = modo === 'full' ? 'posicionamento_full' : 'posicionamento';
 
@@ -119,6 +123,7 @@ export function EscopoLadder({
         presetTipo={presetTipo}
         onDefinir={onDefinirCorte}
         onPreset={onPresetCorte}
+        palco={leiturasDoPalco?.corte}
         pendingDefinir={false}
       />
       <DefinirScopeRow
@@ -131,6 +136,7 @@ export function EscopoLadder({
         presetTipo={presetTipo}
         onDefinir={onDefinirProjeto}
         onPreset={onPresetProjeto}
+        palco={leiturasDoPalco?.projeto}
         pendingDefinir={pendingProjeto}
       />
       <DefinirScopeRow
@@ -143,6 +149,7 @@ export function EscopoLadder({
         presetTipo={presetTipo}
         onDefinir={onDefinirGlobal}
         onPreset={onPresetGlobal}
+        palco={leiturasDoPalco?.global}
         pendingDefinir={pendingGlobal}
       />
       {escopoAtivo === 'default' && (
@@ -202,6 +209,7 @@ function DefinirScopeRow({
   ativo = false,
   onDefinir,
   onPreset,
+  palco,
   onReset,
   pendingDefinir,
 }: {
@@ -220,6 +228,7 @@ function DefinirScopeRow({
   ativo?: boolean;
   onDefinir: () => void;
   onPreset: (preset: LayoutPreset) => void;
+  palco?: LeituraDoPalco;
   /** Opcional: limpa este escopo (usado pelo Segmento p/ voltar a herdar). */
   onReset?: () => void;
   pendingDefinir: boolean;
@@ -260,6 +269,7 @@ function DefinirScopeRow({
           label="Definir"
           onOpenModal={onDefinir}
           onApplyPreset={onPreset}
+          palco={palco}
           presetTipo={presetTipo}
           pending={pendingDefinir}
         />

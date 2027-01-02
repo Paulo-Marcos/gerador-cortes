@@ -212,7 +212,7 @@ export function DefinirPalcoModal({
       title={rascunho?.titulo ?? 'Definir o palco deste short'}
       size="2xl"
     >
-      {!rascunho && <EstiloNoModal alvo="corte" estilo={palco.estilo} origem={palco.origem} onEstilo={palco.setEstilo} />}
+      {!rascunho && <EstiloNoModal alvo="corte" estilo={palco.estilo} origem={palco.origem} ilegivel={palco.ilegivel} onEstilo={palco.setEstilo} />}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_260px]">
         <div className="space-y-4">
           <Secao numero={1} titulo="Como a tela monta">

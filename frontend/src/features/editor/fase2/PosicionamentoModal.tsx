@@ -427,7 +427,7 @@ export function PosicionamentoModal({
         <EstiloNoModal
           alvo={alvoDoEstilo}
           estilo={estiloDoPalco}
-          origem={palco.origem}
+          origem={palco.origem} ilegivel={palco.ilegivel}
           onEstilo={palco.setEstilo}
           acoes={<><PresetsNaFaixa espera={palco.espera} presets={presets} selecionado={presetSelecionado} onAplicar={handleAplicarPreset} onRenomear={abrirRenomearPreset}
             onRemover={handleDeletePreset} renomeando={updatePreset.isPending} removendo={deletePreset.isPending} /><AvisoDoPalcoIlegivel palco={palco} /></>}

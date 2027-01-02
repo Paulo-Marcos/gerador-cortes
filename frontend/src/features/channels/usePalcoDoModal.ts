@@ -25,10 +25,14 @@ function cardsDoPresetNoModo(cards: Partial<PalcoComponentes['cards']> | undefin
   return cards.ocultos ? { ocultos: cards.ocultos } : undefined;
 }
 
+/** O preset traz palco? O antigo não traz, e aplicá-lo não depende da leitura do palco. */
+export function temPalco(palco: unknown): palco is Partial<PalcoComponentes> {
+  return Boolean(palco) && typeof palco === 'object';
+}
+
 /** O palco do preset por cima do que vale agora (o preset antigo, sem palco, não muda nada). */
-function comPalcoDoPreset(efetivo: PalcoComponentes, palco: unknown, modo?: ModoDoPreset): PalcoComponentes {
-  if (!palco || typeof palco !== 'object') return efetivo;
-  const p = palco as Partial<PalcoComponentes>;
+function comPalcoDoPreset(efetivo: PalcoComponentes, p: unknown, modo?: ModoDoPreset): PalcoComponentes {
+  if (!temPalco(p)) return efetivo;
   return {
     ...efetivo,
     ...p,
@@ -139,6 +143,8 @@ type EscopoDoPreset = 'corte' | 'projeto' | 'global';
  * D-985: o palco do preset aplicado pelo atalho "Definir ▾ → preset" da escada
  * de escopos, sem abrir o modal. Grava no mesmo nível em que as telas vão: o
  * corte, o projeto ou (no global) o canal. Preset antigo, sem palco, não grava.
+ * Devolve `false` quando o preset traz palco e o do nível ainda não foi lido:
+ * quem chama não aplica o resto, senão o preset entraria pela metade.
  */
 export function useAplicarPalcoDoPreset(projetoId: string, corteId: string) {
   const doCorte = usePalcoDoEscopo('horizontal', projetoId, corteId).data?.efetivo;
@@ -146,11 +152,15 @@ export function useAplicarPalcoDoPreset(projetoId: string, corteId: string) {
   const doCanal = usePalcoDoCanalAtivo().data;
   const gravar = useGravarPalcoDoEscopo();
   const gravarNoCanal = useGravarNoCanal();
-  return (escopo: EscopoDoPreset, palco: unknown, modo: ModoDoPreset) => {
+  return (escopo: EscopoDoPreset, palco: unknown, modo: ModoDoPreset): boolean => {
+    if (!temPalco(palco)) return true;
     const efetivo = escopo === 'corte' ? doCorte : escopo === 'projeto' ? doProjeto : doCanal;
-    if (!efetivo || !palco || typeof palco !== 'object') return;
+    if (!efetivo) return false;
     const componentes = edicaoDe(rascunhoDe(comPalcoDoPreset(efetivo, palco, modo)));
-    if (escopo === 'global') return gravarNoCanal.gravar(efetivo.canal_id, componentes);
+    if (escopo === 'global') {
+      gravarNoCanal.gravar(efetivo.canal_id, componentes);
+      return true;
+    }
     gravar.mutate({
       escopo,
       tipo: 'horizontal',
@@ -158,6 +168,7 @@ export function useAplicarPalcoDoPreset(projetoId: string, corteId: string) {
       corte_id: escopo === 'corte' ? corteId : null,
       componentes,
     });
+    return true;
   };
 }
 

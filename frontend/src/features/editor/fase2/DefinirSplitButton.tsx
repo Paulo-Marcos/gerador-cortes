@@ -6,11 +6,13 @@
  */
 
 import { Button } from '@/components/ui/button';
-import { Menu, MenuContent, MenuItem, MenuRotulo, MenuTrigger } from '@/components/ui/menu';
+import { Menu, MenuContent, MenuItem, MenuRotulo, MenuSeparador, MenuTrigger } from '@/components/ui/menu';
 import { cn } from '@/lib/utils';
 import { useLayoutPresetsDoEstilo } from '@/features/channels/palcoDoEscopo';
+import { temPalco } from '@/features/channels/usePalcoDoModal';
 import type { LayoutPreset, LayoutPresetTipo } from '@/types/presets';
 import { Icon } from '@/upgrade/Icon';
+import type { LeituraDoPalco } from './PalcoDoPosicionamento';
 
 interface DefinirSplitButtonProps {
   /** Texto do botão principal — "Definir", "Mudar posicionamento" etc. */
@@ -25,6 +27,8 @@ interface DefinirSplitButtonProps {
   tone?: string;
   /** Por que o botão principal não serve agora: trava só ele e vira a dica. */
   impedimento?: string;
+  /** O palco que o preset completa; ausente = aqui o preset não mexe no palco. */
+  palco?: LeituraDoPalco;
   /** Pending durante mutation/save. */
   pending?: boolean;
   /** Compacto: usado em RegionItem. */
@@ -37,10 +41,14 @@ export function DefinirSplitButton({
   onApplyPreset,
   presetTipo = 'posicionamento',
   impedimento,
+  palco,
   pending,
   compact = false,
 }: DefinirSplitButtonProps) {
   const { data: presets = [], isLoading } = useLayoutPresetsDoEstilo({ tipo: presetTipo });
+
+  const esperaOPalco = (preset: LayoutPreset) =>
+    Boolean(palco?.espera) && temPalco((preset.payload as { palco?: unknown } | null)?.palco);
 
   return (
     <div className="relative inline-flex">
@@ -82,11 +90,30 @@ export function DefinirSplitButton({
               <span className="text-micro">Crie no botão "Definir" → "Salvar como preset".</span>
             </div>
           ) : (
-            presets.map((preset) => (
-              <MenuItem key={preset.id} onSelect={() => onApplyPreset(preset)}>
-                <span className="truncate">{preset.nome}</span>
+            presets.map((preset) => {
+              const espera = esperaOPalco(preset) ? palco?.espera : undefined;
+              return (
+                <MenuItem key={preset.id} desligado={Boolean(espera)} title={espera} onSelect={() => onApplyPreset(preset)}>
+                  <span className="truncate">{preset.nome}</span>
+                </MenuItem>
+              );
+            })
+          )}
+          {palco?.ilegivel && presets.some(esperaOPalco) && (
+            <>
+              <MenuSeparador />
+              <p role="alert" className="px-2.5 py-1 text-pequeno text-fg-2">Não consegui ler o palco.</p>
+              {/* Item, e não botão solto: no menu, o teclado só chega aos itens. O menu fica aberto para o preset. */}
+              <MenuItem
+                icone="rotate-cw"
+                onSelect={(evento) => {
+                  evento.preventDefault();
+                  palco.reler();
+                }}
+              >
+                Tentar de novo
               </MenuItem>
-            ))
+            </>
           )}
         </MenuContent>
       </Menu>
